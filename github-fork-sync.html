@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>GitHub Fork 批量同步</title>
+<script>
+(() => {
+  // 首屏渲染前确定主题，避免亮暗闪烁：本地偏好优先，否则跟随系统
+  const KEY = 'gh_fork_sync_theme';
+  let theme = null;
+  try { theme = localStorage.getItem(KEY); } catch (e) { /* 隐私模式下忽略 */ }
+  if (theme !== 'light' && theme !== 'dark') {
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.dataset.theme = theme;
+})();
+</script>
+<style>
+  /* shadcn 主题令牌：亮色（默认） */
+  :root {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #09090b;
+    --card: #ffffff;
+    --card-foreground: #09090b;
+    --popover: #ffffff;
+    --popover-foreground: #09090b;
+    --primary: #18181b;
+    --primary-foreground: #fafafa;
+    --secondary: #f4f4f5;
+    --secondary-foreground: #18181b;
+    --muted: #f4f4f5;
+    --muted-foreground: #71717a;
+    --accent: #f4f4f5;
+    --accent-foreground: #18181b;
+    --destructive: #dc2626;
+    --destructive-foreground: #fafafa;
+    --border: #e4e4e7;
+    --input: #e4e4e7;
+    --ring: #a1a1aa;
+    --radius: 10px;
+    /* 状态色 */
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --info: #2563eb;
+    --link: #2563eb;
+    --faint: #a1a1aa;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, .12);
+    /* 兼容旧变量名 */
+    --bg: var(--background);
+    --panel: var(--card);
+    --panel-2: var(--secondary);
+    --text: var(--foreground);
+    --muted-text: var(--muted-foreground);
+  }
+  /* shadcn 主题令牌：暗色 */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --background: #09090b;
+    --foreground: #fafafa;
+    --card: #09090b;
+    --card-foreground: #fafafa;
+    --popover: #131316;
+    --popover-foreground: #fafafa;
+    --primary: #fafafa;
+    --primary-foreground: #18181b;
+    --secondary: #1c1c20;
+    --secondary-foreground: #fafafa;
+    --muted: #18181b;
+    --muted-foreground: #a1a1aa;
+    --accent: #27272a;
+    --accent-foreground: #fafafa;
+    --destructive: #ef4444;
+    --destructive-foreground: #fafafa;
+    --border: #27272a;
+    --input: #3f3f46;
+    --ring: #71717a;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --info: #60a5fa;
+    --link: #60a5fa;
+    --faint: #71717a;
+    --shadow-sm: none;
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, .55);
+  }
+
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  body {
+    /* 桌面端应用壳：页面本身不滚动，只有仓库列表内部滚动 */
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
+    color: var(--foreground);
+    font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .18s ease, color .18s ease;
+  }
+  body > .wrap {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  ::selection { background: color-mix(in srgb, var(--info) 24%, transparent); }
+  a { color: var(--link); text-decoration: none; text-underline-offset: 3px; }
+  a:hover { text-decoration: underline; }
+  .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+  /* 顶栏 */
+  .topbar {
+    position: sticky; top: 0; z-index: 20; flex: none;
+    background: color-mix(in srgb, var(--background) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+  }
+  .topbar .wrap { display: flex; align-items: center; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+  .avatar {
+    width: 36px; height: 36px; flex: none;
+    display: grid; place-items: center;
+    color: var(--foreground);
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm);
+  }
+  .repo-head { min-width: 0; }
+  .repo-name { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+  .repo-name span.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill {
+    flex: none; padding: 1px 8px;
+    color: var(--muted-foreground); font-size: 11px; font-weight: 500; line-height: 18px;
+    background: var(--secondary);
+    border: 1px solid transparent; border-radius: 999px;
+  }
+  .repo-sub { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; }
+  .repo-sub svg { flex: none; }
+  .repo-sub .sep { opacity: .6; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+  /* 通用按钮 / 输入框（shadcn 风格） */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 36px; padding: 0 14px;
+    color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; line-height: 1;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer; white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease, transform .05s ease;
+  }
+  .btn:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); text-decoration: none; }
+  .btn:active:not(:disabled) { transform: translateY(.5px); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring); }
+  .btn svg { flex: none; opacity: .9; }
+  .btn-primary {
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border-color: var(--primary);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+  }
+  .btn-primary:hover:not(:disabled) {
+    color: var(--primary-foreground);
+    background: color-mix(in srgb, var(--primary) 88%, var(--background));
+    border-color: color-mix(in srgb, var(--primary) 88%, var(--background));
+  }
+  .btn-danger { color: var(--destructive-foreground); background: var(--destructive); border-color: var(--destructive); }
+  .btn-danger:hover:not(:disabled) {
+    color: var(--destructive-foreground);
+    background: color-mix(in srgb, var(--destructive) 88%, var(--background));
+    border-color: color-mix(in srgb, var(--destructive) 88%, var(--background));
+  }
+  .btn-sm { height: 32px; padding: 0 12px; font-size: 12.5px; border-radius: calc(var(--radius) - 4px); }
+  .btn-icon { width: 36px; padding: 0; }
+  .btn-sm.btn-icon { width: 32px; }
+  .theme-toggle .icon-sun { display: none; }
+  :root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+  :root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+  .input {
+    width: 100%; height: 36px; padding: 0 12px;
+    color: var(--foreground); font: inherit; font-size: 13px;
+    background: transparent;
+    border: 1px solid var(--input);
+    border-radius: calc(var(--radius) - 2px);
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .input::placeholder { color: var(--muted-foreground); opacity: .85; }
+  .input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent); }
+  code {
+    padding: 1px 5px; font-size: 11.5px; color: var(--foreground);
+    background: var(--muted); border: 1px solid var(--border); border-radius: 5px;
+  }
+  input[type="checkbox"] { width: 15px; height: 15px; margin: 0; flex: none; accent-color: var(--primary); cursor: pointer; }
+  label.check { display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 12.5px; cursor: pointer; user-select: none; }
+  label.check:hover { color: var(--foreground); }
+  label.check:has(input:disabled) { opacity: .55; cursor: default; }
+
+  /* 页面布局 */
+  .layout {
+    display: grid;
+    grid-template-columns: 276px minmax(0, 1fr) 256px;
+    grid-template-areas: "vault main info";
+    gap: 24px;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+    padding: 24px 0 8px;
+  }
+  /* 左右侧栏内容保持顶部对齐，不随主列拉伸 */
+  .vault-rail { grid-area: vault; min-width: 0; align-self: start; }
+  main { grid-area: main; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  main > .token-picker, main > .banner, main > .toolbar, main > .filters { flex: none; }
+  .rail-info { grid-area: info; align-self: start; }
+  /* 底栏出现时为其预留高度，避免遮挡列表 */
+  body:has(.footer.visible) .layout { padding-bottom: 70px; }
+
+  /* 卡片 */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .card-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .card-title svg { color: var(--muted-foreground); flex: none; }
+  .card-desc { margin-left: auto; color: var(--muted-foreground); font-size: 12px; text-align: right; }
+  .card-body { padding: 16px; }
+
+  /* Token 选择器 */
+  .token-row { display: flex; align-items: stretch; gap: 10px; }
+  .token-select { position: relative; flex: 1; min-width: 0; }
+  .token-picker .card-body { padding: 12px; }
+  .token-picker { margin-bottom: 16px; }
+  .select-trigger {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; height: 42px; padding: 0 12px;
+    color: var(--foreground); font: inherit; text-align: left;
+    background: transparent;
+    border: 1px solid var(--input);
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .select-trigger:hover { background: color-mix(in srgb, var(--accent) 60%, transparent); border-color: var(--ring); }
+  .select-trigger[aria-expanded="true"],
+  .select-trigger:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 24%, transparent);
+  }
+  .key-badge {
+    width: 26px; height: 26px; flex: none;
+    display: grid; place-items: center;
+    color: var(--muted-foreground);
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+  }
+  .select-label { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .sel-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sel-mask { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chevrons { flex: none; color: var(--muted-foreground); transition: transform .15s ease; }
+  .select-trigger[aria-expanded="true"] .chevrons { transform: rotate(180deg); }
+
+  .select-menu {
+    position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0;
+    display: none;
+    padding: 4px;
+    max-height: 272px; overflow-y: auto;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    box-shadow: var(--shadow-lg);
+  }
+  .select-menu.open { display: block; animation: pop .12s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.99); } to { opacity: 1; transform: none; } }
+  .select-item {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; padding: 8px;
+    color: var(--popover-foreground); font: inherit; font-size: 13px; text-align: left;
+    background: transparent; border: 0; border-radius: 7px;
+    cursor: pointer;
+  }
+  .select-item:hover, .select-item:focus-visible { background: var(--accent); color: var(--accent-foreground); outline: none; }
+  .select-item .dot {
+    width: 24px; height: 24px; flex: none;
+    display: grid; place-items: center;
+    color: var(--muted-foreground);
+    background: var(--muted); border-radius: 6px;
+  }
+  .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .item-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-mask { font-size: 10.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .select-check { flex: none; color: var(--foreground); }
+  .select-empty { padding: 16px 10px; color: var(--muted-foreground); font-size: 12px; text-align: center; }
+
+  /* 已保存 Token 列表 */
+  .vault {
+    margin-top: 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+  }
+  .vault-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 12px;
+    color: var(--muted-foreground); font-size: 10.5px; font-weight: 500;
+    letter-spacing: .05em; text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  .vault-head .tip { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .vault-rows { padding: 4px; max-height: 236px; overflow-y: auto; }
+  .vault-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    outline: none;
+    transition: background-color .12s ease, box-shadow .12s ease;
+  }
+  .vault-row:hover { background: var(--accent); }
+  .vault-row[aria-selected="true"] {
+    background: color-mix(in srgb, var(--primary) 6%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent);
+  }
+  .vault-row:focus-visible { box-shadow: inset 0 0 0 1px var(--ring); }
+  .v-icon {
+    width: 26px; height: 26px; flex: none;
+    display: grid; place-items: center;
+    color: var(--muted-foreground);
+    background: var(--muted); border: 1px solid var(--border); border-radius: 7px;
+  }
+  .v-main { flex: 1; min-width: 0; }
+  .v-name { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; line-height: 1.35; }
+  .v-name .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-current {
+    flex: none; padding: 0 6px;
+    color: var(--secondary-foreground); font-size: 10px; font-weight: 500; line-height: 16px;
+    background: var(--secondary); border: 1px solid var(--border); border-radius: 999px;
+  }
+  .v-token { color: var(--muted-foreground); font-size: 11.5px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn {
+    width: 24px; height: 24px; flex: none;
+    display: grid; place-items: center;
+    color: var(--muted-foreground);
+    background: transparent; border: 0; border-radius: 6px;
+    cursor: pointer; opacity: 0;
+    transition: background-color .12s ease, color .12s ease, opacity .12s ease;
+  }
+  .vault-row:hover .icon-btn, .vault-row[aria-selected="true"] .icon-btn, .icon-btn:focus-visible { opacity: 1; }
+  .icon-btn:hover { color: var(--foreground); background: var(--muted); }
+  .icon-btn.danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .icon-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+  .v-actions { display: flex; flex: none; gap: 2px; }
+  .vault-row.editing { align-items: flex-start; background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); cursor: default; }
+  .vault-row.editing .v-icon { margin-top: 2px; }
+  .v-edit { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .v-input { height: 30px; padding: 0 8px; font-size: 12px; }
+  .v-edit-actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .v-edit-actions .btn { height: 27px; padding: 0 9px; font-size: 11.5px; }
+  .v-confirm {
+    margin: 2px 4px 6px; padding: 8px 10px;
+    background: color-mix(in srgb, var(--destructive) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--destructive) 24%, transparent);
+    border-radius: 8px;
+    animation: pop .12s ease;
+  }
+  .v-confirm-text { color: var(--destructive); font-size: 11.5px; line-height: 1.5; word-break: break-word; }
+  .v-confirm-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 7px; }
+  .v-confirm .btn { height: 27px; padding: 0 9px; font-size: 11.5px; }
+  .vault-empty { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 24px 16px; text-align: center; }
+  .vault-empty svg { color: var(--faint); margin-bottom: 3px; }
+  .vault-empty .title { color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; }
+  .vault-empty .desc { color: var(--faint); font-size: 11.5px; }
+
+  .vault-add {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin-top: 12px; padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .vault-add .key-input { flex: none; width: 100%; }
+  .vault-add .value-input { flex: 1; min-width: 0; }
+  .vault-add .btn { flex: none; height: 36px; }
+  .security-note {
+    display: flex; align-items: flex-start; gap: 6px;
+    margin: 10px 0 0;
+    color: var(--faint); font-size: 11.5px; line-height: 1.55;
+  }
+  .security-note svg { flex: none; margin-top: 1px; }
+
+  /* 提示条 */
+  .banner {
+    display: none; padding: 10px 13px; margin: 12px 0;
+    font-size: 12.5px; line-height: 1.6;
+    background: var(--card);
+    border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
+  }
+  .banner.info { display: block; color: var(--info); background: color-mix(in srgb, var(--info) 7%, transparent); border-color: color-mix(in srgb, var(--info) 26%, transparent); }
+  .banner.error { display: block; color: var(--destructive); background: color-mix(in srgb, var(--destructive) 6%, transparent); border-color: color-mix(in srgb, var(--destructive) 26%, transparent); }
+
+  /* 工具栏 */
+  .toolbar { display: none; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .toolbar.visible { display: flex; }
+  .search { position: relative; flex: 1; min-width: 200px; }
+  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted-foreground); pointer-events: none; }
+  .search .input { padding-left: 34px; padding-right: 36px; }
+  .search kbd {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    padding: 1px 5px; color: var(--muted-foreground); font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace;
+    background: var(--muted); border: 1px solid var(--border); border-radius: 4px;
+  }
+  .toolbar .btn { height: 36px; }
+
+  /* 状态筛选 */
+  .filters { display: none; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+  .filters.visible { display: flex; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 28px; padding: 0 10px;
+    color: var(--muted-foreground); font: inherit; font-size: 12px; font-weight: 500; line-height: 1;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer; white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .chip:hover { color: var(--accent-foreground); background: var(--accent); }
+  .chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .chip[aria-pressed="true"] {
+    color: var(--secondary-foreground);
+    background: var(--secondary);
+    border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
+  }
+  .chip .n { color: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chip[aria-pressed="true"] .n { color: var(--secondary-foreground); }
+  .chip.behind[aria-pressed="true"] {
+    color: var(--warning);
+    border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+    background: color-mix(in srgb, var(--warning) 10%, transparent);
+  }
+  .chip.problem[aria-pressed="true"] {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+  }
+
+  /* 仓库列表 */
+  .repos {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  /* 仅列表主体滚动，标题行保持固定 */
+  #list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .repos-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .repos-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .repos-title svg { color: var(--muted-foreground); }
+  .repos-count { margin-left: auto; color: var(--muted-foreground); font-size: 11.5px; white-space: nowrap; }
+  .repo {
+    display: flex; align-items: center; gap: 11px;
+    padding: 11px 16px;
+    border-top: 1px solid var(--border);
+    cursor: pointer;
+    transition: background-color .12s ease;
+  }
+  .repos-head + .repo, .repo:first-child { border-top: 0; }
+  .repo:hover { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+  .repo:has(input:checked) { background: color-mix(in srgb, var(--primary) 4%, transparent); }
+  .repo.disabled { cursor: default; opacity: .55; }
+  .repo.disabled:hover { background: transparent; }
+  .repo-icon { display: flex; flex: none; color: var(--muted-foreground); }
+  .repo .info { flex: 1; min-width: 0; }
+  .repo .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .repo .name a {
+    min-width: 0;
+    color: var(--link); font-size: 13.5px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .repo .name a:hover { text-decoration: underline; }
+  .badge {
+    flex: none; padding: 1px 8px;
+    color: var(--secondary-foreground); font-size: 10.5px; font-weight: 500; line-height: 17px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  .repo .meta { margin-top: 2px; color: var(--muted-foreground); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .repo .desc-line { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 2px; }
+  .repo .desc {
+    min-width: 0; flex: 0 1 auto;
+    color: var(--muted-foreground); font-size: 11.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .repo .homepage {
+    flex: none; display: inline-flex; align-items: center; gap: 4px;
+    max-width: 190px;
+    color: var(--link); font-size: 11.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .repo .homepage:hover { text-decoration: underline; }
+  .repo .homepage svg { flex: none; opacity: .7; }
+  .state-cell { flex: none; width: 172px; display: flex; justify-content: flex-end; }
+  .state {
+    display: inline-flex; align-items: center; gap: 6px;
+    max-width: 100%; padding: 2px 10px;
+    color: var(--muted-foreground); font-size: 11.5px; line-height: 20px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: transparent; border: 1px solid transparent; border-radius: 999px;
+  }
+  .state.ok { color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); border-color: color-mix(in srgb, var(--success) 28%, transparent); }
+  .state.warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); border-color: color-mix(in srgb, var(--warning) 28%, transparent); }
+  .state.err { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 28%, transparent); }
+  .state.busy { color: var(--info); background: color-mix(in srgb, var(--info) 10%, transparent); border-color: color-mix(in srgb, var(--info) 28%, transparent); }
+  /* 可点击查看完整报错的状态胶囊 */
+  .state.has-detail { cursor: pointer; }
+  .state.has-detail:hover { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 16%, transparent); }
+  .state.has-detail:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .state.has-detail[aria-expanded="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 32%, transparent); }
+  .state.busy::before {
+    content: ""; width: 6px; height: 6px; flex: none;
+    background: currentColor; border-radius: 50%;
+    animation: pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 46px 20px; text-align: center; color: var(--muted-foreground); font-size: 12.5px; }
+  .empty svg { color: var(--faint); }
+  .empty p { margin: 0; }
+
+  /* 右侧栏 */
+  .rail-info { position: sticky; top: 86px; display: flex; flex-direction: column; gap: 18px; padding-top: 2px; }
+  .side-block { padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+  .side-block:last-child { border-bottom: 0; padding-bottom: 0; }
+  .side-block h2 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; }
+  .side-block p { margin: 0 0 10px; color: var(--muted-foreground); font-size: 12.5px; line-height: 1.65; }
+  .side-block p:last-child { margin-bottom: 0; }
+  .side-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  .side-links a {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 -8px; padding: 6px 8px;
+    color: var(--muted-foreground); font-size: 12.5px;
+    border-radius: 6px;
+  }
+  .side-links a:hover { background: var(--accent); color: var(--accent-foreground); text-decoration: none; }
+  .side-links a > svg:first-child { flex: none; color: var(--muted-foreground); }
+  .side-links .ext { margin-left: auto; color: var(--faint); opacity: .6; }
+  .stats { margin: 0; }
+  .stats > div { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 12.5px; }
+  .stats dt { color: var(--muted-foreground); }
+  .stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .side-block .note { display: flex; align-items: flex-start; gap: 7px; color: var(--faint); font-size: 11.5px; line-height: 1.6; }
+  .side-block .note svg { flex: none; margin-top: 1px; }
+  .side-block .note code { font-size: 10.5px; }
+
+  /* 底部操作栏 */
+  .footer {
+    display: none;
+    position: fixed; right: 0; bottom: 0; left: 0; z-index: 25;
+    background: color-mix(in srgb, var(--background) 86%, transparent);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -12px 32px color-mix(in srgb, #000 8%, transparent);
+  }
+  :root[data-theme="dark"] .footer { box-shadow: 0 -12px 32px rgba(0, 0, 0, .45); }
+  .footer.visible { display: block; }
+  .footer .wrap { display: flex; align-items: center; gap: 14px; padding-top: 11px; padding-bottom: 11px; }
+  .footer .spacer { flex: 1; }
+  #progress { color: var(--muted-foreground); font-size: 12px; }
+  #sync { height: 36px; font-weight: 600; }
+  #load { height: 42px; padding: 0 16px; flex: none; }
+
+  /* 提示气泡 */
+  #tooltip {
+    position: fixed; z-index: 100; top: 0; left: 0;
+    max-width: min(420px, calc(100vw - 16px));
+    padding: 7px 10px;
+    color: var(--popover-foreground); font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    word-break: break-all;
+    background: var(--popover);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-lg);
+    pointer-events: none;
+    opacity: 0; transform: translateY(4px);
+    transition: opacity .12s ease, transform .12s ease;
+  }
+  #tooltip.show { opacity: 1; transform: translateY(0); }
+
+  /* 报错详情浮层 */
+  .status-popover {
+    position: fixed; z-index: 70; top: 0; left: 0;
+    display: none;
+    width: min(430px, calc(100vw - 24px));
+    max-height: min(300px, calc(100vh - 24px));
+    overflow-y: auto;
+    padding: 12px 14px;
+    color: var(--popover-foreground);
+    background: var(--popover);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    box-shadow: var(--shadow-lg);
+    animation: pop .12s ease;
+  }
+  .status-popover.open { display: block; }
+  .status-popover .sp-head {
+    display: flex; align-items: baseline; gap: 8px;
+    margin-bottom: 8px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .status-popover .sp-title { flex: none; color: var(--muted-foreground); font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+  .status-popover .sp-repo { min-width: 0; margin-left: auto; color: var(--muted-foreground); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-popover .sp-body { font-size: 12px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+  .status-popover::-webkit-scrollbar { width: 10px; }
+  .status-popover::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--foreground) 20%, transparent);
+    border: 3px solid transparent; background-clip: content-box; border-radius: 999px;
+  }
+
+  .select-menu::-webkit-scrollbar, .vault-rows::-webkit-scrollbar, #list::-webkit-scrollbar { width: 10px; }
+  .select-menu::-webkit-scrollbar-thumb, .vault-rows::-webkit-scrollbar-thumb, #list::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--foreground) 20%, transparent);
+    border: 3px solid transparent; background-clip: content-box; border-radius: 999px;
+  }
+  .vault-rows::-webkit-scrollbar-thumb:hover, .select-menu::-webkit-scrollbar-thumb:hover, #list::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--foreground) 32%, transparent); background-clip: content-box;
+  }
+
+  @media (hover: none) {
+    .icon-btn { opacity: 1; }
+  }
+
+  @media (max-width: 1150px) {
+    /* 窄屏恢复整页滚动，列表不再内部滚动 */
+    html { height: auto; }
+    body {
+      height: auto;
+      overflow: auto;
+      display: block;
+      padding-bottom: 120px;
+    }
+    body > .wrap { display: block; }
+    .layout {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "vault"
+        "main"
+        "info";
+      gap: 24px;
+      min-height: 0;
+    }
+    main { display: block; }
+    .repos { display: block; }
+    #list { overflow: visible; }
+    body:has(.footer.visible) .layout { padding-bottom: 8px; }
+    .rail-info {
+      position: static;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px;
+      padding-top: 20px; border-top: 1px solid var(--border);
+    }
+    .side-block { padding-bottom: 0; border-bottom: 0; }
+    .side-block:last-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    .wrap { padding: 0 14px; }
+    .topbar .wrap { padding-top: 12px; padding-bottom: 12px; }
+    .top-actions .btn-doc { display: none; }
+    .card-desc { display: none; }
+    .card-body { padding: 14px; }
+    .token-row { flex-wrap: wrap; }
+    #load { width: 100%; }
+    .icon-btn { opacity: 1; }
+    .repo { padding: 10px 12px; gap: 9px; }
+    .repo-icon { display: none; }
+    .repo .name a { font-size: 13px; }
+    .state-cell { width: auto; min-width: 96px; }
+    .repo .meta { white-space: normal; }
+    .search kbd { display: none; }
+    .rail-info { grid-template-columns: 1fr; }
+    .footer .wrap { flex-wrap: wrap; gap: 10px; }
+    .footer .spacer { display: none; }
+    #sync { flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="avatar" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="18" r="3"/>
+        <circle cx="6" cy="6" r="3"/>
+        <circle cx="18" cy="6" r="3"/>
+        <path d="M18 9v1a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9"/>
+        <path d="M12 12v3"/>
+      </svg>
+    </div>
+    <div class="repo-head">
+      <div class="repo-name"><span class="name">github-fork-sync</span><span class="pill">Public</span></div>
+      <div class="repo-sub">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+          <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+        </svg>
+        <span>批量 Sync fork</span>
+        <span class="sep">·</span>
+        <span>仅更新默认分支</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="btn btn-sm btn-doc" href="https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository" target="_blank" rel="noreferrer">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+        </svg>
+        API 文档
+      </a>
+      <a class="btn btn-sm" href="https://github.com/settings/tokens/new?scopes=repo,workflow&amp;description=github-fork-sync" target="_blank" rel="noreferrer">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>
+        </svg>
+        创建 Token
+      </a>
+      <button id="themeToggle" class="btn btn-sm btn-icon theme-toggle" type="button" aria-label="切换主题" title="切换主题">
+        <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>
+          <path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>
+          <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout">
+    <aside class="vault-rail" aria-label="Token 凭证">
+      <section class="card token-card" aria-labelledby="tokenCardTitle">
+        <div class="card-head">
+          <div class="card-title" id="tokenCardTitle">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>
+            </svg>
+            Token 凭证
+          </div>
+          <div class="card-desc">悬停查看完整值</div>
+        </div>
+        <div class="card-body">
+          <div class="vault">
+            <div class="vault-head">
+              <span>已保存的列表</span>
+              <span class="tip" id="vaultCount">0 个</span>
+            </div>
+            <div class="vault-rows" id="vaultRows" role="listbox" aria-label="已保存的 Token 列表"></div>
+          </div>
+
+          <form class="vault-add" id="tokenForm" autocomplete="off">
+            <input id="tokenKey" class="input key-input" type="text" placeholder="名称" maxlength="40" spellcheck="false" aria-label="Token 名称">
+            <input id="tokenValue" class="input value-input" type="password" placeholder="Token（ghp_…）" spellcheck="false" aria-label="GitHub Token">
+            <button type="submit" class="btn btn-sm">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14"/><path d="M5 12h14"/>
+              </svg>
+              保存
+            </button>
+          </form>
+
+          <p class="security-note">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            Token 仅保存在本机浏览器，请求只发送给 api.github.com。
+          </p>
+        </div>
+      </section>
+    </aside>
+
+    <main>
+      <section class="card token-picker" aria-label="选择 Token">
+        <div class="card-body">
+          <div class="token-row">
+            <div class="token-select" id="tokenSelect">
+              <button type="button" class="select-trigger" id="tokenSelectBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="tokenMenu">
+                <span class="key-badge" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                  </svg>
+                </span>
+                <span class="select-label" id="tokenSelectValue">
+                  <span class="sel-name">选择已保存的 Token</span>
+                  <span class="sel-mask">还没有保存任何 Token</span>
+                </span>
+                <svg class="chevrons" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>
+                </svg>
+              </button>
+              <div class="select-menu" id="tokenMenu" role="listbox" aria-label="已保存的 Token"></div>
+            </div>
+            <button id="load" class="btn btn-primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <path d="M21 3v6h-6"/>
+              </svg>
+              加载仓库
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div id="banner" class="banner" role="status" aria-live="polite"></div>
+
+      <div id="toolbar" class="toolbar">
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input id="search" class="input" type="text" placeholder="搜索仓库…" spellcheck="false" aria-label="搜索仓库">
+          <kbd>/</kbd>
+        </div>
+        <label class="check"><input id="onlyForks" type="checkbox" checked> 只看 Fork</label>
+        <button id="check" class="btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="m8.5 12.5 2.5 2.5 4.5-5"/>
+          </svg>
+          检查状态
+        </button>
+      </div>
+
+      <div id="filters" class="filters" role="group" aria-label="按同步状态筛选">
+        <button type="button" class="chip" data-filter="all" aria-pressed="true">全部 <span class="n">0</span></button>
+        <button type="button" class="chip behind" data-filter="behind" aria-pressed="false">落后 <span class="n">0</span></button>
+        <button type="button" class="chip" data-filter="ahead" aria-pressed="false">领先 <span class="n">0</span></button>
+        <button type="button" class="chip" data-filter="latest" aria-pressed="false">最新 <span class="n">0</span></button>
+        <button type="button" class="chip problem" data-filter="problem" aria-pressed="false">异常 <span class="n">0</span></button>
+      </div>
+
+      <section class="repos" aria-labelledby="reposTitle">
+        <div class="repos-head">
+          <input id="selectAllHead" type="checkbox" aria-label="全选当前筛选结果" title="全选当前筛选结果">
+          <div class="repos-title" id="reposTitle">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            仓库列表
+          </div>
+          <span id="count" class="repos-count">尚未加载</span>
+        </div>
+        <div id="list"></div>
+      </section>
+    </main>
+
+    <aside class="rail-info" aria-label="项目信息">
+      <section class="side-block">
+        <h2>关于</h2>
+        <p>批量把 Fork 同步到上游最新提交，只处理默认分支。支持保存多个 Token，按名称快速切换。</p>
+        <ul class="side-links">
+          <li>
+            <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&amp;description=github-fork-sync" target="_blank" rel="noreferrer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>
+              </svg>
+              创建 Personal Access Token
+              <svg class="ext" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              </svg>
+            </a>
+          </li>
+          <li>
+            <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              管理已创建的 Token
+              <svg class="ext" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              </svg>
+            </a>
+          </li>
+          <li>
+            <a href="https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository" target="_blank" rel="noreferrer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              </svg>
+              同步接口文档
+              <svg class="ext" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              </svg>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="side-block">
+        <h2>统计</h2>
+        <dl class="stats">
+          <div><dt>仓库</dt><dd id="statRepos">—</dd></div>
+          <div><dt>Fork</dt><dd id="statForks">—</dd></div>
+          <div><dt>已选</dt><dd id="statSelected">0</dd></div>
+          <div><dt>已存 Token</dt><dd id="statTokens">0</dd></div>
+        </dl>
+      </section>
+
+      <section class="side-block">
+        <h2>安全提示</h2>
+        <p class="note">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>Token 以明文保存在本机浏览器 localStorage，不会上传到其他服务，所有请求仅发往 <code>api.github.com</code>。请勿在公用设备上保存。</span>
+        </p>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div id="footer" class="footer">
+  <div class="wrap">
+    <label class="check"><input id="selectAll" type="checkbox"> 全选当前列表</label>
+    <span id="progress"></span>
+    <span class="spacer"></span>
+    <button id="sync" class="btn btn-primary">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m17 2 4 4-4 4"/>
+        <path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+        <path d="m7 22-4-4 4-4"/>
+        <path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+      </svg>
+      同步选中的 Fork
+    </button>
+  </div>
+</div>
+
+<div id="tooltip" role="tooltip"></div>
+
+<div id="statusPopover" class="status-popover" role="dialog" aria-label="错误详情">
+  <div class="sp-head">
+    <span class="sp-title">错误详情</span>
+    <span class="sp-repo mono"></span>
+  </div>
+  <div class="sp-body"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const API = 'https://api.github.com';
+  const VAULT_KEY = 'gh_fork_sync_tokens';
+  const ACTIVE_KEY = 'gh_fork_sync_active_token';
+  const LEGACY_KEY = 'gh_fork_sync_token';
+  const $ = id => document.getElementById(id);
+
+  const tokenSelectBtn = $('tokenSelectBtn');
+  const tokenSelectValue = $('tokenSelectValue');
+  const tokenMenu = $('tokenMenu');
+  const vaultRows = $('vaultRows');
+  const vaultCount = $('vaultCount');
+  const tokenForm = $('tokenForm');
+  const tokenKeyInput = $('tokenKey');
+  const tokenValueInput = $('tokenValue');
+  const bannerEl = $('banner');
+  const listEl = $('list');
+  const searchEl = $('search');
+  const onlyForksEl = $('onlyForks');
+  const filtersEl = $('filters');
+  const selectAllEl = $('selectAll');
+  const selectAllHead = $('selectAllHead');
+  const progressEl = $('progress');
+  const tooltipEl = $('tooltip');
+  const statusPopover = $('statusPopover');
+
+  const ICONS = {
+    key: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>',
+    check: '<svg class="select-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    edit: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>',
+    trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    empty: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
+    fork: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M18 9v1a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9"/><path d="M12 12v3"/></svg>',
+    book: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    listEmpty: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    link: '<svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.775 3.275a.75.75 0 0 0 1.06 1.06l1.25-1.25a2 2 0 1 1 2.83 2.83l-2.5 2.5a2 2 0 0 1-2.83 0 .75.75 0 0 0-1.06 1.06 3.5 3.5 0 0 0 4.95 0l2.5-2.5a3.5 3.5 0 0 0-4.95-4.95l-1.25 1.25Zm-4.69 9.64a2 2 0 0 1 0-2.83l2.5-2.5a2 2 0 0 1 2.83 0 .75.75 0 0 0 1.06-1.06 3.5 3.5 0 0 0-4.95 0l-2.5 2.5a3.5 3.5 0 0 0 4.95 4.95l1.25-1.25a.75.75 0 0 0-1.06-1.06l-1.25 1.25a2 2 0 0 1-2.83 0Z"/></svg>'
+  };
+
+  let vault = [];
+  let activeId = null;
+  let editingId = null;
+  let confirmingDeleteId = null;
+  let token = '';
+  let loadedToken = '';
+  let tipTarget = null;
+  let popoverTarget = null;
+  let repos = [];
+  let busy = false;
+  // 状态筛选：all / behind / ahead / latest / problem
+  let statusFilter = 'all';
+  const selected = new Set();
+  const status = new Map();
+  const parentCache = new Map();
+  const stateEls = new Map();
+
+  function banner(message, type = 'info') {
+    bannerEl.className = 'banner ' + type;
+    bannerEl.textContent = message;
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function maskToken(value) {
+    const v = String(value || '');
+    if (!v) return '—';
+    if (v.length <= 12) return '•'.repeat(Math.max(4, v.length));
+    return v.slice(0, 4) + '••••••' + v.slice(-4);
+  }
+
+  function activeToken() {
+    return vault.find(item => item.id === activeId) || null;
+  }
+
+  function persistVault() {
+    try {
+      localStorage.setItem(VAULT_KEY, JSON.stringify(vault));
+      localStorage.setItem(ACTIVE_KEY, activeId || '');
+    } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  function initVault() {
+    try {
+      const raw = localStorage.getItem(VAULT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          vault = parsed.filter(item =>
+            item && typeof item.id === 'string' && typeof item.key === 'string' &&
+            typeof item.value === 'string' && item.value.trim()
+          );
+        }
+      }
+      const savedActive = localStorage.getItem(ACTIVE_KEY);
+      if (savedActive && vault.some(item => item.id === savedActive)) activeId = savedActive;
+
+      if (!vault.length) {
+        const legacy = localStorage.getItem(LEGACY_KEY);
+        if (legacy && legacy.trim()) {
+          const item = { id: uid(), key: '旧版 Token', value: legacy.trim() };
+          vault = [item];
+          activeId = item.id;
+          localStorage.removeItem(LEGACY_KEY);
+          persistVault();
+        }
+      }
+    } catch (e) {
+      vault = [];
+    }
+    if (!activeId && vault.length) activeId = vault[0].id;
+    const active = activeToken();
+    token = active ? active.value : '';
+  }
+
+  function setActive(id) {
+    const item = vault.find(entry => entry.id === id);
+    if (!item) return;
+    activeId = id;
+    token = item.value;
+    editingId = null;
+    confirmingDeleteId = null;
+    persistVault();
+    renderTokenUI();
+    hideTip();
+  }
+
+  function requestDelete(id) {
+    if (!vault.some(entry => entry.id === id)) return;
+    editingId = null;
+    confirmingDeleteId = id;
+    renderTokenUI();
+    hideTip();
+    const cancelBtn = vaultRows.querySelector('[data-del-cancel="' + id + '"]');
+    if (cancelBtn) cancelBtn.focus();
+  }
+
+  function cancelDelete() {
+    confirmingDeleteId = null;
+    renderTokenUI();
+  }
+
+  function deleteToken(id) {
+    const item = vault.find(entry => entry.id === id);
+    if (!item) return;
+    vault = vault.filter(entry => entry.id !== id);
+    if (activeId === id) {
+      activeId = vault.length ? vault[0].id : null;
+      token = vault.length ? vault[0].value : '';
+    }
+    editingId = null;
+    confirmingDeleteId = null;
+    persistVault();
+    renderTokenUI();
+    hideTip();
+    banner('已删除 Token「' + item.key + '」。');
+  }
+
+  function startEdit(id) {
+    if (!vault.some(entry => entry.id === id)) return;
+    confirmingDeleteId = null;
+    editingId = id;
+    renderTokenUI();
+    hideTip();
+    const input = vaultRows.querySelector('[data-edit-key="' + id + '"]');
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    renderTokenUI();
+  }
+
+  function saveEdit(id) {
+    const item = vault.find(entry => entry.id === id);
+    if (!item) {
+      editingId = null;
+      renderTokenUI();
+      return;
+    }
+    const keyInput = vaultRows.querySelector('[data-edit-key="' + id + '"]');
+    const valueInput = vaultRows.querySelector('[data-edit-value="' + id + '"]');
+    if (!keyInput || !valueInput) return;
+
+    const key = keyInput.value.trim();
+    const value = valueInput.value.trim();
+    if (!key) {
+      banner('名称不能为空。', 'error');
+      keyInput.focus();
+      return;
+    }
+    if (!value) {
+      banner('Token 不能为空。', 'error');
+      valueInput.focus();
+      return;
+    }
+    if (vault.some(entry => entry.id !== id && entry.key.toLowerCase() === key.toLowerCase())) {
+      banner('已有同名 Token，请换一个名称。', 'error');
+      keyInput.focus();
+      return;
+    }
+
+    item.key = key;
+    item.value = value;
+    if (activeId === id) token = value;
+    editingId = null;
+    persistVault();
+    renderTokenUI();
+    banner('已更新 Token「' + key + '」。');
+  }
+
+  function renderTokenUI() {
+    const active = activeToken();
+    token = active ? active.value : '';
+
+    if (active) {
+      tokenSelectValue.innerHTML =
+        '<span class="sel-name">' + escapeHtml(active.key) + '</span>' +
+        '<span class="sel-mask mono">' + escapeHtml(maskToken(active.value)) + '</span>';
+      tokenSelectBtn.dataset.tip = active.value;
+      tokenSelectBtn.setAttribute('aria-label', '当前 Token：' + active.key + '，悬停查看完整值');
+    } else {
+      tokenSelectValue.innerHTML =
+        '<span class="sel-name">选择已保存的 Token</span>' +
+        '<span class="sel-mask">还没有保存任何 Token</span>';
+      delete tokenSelectBtn.dataset.tip;
+      tokenSelectBtn.setAttribute('aria-label', '选择已保存的 Token');
+    }
+
+    tokenMenu.innerHTML = vault.length
+      ? vault.map(item => {
+          const current = item.id === activeId;
+          return '<button type="button" class="select-item" role="option" aria-selected="' + current + '" data-id="' + item.id + '" data-tip="' + escapeHtml(item.value) + '">' +
+            '<span class="dot" aria-hidden="true">' + ICONS.key + '</span>' +
+            '<span class="item-main">' +
+              '<span class="item-name">' + escapeHtml(item.key) + '</span>' +
+              '<span class="item-mask mono">' + escapeHtml(maskToken(item.value)) + '</span>' +
+            '</span>' +
+            (current ? ICONS.check : '') +
+          '</button>';
+        }).join('')
+      : '<div class="select-empty">还没有保存 Token，请先添加</div>';
+
+    vaultRows.innerHTML = vault.length
+      ? vault.map(item => {
+          if (item.id === editingId) {
+            return '<div class="vault-row editing" data-id="' + item.id + '">' +
+              '<span class="v-icon" aria-hidden="true">' + ICONS.key + '</span>' +
+              '<div class="v-edit">' +
+                '<input class="input v-input" data-edit-key="' + item.id + '" type="text" value="' + escapeHtml(item.key) + '" placeholder="名称" maxlength="40" autocomplete="off" spellcheck="false" aria-label="修改名称">' +
+                '<input class="input v-input mono" data-edit-value="' + item.id + '" type="password" value="' + escapeHtml(item.value) + '" placeholder="Token" autocomplete="off" spellcheck="false" aria-label="修改 Token">' +
+                '<div class="v-edit-actions">' +
+                  '<button type="button" class="btn btn-sm" data-edit-cancel="' + item.id + '">取消</button>' +
+                  '<button type="button" class="btn btn-sm btn-primary" data-edit-save="' + item.id + '">保存</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          }
+
+          const current = item.id === activeId;
+          const row = '<div class="vault-row" role="option" tabindex="0" aria-selected="' + current + '" data-id="' + item.id + '" data-tip="' + escapeHtml(item.value) + '">' +
+            '<span class="v-icon" aria-hidden="true">' + ICONS.key + '</span>' +
+            '<div class="v-main">' +
+              '<div class="v-name"><span class="text">' + escapeHtml(item.key) + '</span>' + (current ? '<span class="v-current">当前</span>' : '') + '</div>' +
+              '<div class="v-token mono">' + escapeHtml(maskToken(item.value)) + '</div>' +
+            '</div>' +
+            '<span class="v-actions">' +
+              '<button type="button" class="icon-btn" data-edit="' + item.id + '" aria-label="编辑 ' + escapeHtml(item.key) + '" title="编辑">' + ICONS.edit + '</button>' +
+              '<button type="button" class="icon-btn danger" data-del="' + item.id + '" aria-label="删除 ' + escapeHtml(item.key) + '" title="删除">' + ICONS.trash + '</button>' +
+            '</span>' +
+          '</div>';
+
+          if (item.id !== confirmingDeleteId) return row;
+
+          return row +
+            '<div class="v-confirm" role="alert">' +
+              '<div class="v-confirm-text">删除「' + escapeHtml(item.key) + '」？</div>' +
+              '<div class="v-confirm-actions">' +
+                '<button type="button" class="btn btn-sm" data-del-cancel="' + item.id + '">取消</button>' +
+                '<button type="button" class="btn btn-sm btn-danger" data-del-confirm="' + item.id + '">删除</button>' +
+              '</div>' +
+            '</div>';
+        }).join('')
+      : '<div class="vault-empty">' + ICONS.empty +
+          '<div class="title">还没有保存的 Token</div>' +
+          '<div class="desc">在下方输入名称和 Token，保存后会出现在这里。</div>' +
+        '</div>';
+
+    vaultCount.textContent = vault.length + ' 个';
+    $('statTokens').textContent = vault.length;
+
+    if (tipTarget && !document.body.contains(tipTarget)) hideTip();
+  }
+
+  function addToken(event) {
+    event.preventDefault();
+    const value = tokenValueInput.value.trim();
+    const name = tokenKeyInput.value.trim();
+    if (!value) {
+      banner('请粘贴 Token 后再保存。', 'error');
+      tokenValueInput.focus();
+      return;
+    }
+    const finalName = name || ('Token ' + (vault.length + 1));
+    if (vault.some(item => item.key.toLowerCase() === finalName.toLowerCase())) {
+      banner('已有同名 Token，请换一个名称。', 'error');
+      tokenKeyInput.focus();
+      return;
+    }
+    const item = { id: uid(), key: finalName, value };
+    vault.unshift(item);
+    activeId = item.id;
+    token = value;
+    editingId = null;
+    confirmingDeleteId = null;
+    persistVault();
+    tokenKeyInput.value = '';
+    tokenValueInput.value = '';
+    renderTokenUI();
+    banner('已保存 Token「' + finalName + '」。');
+  }
+
+  function openMenu() {
+    closeMenu();
+    tokenMenu.classList.add('open');
+    tokenSelectBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMenu() {
+    tokenMenu.classList.remove('open');
+    tokenSelectBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function showTip(target) {
+    const text = target.getAttribute('data-tip');
+    if (!text) return;
+    tipTarget = target;
+    tooltipEl.textContent = text;
+    tooltipEl.style.left = '-9999px';
+    tooltipEl.style.top = '-9999px';
+    tooltipEl.classList.add('show');
+
+    const rect = target.getBoundingClientRect();
+    const tip = tooltipEl.getBoundingClientRect();
+    let left = rect.left + rect.width / 2 - tip.width / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tip.width - 8));
+    let top = rect.top - tip.height - 8;
+    if (top < 8) top = rect.bottom + 8;
+    tooltipEl.style.left = left + 'px';
+    tooltipEl.style.top = top + 'px';
+  }
+
+  function hideTip() {
+    tooltipEl.classList.remove('show');
+    tipTarget = null;
+  }
+
+  function positionStatusPopover(target) {
+    const rect = target.getBoundingClientRect();
+    const box = statusPopover.getBoundingClientRect();
+    const left = Math.min(Math.max(8, rect.right - box.width), window.innerWidth - box.width - 8);
+    let top = rect.bottom + 8;
+    if (top + box.height > window.innerHeight - 8) top = Math.max(8, rect.top - box.height - 8);
+    statusPopover.style.left = left + 'px';
+    statusPopover.style.top = top + 'px';
+  }
+
+  function showStatusPopover(target) {
+    const name = target.dataset.repo;
+    const st = name ? status.get(name) : null;
+    if (!st || !st.detail) return;
+    if (popoverTarget === target) {
+      hideStatusPopover();
+      return;
+    }
+    hideStatusPopover();
+    popoverTarget = target;
+    target.setAttribute('aria-expanded', 'true');
+    statusPopover.querySelector('.sp-repo').textContent = name;
+    statusPopover.querySelector('.sp-body').textContent = st.detail;
+    statusPopover.classList.add('open');
+    positionStatusPopover(target);
+  }
+
+  function hideStatusPopover() {
+    if (popoverTarget) {
+      popoverTarget.setAttribute('aria-expanded', 'false');
+      popoverTarget = null;
+    }
+    statusPopover.classList.remove('open');
+  }
+
+  async function api(path, options = {}) {
+    const res = await fetch(API + path, {
+      ...options,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        Authorization: 'Bearer ' + token,
+        ...(options.headers || {})
+      }
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* 无 JSON 响应 */ }
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  function setBusy(value) {
+    busy = value;
+    $('load').disabled = value;
+    $('check').disabled = value;
+    updateProgress();
+  }
+
+  function setStatus(fullName, cls, text, kind, detail) {
+    const info = { cls, text, kind, detail: detail || '' };
+    status.set(fullName, info);
+    const el = stateEls.get(fullName);
+    if (el) {
+      if (popoverTarget === el) hideStatusPopover();
+      el.className = 'state' + (cls ? ' ' + cls : '') + (info.detail ? ' has-detail' : '');
+      el.textContent = text;
+      if (info.detail) {
+        // 有完整报错时改为可点击展开，不再使用原生 title
+        el.dataset.repo = fullName;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-expanded', 'false');
+        el.setAttribute('aria-label', '查看错误详情：' + fullName);
+        el.removeAttribute('title');
+      } else {
+        delete el.dataset.repo;
+        el.removeAttribute('tabindex');
+        el.removeAttribute('role');
+        el.removeAttribute('aria-expanded');
+        el.title = text;
+      }
+    }
+    updateFilters();
+  }
+
+  function updateRepoStats() {
+    $('statRepos').textContent = repos.length ? String(repos.length) : '—';
+    $('statForks').textContent = repos.length ? String(repos.filter(r => r.fork).length) : '—';
+  }
+
+  function updateProgress() {
+    const n = selected.size;
+    progressEl.textContent = n ? '已选 ' + n + ' 个 Fork' : '';
+    $('sync').disabled = busy || n === 0;
+    $('statSelected').textContent = String(n);
+  }
+
+  function homepageInfo(value) {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+      let label = url.hostname.replace(/^www\./, '') || url.href;
+      if (label === 'github.com') {
+        const parts = url.pathname.split('/').filter(Boolean);
+        if (parts.length >= 2) label = parts[0] + '/' + parts[1];
+      }
+      return { href: url.href, label };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // 搜索 + 只看 Fork（不含状态筛选），用于筛选计数与批量操作
+  function matchesBase(r) {
+    const q = searchEl.value.trim().toLowerCase();
+    return (!onlyForksEl.checked || r.fork) &&
+      (!q || r.full_name.toLowerCase().includes(q) || (r.description || '').toLowerCase().includes(q));
+  }
+
+  function matchStatus(st, filter) {
+    if (!st) return false;
+    const kind = st.kind || '';
+    if (filter === 'behind') return kind === 'behind';
+    if (filter === 'ahead') return kind === 'ahead';
+    if (filter === 'latest') return kind === 'latest' || kind === 'synced';
+    if (filter === 'problem') return kind === 'problem';
+    return true;
+  }
+
+  function visibleRepos() {
+    return repos.filter(r => matchesBase(r) &&
+      (statusFilter === 'all' || matchStatus(status.get(r.full_name), statusFilter)));
+  }
+
+  function updateFilters() {
+    // 没有任何状态结果时隐藏筛选条
+    filtersEl.classList.toggle('visible', status.size > 0);
+    if (!status.size) return;
+
+    const base = repos.filter(matchesBase);
+    const counts = { behind: 0, ahead: 0, latest: 0, problem: 0 };
+    for (const r of base) {
+      const st = status.get(r.full_name);
+      if (!st) continue;
+      const kind = st.kind || '';
+      if (kind === 'behind') counts.behind++;
+      else if (kind === 'ahead') counts.ahead++;
+      else if (kind === 'latest' || kind === 'synced') counts.latest++;
+      else if (kind === 'problem') counts.problem++;
+    }
+
+    for (const chip of filtersEl.querySelectorAll('[data-filter]')) {
+      const key = chip.dataset.filter;
+      chip.setAttribute('aria-pressed', String(key === statusFilter));
+      const n = key === 'all' ? base.length : counts[key];
+      chip.querySelector('.n').textContent = n;
+      // 计数为 0 的分组置灰，避免无效筛选
+      chip.style.opacity = key !== 'all' && n === 0 ? '.5' : '';
+    }
+  }
+
+  function syncSelectAllState() {
+    const forks = visibleRepos().filter(r => r.fork);
+    const all = forks.length > 0 && forks.every(r => selected.has(r.full_name));
+    const some = forks.some(r => selected.has(r.full_name));
+    // 列表顶部与底部操作栏的全选框保持同步
+    for (const el of [selectAllEl, selectAllHead]) {
+      el.checked = all;
+      el.indeterminate = !all && some;
+      el.disabled = forks.length === 0;
+    }
+  }
+
+  function toggleVisibleSelection(on) {
+    for (const r of visibleRepos()) {
+      if (!r.fork) continue;
+      if (on) selected.add(r.full_name);
+      else selected.delete(r.full_name);
+    }
+    render();
+  }
+
+  function render() {
+    hideStatusPopover();
+    const list = visibleRepos();
+    listEl.innerHTML = '';
+    stateEls.clear();
+
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.innerHTML = ICONS.listEmpty + '<p>' + (repos.length ? '没有匹配的仓库' : '加载后在这里显示仓库列表') + '</p>';
+      listEl.appendChild(empty);
+    }
+
+    for (const r of list) {
+      const row = document.createElement('div');
+      row.className = 'repo' + (r.fork ? '' : ' disabled');
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = selected.has(r.full_name);
+      cb.disabled = !r.fork;
+      cb.setAttribute('aria-label', (r.fork ? '选择 ' : '不可选择 ') + r.full_name);
+      cb.addEventListener('change', () => {
+        if (cb.checked) selected.add(r.full_name);
+        else selected.delete(r.full_name);
+        updateProgress();
+        syncSelectAllState();
+      });
+
+      const icon = document.createElement('span');
+      icon.className = 'repo-icon';
+      icon.innerHTML = r.fork ? ICONS.fork : ICONS.book;
+
+      const info = document.createElement('div');
+      info.className = 'info';
+      const name = document.createElement('div');
+      name.className = 'name';
+      const link = document.createElement('a');
+      link.href = r.html_url;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.textContent = r.full_name;
+      name.appendChild(link);
+      if (r.fork) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = 'Fork';
+        name.appendChild(badge);
+      }
+      info.appendChild(name);
+
+      const descText = (r.description || '').trim();
+      const home = homepageInfo(r.homepage);
+      if (descText || home) {
+        const descLine = document.createElement('div');
+        descLine.className = 'desc-line';
+        if (descText) {
+          const desc = document.createElement('span');
+          desc.className = 'desc';
+          desc.textContent = descText;
+          desc.title = descText;
+          descLine.appendChild(desc);
+        }
+        if (home) {
+          const homeLink = document.createElement('a');
+          homeLink.className = 'homepage';
+          homeLink.href = home.href;
+          homeLink.target = '_blank';
+          homeLink.rel = 'noreferrer';
+          homeLink.title = home.href;
+          homeLink.innerHTML = ICONS.link;
+          homeLink.appendChild(document.createTextNode(home.label));
+          descLine.appendChild(homeLink);
+        }
+        info.appendChild(descLine);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = '更新于 ' + new Date(r.updated_at).toLocaleDateString('zh-CN') + ' · ' + r.default_branch;
+      info.appendChild(meta);
+
+      const stateCell = document.createElement('div');
+      stateCell.className = 'state-cell';
+      const state = document.createElement('span');
+      state.className = 'state';
+      const st = status.get(r.full_name);
+      state.textContent = st ? st.text : (r.fork ? '—' : '非 Fork');
+      if (st && st.cls) state.classList.add(st.cls);
+      if (st && st.detail) {
+        state.classList.add('has-detail');
+        state.dataset.repo = r.full_name;
+        state.tabIndex = 0;
+        state.setAttribute('role', 'button');
+        state.setAttribute('aria-expanded', 'false');
+        state.setAttribute('aria-label', '查看错误详情：' + r.full_name);
+      } else if (st) {
+        state.title = st.text;
+      }
+      stateEls.set(r.full_name, state);
+      stateCell.appendChild(state);
+
+      row.appendChild(cb);
+      row.appendChild(icon);
+      row.appendChild(info);
+      row.appendChild(stateCell);
+
+      row.addEventListener('click', event => {
+        if (!r.fork || event.target.closest('a') || event.target === cb || event.target.closest('.state.has-detail')) return;
+        cb.checked = !cb.checked;
+        cb.dispatchEvent(new Event('change'));
+      });
+
+      listEl.appendChild(row);
+    }
+
+    $('count').textContent = repos.length ? '显示 ' + list.length + ' / ' + repos.length : '尚未加载';
+    updateRepoStats();
+    updateFilters();
+    syncSelectAllState();
+    updateProgress();
+  }
+
+  async function getParent(r) {
+    if (r.parent) return r.parent;
+    if (parentCache.has(r.full_name)) return parentCache.get(r.full_name);
+    const res = await api('/repos/' + r.full_name);
+    const parent = res.ok && res.data && res.data.parent ? res.data.parent : null;
+    parentCache.set(r.full_name, parent);
+    return parent;
+  }
+
+  async function loadRepos() {
+    const active = activeToken();
+    if (!active) {
+      banner('请先选择一个 Token；如果还没有，请在下方输入名称和 Token 保存。', 'error');
+      if (!vault.length) tokenKeyInput.focus();
+      return;
+    }
+    token = active.value;
+
+    setBusy(true);
+    banner('正在加载仓库…');
+    selected.clear();
+    status.clear();
+    statusFilter = 'all';
+    updateFilters();
+    parentCache.clear();
+
+    try {
+      const all = [];
+      let page = 1;
+      for (;;) {
+        const res = await api('/user/repos?affiliation=owner&sort=updated&per_page=100&page=' + page);
+        if (!res.ok) throw new Error(res.data && res.data.message ? res.data.message : 'HTTP ' + res.status);
+        all.push(...res.data);
+        if (res.data.length < 100) break;
+        page++;
+      }
+      repos = all;
+      loadedToken = token;
+      $('toolbar').classList.add('visible');
+      $('footer').classList.add('visible');
+      render();
+      banner('已加载 ' + repos.length + ' 个仓库，其中 ' + repos.filter(r => r.fork).length + ' 个是 Fork。点“检查状态”可先查看谁落后。');
+    } catch (e) {
+      banner('加载失败：' + e.message + '（确认 Token 有效且有 repo 权限）', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runPool(items, limit, worker) {
+    const queue = items.slice();
+    await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, async () => {
+      while (queue.length) {
+        const item = queue.shift();
+        await worker(item);
+      }
+    }));
+  }
+
+  async function checkStatus() {
+    if (token !== loadedToken) {
+      banner('Token 已切换，请重新加载仓库后再检查。', 'error');
+      return;
+    }
+    const forks = repos.filter(r => r.fork && matchesBase(r));
+    if (!forks.length) {
+      banner('当前列表没有 Fork。');
+      return;
+    }
+
+    setBusy(true);
+    banner('正在检查 ' + forks.length + ' 个 Fork 的状态…');
+    let done = 0;
+    let behind = 0;
+
+    try {
+      await runPool(forks, 4, async r => {
+        setStatus(r.full_name, 'busy', '检查中…', 'busy');
+        try {
+          const parent = await getParent(r);
+          if (!parent) {
+            setStatus(r.full_name, 'warn', '父仓库不可用', 'problem',
+              '无法获取上游父仓库信息。可能上游仓库已被删除、已转为私有，或当前 Token 没有访问权限。');
+            return;
+          }
+          const head = r.owner.login + ':' + r.default_branch;
+          const res = await api('/repos/' + parent.full_name + '/compare/' + parent.default_branch + '...' + head);
+          if (!res.ok) {
+            const msg = res.data && res.data.message ? res.data.message : '检查失败（HTTP ' + res.status + '）';
+            setStatus(r.full_name, 'warn', msg, 'problem', msg);
+            return;
+          }
+          const behindBy = res.data.behind_by || 0;
+          const aheadBy = res.data.ahead_by || 0;
+          if (behindBy > 0) {
+            behind++;
+            setStatus(r.full_name, 'warn', '落后 ' + behindBy + ' 个提交' + (aheadBy ? ' · 领先 ' + aheadBy : ''), 'behind');
+          } else if (aheadBy > 0) {
+            setStatus(r.full_name, 'ok', '领先 ' + aheadBy + ' 个提交', 'ahead');
+          } else {
+            setStatus(r.full_name, 'ok', '已是最新', 'latest');
+          }
+        } catch (e) {
+          setStatus(r.full_name, 'err', '检查失败', 'problem',
+            e && e.message ? '请求失败：' + e.message : '网络请求失败，请检查网络后重试。');
+        } finally {
+          done++;
+          progressEl.textContent = '检查 ' + done + '/' + forks.length;
+        }
+      });
+      render();
+      banner('检查完成：' + forks.length + ' 个 Fork 中 ' + behind + ' 个落后于上游。勾选后点“同步选中的 Fork”。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function syncSelected() {
+    if (token !== loadedToken) {
+      banner('Token 已切换，请重新加载仓库后再同步。', 'error');
+      return;
+    }
+    const targets = repos.filter(r => r.fork && selected.has(r.full_name));
+    if (!targets.length) return;
+    if (!confirm('确定同步 ' + targets.length + ' 个 Fork？\n\n将把它们的默认分支更新到上游最新；如果 Fork 有本地改动，可能产生合并提交或冲突。')) return;
+
+    setBusy(true);
+    banner('正在同步 ' + targets.length + ' 个 Fork…');
+    let done = 0;
+    let updated = 0;
+    let latest = 0;
+    let conflict = 0;
+    let failed = 0;
+
+    try {
+      await runPool(targets, 4, async r => {
+        setStatus(r.full_name, 'busy', '同步中…', 'busy');
+        try {
+          const res = await api('/repos/' + r.full_name + '/merge-upstream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ branch: r.default_branch })
+          });
+          if (res.ok) {
+            const type = res.data && res.data.merge_type;
+            if (type === 'none') {
+              latest++;
+              setStatus(r.full_name, 'ok', '已是最新', 'latest');
+            } else if (type === 'merge') {
+              updated++;
+              setStatus(r.full_name, 'ok', '已同步（合并提交）', 'synced');
+            } else {
+              updated++;
+              setStatus(r.full_name, 'ok', '已同步', 'synced');
+            }
+          } else if (res.status === 409) {
+            conflict++;
+            setStatus(r.full_name, 'warn', '冲突，需手动处理', 'problem',
+              '该 Fork 与上游存在合并冲突，GitHub 无法自动合并。请打开仓库网页手动解决冲突后再尝试同步。');
+          } else {
+            failed++;
+            const msg = res.data && res.data.message ? res.data.message : 'HTTP ' + res.status;
+            setStatus(r.full_name, 'err', msg.slice(0, 60), 'problem', msg);
+          }
+        } catch (e) {
+          failed++;
+          setStatus(r.full_name, 'err', '网络错误', 'problem',
+            e && e.message ? '网络请求失败：' + e.message : '网络请求失败，请检查网络后重试。');
+        } finally {
+          done++;
+          progressEl.textContent = '同步 ' + done + '/' + targets.length;
+        }
+      });
+      render();
+      banner('同步完成：' + updated + ' 个已更新，' + latest + ' 个本来最新，' + conflict + ' 个冲突，' + failed + ' 个失败。' +
+        (conflict ? '冲突的 Fork 需要打开网页手动处理。' : ''));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  tokenSelectBtn.addEventListener('click', event => {
+    event.stopPropagation();
+    if (tokenMenu.classList.contains('open')) closeMenu();
+    else openMenu();
+  });
+
+  tokenSelectBtn.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      openMenu();
+      const first = tokenMenu.querySelector('.select-item');
+      if (first) first.focus();
+    }
+  });
+
+  tokenMenu.addEventListener('click', event => {
+    const item = event.target.closest('[data-id]');
+    if (!item) return;
+    setActive(item.dataset.id);
+    closeMenu();
+    tokenSelectBtn.focus();
+  });
+
+  vaultRows.addEventListener('click', event => {
+    const delConfirm = event.target.closest('[data-del-confirm]');
+    if (delConfirm) {
+      event.stopPropagation();
+      deleteToken(delConfirm.dataset.delConfirm);
+      return;
+    }
+    const delCancel = event.target.closest('[data-del-cancel]');
+    if (delCancel) {
+      event.stopPropagation();
+      cancelDelete();
+      return;
+    }
+    const del = event.target.closest('[data-del]');
+    if (del) {
+      event.stopPropagation();
+      requestDelete(del.dataset.del);
+      return;
+    }
+    const editSave = event.target.closest('[data-edit-save]');
+    if (editSave) {
+      event.stopPropagation();
+      saveEdit(editSave.dataset.editSave);
+      return;
+    }
+    const editCancel = event.target.closest('[data-edit-cancel]');
+    if (editCancel) {
+      event.stopPropagation();
+      cancelEdit();
+      return;
+    }
+    const edit = event.target.closest('[data-edit]');
+    if (edit) {
+      event.stopPropagation();
+      startEdit(edit.dataset.edit);
+      return;
+    }
+    if (editingId || event.target.closest('.v-edit')) return;
+    const row = event.target.closest('[data-id]');
+    if (row) setActive(row.dataset.id);
+  });
+
+  vaultRows.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.matches('[data-edit-key], [data-edit-value]')) {
+      event.preventDefault();
+      if (editingId) saveEdit(editingId);
+      return;
+    }
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.target.closest('button') || event.target.closest('.v-edit')) return;
+    if (event.target.matches('input, textarea') || editingId) return;
+    const row = event.target.closest('[data-id]');
+    if (!row) return;
+    event.preventDefault();
+    setActive(row.dataset.id);
+  });
+
+  document.addEventListener('click', event => {
+    if (!event.target.closest('#tokenSelect')) closeMenu();
+    if (popoverTarget && !statusPopover.contains(event.target)) hideStatusPopover();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      closeMenu();
+      hideTip();
+      hideStatusPopover();
+      if (editingId || confirmingDeleteId) {
+        editingId = null;
+        confirmingDeleteId = null;
+        renderTokenUI();
+      }
+      return;
+    }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable;
+    if (event.key === '/' && !typing && $('toolbar').classList.contains('visible')) {
+      event.preventDefault();
+      searchEl.focus();
+    }
+  });
+
+  document.addEventListener('mouseover', event => {
+    const target = event.target.closest('[data-tip]');
+    if (!target || target === tipTarget) return;
+    showTip(target);
+  });
+
+  document.addEventListener('mouseout', event => {
+    const target = event.target.closest('[data-tip]');
+    if (!target || target !== tipTarget) return;
+    if (event.relatedTarget && target.contains(event.relatedTarget)) return;
+    hideTip();
+  });
+
+  document.addEventListener('scroll', event => {
+    if (statusPopover.contains(event.target)) return;
+    hideTip();
+    hideStatusPopover();
+  }, true);
+  window.addEventListener('resize', hideStatusPopover);
+
+  tokenForm.addEventListener('submit', addToken);
+  $('load').addEventListener('click', loadRepos);
+  $('check').addEventListener('click', checkStatus);
+  $('sync').addEventListener('click', syncSelected);
+  searchEl.addEventListener('input', render);
+  onlyForksEl.addEventListener('change', render);
+  filtersEl.addEventListener('click', event => {
+    const chip = event.target.closest('[data-filter]');
+    if (!chip || chip.dataset.filter === statusFilter) return;
+    statusFilter = chip.dataset.filter;
+    render();
+  });
+  selectAllEl.addEventListener('change', () => toggleVisibleSelection(selectAllEl.checked));
+  selectAllHead.addEventListener('change', () => toggleVisibleSelection(selectAllHead.checked));
+
+  // 点击/回车展开错误状态胶囊，显示完整报错内容
+  listEl.addEventListener('click', event => {
+    const pill = event.target.closest('.state.has-detail');
+    if (!pill) return;
+    event.stopPropagation();
+    showStatusPopover(pill);
+  });
+
+  listEl.addEventListener('keydown', event => {
+    const pill = event.target.closest('.state.has-detail');
+    if (!pill) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      showStatusPopover(pill);
+    }
+  });
+
+  // 主题切换：默认跟随系统，手动切换后持久化到 localStorage
+  const THEME_KEY = 'gh_fork_sync_theme';
+  const themeToggle = $('themeToggle');
+  const themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function currentTheme() {
+    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  }
+
+  function applyTheme(theme, persist) {
+    document.documentElement.dataset.theme = theme;
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* 隐私模式下忽略 */ }
+    }
+    const label = theme === 'dark' ? '切换到亮色主题' : '切换到暗色主题';
+    themeToggle.setAttribute('aria-label', label);
+    themeToggle.title = label;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#09090b' : '#ffffff');
+  }
+
+  themeToggle.addEventListener('click', () => {
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+    hideTip();
+  });
+
+  if (themeMedia) {
+    const followSystem = event => {
+      let saved = null;
+      try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* 忽略 */ }
+      if (!saved) applyTheme(event.matches ? 'dark' : 'light', false);
+    };
+    if (themeMedia.addEventListener) themeMedia.addEventListener('change', followSystem);
+    else if (themeMedia.addListener) themeMedia.addListener(followSystem);
+  }
+
+  applyTheme(currentTheme(), false);
+
+  initVault();
+  renderTokenUI();
+  render();
+  if (activeToken()) loadRepos();
+})();
+</script>
+</body>
+</html>
