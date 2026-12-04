@@ -201,7 +201,7 @@ pub fn row_items(
             .icon(IconName::PanelRight)
             .checked(app.detail_id == Some(id)),
         TableMenuItem::action("在浏览器中打开", OpenUrl(row.html_url.to_string()))
-            .icon(IconName::ExternalLink),
+            .icon(IconName::SquareArrowOutUpRight),
         TableMenuItem::separator(),
     ];
 

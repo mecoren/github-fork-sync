@@ -591,11 +591,12 @@ impl SegmentStyle {
 }
 
 /// 按表格可用宽度选择分段控件的紧凑层级；阈值随字号缩放。
+/// 工具栏左侧新增 Fork/全部 分段控件后，状态分段需要更早收起，避免右侧按钮被裁切。
 pub fn segment_style(table_width: f32) -> SegmentStyle {
     let scale = f32::from(theme::font(13.)) / 13.;
-    if table_width >= 660. * scale {
+    if table_width >= 780. * scale {
         SegmentStyle::Full
-    } else if table_width >= 520. * scale {
+    } else if table_width >= 640. * scale {
         SegmentStyle::WithoutCounts
     } else {
         SegmentStyle::Icons
@@ -878,7 +879,7 @@ mod tests {
     fn segmented_style_steps_down_as_the_table_narrows() {
         // 默认字号（1.0）：宽表格保留计数，中宽隐藏计数，窄表格只留图标。
         assert_eq!(segment_style(800.), SegmentStyle::Full);
-        assert_eq!(segment_style(630.), SegmentStyle::WithoutCounts);
-        assert_eq!(segment_style(424.), SegmentStyle::Icons);
+        assert_eq!(segment_style(700.), SegmentStyle::WithoutCounts);
+        assert_eq!(segment_style(520.), SegmentStyle::Icons);
     }
 }

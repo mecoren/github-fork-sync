@@ -66,7 +66,7 @@ impl Motion {
             IconName::Settings => Self::Spin(-60.),
             IconName::Contrast => Self::Swing(180.),
             IconName::Eye | IconName::EyeOff | IconName::EyeClosed => Self::Blink,
-            IconName::ExternalLink => Self::Nudge(1.5, -1.5),
+            IconName::SquareArrowOutUpRight => Self::Nudge(1.5, -1.5),
             IconName::ArrowDown | IconName::ChevronDown => Self::Nudge(0., 2.),
             IconName::ArrowUp | IconName::ChevronUp => Self::Nudge(0., -2.),
             IconName::ChevronRight | IconName::Menu | IconName::PanelRight => Self::Nudge(2., 0.),

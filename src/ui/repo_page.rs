@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Sizable, checkbox::Checkbox, table::DataTable};
+use gpui_kit::component::{Sizable, table::DataTable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -241,15 +241,30 @@ fn table_card(
         .items_center()
         .gap_3()
         .px(px(12.))
-        .child({
-            let owner = cx.entity().downgrade();
-            Checkbox::new("only-forks")
-                .label("只看 Fork")
-                .checked(app.only_forks)
-                .on_click(move |checked, _window, cx| {
-                    let _ = owner.update(cx, |this, cx| this.set_only_forks(*checked, cx));
-                })
-        })
+        .child(widgets::segmented(
+            "repo-scope",
+            &palette,
+            filter_style,
+            [
+                (true, "Fork", IconName::GitFork),
+                (false, "全部", IconName::List),
+            ]
+            .into_iter()
+            .map(|(only_forks, label, icon)| {
+                widgets::Segment::new(
+                    SharedString::from(if only_forks {
+                        "scope-forks"
+                    } else {
+                        "scope-all"
+                    }),
+                    label,
+                    app.only_forks == only_forks,
+                )
+                .icon(icon)
+                .on_click(cx.listener(move |this, _, _, cx| this.set_only_forks(only_forks, cx)))
+            })
+            .collect(),
+        ))
         .child(div().w(px(1.)).h(px(20.)).bg(palette.stroke))
         .child(widgets::segmented(
             "repo-filter",

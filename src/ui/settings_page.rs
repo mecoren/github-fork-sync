@@ -89,7 +89,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                             widgets::icon_text_button(
                                 "open-docs",
                                 "open-docs",
-                                IconName::ExternalLink,
+                                IconName::SquareArrowOutUpRight,
                                 "GitHub API 文档",
                                 &palette,
                                 widgets::Tone::Plain,

@@ -214,7 +214,7 @@ pub fn render(
                         widgets::icon_text_button(
                             "details-open",
                             "details-open",
-                            IconName::ExternalLink,
+                            IconName::SquareArrowOutUpRight,
                             "打开",
                             &palette,
                             widgets::Tone::Plain,
