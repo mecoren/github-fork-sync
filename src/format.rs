@@ -1,4 +1,4 @@
-use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use time::OffsetDateTime;
 use url::Url;
 
 /// The masked form shown in the token list.
@@ -41,10 +41,6 @@ pub fn homepage_label(value: &str) -> Option<String> {
         }
     }
     Some(host.to_owned())
-}
-
-pub fn parse_github_time(value: &str) -> OffsetDateTime {
-    OffsetDateTime::parse(value, &Rfc3339).unwrap_or(OffsetDateTime::UNIX_EPOCH)
 }
 
 /// Relative time in Chinese. `now` is passed in so a batch of rows shares one

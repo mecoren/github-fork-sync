@@ -1,8 +1,9 @@
 use std::{fmt, sync::Arc, time::Duration};
 
 use serde::{Deserialize, de::DeserializeOwned};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-use crate::{format::parse_github_time, model::RepoRow};
+use crate::model::RepoRow;
 
 const API: &str = "https://api.github.com";
 const USER_AGENT: &str = "github-fork-sync/1.0";
@@ -77,8 +78,6 @@ struct RepoDto {
     stargazers_count: u32,
     #[serde(default)]
     language: Option<String>,
-    #[serde(default)]
-    updated_at: String,
 }
 
 impl RepoDto {
@@ -109,7 +108,8 @@ impl RepoDto {
             archived: self.archived,
             stars: self.stargazers_count,
             language: self.language.map(Arc::<str>::from),
-            updated_at: parse_github_time(&self.updated_at),
+            // 最新提交时间在列表加载后由 `latest_commit_at` 并行补齐。
+            latest_commit_at: None,
         }
     }
 }
@@ -120,6 +120,38 @@ struct CompareDto {
     behind_by: u32,
     #[serde(default)]
     ahead_by: u32,
+}
+
+#[derive(Debug, Deserialize)]
+struct CommitDto {
+    #[serde(default)]
+    commit: CommitMetaDto,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct CommitMetaDto {
+    #[serde(default)]
+    committer: Option<SignatureDto>,
+    #[serde(default)]
+    author: Option<SignatureDto>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SignatureDto {
+    #[serde(default)]
+    date: String,
+}
+
+impl CommitDto {
+    /// GitHub 分支页展示的是提交时间；优先用 committer，缺失时退回 author。
+    fn committed_at(&self) -> Option<OffsetDateTime> {
+        let signature = self
+            .commit
+            .committer
+            .as_ref()
+            .or(self.commit.author.as_ref())?;
+        OffsetDateTime::parse(&signature.date, &Rfc3339).ok()
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -206,6 +238,31 @@ impl GithubClient {
             }
         }
         Ok(all)
+    }
+
+    /// 默认分支最新一次提交的时间。空仓库没有提交，返回 `None`。
+    pub async fn latest_commit_at(
+        &self,
+        token: &str,
+        full_name: &str,
+        branch: &str,
+    ) -> Result<Option<OffsetDateTime>, ApiError> {
+        let mut query = vec![("per_page", "1")];
+        if !branch.is_empty() {
+            query.push(("sha", branch));
+        }
+        let response = self
+            .request(
+                token,
+                reqwest::Method::GET,
+                &format!("/repos/{full_name}/commits"),
+            )
+            .query(&query)
+            .send()
+            .await
+            .map_err(|error| ApiError::network(&error))?;
+        let commits: Vec<CommitDto> = self.decode(response).await?;
+        Ok(commits.first().and_then(CommitDto::committed_at))
     }
 
     pub async fn parent_of(
@@ -332,8 +389,7 @@ mod tests {
             "private": false,
             "archived": false,
             "stargazers_count": 7,
-            "language": "Rust",
-            "updated_at": "2026-12-01T10:00:00Z"
+            "language": "Rust"
         }"#;
         let dto: RepoDto = serde_json::from_str(json).unwrap();
         let row = dto.into_row();
@@ -343,6 +399,35 @@ mod tests {
         assert_eq!(row.homepage, None);
         assert_eq!(row.parent_full_name.as_deref(), Some("up/repo"));
         assert_eq!(row.stars, 7);
+        // 最新提交时间由加载后的补取填上，DTO 转换阶段保持未知。
+        assert_eq!(row.latest_commit_at, None);
+    }
+
+    #[test]
+    fn commit_dto_prefers_the_committer_date() {
+        let json = r#"[{
+            "commit": {
+                "author": {"date": "2026-12-01T10:00:00Z"},
+                "committer": {"date": "2026-12-02T10:00:00Z"}
+            }
+        }]"#;
+        let commits: Vec<CommitDto> = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            commits.first().and_then(CommitDto::committed_at),
+            Some(time::OffsetDateTime::parse("2026-12-02T10:00:00Z", &Rfc3339).unwrap())
+        );
+    }
+
+    #[test]
+    fn commit_dto_falls_back_to_the_author_date() {
+        let json = r#"[{
+            "commit": {"author": {"date": "2026-12-01T10:00:00Z"}}
+        }]"#;
+        let commits: Vec<CommitDto> = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            commits.first().and_then(CommitDto::committed_at),
+            Some(time::OffsetDateTime::parse("2026-12-01T10:00:00Z", &Rfc3339).unwrap())
+        );
     }
 
     #[test]

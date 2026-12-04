@@ -5,8 +5,7 @@ use std::time::Duration;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::Button;
 use gpui_kit::base::ElementExt as _;
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Icon, Sizable};
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -240,7 +239,7 @@ pub fn tool_button(
     let control: SharedString = control.into();
     let face = tool_face(control.clone(), palette);
     if loading {
-        face.child(Spinner::new().small())
+        face.child(loading_spinner(&control, 16., palette.ink))
     } else {
         let color = toggled.then_some(palette.accent);
         face.child(icon_motion::moving_icon(&control, icon, color, None))
@@ -318,11 +317,122 @@ pub fn page_header(
         .into_any_element()
 }
 
+/// Orbit 桌面端加载指示器的几何尺寸。
+///
+/// 比例与原实现一致：描边 8%、绕行半径 42%、点半径 34%；
+/// 描边取整到物理像素，避免细环发虚。
+struct SpinnerGeometry {
+    stroke: f32,
+    radius: f32,
+    dot_radius: f32,
+}
+
+fn spinner_geometry(side: f32) -> SpinnerGeometry {
+    let stroke = (side * 0.08).round().max(1.);
+    let radius = (side - stroke) / 2.;
+    SpinnerGeometry {
+        stroke,
+        radius,
+        dot_radius: radius * 0.34,
+    }
+}
+
+/// Orbit 风格的加载指示器：细轨道环内有一个 12 点方向的实心点，
+/// 整组以 1.2 秒一圈匀速旋转；开启“减少动态效果”时停在初始姿态。
+///
+/// `control` 用于区分同一界面内同时出现的多个指示器。
+pub fn loading_spinner(control: &str, side: f32, color: Hsla) -> AnyElement {
+    div()
+        .w(px(side))
+        .h(px(side))
+        .flex_shrink_0()
+        .with_animation(
+            ElementId::Name(SharedString::from(format!("loading-spinner:{control}"))),
+            Animation::new(Duration::from_millis(1200)).repeat(),
+            move |this, delta| {
+                this.child(spinner_canvas(side, color, delta * std::f32::consts::TAU))
+            },
+        )
+        .into_any_element()
+}
+
+/// 绘制一帧：轨道环固定，实心点沿轨道顺时针绕行。
+fn spinner_canvas(side: f32, color: Hsla, angle: f32) -> impl IntoElement {
+    let geometry = spinner_geometry(side);
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _cx| {
+            let center = bounds.center();
+            let mut ring = PathBuilder::stroke(px(geometry.stroke));
+            push_circle(&mut ring, center, px(geometry.radius));
+            if let Ok(path) = ring.build() {
+                window.paint_path(path, color.opacity(0.28));
+            }
+            let orbit = geometry.radius * 0.42;
+            let dot_center = point(
+                center.x + px(orbit * angle.sin()),
+                center.y - px(orbit * angle.cos()),
+            );
+            let mut dot = PathBuilder::fill();
+            push_circle(&mut dot, dot_center, px(geometry.dot_radius));
+            if let Ok(path) = dot.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .size_full()
+}
+
+/// 用两段半圆弧拼出一个整圆；`builder` 决定描边还是填充。
+fn push_circle(builder: &mut PathBuilder, center: Point<Pixels>, radius: Pixels) {
+    let left = point(center.x - radius, center.y);
+    let right = point(center.x + radius, center.y);
+    builder.move_to(left);
+    builder.arc_to(point(radius, radius), px(0.), false, true, right);
+    builder.arc_to(point(radius, radius), px(0.), false, true, left);
+    builder.close();
+}
+
+/// 加载中的占位状态：Orbit 风格旋转指示器 + 标题 + 提示。
+pub fn loading_state(
+    palette: &Palette,
+    title: impl Into<SharedString>,
+    hint: impl Into<SharedString>,
+) -> AnyElement {
+    state_layout(
+        palette,
+        loading_spinner("page-loading", 40., palette.faint),
+        title.into(),
+        hint.into(),
+        None,
+    )
+}
+
 pub fn empty_state(
     palette: &Palette,
     icon: IconName,
     title: impl Into<SharedString>,
     hint: impl Into<SharedString>,
+    action: Option<AnyElement>,
+) -> AnyElement {
+    state_layout(
+        palette,
+        Icon::new(icon)
+            .size(px(40.))
+            .text_color(palette.faint)
+            .into_any_element(),
+        title.into(),
+        hint.into(),
+        action,
+    )
+}
+
+/// 占位状态的公共布局：指示器、标题、提示与可选操作。
+fn state_layout(
+    palette: &Palette,
+    leading: AnyElement,
+    title: SharedString,
+    hint: SharedString,
     action: Option<AnyElement>,
 ) -> AnyElement {
     div()
@@ -332,12 +442,12 @@ pub fn empty_state(
         .items_center()
         .justify_center()
         .gap(px(10.))
-        .child(Icon::new(icon).size(px(40.)).text_color(palette.faint))
+        .child(leading)
         .child(
             div()
                 .text_size(theme::font(13.5))
                 .font_weight(theme::LABEL_WEIGHT)
-                .child(title.into()),
+                .child(title),
         )
         .child(
             div()
@@ -345,7 +455,7 @@ pub fn empty_state(
                 .text_center()
                 .text_size(theme::font(12.5))
                 .text_color(palette.muted)
-                .child(hint.into()),
+                .child(hint),
         )
         .when_some(action, |this, action| this.child(action))
         .into_any_element()
@@ -682,7 +792,18 @@ pub fn info_row(
 
 #[cfg(test)]
 mod tests {
-    use super::{Pill, SegmentStyle, Slide, segment_style, update_slide};
+    use super::{Pill, SegmentStyle, Slide, segment_style, spinner_geometry, update_slide};
+
+    #[test]
+    fn spinner_geometry_keeps_the_dot_inside_the_track() {
+        for side in [16., 24., 32., 40., 64.] {
+            let geometry = spinner_geometry(side);
+            let inner_edge = geometry.radius - geometry.stroke / 2.;
+            let dot_far_edge = geometry.radius * 0.42 + geometry.dot_radius;
+            assert!(dot_far_edge < inner_edge, "side={side}");
+            assert!(geometry.radius > geometry.dot_radius, "side={side}");
+        }
+    }
 
     fn slide(selected: usize, to: Option<Pill>) -> Slide {
         Slide {

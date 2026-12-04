@@ -21,7 +21,11 @@ pub struct RepoRow {
     pub archived: bool,
     pub stars: u32,
     pub language: Option<Arc<str>>,
-    pub updated_at: OffsetDateTime,
+    /// 默认分支最新一次提交的时间；空仓库或读取失败时为 None。
+    ///
+    /// GitHub 的仓库对象只有仓库级 updated_at，Fork 快进同步不会刷新它，
+    /// 因此「更新」列改用分支最新提交时间，口径与 GitHub 分支页一致。
+    pub latest_commit_at: Option<OffsetDateTime>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -222,7 +226,7 @@ fn compare_rows(
     match key {
         SortKey::Name => a.full_name.to_lowercase().cmp(&b.full_name.to_lowercase()),
         SortKey::Status => status_rank(statuses.get(&a.id)).cmp(&status_rank(statuses.get(&b.id))),
-        SortKey::Updated => a.updated_at.cmp(&b.updated_at),
+        SortKey::Updated => a.latest_commit_at.cmp(&b.latest_commit_at),
         // 描述与主页同 Argus 的文本列：不区分大小写，缺失值按空串参与排序。
         SortKey::Description => a
             .description
@@ -310,7 +314,7 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
-    fn row(id: u64, name: &str, fork: bool, updated: i64) -> RepoRow {
+    fn row(id: u64, name: &str, fork: bool, latest: i64) -> RepoRow {
         RepoRow {
             id,
             full_name: name.into(),
@@ -327,7 +331,7 @@ mod tests {
             archived: false,
             stars: 0,
             language: None,
-            updated_at: OffsetDateTime::from_unix_timestamp(updated).unwrap(),
+            latest_commit_at: Some(OffsetDateTime::from_unix_timestamp(latest).unwrap()),
         }
     }
 

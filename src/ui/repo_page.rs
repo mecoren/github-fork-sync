@@ -357,12 +357,10 @@ fn table_card(
             ),
         )
     } else if app.loading {
-        widgets::empty_state(
+        widgets::loading_state(
             &palette,
-            IconName::RefreshCw,
             "正在加载仓库…",
-            "正在从 api.github.com 分页读取你名下的仓库。",
-            None,
+            "正在从 api.github.com 读取仓库列表与默认分支最新提交。",
         )
     } else {
         table

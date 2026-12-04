@@ -175,8 +175,9 @@ pub fn render(
                         .child(widgets::info_row(&palette, "Stars", row.stars.to_string()))
                         .child(widgets::info_row(
                             &palette,
-                            "最近更新",
-                            format::absolute_time(row.updated_at),
+                            "最新提交",
+                            row.latest_commit_at
+                                .map_or_else(|| "—".to_owned(), format::absolute_time),
                         )),
                 )
                 .when_some(row.homepage.clone(), |this, homepage| {

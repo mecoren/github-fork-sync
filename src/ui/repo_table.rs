@@ -31,7 +31,7 @@ pub fn default_width(key: &str) -> f32 {
     match key {
         "name" => DEFAULT_NAME_WIDTH,
         "status" => 130.,
-        "updated" => 100.,
+        "updated" => 110.,
         "description" => 240.,
         "homepage" => 110.,
         _ => 100.,
@@ -42,7 +42,7 @@ fn min_width(key: &str) -> f32 {
     match key {
         "name" => NAME_MIN_WIDTH,
         "status" => 90.,
-        "updated" => 76.,
+        "updated" => 86.,
         "description" => 120.,
         "homepage" => 70.,
         _ => 60.,
@@ -64,7 +64,7 @@ pub fn column_label(key: &str) -> &'static str {
     match key {
         "name" => "名称",
         "status" => "状态",
-        "updated" => "更新",
+        "updated" => "最新提交",
         "description" => "描述",
         "homepage" => "主页",
         _ => "",
@@ -77,7 +77,7 @@ fn column_description(key: &str) -> &'static str {
     match key {
         "name" => "仓库名称；次级文字显示所属用户。",
         "status" => "仓库与上游最新提交的比较结果。",
-        "updated" => "仓库最近一次更新的时间。",
+        "updated" => "仓库默认分支最新一次提交的时间；无法获取时显示 —。",
         "description" => "仓库简介；未填写时显示 —。",
         "homepage" => "仓库的主页地址；未设置时显示 —。",
         _ => "",
@@ -148,7 +148,9 @@ impl TableData {
             if kind == StatusKind::Behind {
                 behind += 1;
             }
-            newest = Some(newest.map_or(row.updated_at, |time| time.max(row.updated_at)));
+            if let Some(time) = row.latest_commit_at {
+                newest = Some(newest.map_or(time, |current| current.max(time)));
+            }
             let homepage = row.homepage.as_ref().map(|homepage| {
                 let label =
                     format::homepage_label(homepage).unwrap_or_else(|| homepage.to_string());
@@ -173,7 +175,10 @@ impl TableData {
                     status.map_or_else(|| "未检查".to_owned(), |status| status.text.to_string()),
                 ),
                 status_kind: kind,
-                updated: SharedString::from(format::relative_time(row.updated_at, now)),
+                updated: row.latest_commit_at.map_or_else(
+                    || SharedString::from("—"),
+                    |time| SharedString::from(format::relative_time(time, now)),
+                ),
                 homepage,
             });
         }
@@ -853,8 +858,9 @@ pub(crate) fn cell_text(
                 .unwrap_or_else(|| "未检查".to_owned()),
         )),
         "updated" => Some((
-            "更新".to_owned(),
-            format::relative_time(row.updated_at, now),
+            "最新提交".to_owned(),
+            row.latest_commit_at
+                .map_or_else(|| "—".to_owned(), |time| format::relative_time(time, now)),
         )),
         "description" => Some(("描述".to_owned(), row.description.to_string())),
         "homepage" => row
@@ -881,7 +887,11 @@ pub fn repo_details_text(row: &RepoRow, status: Option<&RepoStatus>) -> String {
                 .map(|status| status.text.to_string())
                 .unwrap_or_else(|| "未检查".to_owned())
         ),
-        format!("最近更新：{}", format::absolute_time(row.updated_at)),
+        format!(
+            "最新提交：{}",
+            row.latest_commit_at
+                .map_or_else(|| "—".to_owned(), format::absolute_time)
+        ),
     ];
     if !row.description.is_empty() {
         lines.push(format!("描述：{}", row.description));
@@ -1098,7 +1108,7 @@ mod tests {
             archived: false,
             stars: 1,
             language: Some("Rust".into()),
-            updated_at: OffsetDateTime::from_unix_timestamp(1_700_000_000).unwrap(),
+            latest_commit_at: Some(OffsetDateTime::from_unix_timestamp(1_700_000_000).unwrap()),
         }
     }
 
@@ -1161,6 +1171,17 @@ mod tests {
         assert_eq!(
             cell_text(&row, "name", OffsetDateTime::UNIX_EPOCH, None),
             Some(("名称".to_owned(), "owner/sample".to_owned()))
+        );
+        // 「最新提交」列复制的是分支最新提交时间；未知时返回占位符。
+        assert_eq!(
+            cell_text(&row, "updated", OffsetDateTime::UNIX_EPOCH, None),
+            Some(("最新提交".to_owned(), "刚刚".to_owned()))
+        );
+        let mut row = row;
+        row.latest_commit_at = None;
+        assert_eq!(
+            cell_text(&row, "updated", OffsetDateTime::UNIX_EPOCH, None),
+            Some(("最新提交".to_owned(), "—".to_owned()))
         );
     }
 

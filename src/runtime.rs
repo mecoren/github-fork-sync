@@ -85,18 +85,47 @@ impl AppRuntime {
         ))
     }
 
-    pub fn load_repos(&self, session: u64, token: String) {
+    pub fn load_repos(&self, session: u64, token: String, concurrency: usize) {
         let client = self.client.clone();
         let tx = self.tx.clone();
         self.runtime.spawn(async move {
-            match client.list_repos(&token).await {
-                Ok(repos) => {
-                    let _ = tx.send(AppEvent::Loaded { session, repos }).await;
-                }
+            let mut repos = match client.list_repos(&token).await {
+                Ok(repos) => repos,
                 Err(error) => {
                     let _ = tx.send(AppEvent::LoadFailed { session, error }).await;
+                    return;
+                }
+            };
+            // 列表接口只带仓库级 updated_at，Fork 快进同步不会刷新它；
+            // 这里逐仓库补取默认分支最新提交时间，受并发设置限制。
+            // 单个仓库读取失败时保持 None（列表显示 —），不影响整体加载。
+            // 任务只持有仓库标识的拷贝，避免与后面的可变写入产生借用冲突。
+            let mut tasks = Vec::with_capacity(repos.len());
+            for (index, row) in repos.iter().enumerate() {
+                let client = client.clone();
+                let token = token.clone();
+                let full_name = row.full_name.to_string();
+                let branch = row.default_branch.to_string();
+                tasks.push(async move {
+                    let time = client
+                        .latest_commit_at(&token, &full_name, &branch)
+                        .await
+                        .ok()
+                        .flatten();
+                    (index, time)
+                });
+            }
+            let mut times = vec![None; repos.len()];
+            let mut stream = futures_util::stream::iter(tasks).buffer_unordered(concurrency.max(1));
+            while let Some((index, time)) = stream.next().await {
+                if let Some(slot) = times.get_mut(index) {
+                    *slot = time;
                 }
             }
+            for (row, time) in repos.iter_mut().zip(times) {
+                row.latest_commit_at = time;
+            }
+            let _ = tx.send(AppEvent::Loaded { session, repos }).await;
         });
     }
 

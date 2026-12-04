@@ -46,7 +46,7 @@ pub fn rows(count: usize) -> Vec<RepoRow> {
                 archived: false,
                 stars: (index * 7 % 400) as u32,
                 language: Some(languages[index % languages.len()].into()),
-                updated_at: now - Duration::hours(index as i64 % 240),
+                latest_commit_at: Some(now - Duration::hours(index as i64 % 240)),
             }
         })
         .collect()

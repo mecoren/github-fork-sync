@@ -850,7 +850,8 @@ impl ForkSyncApp {
         self.detail_id = None;
         self.counts = StatusCounts::default();
         self.install_table_data(cx);
-        self.runtime.load_repos(self.session, token);
+        self.runtime
+            .load_repos(self.session, token, self.settings.value.concurrency);
         cx.notify();
     }
 
