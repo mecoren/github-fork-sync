@@ -112,6 +112,7 @@ fn add_card(
                 },
                 palette,
                 widgets::Tone::Accent,
+                false,
             )
             .on_click(cx.listener(|this, _, window, cx| this.save_token(window, cx))),
             "save-token",

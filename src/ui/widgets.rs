@@ -88,12 +88,20 @@ pub fn icon_text_button(
     label: impl Into<SharedString>,
     palette: &Palette,
     tone: Tone,
+    busy: bool,
 ) -> Button {
     let control: SharedString = control.into();
     let label: SharedString = label.into();
+    // 忙碌时图标换成加载指示器；颜色沿用按钮文字色，保证各色调下都协调。
+    let (_, foreground, _) = tone.colors(palette);
+    let leading = if busy {
+        loading_spinner(&control, 16., foreground)
+    } else {
+        icon_motion::moving_icon(&control, icon, None, None)
+    };
     button(id, palette, tone)
         .accessibility_label(label.clone())
-        .child(icon_motion::moving_icon(&control, icon, None, None))
+        .child(leading)
         .child(div().whitespace_nowrap().child(label))
 }
 

@@ -93,6 +93,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                                 "GitHub API 文档",
                                 &palette,
                                 widgets::Tone::Plain,
+                                false,
                             )
                             .on_click(|_, _, cx| {
                                 cx.open_url("https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository");

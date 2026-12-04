@@ -27,6 +27,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 "检查状态",
                 &palette,
                 widgets::Tone::Plain,
+                app.checking,
             )
             .disabled(app.loading || app.checking || app.syncing || app.repos.is_empty())
             .on_click(cx.listener(|this, _, _, cx| this.check_status(cx))),
@@ -40,8 +41,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 format!("同步选中 ({})", app.sync_selected.len()),
                 &palette,
                 widgets::Tone::Accent,
+                app.syncing,
             )
-            .disabled(app.syncing || app.sync_selected.is_empty())
+            .disabled(app.checking || app.syncing || app.sync_selected.is_empty())
             .on_click(cx.listener(|this, _, _, cx| this.request_sync(cx))),
             "sync-selected",
         ));

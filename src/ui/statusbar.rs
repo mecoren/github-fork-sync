@@ -60,6 +60,11 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
                     .flex()
                     .items_center()
                     .gap_2()
+                    .child(widgets::loading_spinner(
+                        "statusbar-progress",
+                        12.,
+                        palette.accent,
+                    ))
                     .child(format!(
                         "{} {}",
                         progress_text,

@@ -43,6 +43,11 @@ pub fn render(
         .unwrap_or_else(|| "未检查".into());
     let detail = status.and_then(|status| status.detail.clone());
     let id = row.id;
+    // 该仓库自身是否处于检查/同步中：批量操作只点亮被选中的行。
+    let busy_check =
+        app.checking && status.is_some_and(|status| status.kind == StatusKind::Checking);
+    let busy_sync = app.syncing && app.sync_selected.contains(&id);
+    let actions_disabled = app.checking || app.syncing;
     let html_url = row.html_url.to_string();
 
     div()
@@ -213,6 +218,7 @@ pub fn render(
                             "打开",
                             &palette,
                             widgets::Tone::Plain,
+                            false,
                         )
                         .w_full()
                         .tooltip(widgets::text_tooltip("在浏览器中打开仓库"))
@@ -229,7 +235,9 @@ pub fn render(
                             "检查",
                             &palette,
                             widgets::Tone::Plain,
+                            busy_check,
                         )
+                        .disabled(actions_disabled)
                         .w_full()
                         .tooltip(widgets::text_tooltip("检查此仓库的上游状态"))
                         .on_click(cx.listener(move |this, _, _, cx| this.check_single(id, cx))),
@@ -245,7 +253,9 @@ pub fn render(
                             "同步",
                             &palette,
                             widgets::Tone::Accent,
+                            busy_sync,
                         )
+                        .disabled(actions_disabled)
                         .w_full()
                         .tooltip(widgets::text_tooltip("同步此 Fork 的默认分支"))
                         .on_click(cx.listener(move |this, _, _, cx| this.sync_single(id, cx))),
