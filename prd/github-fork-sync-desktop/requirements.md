@@ -2,7 +2,7 @@
 
 ## 1. 背景
 
-现有 `github-fork-sync.html` 是一个单文件网页工具，用于批量把个人 Fork 的默认分支同步到上游最新提交。它依赖浏览器 localStorage 保存 Token，界面为自定义三栏网页。
+现有 [`reference/github-fork-sync.html`](reference/github-fork-sync.html) 是一个单文件网页工具，用于批量把个人 Fork 的默认分支同步到上游最新提交。它依赖浏览器 localStorage 保存 Token，界面为自定义三栏网页。
 
 本次将功能迁移到 Rust + GPUI Kit 原生桌面应用，界面与应用壳按 `C:\Develop\project\00_AI\Argus` 复刻，产物为 Windows x64 便携单 exe。
 

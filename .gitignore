@@ -1,2 +1,18 @@
+# 构建产物
 /target
+
+# 本地私有配置
 *.local/
+
+# 截图与 Trae 代理工作区（设计稿、临时文档）
+/.screenshots/
+/.trae/
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.log
