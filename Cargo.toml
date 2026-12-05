@@ -61,3 +61,11 @@ debug = false
 
 [profile.dev.package.github-fork-sync-gpui]
 opt-level = 2
+
+[profile.dev.package.github-fork-sync-egui]
+opt-level = 2
+
+# Tsinghua 镜像的 index 尚未收录 egui_glow 0.38，但 crates.io 已有该版本。
+# 为了让 eframe 0.38 可以使用低内存的 OpenGL 渲染器，这里 vendor 一份源码。
+[patch.crates-io]
+egui_glow = { path = "vendor/egui_glow" }

@@ -2,7 +2,12 @@
 
 把个人 Fork 的默认分支批量同步到上游最新提交的 Windows 桌面工具。
 
-当前 UI 是 **GPUI 桌面端**（Rust + GPUI / GPUI Kit 0.11 原生窗口，不使用 WebView 或任何前端框架），代码位于 [`apps/desktop-gpui/`](apps/desktop-gpui/)，产物为单个便携 exe。
+当前仓库包含两个功能对等的 Windows 桌面端：
+
+- **GPUI 桌面端**（默认应用）：Rust + GPUI / GPUI Kit 0.11 原生窗口，代码位于 [`apps/desktop-gpui/`](apps/desktop-gpui/)，产物 `github-fork-sync.exe`。
+- **egui 桌面端**：Rust + egui / eframe 原生窗口，代码位于 [`apps/desktop-egui/`](apps/desktop-egui/)，产物 `github-fork-sync-egui.exe`。
+
+两者共享 `crates/gfs-*` 后端、设置文件与 DPAPI Token 存储，均不使用 WebView 或前端框架。
 
 ## 为什么做这个
 
@@ -28,11 +33,12 @@
 
 | 应用 | UI 框架 | 目录 | 包名 | 产物 |
 |---|---|---|---|---|
-| GitHub Fork Sync 桌面端 | Rust + GPUI（GPUI Kit 0.11） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
+| GitHub Fork Sync 桌面端（默认） | Rust + GPUI（GPUI Kit 0.11） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
+| GitHub Fork Sync egui 桌面端 | Rust + egui / eframe 0.38 | `apps/desktop-egui` | `github-fork-sync-egui` | `github-fork-sync-egui.exe` |
 
-## 启动（GPUI 桌面端）
+## 启动（GPUI 桌面端，默认）
 
-当前唯一的 UI 应用是 `apps/desktop-gpui`（包名 `github-fork-sync-gpui`，可执行文件 `github-fork-sync.exe`）。以下命令任选其一：
+`apps/desktop-gpui`（包名 `github-fork-sync-gpui`，可执行文件 `github-fork-sync.exe`）是根目录 `cargo run` / `cargo build` 的默认应用。以下命令任选其一：
 
 ```powershell
 # 1. 仓库根目录直接启动（default-members 已指向 desktop-gpui）
@@ -56,36 +62,67 @@ cargo run -- --opaque-window     # 关闭 Mica 背景，使用不透明窗口
 
 首次编译需要拉取并构建 GPUI 依赖，耗时较长；后续增量编译很快。根 `Cargo.toml` 的 dev profile 已对依赖开启 `opt-level = 2`，兼顾调试与运行性能。
 
+## 启动（egui 桌面端）
+
+`apps/desktop-egui`（包名 `github-fork-sync-egui`，可执行文件 `github-fork-sync-egui.exe`）与 GPUI 版共享数据文件，命令行参数相同：
+
+```powershell
+# 1. 仓库根目录启动
+cargo run -p github-fork-sync-egui
+
+# 2. 进入 egui 应用目录启动
+cd apps/desktop-egui
+cargo run
+
+# 3. 演示模式（无需 Token，500 行模拟仓库）
+cargo run -p github-fork-sync-egui -- --fixture --opaque-window
+
+# 4. 指定初始页面与主题
+cargo run -p github-fork-sync-egui -- --page tokens --theme dark
+```
+
+参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`、`--wgpu`、`--stats`（写入帧耗时统计，默认输出到 `%LOCALAPPDATA%\github-fork-sync\logs\egui-stats.jsonl`）。
+
+egui 端默认使用 OpenGL（glow）渲染器，内存占用明显低于 wgpu 软件适配器；仅在做渲染器对比或排查驱动问题时加 `--wgpu` 切换到 wgpu。
+
 ## 编译与检查
 
 ```powershell
 cargo fmt --check                      # 格式检查
 cargo clippy --workspace --all-targets # 静态检查
-cargo test --workspace                 # 单元测试（后端 crates + GPUI 桌面端）
+cargo test --workspace                 # 单元测试（后端 crates + 两个桌面端）
 cargo build                            # 开发构建（默认只构建 desktop-gpui）
+cargo build -p github-fork-sync-egui   # 单独构建 egui 桌面端
 ```
 
 ## 构建（生产）
 
 ```powershell
-cargo build --release
+cargo build --release                        # GPUI 默认应用
+cargo build -p github-fork-sync-egui --release
 ```
 
-产物：`target/release/github-fork-sync.exe`，可直接拷走运行，无需安装。
+产物：
+
+- GPUI：`target/release/github-fork-sync.exe`
+- egui：`target/release/github-fork-sync-egui.exe`
+
+两个 exe 都可直接拷走运行，无需安装。
 
 release 配置说明：
 
 - `lto = "fat"`、`codegen-units = 1`、`strip = true`、`panic = "abort"`：体积最小、运行最快。
-- `apps/desktop-gpui/build.rs` 将 VC++ 运行时静态链接进 exe，并嵌入 `apps/desktop-gpui/resources/app.ico` 与版本信息。
-- 主题令牌 `apps/desktop-gpui/resources/theme.json` 通过 `include_str!` 编译进二进制。
+- 两个应用各自的 `build.rs` 都将 VC++ 运行时静态链接进 exe，并嵌入各自的 `resources/app.ico` 与版本信息。
+- 主题令牌通过 `include_str!` 编译进二进制；GPUI 使用 `apps/desktop-gpui/resources/theme.json`，egui 使用同一份令牌的副本 `apps/desktop-egui/resources/theme.json`。
 
 需要快速验证发布行为、但不想等完整 LTO 时，可用：
 
 ```powershell
-cargo build --profile quick
+cargo build --profile quick                        # GPUI
+cargo build --profile quick -p github-fork-sync-egui
 ```
 
-产物位于 `target/quick/github-fork-sync.exe`，体积更大、未 strip，但编译明显更快。
+产物位于 `target/quick/github-fork-sync.exe` 与 `target/quick/github-fork-sync-egui.exe`，体积更大、未 strip，但编译明显更快。
 
 ## 数据位置
 
@@ -110,6 +147,11 @@ apps/           前端 UI 应用
     resources/      图标与主题令牌
     build-support/  Windows 构建辅助（静态 VC 运行时）
     scripts/        辅助脚本（图标生成、窗口截图）
+  desktop-egui/   egui 桌面端（产物 github-fork-sync-egui.exe）
+    src/            界面源码（app、state、theme、fonts、icons、ui）
+    resources/      图标、主题令牌与窗口图标
+    build-support/  Windows 构建辅助（静态 VC 运行时）
+    scripts/        窗口截图、UI 驱动、性能测量与对比脚本
 prd/            需求、设计与网页版参考实现
 ```
 
