@@ -9,9 +9,7 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
-    let forks = app.repos.iter().filter(|row| row.fork).count();
-    let behind = app.counts.behind;
-    let selected = app.sync_selected.len();
+    let metrics = app.metrics();
     div()
         .h(px(theme::METRICS_HEIGHT))
         .flex_shrink_0()
@@ -25,7 +23,7 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
         .child(metric(
             &palette,
             "仓库总数",
-            app.repos.len().to_string(),
+            metrics.repos.to_string(),
             "已加载到本地的仓库",
             palette.ink,
             false,
@@ -33,7 +31,7 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
         .child(metric(
             &palette,
             "Fork 数",
-            forks.to_string(),
+            metrics.forks.to_string(),
             "可检查与同步的 Fork",
             palette.accent,
             true,
@@ -41,7 +39,7 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
         .child(metric(
             &palette,
             "落后上游",
-            behind.to_string(),
+            metrics.behind.to_string(),
             "默认分支落后于上游",
             palette.warning,
             true,
@@ -49,7 +47,7 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
         .child(metric(
             &palette,
             "已选 Fork",
-            selected.to_string(),
+            metrics.selected.to_string(),
             "将参与批量同步",
             palette.accent,
             true,

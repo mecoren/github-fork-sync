@@ -169,6 +169,19 @@ pub struct SettingsStore {
 }
 
 impl SettingsStore {
+    /// 测试用：不读写用户的设置文件，只持有给定值。
+    #[doc(hidden)]
+    pub fn for_tests(value: Settings) -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "github-fork-sync-test-settings-{}-{}.json",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        Self { path, value }
+    }
+
     pub fn load() -> (Self, Option<String>) {
         let path = config_dir().join("settings.json");
         let mut warning = None;

@@ -8,15 +8,7 @@ use crate::{
     ui::widgets,
 };
 
-pub struct Dialog {
-    pub kind: DialogKind,
-    pub count: usize,
-}
-
-pub enum DialogKind {
-    SyncConfirm,
-    DeleteToken { id: String, name: String },
-}
+pub use gfs_session::{Dialog, DialogKind};
 
 pub fn render(
     app: &ForkSyncApp,
@@ -25,23 +17,10 @@ pub fn render(
 ) -> Option<AnyElement> {
     let dialog = app.dialog.as_ref()?;
     let palette = Palette::current(cx);
-    let (title, body, confirm_label, danger) = match &dialog.kind {
-        DialogKind::SyncConfirm => (
-            "同步选中的 Fork".to_owned(),
-            format!(
-                "确定同步 {} 个 Fork？\n\n将把它们的默认分支更新到上游最新；如果 Fork 有本地改动，可能产生合并提交或冲突。",
-                dialog.count
-            ),
-            "开始同步",
-            false,
-        ),
-        DialogKind::DeleteToken { name, .. } => (
-            "删除 Token".to_owned(),
-            format!("确定删除「{name}」？此操作无法撤销。"),
-            "删除",
-            true,
-        ),
-    };
+    let title = dialog.title();
+    let body = dialog.body();
+    let confirm_label = dialog.confirm_label();
+    let danger = dialog.danger();
     Some(
         div()
             .absolute()
@@ -84,7 +63,7 @@ pub fn render(
                                 div()
                                     .text_size(theme::font(15.))
                                     .font_weight(theme::LABEL_WEIGHT)
-                                    .child(title),
+                                    .child(title.to_owned()),
                             ),
                     )
                     .child(

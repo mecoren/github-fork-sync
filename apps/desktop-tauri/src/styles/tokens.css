@@ -1,0 +1,105 @@
+/* 设计令牌：数值来自 apps/desktop-gpui/resources/theme.json，
+   派生色按 GPUI 的 mix/remainder 公式预先算好（见 prd/tauri-desktop/design.md）。 */
+
+:root {
+  --font-scale: 1;
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI",
+    "Meiryo", "Segoe UI Symbol";
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI",
+    "Meiryo", "Segoe UI Symbol";
+  --font-mono: "Cascadia Mono", "Cascadia Code", "Consolas";
+
+  --titlebar-height: 48px;
+  --nav-width: 184px;
+  --nav-rail: 48px;
+  --page-padding: 12px;
+  --card-radius: 8px;
+  --metrics-height: 78px;
+  --row-height: 30px;
+  --header-height: 52px;
+  --status-height: 30px;
+  --select-width: 36px;
+  --caption-width: 46px;
+  --caption-height: 32px;
+
+  /* GPUI 的 motion::transition 默认曲线：1-(1-t)^3，用 linear() 精确采样。 */
+  --ease-out-cubic: linear(0, 0.271, 0.488, 0.657, 0.784, 0.875, 0.936, 0.973, 0.992, 0.999, 1);
+  --ease-move: cubic-bezier(0.33, 0, 0.1, 1);
+
+  --fs-10-5: calc(10.5px * var(--font-scale));
+  --fs-11: calc(11px * var(--font-scale));
+  --fs-11-5: calc(11.5px * var(--font-scale));
+  --fs-12: calc(12px * var(--font-scale));
+  --fs-12-5: calc(12.5px * var(--font-scale));
+  --fs-13: calc(13px * var(--font-scale));
+  --fs-13-5: calc(13.5px * var(--font-scale));
+  --fs-14: calc(14px * var(--font-scale));
+  --fs-15: calc(15px * var(--font-scale));
+  --fs-20: calc(20px * var(--font-scale));
+  --fs-22: calc(22px * var(--font-scale));
+}
+
+:root[data-theme="light"] {
+  --accent: #2b62ef;
+  --on-accent: #fcfcfc;
+  --ink: #0f1216;
+  --window-bg: #fafcff;
+  --ink-2: #66696f;
+  --ink-3: #92959c;
+  --layer: rgba(255, 255, 255, 0.5);
+  --layer-strong: rgba(255, 255, 255, 0.78);
+  --hover: #eef2f9;
+  --hover-strong: #ebeff5;
+  --press: #e4e8ef;
+  --stroke: #e3e4e8;
+  --stroke-strong: #d5d7db;
+  --control: rgba(255, 255, 255, 0.72);
+  --control-hover: rgba(250, 250, 250, 0.55);
+  --control-checked: #ffffff;
+  --flyout: rgba(255, 255, 255, 0.96);
+  --scrim: rgba(0, 0, 0, 0.28);
+  --success: #009966;
+  --warning: #e17100;
+  --danger: #e7000b;
+  --on-danger: #ffffff;
+  --scroll-thumb: rgba(0, 0, 0, 0.12);
+  --scroll-thumb-hover: rgba(0, 0, 0, 0.2);
+  --tip: rgba(255, 255, 255, 0.96);
+  /* remainder(stroke, stroke-strong)：两者都不透明，直接取 over。 */
+  --control-edge: #d5d7db;
+  /* window-bg.blend(layer)：Rgba::blend 按 other.a 做通道插值。 */
+  --surface: rgb(253, 254, 255);
+}
+
+:root[data-theme="dark"] {
+  --accent: #497ef7;
+  --on-accent: #fcfcfc;
+  --ink: #eef2f9;
+  --window-bg: #0b0d12;
+  --ink-2: #9298a5;
+  --ink-3: #6d727b;
+  --layer: rgba(255, 255, 255, 0.05);
+  --layer-strong: rgba(255, 255, 255, 0.08);
+  --hover: #212630;
+  --hover-strong: #1a1f29;
+  --press: #1d1f24;
+  --stroke: rgba(255, 255, 255, 0.1);
+  --stroke-strong: rgba(255, 255, 255, 0.15);
+  --control: rgba(255, 255, 255, 0.06);
+  --control-hover: rgba(255, 255, 255, 0.085);
+  --control-checked: #33353b;
+  --flyout: rgba(22, 24, 29, 0.96);
+  --scrim: rgba(0, 0, 0, 0.45);
+  --success: #00bc7d;
+  --warning: #fe9a00;
+  --danger: #ff6467;
+  --on-danger: #fcfcfc;
+  --scroll-thumb: rgba(255, 255, 255, 0.12);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.2);
+  --tip: rgba(22, 24, 29, 0.96);
+  /* 1 - (1 - 0.15) / (1 - 0.10) = 0.0556 */
+  --control-edge: rgba(255, 255, 255, 0.0556);
+  /* window-bg.blend(layer) → rgb(23, 25, 30)，alpha 强制为 1。 */
+  --surface: rgb(23, 25, 30);
+}

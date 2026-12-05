@@ -7,18 +7,7 @@ use crate::{
     theme::{self, Palette},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToastKind {
-    Info,
-    Success,
-    Error,
-}
-
-pub struct Toast {
-    pub id: u64,
-    pub kind: ToastKind,
-    pub text: SharedString,
-}
+pub use gfs_session::{Toast, ToastKind};
 
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> Option<AnyElement> {
     let toast = app.toast.as_ref()?;

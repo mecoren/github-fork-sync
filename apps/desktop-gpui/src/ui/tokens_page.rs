@@ -350,13 +350,7 @@ fn token_card(
                     widgets::Tone::Ghost,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.revealed_token =
-                        if this.revealed_token.as_deref() == Some(id_reveal.as_str()) {
-                            None
-                        } else {
-                            Some(id_reveal.clone())
-                        };
-                    cx.notify();
+                    this.toggle_revealed_token(&id_reveal, cx);
                 })),
                 control,
             )

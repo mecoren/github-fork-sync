@@ -5,7 +5,7 @@ pub mod app;
 pub mod theme;
 pub mod ui;
 
-use app::{ForkSyncApp, resolve_theme, table_name_width};
+use app::{ForkSyncApp, resolve_theme};
 use gfs_runtime::AppRuntime;
 use gfs_settings::SettingsStore;
 use ui::repo_table::RepoDelegate;
@@ -74,7 +74,7 @@ pub fn run() -> anyhow::Result<()> {
                 let data = app.read(cx).table_data();
                 let name_width = {
                     let app_ref = app.read(cx);
-                    table_name_width(window, app_ref)
+                    app_ref.session.table_name_width()
                 };
                 let table = cx.new(|cx| {
                     TableState::new(
