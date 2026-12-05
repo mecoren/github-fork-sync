@@ -1,0 +1,80 @@
+# AGENTS.md
+
+本文件记录本仓库对 AI 编码代理的约定，代理在本仓库执行任务时必须遵守。
+
+## 仓库结构（强制）
+
+```
+crates/   后端逻辑，crate 名必须以 gfs- 为前缀
+apps/     前端 UI 应用，每个应用一个独立子目录
+prd/      需求与设计文档
+```
+
+### 后端（`crates/`）
+
+- 所有后端逻辑代码（领域模型、外部 API 客户端、异步编排、本地存储、平台能力等）一律放在 `crates/` 下。
+- crate 命名必须为 `gfs-<职责>`（kebab-case），例如 `gfs-model`、`gfs-github`、`gfs-runtime`。
+- 每个 crate 职责单一、可独立复用；**不得依赖 `apps/` 下的任何代码**。
+- crate 之间依赖必须无环；共享版本与依赖版本只在根 `Cargo.toml` 的 `[workspace.package]` / `[workspace.dependencies]` 声明一次。
+- 平台专属依赖（如 `windows`）按实际使用声明；新增非 Windows 端时再按 target 门控（见「已知边界」）。
+
+### 前端（`apps/`）
+
+- 当前 UI 应用：`apps/desktop-gpui`（Rust + GPUI / GPUI Kit 0.11，包名 `github-fork-sync-gpui`，产物 `github-fork-sync.exe`）。
+- 每个独立的前端应用对应 `apps/` 下的一个独立子目录，例如 `apps/desktop-gpui`。
+- 应用目录自带全部专属文件：`Cargo.toml`、`src/`、`resources/`、`build.rs`、`build-support/`、`scripts/`。**不得把应用专属的资源、构建脚本或依赖散落在仓库根目录**。
+- 应用只能依赖 `crates/gfs-*` 与自身专属依赖；**禁止应用之间互相依赖**，需要跨端共享的逻辑必须下沉到 `crates/`。
+- 新增桌面端或移动端时：新建 `apps/<app-name>/`，复用 `crates/gfs-*`，**不要复制后端代码**；若发现后端逻辑写在了应用里，应先下沉到 `crates/` 再接入。
+
+### 多端功能与 UI 基准（强制）
+
+- **所有功能必须先在 `apps/desktop-gpui`（GPUI）上实现**，并以 GPUI 端为功能基准；其他端不得先于 GPUI 端定义功能行为。
+- 桌面端与移动端的功能集合必须一致；功能逻辑（数据、状态、校验、错误口径等）统一下沉到 `crates/gfs-*`，各端只做展示与交互适配，不得重复实现。
+- 各端 UI 必须符合所在平台的布局与操作习惯：桌面端按桌面习惯（多列布局、鼠标悬停、快捷键等），移动端按移动习惯（单列/纵向滚动、触控热区、手势、底部导航等）。
+- 跨端只共享功能与信息架构，**不照搬具体布局实现**；新增端或迁移功能时，在 README / PRD 中同步说明与 GPUI 基准的功能对应关系及 UI 差异。
+
+### README 必须写清启动、编译、构建（强制）
+
+- 根 `README.md` 是唯一的启动入口文档。**新增、替换或迁移 UI 框架/应用时，必须同步更新 README**，不得只改代码。
+- README 至少要包含以下内容：
+  1. 应用一览：UI 框架、所在目录、包名、产物名（如 `apps/desktop-gpui` / GPUI / `github-fork-sync-gpui` / `github-fork-sync.exe`）；
+  2. 启动命令：仓库根目录方式与应用目录方式都要给出，并注明启动参数；
+  3. 编译/检查命令：`cargo fmt --check`、`cargo clippy --workspace --all-targets`、`cargo test --workspace`、`cargo build`；
+  4. 生产构建命令与产物路径（如 `cargo build --release` → `target/release/github-fork-sync.exe`）；
+  5. 运行前置条件（工具链、系统依赖等）。
+- 命令必须是真实可执行的 PowerShell 写法，并经过实际运行验证；禁止写「见某脚本」或未验证的命令。
+- 仓库存在多个 UI 应用时，README 的「应用一览」逐条列出，每个应用都要满足上述 1–5 项，并同步更新「目录结构」。
+- 只更换 UI 框架（如 GPUI → 其他框架）而不改目录时，同样必须重写 README 中的框架名称、启动命令与构建说明。
+
+### 命名与注释
+
+- 标识符、文件名、目录名一律使用英文（字母、数字、下划线、短横线），禁止拼音或中文。
+- 复杂逻辑（分支嵌套 ≥3 层、递归/并发/非常规算法、超过 15 行的非平凡代码）必须添加中文注释，说明「为什么这样做」。
+
+## 依赖与构建约定
+
+- 单一 Cargo workspace、单一 `Cargo.lock`；`default-members` 指向当前主应用，保证根目录 `cargo run` / `cargo build` / `cargo test` 直接可用。
+- 工具链由根 `rust-toolchain.toml` 锁定，`target-dir` 由 `.cargo/config.toml` 统一，不要在子包内另设。
+- 可执行文件名、运行时数据路径、CLI 参数属于对外契约，重构时不得变更。
+
+## 提交前验证
+
+```powershell
+cargo fmt --check
+cargo clippy --workspace --all-targets
+cargo test --workspace
+cargo build --release   # 或 --profile quick
+```
+
+- 界面验证产物（截图等）只放本地已被忽略的目录（`/.screenshots/`），不得入库。
+- 未经用户明确要求，不执行 `git commit` / `git push`。
+
+## 文档约定
+
+- 需求与设计文档放 `prd/<topic>/`（`requirements.md` + `design.md`）；复杂改造先出文档并等用户确认，再写代码。
+- 历史 `prd/github-fork-sync-desktop/` 为冻结档案，不回改。
+
+## 已知边界
+
+- `gfs-vault` / `gfs-platform` 直接依赖 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
+- `gfs-fixture` 仅提供演示数据（`--fixture`），生产链路不得依赖它。
