@@ -1,6 +1,8 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的 Windows 桌面工具，使用 Rust + GPUI 开发，产物为单个便携 exe。
+把个人 Fork 的默认分支批量同步到上游最新提交的 Windows 桌面工具。
+
+当前 UI 是 **GPUI 桌面端**（Rust + GPUI / GPUI Kit 0.11 原生窗口，不使用 WebView 或任何前端框架），代码位于 [`apps/desktop-gpui/`](apps/desktop-gpui/)，产物为单个便携 exe。
 
 ## 为什么做这个
 
@@ -22,25 +24,48 @@
 - Rust 1.100.0（仓库内 `rust-toolchain.toml` 已锁定，rustup 会自动安装）
 - MSVC 工具链（Visual Studio Build Tools，含 C++ 生成工具与 Windows SDK）
 
-## 开发启动
+## 应用一览
+
+| 应用 | UI 框架 | 目录 | 包名 | 产物 |
+|---|---|---|---|---|
+| GitHub Fork Sync 桌面端 | Rust + GPUI（GPUI Kit 0.11） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
+
+## 启动（GPUI 桌面端）
+
+当前唯一的 UI 应用是 `apps/desktop-gpui`（包名 `github-fork-sync-gpui`，可执行文件 `github-fork-sync.exe`）。以下命令任选其一：
 
 ```powershell
+# 1. 仓库根目录直接启动（default-members 已指向 desktop-gpui）
 cargo run
+
+# 2. 进入 GPUI 应用目录启动
+cd apps/desktop-gpui
+cargo run
+
+# 3. 从根目录显式指定包
+cargo run -p github-fork-sync-gpui
 ```
 
-首次编译需要拉取并构建 GPUI 依赖，耗时较长；后续增量编译很快。`Cargo.toml` 的 dev profile 已对依赖开启 `opt-level = 2`，兼顾调试与运行性能。
-
-常用开发命令：
+启动参数（可选）：
 
 ```powershell
-cargo fmt --check          # 格式检查
-cargo clippy --all-targets # 静态检查
-cargo test                 # 单元测试
+cargo run -- --theme dark        # 临时覆盖主题：dark | light
+cargo run -- --fixture           # 演示模式：无需 Token，加载 500 行示例仓库
+cargo run -- --opaque-window     # 关闭 Mica 背景，使用不透明窗口
 ```
 
-调试时可用 `--theme dark|light` 临时覆盖主题。
+首次编译需要拉取并构建 GPUI 依赖，耗时较长；后续增量编译很快。根 `Cargo.toml` 的 dev profile 已对依赖开启 `opt-level = 2`，兼顾调试与运行性能。
 
-## 生产编译
+## 编译与检查
+
+```powershell
+cargo fmt --check                      # 格式检查
+cargo clippy --workspace --all-targets # 静态检查
+cargo test --workspace                 # 单元测试（后端 crates + GPUI 桌面端）
+cargo build                            # 开发构建（默认只构建 desktop-gpui）
+```
+
+## 构建（生产）
 
 ```powershell
 cargo build --release
@@ -51,8 +76,8 @@ cargo build --release
 release 配置说明：
 
 - `lto = "fat"`、`codegen-units = 1`、`strip = true`、`panic = "abort"`：体积最小、运行最快。
-- `build.rs` 将 VC++ 运行时静态链接进 exe，并嵌入 `resources/app.ico` 与版本信息。
-- 主题令牌 `resources/theme.json` 通过 `include_str!` 编译进二进制。
+- `apps/desktop-gpui/build.rs` 将 VC++ 运行时静态链接进 exe，并嵌入 `apps/desktop-gpui/resources/app.ico` 与版本信息。
+- 主题令牌 `apps/desktop-gpui/resources/theme.json` 通过 `include_str!` 编译进二进制。
 
 需要快速验证发布行为、但不想等完整 LTO 时，可用：
 
@@ -71,9 +96,21 @@ cargo build --profile quick
 ## 目录结构
 
 ```
-src/            应用源码（app、runtime、github、vault、ui 等）
-resources/      图标与主题令牌
-build-support/  Windows 构建辅助（静态 VC 运行时）
+crates/         后端逻辑（gfs- 前缀 crate）
+  gfs-model       领域模型与展示格式化
+  gfs-github      GitHub REST API 客户端
+  gfs-runtime     异步任务编排与事件通道
+  gfs-settings    配置持久化与文件日志
+  gfs-vault       Token 存储（Windows DPAPI 加密）
+  gfs-platform    Windows 平台能力探测
+  gfs-fixture     演示数据（--fixture 模式）
+apps/           前端 UI 应用
+  desktop-gpui/   GPUI 桌面端（产物 github-fork-sync.exe）
+    src/            界面源码（app、theme、ui）
+    resources/      图标与主题令牌
+    build-support/  Windows 构建辅助（静态 VC 运行时）
+    scripts/        辅助脚本（图标生成、窗口截图）
 prd/            需求、设计与网页版参考实现
-scripts/        辅助脚本（图标生成、窗口截图）
 ```
+
+结构约定见 [`AGENTS.md`](AGENTS.md)：后端逻辑一律放 `crates/`（`gfs-` 前缀），前端应用一律放 `apps/<app-name>/`，新增桌面端或移动端时复用 `crates/`，不要复制后端代码。

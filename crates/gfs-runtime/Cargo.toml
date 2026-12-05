@@ -1,0 +1,16 @@
+[package]
+name = "gfs-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "github-fork-sync 的异步任务编排与事件通道"
+
+[dependencies]
+gfs-github.workspace = true
+gfs-model.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+futures-util.workspace = true
+tokio.workspace = true

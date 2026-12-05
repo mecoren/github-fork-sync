@@ -1,0 +1,34 @@
+[package]
+name = "github-fork-sync-gpui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, native GPUI desktop app"
+
+[lib]
+name = "github_fork_sync_gpui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync"
+path = "src/main.rs"
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-platform.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+# GPUI 前端专属依赖：只在本应用声明，避免后端 crate 误引。
+gpui-kit = { version = "=0.11.0", features = ["profiler"] }
+log.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+[build-dependencies]
+embed-resource = "3"

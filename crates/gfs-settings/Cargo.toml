@@ -1,0 +1,15 @@
+[package]
+name = "gfs-settings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "github-fork-sync 的配置持久化与文件日志"
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true

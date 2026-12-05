@@ -1,0 +1,11 @@
+[package]
+name = "gfs-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "github-fork-sync 的 Windows 平台能力探测"
+
+[dependencies]
+windows.workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "gfs-model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "github-fork-sync 领域模型与展示格式化"
+
+[dependencies]
+time.workspace = true
+url.workspace = true

@@ -1891,6 +1891,76 @@ dependencies = [
 ]
 
 [[package]]
+name = "gfs-fixture"
+version = "0.1.0"
+dependencies = [
+ "gfs-model",
+ "time",
+]
+
+[[package]]
+name = "gfs-github"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "gfs-model",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
+name = "gfs-model"
+version = "0.1.0"
+dependencies = [
+ "time",
+ "url",
+]
+
+[[package]]
+name = "gfs-platform"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "gfs-runtime"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "futures-util",
+ "gfs-github",
+ "gfs-model",
+ "tokio",
+]
+
+[[package]]
+name = "gfs-settings"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
+name = "gfs-vault"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "gfs-settings",
+ "serde",
+ "serde_json",
+ "time",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "gif"
 version = "0.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1917,22 +1987,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10"
 
 [[package]]
-name = "github-fork-sync"
+name = "github-fork-sync-gpui"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-channel",
  "embed-resource",
- "futures-util",
+ "gfs-fixture",
+ "gfs-model",
+ "gfs-platform",
+ "gfs-runtime",
+ "gfs-settings",
+ "gfs-vault",
  "gpui-kit",
  "log",
- "reqwest",
- "serde",
  "serde_json",
  "time",
- "tokio",
- "url",
- "windows 0.62.2",
 ]
 
 [[package]]
