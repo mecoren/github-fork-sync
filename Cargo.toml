@@ -61,3 +61,10 @@ debug = false
 
 [profile.dev.package.github-fork-sync-gpui]
 opt-level = 2
+
+[profile.dev.package.github-fork-sync-iced]
+opt-level = 2
+
+# iced 字体系统定向裁剪：只加载界面实际使用的系统字体，避免 fontdb 全量加载。
+[patch.crates-io]
+iced_graphics = { path = "apps/desktop-iced/vendor/iced_graphics" }

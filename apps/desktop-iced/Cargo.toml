@@ -1,0 +1,55 @@
+[package]
+name = "github-fork-sync-iced"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, native iced desktop app"
+
+[lib]
+name = "github_fork_sync_iced"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-iced"
+path = "src/main.rs"
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+futures-util.workspace = true
+tokio.workspace = true
+# iced 前端专属依赖：只在本应用声明，避免后端 crate 误引。
+iced = { version = "=0.14.0", default-features = false, features = [
+  "advanced",
+  "canvas",
+  "crisp",
+  "lazy",
+  "tokio",
+  "svg",
+  "thread-pool",
+  "web-colors",
+  "wgpu",
+] }
+log.workspace = true
+serde_json.workspace = true
+time.workspace = true
+# 无边框窗口的 DWM 外观与外缘缩放需要原始 HWND。
+windows = { workspace = true, features = [
+  "Win32_Graphics_Dwm",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Registry",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = "3"
