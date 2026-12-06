@@ -4,9 +4,10 @@
 # 本地私有配置
 *.local/
 
-# 截图与 Trae 代理工作区（设计稿、临时文档）
+# 截图与代理工作区（设计稿、临时文档）
 /.screenshots/
 /.trae/
+/.zcode/
 
 # 系统与编辑器杂项
 .DS_Store
@@ -16,3 +17,8 @@ desktop.ini
 .vscode/
 *.swp
 *.log
+
+# 前端依赖与构建产物
+node_modules/
+apps/desktop-tauri/dist/
+apps/desktop-tauri/src-tauri/gen/

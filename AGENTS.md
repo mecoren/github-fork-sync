@@ -78,3 +78,6 @@ cargo build --release   # 或 --profile quick
 
 - `gfs-vault` / `gfs-platform` 直接依赖 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
 - `gfs-fixture` 仅提供演示数据（`--fixture`），生产链路不得依赖它。
+- `gfs-session` 是两个桌面端共用的状态机与视图数据，新增端必须复用它，不得重写筛选/排序/菜单/表格布局逻辑。
+- `apps/desktop-tauri` 依赖系统 WebView2 运行时与 Node.js/pnpm 构建前端；生产构建前必须先执行 `pnpm build`。
+- GPUI 端使用原生窗口命中测试（含 Windows 11 贴靠布局）；Tauri 自绘标题栏无法复现该浮出，属已知差异。

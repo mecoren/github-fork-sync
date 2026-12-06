@@ -1,0 +1,17 @@
+[package]
+name = "gfs-session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "UI-agnostic session state machine shared by the desktop frontends"
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+log.workspace = true
+time.workspace = true

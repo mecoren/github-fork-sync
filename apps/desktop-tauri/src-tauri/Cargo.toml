@@ -1,0 +1,41 @@
+[package]
+name = "github-fork-sync-tauri"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, Tauri desktop app"
+
+[lib]
+name = "github_fork_sync_tauri"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-tauri"
+path = "src/main.rs"
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-platform.workspace = true
+gfs-runtime.workspace = true
+gfs-session.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+async-channel.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# 前端专属依赖：只在本应用声明，避免后端 crate 误引。
+arboard = "3"
+open = "5"
+tauri = { version = "2", features = [] }
+tokio.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# 由 Tauri CLI 或手动构建时启用；未启用时 tauri 视为开发模式并加载 devUrl。
+custom-protocol = ["tauri/custom-protocol"]

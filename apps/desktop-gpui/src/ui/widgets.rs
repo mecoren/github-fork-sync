@@ -569,39 +569,14 @@ fn update_slide(
     (slide.from, slide.to, slide.generation)
 }
 
-/// 分段控件的紧凑层级：宽度不足时逐级省略计数与文字，避免控件被裁切。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SegmentStyle {
-    /// 图标 + 文字 + 计数（宽表格）。
-    Full,
-    /// 图标 + 文字（隐藏计数）。
-    WithoutCounts,
-    /// 仅图标，名称放进 tooltip（窄表格，对应 Argus 的紧凑层级）。
-    Icons,
-}
-
-impl SegmentStyle {
-    fn shows_label(self) -> bool {
-        !matches!(self, Self::Icons)
-    }
-
-    fn shows_count(self) -> bool {
-        matches!(self, Self::Full)
-    }
-}
+pub use gfs_session::SegmentStyle;
 
 /// 按表格可用宽度选择分段控件的紧凑层级；阈值随字号缩放。
 /// 工具栏右侧已有检查状态、同步选中与详情开关，状态分段需要更早收起，
 /// 避免右侧操作按钮被卡片裁切。
 pub fn segment_style(table_width: f32) -> SegmentStyle {
     let scale = f32::from(theme::font(13.)) / 13.;
-    if table_width >= 940. * scale {
-        SegmentStyle::Full
-    } else if table_width >= 700. * scale {
-        SegmentStyle::WithoutCounts
-    } else {
-        SegmentStyle::Icons
-    }
+    SegmentStyle::for_width(table_width, scale)
 }
 
 /// Argus 分段控件：轨道 + 可滑动的描边胶囊 + 图标/文字选项。

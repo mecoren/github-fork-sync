@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
@@ -7,209 +7,17 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use time::OffsetDateTime;
 
-use gfs_model::{RepoRow, RepoStatus, SortKey, StatusKind, format};
+use gfs_session::table::{
+    self, CELL_PADDING, NAME_MAX_WIDTH, NAME_MIN_WIDTH, RowCells, SELECT_WIDTH, TableData,
+    column_description, column_label, default_width, max_width, min_width, sort_key_for,
+};
 use gfs_settings::TableLayout;
 
 use crate::{
     app::ForkSyncApp,
     theme::{self, Palette},
 };
-
-/// 固定在最左的选择列宽度。
-pub const SELECT_WIDTH: f32 = 36.;
-pub const DEFAULT_NAME_WIDTH: f32 = 280.;
-pub const NAME_MIN_WIDTH: f32 = 180.;
-pub const NAME_MAX_WIDTH: f32 = 900.;
-
-/// 单元格与表头的左右内边距，与 Argus 的 10px 一致。
-const CELL_PADDING: f32 = 10.;
-
-/// 未手动设置宽度时每列的默认宽度。
-pub fn default_width(key: &str) -> f32 {
-    match key {
-        "name" => DEFAULT_NAME_WIDTH,
-        "status" => 130.,
-        "updated" => 110.,
-        "description" => 240.,
-        "homepage" => 110.,
-        _ => 100.,
-    }
-}
-
-fn min_width(key: &str) -> f32 {
-    match key {
-        "name" => NAME_MIN_WIDTH,
-        "status" => 90.,
-        "updated" => 86.,
-        "description" => 120.,
-        "homepage" => 70.,
-        _ => 60.,
-    }
-}
-
-fn max_width(key: &str) -> f32 {
-    match key {
-        "name" => NAME_MAX_WIDTH,
-        "status" => 320.,
-        "updated" => 240.,
-        "description" => 800.,
-        "homepage" => 360.,
-        _ => 900.,
-    }
-}
-
-pub fn column_label(key: &str) -> &'static str {
-    match key {
-        "name" => "名称",
-        "status" => "状态",
-        "updated" => "最新提交",
-        "description" => "描述",
-        "homepage" => "主页",
-        _ => "",
-    }
-}
-
-/// 表头 tooltip 的列说明，写法与 Argus 的 `processes.column.*.title` 一致：
-/// 说明列的取值含义，而不是操作提示。
-fn column_description(key: &str) -> &'static str {
-    match key {
-        "name" => "仓库名称；次级文字显示所属用户。",
-        "status" => "仓库与上游最新提交的比较结果。",
-        "updated" => "仓库默认分支最新一次提交的时间；无法获取时显示 —。",
-        "description" => "仓库简介；未填写时显示 —。",
-        "homepage" => "仓库的主页地址；未设置时显示 —。",
-        _ => "",
-    }
-}
-
-pub fn sort_key_for(key: &str) -> Option<SortKey> {
-    match key {
-        "name" => Some(SortKey::Name),
-        "status" => Some(SortKey::Status),
-        "updated" => Some(SortKey::Updated),
-        "description" => Some(SortKey::Description),
-        "homepage" => Some(SortKey::Homepage),
-        _ => None,
-    }
-}
-
-/// 表格一行会显示的全部文本。
-///
-/// 滚动时表格每帧都会重建可见行；若每帧再格式化时间、状态并克隆仓库信息，
-/// 就会产生大量分配。这里在数据安装（数据/筛选/排序/状态变化）时一次算好，
-/// 滚动帧只克隆 `SharedString`（引用计数），与 Argus 的 `cell_values` 同理。
-pub struct RowCells {
-    pub id: u64,
-    pub row_id: SharedString,
-    pub checkbox_id: SharedString,
-    pub homepage_id: Option<SharedString>,
-    pub fork: bool,
-    pub name: SharedString,
-    pub owner: SharedString,
-    /// `None` 表示描述为空，显示占位符“—”。
-    pub description: Option<SharedString>,
-    pub status_text: SharedString,
-    pub status_kind: StatusKind,
-    pub updated: SharedString,
-    /// (显示文本, 链接)
-    pub homepage: Option<(SharedString, SharedString)>,
-}
-
-pub struct TableData {
-    pub rows: Arc<Vec<RepoRow>>,
-    pub view: Arc<Vec<u32>>,
-    pub statuses: Arc<HashMap<u64, RepoStatus>>,
-    pub now: OffsetDateTime,
-    /// 与 `view` 一一对应，滚动帧直接复用。
-    pub cells: Arc<Vec<RowCells>>,
-    pub name_summary: SharedString,
-    pub behind_summary: SharedString,
-    pub updated_summary: SharedString,
-}
-
-impl TableData {
-    pub fn new(
-        rows: Arc<Vec<RepoRow>>,
-        view: Arc<Vec<u32>>,
-        statuses: Arc<HashMap<u64, RepoStatus>>,
-        now: OffsetDateTime,
-    ) -> Self {
-        let mut cells = Vec::with_capacity(view.len());
-        let mut behind = 0;
-        let mut newest: Option<OffsetDateTime> = None;
-        for &index in view.iter() {
-            let Some(row) = rows.get(index as usize) else {
-                continue;
-            };
-            let status = statuses.get(&row.id);
-            let kind = status.map_or(StatusKind::Unknown, |status| status.kind);
-            if kind == StatusKind::Behind {
-                behind += 1;
-            }
-            if let Some(time) = row.latest_commit_at {
-                newest = Some(newest.map_or(time, |current| current.max(time)));
-            }
-            let homepage = row.homepage.as_ref().map(|homepage| {
-                let label =
-                    format::homepage_label(homepage).unwrap_or_else(|| homepage.to_string());
-                (
-                    SharedString::from(label),
-                    SharedString::from(homepage.to_string()),
-                )
-            });
-            cells.push(RowCells {
-                id: row.id,
-                row_id: SharedString::from(format!("repo-row-{}", row.id)),
-                checkbox_id: SharedString::from(format!("sync-box-{}", row.id)),
-                homepage_id: homepage
-                    .as_ref()
-                    .map(|_| SharedString::from(format!("homepage-{}", row.id))),
-                fork: row.fork,
-                name: SharedString::from(row.name.to_string()),
-                owner: SharedString::from(row.owner.to_string()),
-                description: (!row.description.is_empty())
-                    .then(|| SharedString::from(row.description.to_string())),
-                status_text: SharedString::from(
-                    status.map_or_else(|| "未检查".to_owned(), |status| status.text.to_string()),
-                ),
-                status_kind: kind,
-                updated: row.latest_commit_at.map_or_else(
-                    || SharedString::from("—"),
-                    |time| SharedString::from(format::relative_time(time, now)),
-                ),
-                homepage,
-            });
-        }
-        let updated_summary = newest
-            .map(|time| format::relative_time(time, now))
-            .unwrap_or_else(|| "—".to_owned());
-        Self {
-            name_summary: SharedString::from(format!("{} 个仓库", view.len())),
-            behind_summary: SharedString::from(format!("{behind} 落后")),
-            updated_summary: SharedString::from(updated_summary),
-            cells: Arc::new(cells),
-            rows,
-            view,
-            statuses,
-            now,
-        }
-    }
-
-    pub fn row(&self, index: usize) -> Option<&RepoRow> {
-        let index = *self.view.get(index)? as usize;
-        self.rows.get(index)
-    }
-
-    pub fn len(&self) -> usize {
-        self.view.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.view.is_empty()
-    }
-}
 
 pub struct RepoDelegate {
     pub owner: WeakEntity<ForkSyncApp>,
@@ -249,17 +57,6 @@ impl RepoDelegate {
     }
 
     /// 选择列之外、当前实际显示的列键。
-    fn visible_keys(layout: &TableLayout) -> Vec<String> {
-        let mut keys = Vec::with_capacity(layout.order.len());
-        keys.push("name".to_owned());
-        for key in &layout.order {
-            if key != "name" && !layout.is_hidden(key) {
-                keys.push(key.clone());
-            }
-        }
-        keys
-    }
-
     /// 名称列固定左侧，其余列按布局顺序排在选择列与名称列之后。
     fn build_columns(layout: &TableLayout, name_width: f32) -> Vec<Column> {
         // Argus 的单元格左右内边距为 10px；表头与单元格共用同一套 padding。
@@ -277,7 +74,7 @@ impl RepoDelegate {
                 .movable(false)
                 .selectable(false),
         ];
-        for key in Self::visible_keys(layout) {
+        for key in table::visible_keys(layout) {
             let width = if key == "name" {
                 name_width.clamp(NAME_MIN_WIDTH, NAME_MAX_WIDTH)
             } else {
@@ -333,9 +130,9 @@ impl RepoDelegate {
     /// 表头的两行汇总值：上行汇总，下行列名。汇总在数据安装时算好，滚动帧直接复用。
     fn summary(&self, key: &str) -> Option<SharedString> {
         match key {
-            "name" => Some(self.data.name_summary.clone()),
-            "status" => Some(self.data.behind_summary.clone()),
-            "updated" => Some(self.data.updated_summary.clone()),
+            "name" => Some(SharedString::from(self.data.name_summary.clone())),
+            "status" => Some(SharedString::from(self.data.behind_summary.clone())),
+            "updated" => Some(SharedString::from(self.data.updated_summary.clone())),
             _ => None,
         }
     }
@@ -412,22 +209,7 @@ impl RepoDelegate {
 /// 把可见列的当前顺序写回完整列顺序；隐藏列保留原来的相对位置，
 /// 重新显示时不会被挤到末尾。
 fn reordered_order(layout: &TableLayout, visible_movable: &[String]) -> Vec<String> {
-    let mut order = Vec::with_capacity(layout.order.len());
-    order.push("name".to_owned());
-    let mut visible = visible_movable.iter().cloned();
-    for key in &layout.order {
-        if key == "name" {
-            continue;
-        }
-        if layout.is_hidden(key) {
-            order.push(key.clone());
-        } else if let Some(next) = visible.next() {
-            order.push(next);
-        } else {
-            order.push(key.clone());
-        }
-    }
-    order
+    table::reordered_order(layout, visible_movable)
 }
 
 /// 用界面字体测量一行文字宽度；中文字体回退与根视图一致。
@@ -695,7 +477,7 @@ impl TableDelegate for RepoDelegate {
             })
             .unwrap_or((false, false));
         div()
-            .id(cells.row_id.clone())
+            .id(SharedString::from(cells.row_id.clone()))
             .relative()
             .rounded(px(4.))
             .text_color(palette.ink)
@@ -788,11 +570,11 @@ impl TableDelegate for RepoDelegate {
                 .justify_end()
                 .text_size(theme::font(12.))
                 .text_color(palette.muted)
-                .child(cells.updated.clone())
+                .child(SharedString::from(cells.updated.clone()))
                 .into_any_element(),
             "description" => {
                 let (text, color) = match &cells.description {
-                    Some(text) => (text.clone(), palette.muted),
+                    Some(text) => (SharedString::from(text.clone()), palette.muted),
                     None => (SharedString::from("—"), palette.faint),
                 };
                 div()
@@ -842,67 +624,6 @@ impl TableDelegate for RepoDelegate {
     }
 }
 
-/// 右键按下所在列的文字，供“复制当前列”使用。
-pub(crate) fn cell_text(
-    row: &RepoRow,
-    key: &str,
-    now: OffsetDateTime,
-    status: Option<&RepoStatus>,
-) -> Option<(String, String)> {
-    match key {
-        "name" => Some(("名称".to_owned(), row.full_name.to_string())),
-        "status" => Some((
-            "状态".to_owned(),
-            status
-                .map(|status| status.text.to_string())
-                .unwrap_or_else(|| "未检查".to_owned()),
-        )),
-        "updated" => Some((
-            "最新提交".to_owned(),
-            row.latest_commit_at
-                .map_or_else(|| "—".to_owned(), |time| format::relative_time(time, now)),
-        )),
-        "description" => Some(("描述".to_owned(), row.description.to_string())),
-        "homepage" => row
-            .homepage
-            .as_ref()
-            .map(|homepage| ("主页".to_owned(), homepage.to_string())),
-        _ => None,
-    }
-}
-
-/// 行菜单“复制全部信息”的文本。
-pub fn repo_details_text(row: &RepoRow, status: Option<&RepoStatus>) -> String {
-    let mut lines = vec![
-        format!("完整名称：{}", row.full_name),
-        format!("所属用户：{}", row.owner),
-        format!("默认分支：{}", row.default_branch),
-        format!(
-            "上游仓库：{}",
-            row.parent_full_name.as_deref().unwrap_or("—")
-        ),
-        format!(
-            "状态：{}",
-            status
-                .map(|status| status.text.to_string())
-                .unwrap_or_else(|| "未检查".to_owned())
-        ),
-        format!(
-            "最新提交：{}",
-            row.latest_commit_at
-                .map_or_else(|| "—".to_owned(), format::absolute_time)
-        ),
-    ];
-    if !row.description.is_empty() {
-        lines.push(format!("描述：{}", row.description));
-    }
-    if let Some(homepage) = &row.homepage {
-        lines.push(format!("主页：{homepage}"));
-    }
-    lines.push(format!("地址：{}", row.html_url));
-    lines.join("\n")
-}
-
 fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
     let active = checked || indeterminate;
     div()
@@ -943,7 +664,7 @@ fn row_checkbox(
 ) -> AnyElement {
     let id = cells.id;
     div()
-        .id(cells.checkbox_id.clone())
+        .id(SharedString::from(cells.checkbox_id.clone()))
         .cursor_pointer()
         .on_click(move |event, window, cx| {
             if !event.standard_click() {
@@ -1016,7 +737,7 @@ fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
                         .text_ellipsis()
                         .text_size(theme::font(13.))
                         .text_color(palette.ink)
-                        .child(cells.name.clone()),
+                        .child(SharedString::from(cells.name.clone())),
                 )
                 .child(
                     div()
@@ -1027,7 +748,7 @@ fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
                         .text_ellipsis()
                         .text_size(theme::font(12.))
                         .text_color(palette.muted)
-                        .child(cells.owner.clone()),
+                        .child(SharedString::from(cells.owner.clone())),
                 ),
         )
         .into_any_element()
@@ -1050,7 +771,7 @@ fn status_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(cells.status_text.clone()),
+                .child(SharedString::from(cells.status_text.clone())),
         )
         .into_any_element()
 }
@@ -1065,7 +786,9 @@ fn homepage_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
     };
     let url = url.clone();
     div()
-        .id(cells.homepage_id.clone().unwrap_or_default())
+        .id(SharedString::from(
+            cells.homepage_id.clone().unwrap_or_default(),
+        ))
         .min_w_0()
         .overflow_hidden()
         .whitespace_nowrap()
@@ -1074,7 +797,7 @@ fn homepage_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
         .text_color(palette.accent)
         .cursor_pointer()
         .hover(|style| style.text_color(palette.ink))
-        .child(label.clone())
+        .child(SharedString::from(label.clone()))
         .on_click(move |event, _, cx| {
             if event.standard_click() {
                 cx.open_url(&url);
@@ -1083,115 +806,4 @@ fn homepage_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
         .into_any_element()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{
-        RepoDelegate, RepoRow, RepoStatus, TableLayout, cell_text, column_description,
-        reordered_order, repo_details_text, sort_key_for,
-    };
-    use time::OffsetDateTime;
-
-    fn sample_row() -> RepoRow {
-        RepoRow {
-            id: 7,
-            full_name: "owner/sample".into(),
-            owner: "owner".into(),
-            name: "sample".into(),
-            fork: true,
-            description: "描述".into(),
-            homepage: Some("https://example.com".into()),
-            default_branch: "main".into(),
-            parent_full_name: Some("upstream/sample".into()),
-            parent_default_branch: Some("main".into()),
-            html_url: "https://github.com/owner/sample".into(),
-            private: false,
-            archived: false,
-            stars: 1,
-            language: Some("Rust".into()),
-            latest_commit_at: Some(OffsetDateTime::from_unix_timestamp(1_700_000_000).unwrap()),
-        }
-    }
-
-    #[test]
-    fn every_data_column_is_sortable() {
-        // 与 Argus 的进程列表一致：每个数据列的表头都可点击排序。
-        for key in gfs_settings::REPO_COLUMN_KEYS {
-            assert!(sort_key_for(key).is_some(), "column {key} should sort");
-        }
-        assert_eq!(sort_key_for("select"), None);
-    }
-
-    #[test]
-    fn every_data_column_has_a_description() {
-        // 表头悬浮提示与 Argus 一样描述列含义，每个数据列都必须有。
-        for key in gfs_settings::REPO_COLUMN_KEYS {
-            assert!(
-                !column_description(key).is_empty(),
-                "column {key} should have a tooltip"
-            );
-        }
-    }
-
-    #[test]
-    fn reordering_keeps_hidden_columns_in_their_slot() {
-        let mut layout = TableLayout::default();
-        layout.hidden.push("description".to_owned());
-        let order = reordered_order(
-            &layout,
-            &[
-                "homepage".to_owned(),
-                "status".to_owned(),
-                "updated".to_owned(),
-            ],
-        );
-        assert_eq!(
-            order,
-            vec!["name", "homepage", "status", "description", "updated"]
-        );
-    }
-
-    #[test]
-    fn details_text_lists_the_repository_fields() {
-        let row = sample_row();
-        let text = repo_details_text(&row, Some(&RepoStatus::behind(2, 1)));
-        assert!(text.contains("完整名称：owner/sample"));
-        assert!(text.contains("上游仓库：upstream/sample"));
-        assert!(text.contains("状态：落后 2 个提交"));
-        assert!(text.contains("地址：https://github.com/owner/sample"));
-    }
-
-    #[test]
-    fn cell_text_copies_the_clicked_column() {
-        let row = sample_row();
-        let status = RepoStatus::latest();
-        assert_eq!(
-            cell_text(&row, "status", OffsetDateTime::UNIX_EPOCH, Some(&status)),
-            Some(("状态".to_owned(), "已是最新".to_owned()))
-        );
-        assert_eq!(
-            cell_text(&row, "name", OffsetDateTime::UNIX_EPOCH, None),
-            Some(("名称".to_owned(), "owner/sample".to_owned()))
-        );
-        // 「最新提交」列复制的是分支最新提交时间；未知时返回占位符。
-        assert_eq!(
-            cell_text(&row, "updated", OffsetDateTime::UNIX_EPOCH, None),
-            Some(("最新提交".to_owned(), "刚刚".to_owned()))
-        );
-        let mut row = row;
-        row.latest_commit_at = None;
-        assert_eq!(
-            cell_text(&row, "updated", OffsetDateTime::UNIX_EPOCH, None),
-            Some(("最新提交".to_owned(), "—".to_owned()))
-        );
-    }
-
-    #[test]
-    fn visible_columns_keep_the_name_first_and_skip_hidden() {
-        let mut layout = TableLayout::default();
-        layout.hidden.push("description".to_owned());
-        assert_eq!(
-            RepoDelegate::visible_keys(&layout),
-            vec!["name", "status", "updated", "homepage"]
-        );
-    }
-}
+// 表格视图数据与列算法的单元测试已迁至 crates/gfs-session（table::tests）。

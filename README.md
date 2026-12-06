@@ -1,12 +1,13 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，egui / Dioxus Native / Slint / Flutter 端复用同一套 `crates/gfs-*` 后端逻辑与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端与同一份设置/Token 数据。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / Flutter 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。各端共享同一份设置与 Token 数据。
 
 ## 应用一览
 
 | 应用 | UI 框架 | 目录 | 包名 | 产物 |
 |---|---|---|---|---|
 | GitHub Fork Sync 桌面端（默认） | Rust + GPUI（GPUI Kit 0.11） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
+| GitHub Fork Sync Tauri 桌面端 | Rust + Tauri 2 + React 19 / TypeScript（WebView2） | `apps/desktop-tauri` | `github-fork-sync-tauri` | `github-fork-sync-tauri.exe` |
 | GitHub Fork Sync iced 桌面端 | Rust + iced 0.14 | `apps/desktop-iced` | `github-fork-sync-iced` | `github-fork-sync-iced.exe` |
 | GitHub Fork Sync egui 桌面端 | Rust + egui / eframe 0.38 | `apps/desktop-egui` | `github-fork-sync-egui` | `github-fork-sync-egui.exe` |
 | GitHub Fork Sync Dioxus 桌面端 | Rust + Dioxus Native 0.8 alpha / Blitz 0.3 beta | `apps/desktop-dioxus` | `github-fork-sync-dioxus` | `github-fork-sync-dioxus.exe` |
@@ -28,6 +29,7 @@ Flutter 端一份代码覆盖三档布局：
 - Flutter **3.50.2**（Dart 3.14.2）；构建 Flutter 端前执行 `flutter --version` 确认
 - Android 构建需要 Android SDK + NDK，并设置 `ANDROID_HOME` / `ANDROID_NDK_HOME`
 - iOS 构建需要 macOS + Xcode（本仓库只在 Windows 上验证了工程配置）
+- Tauri 端：Node.js ≥ 20.19 + pnpm（本仓库使用 pnpm 11），以及 WebView2 Runtime（Windows 11 自带；Windows 10 需安装 Evergreen Runtime）
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -52,6 +54,39 @@ cargo run
 ```
 
 参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
+
+### Tauri
+
+开发模式（Tauri CLI 会启动 Vite 并运行调试构建，Vite 端口为 5273）：
+
+```powershell
+cd apps/desktop-tauri
+pnpm install
+pnpm tauri dev
+```
+
+调试构建（`cargo run`）按 Tauri 约定加载 `devUrl`，因此需要先单独启动 Vite：
+
+```powershell
+# 终端 1
+cd apps/desktop-tauri
+pnpm dev
+
+# 终端 2（仓库根目录）
+cargo run -p github-fork-sync-tauri -- --fixture
+```
+
+运行嵌入前端资源的独立构建（不依赖 Vite；`quick` 使用 release 配置但关闭 LTO，适合验证）：
+
+```powershell
+cd apps/desktop-tauri
+pnpm build
+cd ..\..
+cargo build --profile quick -p github-fork-sync-tauri --features custom-protocol
+target\quick\github-fork-sync-tauri.exe --fixture
+```
+
+参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。Tauri 端与 GPUI 共用 `gfs-session` 状态机、设置与 Token；使用系统 WebView2，因此依赖 WebView2 运行时。
 
 ### iced
 
@@ -158,6 +193,12 @@ cargo test --workspace
 cargo build
 cargo build -p github-fork-sync-dioxus
 cargo build -p github-fork-sync-iced
+cargo build -p github-fork-sync-tauri
+
+# Tauri 前端
+cd apps/desktop-tauri
+pnpm run typecheck
+pnpm run build
 
 # Flutter
 cd apps/multi-flutter
@@ -182,6 +223,15 @@ cargo build --release
 # iced
 cargo build -p github-fork-sync-iced --release
 # 产物：target/release/github-fork-sync-iced.exe
+
+# Tauri（先构建前端，再带 custom-protocol 编译）
+cd apps/desktop-tauri
+pnpm install
+pnpm build
+cd ..\..
+cargo build --release -p github-fork-sync-tauri --features custom-protocol
+# 产物：target/release/github-fork-sync-tauri.exe（需要系统 WebView2）
+# 也可使用：cd apps/desktop-tauri && pnpm tauri build
 
 # egui
 cargo build -p github-fork-sync-egui --release
@@ -255,11 +305,13 @@ crates/             后端逻辑（gfs- 前缀 crate）
   gfs-vault         Token 存储（Windows DPAPI / 移动端 AES-GCM）
   gfs-platform      Windows 平台能力探测
   gfs-fixture       演示数据（--fixture 模式）
+  gfs-session       跨端状态机、菜单模型与表格视图数据（GPUI / Tauri 共用）
   gfs-state         与 UI 无关的应用状态机（egui / Dioxus / Slint / Flutter 共用）
   gfs-ffi           flutter_rust_bridge 桥接层
 apps/               前端 UI 应用
   desktop-gpui/       GPUI 桌面端（功能/视觉基准）
   desktop-iced/       iced 桌面端（iced 0.14 + wgpu，复用 gfs-* 后端）
+  desktop-tauri/      Tauri 桌面端（React 前端 + src-tauri 壳）
   desktop-egui/       egui 桌面端
   desktop-dioxus/     Dioxus Native 桌面端
   desktop-slint/      Slint 桌面端
@@ -273,6 +325,7 @@ apps/               前端 UI 应用
 prd/                需求与设计文档
   desktop-slint-parity/  Slint 桌面端的需求、设计与验收记录
   desktop-iced/          iced 桌面端的需求、设计与验证记录
+  tauri-desktop/         Tauri 桌面端的需求与设计
   desktop-dioxus-parity/ Dioxus 桌面端的需求、设计与验收记录
   multi-flutter-parity/  Flutter 多端的需求、设计与验收记录
 ```
