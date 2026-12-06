@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 
 use crate::{
     icon_name::Icon,
-    theme::{CELL_PADDING, DEFAULT_NAME_WIDTH, NAME_MAX_WIDTH, NAME_MIN_WIDTH, SELECT_WIDTH},
+    layout::{CELL_PADDING, DEFAULT_NAME_WIDTH, NAME_MAX_WIDTH, NAME_MIN_WIDTH, SELECT_WIDTH},
 };
 
 pub const STATUS_DEFAULT_WIDTH: f32 = 130.;

@@ -16,6 +16,7 @@ name = "github-fork-sync-egui"
 path = "src/main.rs"
 
 [dependencies]
+gfs-app-core.workspace = true
 gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-platform.workspace = true

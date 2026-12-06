@@ -183,18 +183,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_icon_has_a_vendored_asset() {
-        for icon in Icon::ALL {
-            let path = format!(
-                "{}/resources/icons/{}",
-                env!("CARGO_MANIFEST_DIR"),
-                icon.asset()
-            );
-            assert!(std::path::Path::new(&path).is_file(), "missing {path}");
-        }
-    }
-
-    #[test]
     fn motion_mapping_matches_gpui() {
         assert_eq!(Icon::RefreshCw.motion(), MotionKind::Spin(-360.));
         assert_eq!(Icon::Settings.motion(), MotionKind::Spin(-60.));

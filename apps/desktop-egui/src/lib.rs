@@ -5,14 +5,13 @@
 pub mod app;
 pub mod bench;
 pub mod fonts;
-pub mod icon_name;
 pub mod icons;
 pub mod platform;
-pub mod state;
-pub mod state_table;
 pub mod theme;
 pub mod ui;
 pub mod ui_state;
+
+pub use gfs_app_core::{icon_name, state, state_table};
 
 use std::sync::Arc;
 

@@ -1,0 +1,18 @@
+[package]
+name = "gfs-app-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "github-fork-sync 的 UI 无关应用状态、表格数据与布局常量"
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+async-channel.workspace = true
+log.workspace = true
+time.workspace = true

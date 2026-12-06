@@ -1,0 +1,57 @@
+[package]
+name = "github-fork-sync-dioxus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, native Dioxus + Blitz desktop app"
+
+[lib]
+name = "github_fork_sync_dioxus"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-dioxus"
+path = "src/main.rs"
+
+[dependencies]
+gfs-app-core.workspace = true
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-platform.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+log.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+# Dioxus / Blitz 前端专属依赖：只在本应用声明。
+# 0.8 alpha 的 native 渲染器不是默认 desktop WebView 路径，必须直接依赖 dioxus-native。
+dioxus-native = { version = "=0.8.0-alpha.4", default-features = false, features = [
+  "prelude",
+  "system-fonts",
+  "html",
+  "svg",
+  "accessibility",
+  "scrollbars",
+  "complex-scripts",
+  "vello-cpu-softbuffer",
+] }
+
+arboard = "3"
+futures-timer = "3"
+webbrowser = "1"
+windows = { workspace = true, features = [
+  "Win32_Graphics_Dwm",
+  "Win32_System_Registry",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = "3"

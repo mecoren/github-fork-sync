@@ -16,11 +16,11 @@ use time::OffsetDateTime;
 
 use crate::{
     icon_name::Icon,
+    layout::{DETAILS_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING},
     state_table::{
         ColumnSpec, TableData, TableMenuAction, TableMenuItem, build_columns, cell_text, copy_item,
         default_width, header_items, reordered_order, repo_details_text,
     },
-    theme::{DETAILS_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING},
 };
 
 const TOAST_LIFETIME: Duration = Duration::from_secs(5);
@@ -973,7 +973,7 @@ impl AppState {
         true
     }
 
-    fn apply_events(&mut self, events: Vec<AppEvent>) {
+    pub fn apply_events(&mut self, events: Vec<AppEvent>) {
         let mut view_dirty = false;
         let mut table_dirty = false;
         for event in events {
@@ -1373,11 +1373,11 @@ fn toggled_detail(current: Option<u64>, shown: bool, clicked: u64) -> (Option<u6
 fn table_name_width_for(table_width: f32, layout: &TableLayout) -> f32 {
     let base = layout
         .width("name")
-        .unwrap_or(crate::theme::DEFAULT_NAME_WIDTH);
+        .unwrap_or(crate::layout::DEFAULT_NAME_WIDTH);
     if !layout.auto_width || layout.width("name").is_some() || !layout.full_width {
-        return base.clamp(crate::theme::NAME_MIN_WIDTH, crate::theme::NAME_MAX_WIDTH);
+        return base.clamp(crate::layout::NAME_MIN_WIDTH, crate::layout::NAME_MAX_WIDTH);
     }
-    let others = crate::theme::SELECT_WIDTH
+    let others = crate::layout::SELECT_WIDTH
         + layout
             .order
             .iter()
@@ -1386,7 +1386,7 @@ fn table_name_width_for(table_width: f32, layout: &TableLayout) -> f32 {
             .sum::<f32>();
     (table_width - others)
         .max(base)
-        .clamp(crate::theme::NAME_MIN_WIDTH, crate::theme::NAME_MAX_WIDTH)
+        .clamp(crate::layout::NAME_MIN_WIDTH, crate::layout::NAME_MAX_WIDTH)
 }
 
 pub fn page_label(page: Page) -> &'static str {
@@ -1437,8 +1437,8 @@ mod tests {
             ..TableLayout::default()
         };
         let width = table_name_width_for(1000., &layout);
-        assert!(width >= crate::theme::NAME_MIN_WIDTH);
-        assert!(width <= crate::theme::NAME_MAX_WIDTH);
+        assert!(width >= crate::layout::NAME_MIN_WIDTH);
+        assert!(width <= crate::layout::NAME_MAX_WIDTH);
     }
 
     #[test]

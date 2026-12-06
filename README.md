@@ -2,12 +2,13 @@
 
 把个人 Fork 的默认分支批量同步到上游最新提交的 Windows 桌面工具。
 
-当前仓库包含两个功能对等的 Windows 桌面端：
+当前仓库包含三个功能对等的 Windows 桌面端：
 
 - **GPUI 桌面端**（默认应用）：Rust + GPUI / GPUI Kit 0.11 原生窗口，代码位于 [`apps/desktop-gpui/`](apps/desktop-gpui/)，产物 `github-fork-sync.exe`。
 - **egui 桌面端**：Rust + egui / eframe 原生窗口，代码位于 [`apps/desktop-egui/`](apps/desktop-egui/)，产物 `github-fork-sync-egui.exe`。
+- **Dioxus Native 桌面端**：Rust + Dioxus Native / Blitz 原生渲染，代码位于 [`apps/desktop-dioxus/`](apps/desktop-dioxus/)，产物 `github-fork-sync-dioxus.exe`。
 
-两者共享 `crates/gfs-*` 后端、设置文件与 DPAPI Token 存储，均不使用 WebView 或前端框架。
+三者共享 `crates/gfs-*` 后端、`gfs-app-core` 状态机、设置文件与 DPAPI Token 存储，均不使用 WebView 或前端框架。
 
 ## 为什么做这个
 
@@ -35,6 +36,7 @@
 |---|---|---|---|---|
 | GitHub Fork Sync 桌面端（默认） | Rust + GPUI（GPUI Kit 0.11） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
 | GitHub Fork Sync egui 桌面端 | Rust + egui / eframe 0.38 | `apps/desktop-egui` | `github-fork-sync-egui` | `github-fork-sync-egui.exe` |
+| GitHub Fork Sync Dioxus 桌面端 | Rust + Dioxus Native 0.8 alpha / Blitz 0.3 beta | `apps/desktop-dioxus` | `github-fork-sync-dioxus` | `github-fork-sync-dioxus.exe` |
 
 ## 启动（GPUI 桌面端，默认）
 
@@ -85,14 +87,38 @@ cargo run -p github-fork-sync-egui -- --page tokens --theme dark
 
 egui 端默认使用 OpenGL（glow）渲染器，内存占用明显低于 wgpu 软件适配器；仅在做渲染器对比或排查驱动问题时加 `--wgpu` 切换到 wgpu。
 
+## 启动（Dioxus Native 桌面端）
+
+`apps/desktop-dioxus`（包名 `github-fork-sync-dioxus`，可执行文件 `github-fork-sync-dioxus.exe`）使用 Dioxus Native + Blitz 原生渲染，不用 WebView、不用 `dx serve/bundle`：
+
+```powershell
+# 1. 仓库根目录启动
+cargo run -p github-fork-sync-dioxus
+
+# 2. 进入应用目录启动
+cd apps/desktop-dioxus
+cargo run
+
+# 3. 演示模式（无需 Token，500 行模拟仓库）
+cargo run -p github-fork-sync-dioxus -- --fixture --opaque-window
+
+# 4. 指定初始页面、主题与帧统计
+cargo run -p github-fork-sync-dioxus -- --page tokens --theme dark --stats
+```
+
+参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`、`--stats`（写入帧耗时统计，默认 `%LOCALAPPDATA%\github-fork-sync\logs\dioxus-stats.jsonl`，可用 `GFS_STATS_PATH` 覆盖）。
+
+Dioxus 端使用 Blitz 的 `vello-cpu-softbuffer` 后端；Blitz 0.3 beta 已实现 IME 组合输入，中文输入法可直接在搜索框/Token 名称中使用。该端处于 Dioxus 0.8 alpha / Blitz 0.3 beta 阶段，依赖版本在 `apps/desktop-dioxus/Cargo.toml` 中精确锁定。
+
 ## 编译与检查
 
 ```powershell
 cargo fmt --check                      # 格式检查
 cargo clippy --workspace --all-targets # 静态检查
-cargo test --workspace                 # 单元测试（后端 crates + 两个桌面端）
+cargo test --workspace                 # 单元测试（后端 crates + 三个桌面端）
 cargo build                            # 开发构建（默认只构建 desktop-gpui）
 cargo build -p github-fork-sync-egui   # 单独构建 egui 桌面端
+cargo build -p github-fork-sync-dioxus # 单独构建 Dioxus 桌面端
 ```
 
 ## 构建（生产）
@@ -100,29 +126,32 @@ cargo build -p github-fork-sync-egui   # 单独构建 egui 桌面端
 ```powershell
 cargo build --release                        # GPUI 默认应用
 cargo build -p github-fork-sync-egui --release
+cargo build -p github-fork-sync-dioxus --release
 ```
 
 产物：
 
 - GPUI：`target/release/github-fork-sync.exe`
 - egui：`target/release/github-fork-sync-egui.exe`
+- Dioxus：`target/release/github-fork-sync-dioxus.exe`
 
-两个 exe 都可直接拷走运行，无需安装。
+三个 exe 都可直接拷走运行，无需安装。
 
 release 配置说明：
 
 - `lto = "fat"`、`codegen-units = 1`、`strip = true`、`panic = "abort"`：体积最小、运行最快。
-- 两个应用各自的 `build.rs` 都将 VC++ 运行时静态链接进 exe，并嵌入各自的 `resources/app.ico` 与版本信息。
-- 主题令牌通过 `include_str!` 编译进二进制；GPUI 使用 `apps/desktop-gpui/resources/theme.json`，egui 使用同一份令牌的副本 `apps/desktop-egui/resources/theme.json`。
+- 三个应用各自的 `build.rs` 都将 VC++ 运行时静态链接进 exe，并嵌入各自的 `resources/app.ico` 与版本信息。
+- 主题令牌通过 `include_str!` 编译进二进制；GPUI/egui 使用 `resources/theme.json`，Dioxus 使用同一份令牌的副本 `apps/desktop-dioxus/resources/theme.json`。
 
 需要快速验证发布行为、但不想等完整 LTO 时，可用：
 
 ```powershell
 cargo build --profile quick                        # GPUI
 cargo build --profile quick -p github-fork-sync-egui
+cargo build --profile quick -p github-fork-sync-dioxus
 ```
 
-产物位于 `target/quick/github-fork-sync.exe` 与 `target/quick/github-fork-sync-egui.exe`，体积更大、未 strip，但编译明显更快。
+产物位于 `target/quick/github-fork-sync.exe`、`target/quick/github-fork-sync-egui.exe` 与 `target/quick/github-fork-sync-dioxus.exe`，体积更大、未 strip，但编译明显更快。
 
 ## 数据位置
 
@@ -134,6 +163,7 @@ cargo build --profile quick -p github-fork-sync-egui
 
 ```
 crates/         后端逻辑（gfs- 前缀 crate）
+  gfs-app-core     UI 无关的应用状态、表格数据、图标语义与布局常量
   gfs-model       领域模型与展示格式化
   gfs-github      GitHub REST API 客户端
   gfs-runtime     异步任务编排与事件通道
@@ -149,6 +179,11 @@ apps/           前端 UI 应用
     scripts/        辅助脚本（图标生成、窗口截图）
   desktop-egui/   egui 桌面端（产物 github-fork-sync-egui.exe）
     src/            界面源码（app、state、theme、fonts、icons、ui）
+    resources/      图标、主题令牌与窗口图标
+    build-support/  Windows 构建辅助（静态 VC 运行时）
+    scripts/        窗口截图、UI 驱动、性能测量与对比脚本
+  desktop-dioxus/ Dioxus Native 桌面端（产物 github-fork-sync-dioxus.exe）
+    src/            界面源码（app、theme、icons、platform、ui）
     resources/      图标、主题令牌与窗口图标
     build-support/  Windows 构建辅助（静态 VC 运行时）
     scripts/        窗口截图、UI 驱动、性能测量与对比脚本

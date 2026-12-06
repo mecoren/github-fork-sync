@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 # 内部后端 crate
+gfs-app-core = { path = "crates/gfs-app-core" }
 gfs-fixture = { path = "crates/gfs-fixture" }
 gfs-github = { path = "crates/gfs-github" }
 gfs-model = { path = "crates/gfs-model" }
@@ -63,6 +64,9 @@ debug = false
 opt-level = 2
 
 [profile.dev.package.github-fork-sync-egui]
+opt-level = 2
+
+[profile.dev.package.github-fork-sync-dioxus]
 opt-level = 2
 
 # Tsinghua 镜像的 index 尚未收录 egui_glow 0.38，但 crates.io 已有该版本。
