@@ -1,0 +1,23 @@
+[package]
+name = "gfs-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "github-fork-sync 的 Flutter 移动端桥接层（flutter_rust_bridge）"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-state.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+flutter_rust_bridge.workspace = true
+log.workspace = true
+time.workspace = true

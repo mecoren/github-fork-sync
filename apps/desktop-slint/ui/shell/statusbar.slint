@@ -1,0 +1,71 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Label, Dot } from "../components/label.slint";
+import { Spinner } from "../components/spinner.slint";
+
+// 状态栏：高 6 + 12px × 1.4 + 8，左右内边距 16，条目间距 12，文字 12px faint。
+// 左侧是当前 Token 与计数，右端是已选数量；进行中的检查/同步紧贴在它左边 12px。
+component Cell inherits Rectangle {
+    horizontal-stretch: 0;
+}
+
+component StatusText inherits Label {
+    font-size: Theme.font(12);
+    color: Theme.faint;
+    vertical-alignment: center;
+}
+
+export component StatusBar inherits Rectangle {
+    height: Theme.status-height;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 8px;
+        spacing: 12px;
+
+        // 单元格占满行高，内容在格内垂直居中（等于 GPUI 的 items_center）。
+        Cell {
+            width: 6px;
+            Dot {
+                y: (parent.height - self.height) / 2;
+                diameter: 6px;
+                background: Ui.has-token ? Theme.success : Theme.faint;
+            }
+        }
+        StatusText { text: Ui.has-token ? Ui.active-token : "未选择 Token"; }
+        StatusText { text: "·"; }
+        StatusText { text: Ui.status-left; }
+        Rectangle { horizontal-stretch: 1; }
+
+        if Ui.status-progress != "": HorizontalLayout {
+            spacing: 8px;
+            Cell {
+                width: 12px;
+                Spinner { y: (parent.height - self.height) / 2; side: 12px; }
+            }
+            StatusText { text: Ui.status-progress; }
+            // 120×3 的进度条：轨道 stroke，已完成部分 accent。
+            Cell {
+                width: 120px;
+                Rectangle {
+                    y: (parent.height - 3px) / 2;
+                    width: 120px;
+                    height: 3px;
+                    border-radius: 1.5px;
+                    background: Theme.stroke;
+                }
+                Rectangle {
+                    y: (parent.height - 3px) / 2;
+                    width: 120px * Ui.progress-share;
+                    height: 3px;
+                    border-radius: 1.5px;
+                    background: Theme.accent;
+                }
+            }
+        }
+
+        StatusText { text: Ui.status-selected; }
+    }
+}

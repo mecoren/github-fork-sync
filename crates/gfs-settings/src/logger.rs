@@ -43,8 +43,13 @@ impl Log for FileLogger {
 }
 
 pub fn init() -> anyhow::Result<()> {
-    let dir = crate::log_dir();
-    fs::create_dir_all(&dir)?;
+    init_at(crate::log_dir())
+}
+
+/// 在指定目录初始化日志文件；移动端传入应用沙盒内的 logs 目录。
+pub fn init_at(dir: impl AsRef<std::path::Path>) -> anyhow::Result<()> {
+    let dir = dir.as_ref();
+    fs::create_dir_all(dir)?;
     let file = OpenOptions::new()
         .create(true)
         .append(true)

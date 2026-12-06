@@ -1,0 +1,53 @@
+[package]
+name = "github-fork-sync-egui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, native egui desktop app"
+
+[lib]
+name = "github_fork_sync_egui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-egui"
+path = "src/main.rs"
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-platform.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-state.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+log.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+# egui 前端专属依赖：只在本应用声明，避免后端 crate 误引。
+eframe = { version = "=0.38.0", default-features = false, features = [
+  "wgpu",
+  "glow",
+  "accesskit",
+  "clipboard",
+  "links",
+] }
+egui = { version = "=0.38.0", features = ["default_fonts"] }
+resvg = { version = "0.46", default-features = false }
+ttf-parser = "0.25"
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+raw-window-handle = "0.6"
+windows = { workspace = true, features = [
+  "Win32_Graphics_Dwm",
+  "Win32_UI_Controls",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Shell",
+] }
+
+[build-dependencies]
+embed-resource = "3"

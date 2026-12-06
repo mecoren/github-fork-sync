@@ -1,0 +1,93 @@
+// 应用根窗口。初始尺寸、最小尺寸与位置由 Rust 侧的窗口属性钩子设置
+//（随已保存的窗口边界变化），这里只声明结构。
+import { Theme } from "theme.slint";
+import { Ui } from "state.slint";
+import { TitleBar } from "shell/titlebar.slint";
+import { Nav } from "shell/nav.slint";
+import { StatusBar } from "shell/statusbar.slint";
+import { ReposPage } from "repos/page.slint";
+import { TableMenuOverlay } from "overlays/table_menu.slint";
+import { TooltipOverlay } from "overlays/tooltip.slint";
+import { DialogOverlay } from "overlays/dialog.slint";
+import { ToastOverlay } from "overlays/toast.slint";
+import { TokenMenuOverlay } from "shell/token_menu.slint";
+import { TokensPage } from "tokens/page.slint";
+import { SettingsPage } from "settings/page.slint";
+
+// 再导出，Rust 侧的 ThemeState::push 通过生成的 Theme 类型写入调色板，
+// bridge 通过 Ui 写入界面快照。
+export { Theme }
+export { Ui }
+
+component ResizeEdge inherits TouchArea {
+    in property <int> dir;
+    in property <MouseCursor> cursor;
+    visible: !Ui.maximized;
+    mouse-cursor: root.cursor;
+    // 左键按下的同一轮事件里发起系统缩放（winit 要求按下后立即调用）。
+    changed pressed => {
+        if (self.pressed) {
+            Ui.begin-resize(root.dir);
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "GitHub Fork 同步";
+    no-frame: true;
+    // 启用 Mica 时根背景透明，由 DWM 在窗口后面绘制材质；否则画不透明的主题底色。
+    background: root.mica ? transparent : Theme.background;
+    default-font-family: Theme.font-sans;
+    default-font-size: Theme.font(13);
+
+    in property <bool> mica;
+
+    // 把焦点交给标题栏搜索框（Ctrl+F / 斜杠 / Effect::FocusSearch）。
+    public function focus-search() {
+        titlebar.focus-search();
+    }
+
+    VerticalLayout {
+        spacing: 0px;
+        titlebar := TitleBar { }
+        // 主体：左侧导航 + 右侧「页面区 + 状态栏」。
+        HorizontalLayout {
+            spacing: 0px;
+            Nav { }
+            VerticalLayout {
+                spacing: 0px;
+                // 页面区：裁剪 + 入场时整体淡入并向上归位 6px。
+                Rectangle {
+                    clip: true;
+                    vertical-stretch: 1;
+                    Rectangle {
+                        y: (1 - Ui.enter) * 6px;
+                        width: parent.width;
+                        height: parent.height;
+                        opacity: 0.4 + 0.6 * Ui.enter;
+                        // 三个页面；用 visible 而不是条件创建，以保留各页内部的
+                        // 滚动与交互状态。
+                        ReposPage { visible: Ui.page == 0; }
+                        TokensPage { visible: Ui.page == 1; }
+                        SettingsPage { visible: Ui.page == 2; }
+                    }
+                }
+                StatusBar { }
+            }
+        }
+    }
+
+    // 顶层浮层：对话框 → Toast → Token 下拉 → 右键菜单（与 GPUI 的绘制顺序一致）。
+    DialogOverlay { }
+    ToastOverlay { }
+    TokenMenuOverlay { }
+    TableMenuOverlay { }
+    TooltipOverlay { }
+
+    // 无边框窗口的边缘缩放区：左、右、下与两个下角（与 GPUI 一致，顶部不可缩放）。
+    ResizeEdge { dir: 0; cursor: w-resize; x: 0; y: 0; width: 6px; height: parent.height - 6px; }
+    ResizeEdge { dir: 4; cursor: e-resize; x: parent.width - 6px; y: 0; width: 6px; height: parent.height - 6px; }
+    ResizeEdge { dir: 6; cursor: s-resize; x: 6px; y: parent.height - 6px; width: parent.width - 12px; height: 6px; }
+    ResizeEdge { dir: 7; cursor: sw-resize; x: 0; y: parent.height - 6px; width: 6px; height: 6px; }
+    ResizeEdge { dir: 5; cursor: se-resize; x: parent.width - 6px; y: parent.height - 6px; width: 6px; height: 6px; }
+}

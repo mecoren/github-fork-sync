@@ -1,0 +1,204 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { IconSpec, Icons } from "../icons.slint";
+import { MovingIcon } from "../components/icon.slint";
+import { Label } from "../components/label.slint";
+import { InputFace } from "../components/input-face.slint";
+
+// 标题栏：48px。左侧品牌与当前 Token，中间是搜索框（仅仓库页），右上角是
+// 主题切换与三个 46×32 的窗口按钮；其余空白都是拖动窗口的区域。
+component DragArea inherits WindowMoveArea {
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    TouchArea {
+        double-clicked => { Ui.toggle-maximize(); }
+    }
+}
+
+// 46×32 的窗口按钮：悬停 control-hover，按下 press；关闭按钮悬停/按下为 danger。
+// 只有带控件名的按钮（主题切换）在指针进入时让图标播一次动效。
+
+component CaptionButton inherits Rectangle {
+    in property <IconSpec> icon;
+    in property <string> control;
+    in property <bool> close;
+    in property <string> tooltip;
+    callback clicked;
+
+    background: area.pressed ? Theme.press : area.has-hover && root.close ? Theme.danger
+        : area.has-hover ? Theme.control-hover : transparent;
+    area := TouchArea {
+        mouse-cursor: root.control == "" ? default : pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if root.control != "" {
+                Ui.icon-hover(root.control, root.icon.id, area.has-hover);
+            }
+            if root.tooltip != "" {
+                Ui.tooltip-hover(root.tooltip, Ui.pointer-x, Ui.pointer-y, area.has-hover);
+            }
+        }
+    }
+    MovingIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon: root.icon;
+        tint: root.close && area.has-hover ? Theme.on-danger : Theme.ink;
+        control: root.control;
+    }
+}
+
+// 标题栏搜索框：宽度为视口的 30%（180–480），在中间区域居中；图标 16px 在左，
+// 空且未聚焦时右端显示 Ctrl+F 提示，有内容时显示清除按钮。
+
+export component SearchBox inherits Rectangle {
+    // 中间区域宽度，用于在窄窗口里收窄搜索框（最窄 120px）。
+    in property <length> room;
+    // 由 TitleBar 转发的聚焦动作。
+    public function focus-search() {
+        input.focus();
+    }
+
+    private property <bool> empty: Ui.query == "";
+    private property <length> fit: placeholder-measure.preferred-width + 34px + 12px + 2px;
+    private property <length> hint-width: hint-measure.preferred-width + 10px + 2px + 8px;
+    // 空且未聚焦、宽度足够时显示快捷键提示。
+    private property <bool> hint: empty && !input.has-focus && self.width >= fit + hint-width;
+
+    visible: Ui.page == 0;
+    horizontal-stretch: 0;
+    preferred-width: Ui.page == 0 ? max(min(clamp(Ui.viewport-width * 0.3, 180px, 480px), root.room - 8px), 120px) : 0px;
+    height: 32px;
+
+    InputFace { filled: Ui.query-filled; focused: input.has-focus; }
+
+    placeholder-measure := Text { visible: false; text: "搜索仓库…"; font-size: Theme.font(13); line-height-factor: 1.4; }
+    hint-measure := Text { visible: false; text: "Ctrl+F"; font-size: Theme.font(11); line-height-factor: 1.4; }
+
+    MovingIcon {
+        x: 9px;
+        y: (parent.height - self.height) / 2;
+        icon: Icons.search;
+        side: 16px;
+        tint: Ui.query-filled ? Theme.accent : Theme.muted;
+    }
+    if root.empty: Label {
+        x: 34px;
+        width: parent.width - 34px - (root.hint ? root.hint-width : 12px);
+        text: "搜索仓库…";
+        font-size: Theme.font(13);
+        color: Theme.faint;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.hint: Rectangle {
+        x: parent.width - 7px - root.hint-width + 8px;
+        y: (parent.height - 18px) / 2;
+        width: root.hint-width - 8px;
+        height: 18px;
+        border-radius: 3px;
+        border-width: 1px;
+        border-color: Theme.stroke-strong;
+        Label {
+            text: "Ctrl+F";
+            font-size: Theme.font(11);
+            color: Theme.faint;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    input := TextInput {
+        x: 34px;
+        width: (root.empty ? parent.width - 12px : parent.width - 8px - 14px - 4px) - 34px;
+        height: parent.height;
+        text <=> Ui.query;
+        single-line: true;
+        vertical-alignment: center;
+        line-height-factor: 1.4;
+        font-size: Theme.font(13);
+        color: Theme.ink;
+        selection-background-color: Theme.accent.with-alpha(0.25);
+        selection-foreground-color: Theme.ink;
+        edited => { Ui.query-changed(self.text); }
+        changed has-focus => { Ui.text-focus("search", self.has-focus); }
+    }
+    if !root.empty: Rectangle {
+        x: parent.width - 8px - 14px;
+        y: (parent.height - 14px) / 2;
+        width: 14px;
+        height: 14px;
+        clear := TouchArea { clicked => { Ui.clear-search(); } }
+        MovingIcon {
+            icon: Icons.circle-x;
+            tint: clear.has-hover ? Theme.ink : Theme.muted;
+        }
+    }
+}
+
+export component TitleBar inherits Rectangle {
+    height: Theme.titlebar-height;
+    // Ctrl+F 由 Rust 触发：把焦点交给搜索框。
+    public function focus-search() {
+        search.focus-search();
+    }
+    // 中间区域宽度 = 标题栏宽 − 品牌组 − 右侧按钮列。
+    private property <length> center-room: Ui.viewport-width - brand.preferred-width - Theme.caption-width * 4;
+
+    HorizontalLayout {
+        spacing: 0px;
+        cross-axis-alignment: stretch;
+        // 左侧：12px 左内边距、10px 间距、4px 右内边距；条目在 48px 内垂直居中。
+        Rectangle {
+            horizontal-stretch: 0;
+            width: brand.preferred-width;
+            min-height: Theme.titlebar-height;
+            max-height: Theme.titlebar-height;
+            WindowMoveArea { }
+            brand := HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 4px;
+                spacing: 10px;
+                cross-axis-alignment: center;
+                MovingIcon { icon: Icons.git-fork; side: 24px; tint: Theme.accent; }
+                Label { text: "GitHub Fork 同步"; font-size: Theme.font(14); }
+                Label {
+                    text: Ui.has-token ? Ui.active-token : "未选择 Token";
+                    font-size: Theme.font(12);
+                    color: Theme.muted;
+                }
+            }
+        }
+
+        // 中间：仓库页放搜索框，两侧留作拖动；其他页面整块都是拖动区。
+        // 拖动区用 if（不可见的单元格仍会分走布局空间）；搜索框宽度在非仓库页归零，
+        // 既能隐藏自己，又保留 id 供 Ctrl+F 聚焦。
+        if Ui.page != 0: DragArea { }
+        if Ui.page == 0: DragArea { }
+        search := SearchBox {
+            room: root.center-room;
+            cross-axis-self-alignment: center;
+        }
+        if Ui.page == 0: DragArea { }
+
+        // 右侧：一行窗口按钮，下面的空白继续作为拖动区。
+        VerticalLayout {
+            horizontal-stretch: 0;
+            width: Theme.caption-width * 4;
+            spacing: 0px;
+            HorizontalLayout {
+                height: Theme.caption-height;
+                spacing: 0px;
+                CaptionButton { icon: Icons.contrast; control: "theme-toggle"; tooltip: "切换主题"; clicked => { Ui.toggle-theme(); } }
+                CaptionButton { icon: Icons.window-minimize; clicked => { Ui.minimize(); } }
+                CaptionButton {
+                    icon: Ui.maximized ? Icons.window-restore : Icons.window-maximize;
+                    clicked => { Ui.toggle-maximize(); }
+                }
+                CaptionButton { icon: Icons.window-close; close: true; clicked => { Ui.close-window(); } }
+            }
+            DragArea { vertical-stretch: 1; }
+        }
+    }
+}
+
+// 拖动窗口的区域；双击切换最大化。

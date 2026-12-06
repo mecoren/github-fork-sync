@@ -1,0 +1,46 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+
+// Orbit 风格的加载指示器：细轨道环内有一个 12 点方向的实心点，
+// 整组以 1.2 秒一圈匀速旋转；「减少动态效果」开启时停在初始姿态。
+export component Spinner inherits Rectangle {
+    in property <length> side: 16px;
+    in property <color> tint: Theme.accent;
+
+    // 轨道描边取整到逻辑像素，避免细环发虚；绕行半径 42%、点半径 34%。
+    private property <length> stroke: max(round((side / 1px) * 0.08), 1) * 1px;
+    private property <length> ring: (side - stroke) / 2;
+    private property <length> dot-radius: ring * 0.34;
+    private property <float> angle: 0;
+    animate angle {
+        duration: 1.2s;
+        iteration-count: -1;
+        easing: linear;
+    }
+    init => {
+        if !Ui.reduced-motion {
+            root.angle = 360;
+        }
+    }
+
+    width: side;
+    height: side;
+
+    Rectangle {
+        x: (parent.width - 2 * root.ring - root.stroke) / 2;
+        y: self.x;
+        width: 2 * root.ring + root.stroke;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: root.stroke;
+        border-color: root.tint.with-alpha(0.28);
+    }
+    Rectangle {
+        width: 2 * root.dot-radius;
+        height: self.width;
+        x: parent.width / 2 - root.dot-radius + root.ring * 0.42 * sin(root.angle * 1deg);
+        y: parent.height / 2 - root.dot-radius - root.ring * 0.42 * cos(root.angle * 1deg);
+        border-radius: self.width / 2;
+        background: root.tint;
+    }
+}

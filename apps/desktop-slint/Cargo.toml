@@ -1,0 +1,49 @@
+[package]
+name = "github-fork-sync-slint"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, native Slint desktop app"
+
+[lib]
+name = "github_fork_sync_slint"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-slint"
+path = "src/main.rs"
+
+[dependencies]
+gfs-model.workspace = true
+gfs-platform.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+gfs-state.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+log.workspace = true
+serde_json.workspace = true
+time.workspace = true
+# Slint 前端专属依赖：版本与 features 只在根 Cargo.toml 声明一次。
+slint.workspace = true
+parley.workspace = true
+# 取 HWND 设置 DWM 属性；与 winit 0.30 使用的是同一代 raw-window-handle。
+raw-window-handle.workspace = true
+windows = { workspace = true, features = [
+  "Win32_Graphics_Dwm",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Registry",
+  "Win32_UI_Controls",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Shell",
+] }
+
+[build-dependencies]
+embed-resource = "3"
+slint-build.workspace = true

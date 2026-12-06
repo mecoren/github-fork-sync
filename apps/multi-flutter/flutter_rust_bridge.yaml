@@ -1,0 +1,6 @@
+# flutter_rust_bridge v2 代码生成配置。
+# 生成物（crates/gfs-ffi/src/frb_generated.rs 与 lib/src/bridge/*）需要提交入库，
+# 这样没有安装 codegen 的机器也能直接构建。
+rust_input: crate::api
+rust_root: ../../crates/gfs-ffi
+dart_output: lib/src/bridge

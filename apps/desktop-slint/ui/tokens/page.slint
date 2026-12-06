@@ -1,0 +1,413 @@
+import { Theme } from "../theme.slint";
+import { Ui, TokenCardView } from "../state.slint";
+import { Icons } from "../icons.slint";
+import { MovingIcon } from "../components/icon.slint";
+import { Label } from "../components/label.slint";
+import { Button } from "../components/button.slint";
+import { InputFace } from "../components/input-face.slint";
+
+// 已保存的 Token 卡片：状态点、名称、掩码值、操作按钮与「当前」胶囊。
+// 几何与 GPUI 一致：58 高、左右内边距 16（外加 1px 描边）、行间距 12。
+component TokenCard inherits Rectangle {
+    in property <TokenCardView> model;
+
+    height: 58px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: root.model.active ? Theme.accent.with-alpha(0.55) : Theme.stroke;
+    background: Theme.layer;
+
+    // 右侧按钮组从右往左：删除、编辑、眼睛，间距 12。
+    delete := Button {
+        x: parent.width - 17px - self.width;
+        y: (parent.height - self.height) / 2;
+        label: "";
+        icon: Icons.trash;
+        tone: 3;
+        control: "token-delete";
+        tooltip: "删除";
+        clicked => { Ui.token-delete(root.model.id); }
+    }
+    edit := Button {
+        x: delete.x - 12px - self.width;
+        y: (parent.height - self.height) / 2;
+        label: "";
+        icon: Icons.pencil;
+        tone: 3;
+        control: "token-edit";
+        tooltip: "编辑";
+        clicked => { Ui.token-edit(root.model.id); }
+    }
+    eye := Button {
+        x: edit.x - 12px - self.width;
+        y: (parent.height - self.height) / 2;
+        label: "";
+        icon: root.model.revealed ? Icons.eye-off : Icons.eye;
+        tone: 3;
+        control: "token-reveal";
+        clicked => { Ui.token-reveal(root.model.id); }
+    }
+    if root.model.active: Rectangle {
+        x: eye.x - 12px - self.width;
+        y: (parent.height - 18px) / 2;
+        width: pill-label.preferred-width + 14px;
+        height: 18px;
+        border-radius: 9px;
+        background: Theme.accent.with-alpha(0.14);
+        pill-label := Label {
+            width: parent.width;
+            height: parent.height;
+            text: "当前";
+            font-size: Theme.font(10.5);
+            color: Theme.accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    if !root.model.active: Button {
+        label: "设为当前";
+        has-icon: false;
+        tone: 0;
+        control: "token-use";
+        clicked => { Ui.token-set-active(root.model.id); }
+        x: eye.x - 12px - self.width;
+        y: (parent.height - self.height) / 2;
+    }
+
+    Rectangle {
+        x: 17px;
+        y: (parent.height - self.height) / 2;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.model.active ? Theme.success : Theme.faint;
+    }
+    Label {
+        x: 37px;
+        width: 160px;
+        height: parent.height;
+        text: root.model.name;
+        font-size: Theme.font(12.5);
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Label {
+        x: 209px;
+        width: parent.width - self.x - 200px;
+        height: parent.height;
+        text: root.model.value;
+        font-family: Theme.font-mono;
+        font-size: Theme.font(11.5);
+        color: Theme.muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// 令牌页：页头 + 添加/编辑卡片 + 已保存列表 + 安全说明。整页可滚动
+//（滚动偏移与滚动条几何由 Rust 维护）。
+export component TokensPage inherits Rectangle {
+    private property <length> inner-width: self.width - 24px;
+    private property <length> viewport-top: 12px + 32px + 12px;
+    private property <length> card-width: self.inner-width;
+    // 行高随字号缩放（与 GPUI 一样由文字行高驱动卡片高度）。
+    private property <length> title-line: Theme.font(13) * 1.4;
+    private property <length> label-line: Theme.font(11.5) * 1.4;
+    private property <length> section-line: Theme.font(12) * 1.4;
+    private property <length> header-row: max(20px, root.title-line);
+    private property <length> footer-row: max(32px, root.label-line);
+    private property <length> fields-label-y: 13px + root.header-row + 12px;
+    private property <length> fields-input-y: root.fields-label-y + root.label-line + 4px;
+    private property <length> footer-y: root.fields-input-y + 32px + 12px;
+    private property <length> add-height: root.footer-y + root.footer-row + 13px;
+    private property <length> section-y: root.add-height + 12px + 4px;
+    // 列表起点：标题文字 + 4 外边距 + 12 间距。
+    private property <length> list-top: root.section-y + root.section-line + 4px + 12px;
+    private property <length> list-height: Ui.token-cards.length == 0
+        ? 56px + Theme.font(12.5) * 1.4
+        : Ui.token-cards.length * 58px + (Ui.token-cards.length - 1) * 12px;
+    private property <length> note-top: root.list-top + root.list-height + 20px;
+
+    // —— 页头
+    Label {
+        x: 12px;
+        y: 12px;
+        height: 32px;
+        text: "令牌";
+        font-family: Theme.font-display;
+        font-weight: 400;
+        font-size: Theme.font(20);
+        vertical-alignment: center;
+    }
+    title-measure := Text { visible: false; x: 0px; y: -100px; text: "令牌"; font-family: Theme.font-display; font-weight: 400; font-size: Theme.font(20); line-height-factor: 1.4; }
+    Label {
+        x: 12px + title-measure.preferred-width + 8px;
+        y: 16.8px;
+        width: root.inner-width - 12px - title-measure.preferred-width - 8px;
+        height: 32px;
+        text: "Token 使用当前 Windows 用户的 DPAPI 加密保存在本机";
+        font-size: Theme.font(12);
+        color: Theme.muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    // —— 滚动视口
+    viewport := Rectangle {
+        x: 12px;
+        y: root.viewport-top;
+        width: root.inner-width;
+        height: parent.height - self.y;
+        clip: true;
+        content := Rectangle {
+            width: parent.width;
+            height: max(Ui.tokens-content-height, parent.height);
+            y: -Ui.tokens-scroll-y * 1px;
+
+            // 添加 / 编辑卡片（154.3px）。
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: root.card-width;
+                height: root.add-height;
+                border-radius: 6px;
+                border-width: 1px;
+                border-color: Ui.editing-token ? Theme.accent.with-alpha(0.6) : Theme.stroke;
+                background: Theme.layer;
+                MovingIcon {
+                    x: 17px;
+                    y: 13px;
+                    side: 20px;
+                    icon: Icons.key-round;
+                    tint: Theme.accent;
+                }
+                Label {
+                    x: 45px;
+                    y: 13px;
+                    width: parent.width - 62px;
+                    height: root.header-row;
+                    text: Ui.editing-token ? "编辑 Token" : "添加 Token";
+                    font-size: Theme.font(13);
+                    vertical-alignment: center;
+                }
+                // 两个字段（名称 240 宽 + 12 间距 + Token 占满剩余）。
+                Label {
+                    x: 17px;
+                    y: root.fields-label-y;
+                    width: 240px;
+                    height: root.label-line;
+                    text: "名称";
+                    font-size: Theme.font(11.5);
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    x: 17px;
+                    y: root.fields-input-y;
+                    width: 240px;
+                    height: 32px;
+                    InputFace { filled: Ui.token-name != ""; focused: name-input.has-focus; }
+                    if Ui.token-name == "": Label {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text: "名称";
+                        font-size: Theme.font(13);
+                        color: Theme.faint;
+                        vertical-alignment: center;
+                    }
+                    name-input := TextInput {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text <=> Ui.token-name;
+                        single-line: true;
+                        vertical-alignment: center;
+                        line-height-factor: 1.4;
+                        font-size: Theme.font(13);
+                        color: Theme.ink;
+                        selection-background-color: Theme.accent.with-alpha(0.25);
+                        selection-foreground-color: Theme.ink;
+                        changed has-focus => { Ui.text-focus("token-name", self.has-focus); }
+                    }
+                }
+                Label {
+                    x: 269px;
+                    y: root.fields-label-y;
+                    width: parent.width - 286px;
+                    height: root.label-line;
+                    text: "Token";
+                    font-size: Theme.font(11.5);
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    x: 269px;
+                    y: root.fields-input-y;
+                    width: parent.width - 286px;
+                    height: 32px;
+                    InputFace { filled: Ui.token-value != ""; focused: value-input.has-focus; }
+                    if Ui.token-value == "": Label {
+                        x: 10px;
+                        width: parent.width - 44px;
+                        height: parent.height;
+                        text: "Token（ghp_…）";
+                        font-size: Theme.font(13);
+                        color: Theme.faint;
+                        vertical-alignment: center;
+                    }
+                    value-input := TextInput {
+                        x: 10px;
+                        width: parent.width - 44px;
+                        height: parent.height;
+                        text <=> Ui.token-value;
+                        single-line: true;
+                        input-type: Ui.token-masked ? password : text;
+                        vertical-alignment: center;
+                        line-height-factor: 1.4;
+                        font-size: Theme.font(13);
+                        color: Theme.ink;
+                        selection-background-color: Theme.accent.with-alpha(0.25);
+                        selection-foreground-color: Theme.ink;
+                        changed has-focus => { Ui.text-focus("token-value", self.has-focus); }
+                    }
+                    // 眼睛（显示/隐藏）：中心距输入框右缘 18。
+                    eye := TouchArea {
+                        x: parent.width - 11px - 14px;
+                        y: (parent.height - 14px) / 2;
+                        width: 14px;
+                        height: 14px;
+                        mouse-cursor: pointer;
+                        clicked => { Ui.toggle-token-mask(); }
+                        changed has-hover => {
+                            Ui.icon-hover("token-mask-toggle", root.tint-id(self.has-hover, Ui.token-masked), self.has-hover);
+                        }
+                    }
+                    MovingIcon {
+                        x: parent.width - 11px - 14px;
+                        y: (parent.height - 14px) / 2;
+                        icon: Ui.token-masked ? Icons.eye : Icons.eye-off;
+                        tint: eye.has-hover ? Theme.ink : Theme.muted;
+                        control: "token-mask-toggle";
+                    }
+                    if Ui.token-value != "": Rectangle {
+                        x: parent.width - 49px;
+                        y: (parent.height - 14px) / 2;
+                        width: 14px;
+                        height: 14px;
+                        clear := TouchArea { mouse-cursor: pointer; clicked => { Ui.clear-token-value(); } }
+                        MovingIcon {
+                            icon: Icons.circle-x;
+                            tint: clear.has-hover ? Theme.ink : Theme.muted;
+                        }
+                    }
+                }
+                // 底部一行：提示在左、操作按钮在右。编辑态取消按钮位于最右。
+                cancel := Button {
+                    visible: Ui.editing-token;
+                    label: "取消";
+                    has-icon: false;
+                    tone: 0;
+                    control: "cancel-token-edit";
+                    clicked => { Ui.cancel-token-edit(); }
+                    x: parent.width - 17px - self.width;
+                    y: root.footer-y;
+                }
+                save := Button {
+                    label: Ui.editing-token ? "保存修改" : "保存 Token";
+                    icon: Icons.check;
+                    tone: 1;
+                    control: "save-token";
+                    clicked => { Ui.save-token(); }
+                    x: Ui.editing-token ? cancel.x - 8px - self.width : parent.width - 17px - self.width;
+                    y: root.footer-y;
+                }
+                Label {
+                    x: 17px;
+                    y: root.footer-y + (root.footer-row - root.label-line) / 2;
+                    width: save.x - 12px - 17px;
+                    height: root.label-line;
+                    text: "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。";
+                    font-size: Theme.font(11.5);
+                    color: Theme.faint;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            // 已保存的 Token 区段标题。
+            Label {
+                x: 0px;
+                y: root.section-y;
+                width: parent.width;
+                height: root.section-line;
+                text: "已保存的 Token（" + Ui.token-cards.length.to-string-unlocalized() + "）";
+                font-size: Theme.font(12);
+                color: Theme.muted;
+                vertical-alignment: center;
+            }
+
+            // 列表或空态。
+            if Ui.token-cards.length == 0: Label {
+                x: 0px;
+                y: root.list-top + 28px;
+                width: parent.width;
+                height: Theme.font(12.5) * 1.4;
+                text: "还没有保存任何 Token。";
+                font-size: Theme.font(12.5);
+                color: Theme.faint;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            for card[index] in Ui.token-cards: TokenCard {
+                y: root.list-top + index * 70px;
+                width: root.card-width;
+                model: card;
+            }
+
+            // 安全说明（列表之后 8px）。
+            Rectangle {
+                x: 0px;
+                y: root.note-top;
+                width: root.card-width;
+                height: Ui.tokens-note-height;
+                border-radius: 6px;
+                border-width: 1px;
+                border-color: Theme.stroke;
+                background: Theme.layer;
+                note-label := Label {
+                    x: 12px;
+                    y: 12px;
+                    width: parent.width - 26px;
+                    height: parent.height - 24px;
+                    text: "Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。";
+                    font-size: Theme.font(11.5);
+                    color: Theme.muted;
+                    line-height-factor: 1.4;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        // 滚动条
+        if Ui.tokens-scroll-visible: Rectangle {
+            x: parent.width - 10px;
+            y: 0px;
+            width: 10px;
+            height: parent.height;
+            Rectangle {
+                x: Ui.tokens-scroll-hover ? 4px : 5px;
+                y: Ui.tokens-scroll-thumb;
+                width: Ui.tokens-scroll-hover ? 6px : 4px;
+                height: Ui.tokens-scroll-length;
+                border-radius: Ui.tokens-scroll-hover ? 3px : 2px;
+                background: Ui.tokens-scroll-hover ? Theme.scroll-thumb-hover : Theme.scroll-thumb;
+            }
+        }
+    }
+
+    // 眼睛按钮悬停时的图标序号（受遮罩状态影响）。
+    pure function tint-id(hovered: bool, masked: bool) -> int {
+        return masked ? 29 : 30;
+    }
+}

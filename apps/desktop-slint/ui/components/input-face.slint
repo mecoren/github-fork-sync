@@ -1,0 +1,34 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+
+// 输入框的面（标题栏搜索框与全部表单输入框共用）：32px 高、4px 圆角。
+// 空闲：layer-strong 面 + stroke 描边 + 更强底边，悬停淡淡提亮一层 accent；
+// 聚焦：2px accent 底边；有内容：accent 55% 描边 + 9% accent 面 + 1px accent 底边。
+// 输入框自己要接收鼠标事件，所以悬停用 Ui 上的指针位置判断。
+export component InputFace inherits Rectangle {
+    height: 32px;
+    in property <bool> filled;
+    in property <bool> focused;
+
+    private property <bool> hover:
+        Ui.pointer-x >= self.absolute-position.x
+        && Ui.pointer-x < self.absolute-position.x + self.width
+        && Ui.pointer-y >= self.absolute-position.y
+        && Ui.pointer-y < self.absolute-position.y + self.height;
+
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.filled ? Theme.accent.with-alpha(0.55) : Theme.stroke;
+    background: root.filled ? Theme.input-filled-bg
+        : root.hover && !root.focused ? Theme.input-hover-bg
+        : Theme.layer-strong;
+
+    // 底边：聚焦或已填内容时是 accent 线，否则是比描边更强的控制面底边。
+    Rectangle {
+        x: 3px;
+        width: parent.width - 6px;
+        height: root.focused ? 2px : 1px;
+        y: parent.height - self.height;
+        background: root.focused || root.filled ? Theme.accent : Theme.control-edge;
+    }
+}

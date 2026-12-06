@@ -1,0 +1,57 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Label } from "../components/label.slint";
+
+// Token 下拉列表：贴在侧栏底部 Token 入口上方 4px，宽度 = 导航宽 − 8（至少 176），
+// 32px 行高、4px 内边距、8px 圆角；当前项左侧 3px 主题色指示条、文字用主题色。
+export component TokenMenuOverlay inherits Rectangle {
+    visible: Ui.token-menu-open && Ui.token-rows.length > 0;
+    // 4px 内边距 + 每行 32px + 上下各 1px 描边。
+    private property <length> menu-width: max(Ui.nav-expanded ? Ui.nav-width : Ui.nav-rail, 176px) - 8px;
+    private property <length> menu-height: Ui.token-rows.length * 32px + 8px + 2px;
+
+    TouchArea {
+        clicked => { Ui.close-token-menu(); }
+    }
+    Rectangle {
+        x: 4px;
+        y: parent.height - 8px - 36px - 4px - self.height;
+        width: root.menu-width;
+        height: root.menu-height;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.stroke-strong;
+        background: Theme.flyout.with-alpha(1);
+        TouchArea { }
+        for row[index] in Ui.token-rows: Rectangle {
+            x: 4px;
+            y: 4px + index * 32px;
+            width: parent.width - 8px;
+            height: 32px;
+            border-radius: 4px;
+            background: area.has-hover ? Theme.hover : transparent;
+            area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Ui.token-activate(index); }
+            }
+            if row.selected: Rectangle {
+                x: 0px;
+                y: 8px;
+                width: 3px;
+                height: 16px;
+                border-radius: 2px;
+                background: Theme.accent;
+            }
+            Label {
+                x: 12px;
+                width: parent.width - 24px;
+                height: parent.height;
+                text: row.name;
+                font-size: Theme.font(13);
+                color: row.selected ? Theme.accent : Theme.ink;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

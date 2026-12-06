@@ -1,0 +1,59 @@
+// 设计令牌。颜色与字体族由 Rust 的 ThemeState::push 在主题变化时写入；
+// 布局常量只在这里声明，Rust 侧需要时通过全局属性读取，避免两端各写一份。
+export global Theme {
+    in-out property <color> ink;
+    in-out property <color> muted;
+    in-out property <color> faint;
+    in-out property <color> background;
+    in-out property <color> layer;
+    in-out property <color> layer-strong;
+    in-out property <color> stroke;
+    in-out property <color> stroke-strong;
+    in-out property <color> hover;
+    in-out property <color> hover-strong;
+    in-out property <color> press;
+    in-out property <color> control;
+    in-out property <color> control-hover;
+    in-out property <color> control-checked;
+    in-out property <color> control-edge;
+    in-out property <color> input-filled-bg: #3c4250;
+    in-out property <color> input-hover-bg: #2a2c31;
+    in-out property <color> surface;
+    in-out property <color> accent;
+    in-out property <color> on-accent;
+    in-out property <color> success;
+    in-out property <color> warning;
+    in-out property <color> danger;
+    in-out property <color> on-danger;
+    in-out property <color> tip;
+    in-out property <color> flyout;
+    in-out property <color> scroll-thumb;
+    in-out property <color> scroll-thumb-hover;
+    in-out property <bool> dark;
+    // 字号缩放 0.8–1.5：只影响文字，不改变布局尺寸。
+    in-out property <float> scale: 1;
+    in-out property <string> font-sans;
+    in-out property <string> font-display;
+    in-out property <string> font-mono;
+
+    // 布局常量。与状态机计算相关的几个（导航宽度、详情栏宽度、选择列、单元格
+    // 内边距、名称列宽度范围）单一定义在 gfs-state::layout，这里不重复声明。
+    out property <length> titlebar-height: 48px;
+    out property <length> status-height: 14px + 16.8px * root.scale;
+    out property <length> row-height: 30px;
+    out property <length> header-height: 52px;
+    out property <length> metrics-height: 78px;
+    out property <length> page-header-height: 32px;
+    out property <length> toolbar-height: 48px;
+    out property <length> caption-width: 46px;
+    out property <length> caption-height: 32px;
+    out property <length> nav-item-height: 36px;
+    out property <length> nav-item-gap: 4px;
+    out property <length> card-radius: 8px;
+    out property <length> scrollbar-size: 10px;
+
+    // 基础字号 × 缩放；GPUI 的 theme::font 同式。
+    public pure function font(base: float) -> length {
+        return base * 1px * root.scale;
+    }
+}
