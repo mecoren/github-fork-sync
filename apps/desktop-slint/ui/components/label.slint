@@ -1,0 +1,16 @@
+import { Theme } from "../theme.slint";
+
+// 正文文字：行高 1.4，与 GPUI 根视图的 line_height(relative(1.4)) 一致。
+export component Label inherits Text {
+    line-height-factor: 1.4;
+    color: Theme.ink;
+    font-size: Theme.font(13);
+}
+
+// 圆点：状态指示。
+export component Dot inherits Rectangle {
+    in property <length> diameter: 6px;
+    width: diameter;
+    height: diameter;
+    border-radius: diameter / 2;
+}

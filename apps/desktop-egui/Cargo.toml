@@ -21,6 +21,7 @@ gfs-model.workspace = true
 gfs-platform.workspace = true
 gfs-runtime.workspace = true
 gfs-settings.workspace = true
+gfs-state.workspace = true
 gfs-vault.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true

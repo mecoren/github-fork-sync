@@ -1,0 +1,31 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Label } from "../components/label.slint";
+
+// 悬停提示：不透明 flyout 面、1px 描边、圆角 6、内边距 4×8、14px 文字。
+// 位置按 gpui-kit 的实测行为：出现在指针右下方 13px 处，越界时向内钳制。
+export component TooltipOverlay inherits Rectangle {
+    visible: Ui.tooltip-visible && Ui.tooltip-text != "";
+    private property <length> tip-width: tip-label.preferred-width + 17px;
+    private property <length> tip-height: tip-label.preferred-height + 8px;
+
+    Rectangle {
+        x: clamp(Ui.tooltip-x + 13px, 4px, parent.width - 4px - self.width);
+        y: clamp(Ui.tooltip-y + 13px, 4px, parent.height - 4px - self.height);
+        width: root.tip-width;
+        height: root.tip-height;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.flyout.with-alpha(1);
+        tip-label := Label {
+            x: 8px;
+            y: 4px;
+            width: self.preferred-width;
+            height: Theme.font(14) * 1.4;
+            text: Ui.tooltip-text;
+            font-size: Theme.font(14);
+            vertical-alignment: center;
+        }
+    }
+}

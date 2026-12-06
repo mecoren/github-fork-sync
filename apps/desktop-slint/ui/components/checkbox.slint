@@ -1,0 +1,46 @@
+import { Theme } from "../theme.slint";
+
+// Argus 的复选框：16×16、4px 圆角；选中时主题色面 + 白勾（两段 2px 直线），
+// 不确定态显示一条横线。
+export component Checkbox inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> indeterminate;
+    in property <bool> disabled;
+    callback toggled;
+
+    private property <bool> active: root.checked || root.indeterminate;
+
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: root.disabled ? (root.active ? Theme.accent.with-alpha(0.5) : Theme.background)
+        : root.active ? Theme.accent : Theme.background;
+    border-width: 1px;
+    border-color: root.disabled ? Theme.stroke-strong.with-alpha(0.5)
+        : root.active ? Theme.accent : Theme.stroke-strong;
+
+    // 两段白色直线：几何与 GPUI 的勾一致。
+    if root.checked && !root.disabled: Rectangle {
+        x: 2.67px;
+        y: 9px;
+        width: 5.66px;
+        height: 2px;
+        background: Theme.on-accent;
+        transform-rotation: 45deg;
+    }
+    if root.checked && !root.disabled: Rectangle {
+        x: 5.39px;
+        y: 7px;
+        width: 9.71px;
+        height: 2px;
+        background: Theme.on-accent;
+        transform-rotation: -55.5deg;
+    }
+    if root.indeterminate && !root.checked: Rectangle {
+        x: 4px;
+        y: 6.5px;
+        width: 8px;
+        height: 1.5px;
+        background: Theme.on-accent;
+    }
+}

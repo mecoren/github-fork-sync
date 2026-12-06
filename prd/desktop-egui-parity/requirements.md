@@ -93,7 +93,7 @@
 
 ## 6. 约束与已知偏离
 
-- 用户明确要求**不修改 GPUI 应用代码与资源**；egui 端在应用内复刻 `app.rs` 状态逻辑，仅复用 `gfs-*` 后端。该选择偏离 AGENTS.md 的「跨端功能逻辑下沉 crates」要求，记录为已知偏离，后续可再抽取共享 core。
+- 用户明确要求**不修改 GPUI 应用代码与资源**。egui 端最初在应用内复刻 `app.rs` 状态逻辑（对 AGENTS.md「跨端功能逻辑下沉 crates」的已知偏离）；该偏离已在 Slint 端任务中消除：状态机提取为 `crates/gfs-state`，egui 的 `state.rs` / `state_table.rs` / `icon_name.rs` 与布局常量改为薄转发层，行为不变。
 - GPUI 保持 `github-fork-sync.exe` 与默认构建；egui 产物为 `github-fork-sync-egui.exe`。
 - 两版共享 `%APPDATA%\github-fork-sync\settings.json`、`tokens.dat` 与日志目录，不新增数据路径。
 - 实测 GPUI 在当前机器上标题栏/导航/页面底色均为不透明主题色；egui 采用相同的不透明底色（DWM Mica 属性仍设置），不追求 OpenGL 透明表面的真实 Mica 透出，否则会退化成系统边框灰并与 GPUI 产生可见色差。
