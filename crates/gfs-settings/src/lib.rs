@@ -170,7 +170,11 @@ pub struct SettingsStore {
 
 impl SettingsStore {
     pub fn load() -> (Self, Option<String>) {
-        let path = config_dir().join("settings.json");
+        Self::load_from(config_dir().join("settings.json"))
+    }
+
+    /// 从指定文件加载；移动端由 FFI 传入应用沙盒内的路径。
+    pub fn load_from(path: PathBuf) -> (Self, Option<String>) {
         let mut warning = None;
         let value = match fs::read(&path) {
             Ok(bytes) => match serde_json::from_slice::<Settings>(&bytes) {
@@ -214,19 +218,42 @@ fn backup_path(path: &Path) -> PathBuf {
     path.with_extension(format!("json.bak-{stamp}"))
 }
 
+/// 设置目录。桌面端仍是 `%APPDATA%\github-fork-sync`；
+/// `GFS_CONFIG_DIR` 供测试与移动端在无 APPDATA 的环境里覆盖。
 pub fn config_dir() -> PathBuf {
-    std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("github-fork-sync")
+    if let Some(dir) = std::env::var_os("GFS_CONFIG_DIR") {
+        return PathBuf::from(dir);
+    }
+    #[cfg(windows)]
+    {
+        return std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("github-fork-sync");
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::temp_dir().join("github-fork-sync")
+    }
 }
 
+/// 日志目录。桌面端仍是 `%LOCALAPPDATA%\github-fork-sync\logs`。
 pub fn log_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("github-fork-sync")
-        .join("logs")
+    if let Some(dir) = std::env::var_os("GFS_LOG_DIR") {
+        return PathBuf::from(dir);
+    }
+    #[cfg(windows)]
+    {
+        return std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("github-fork-sync")
+            .join("logs");
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::temp_dir().join("github-fork-sync").join("logs")
+    }
 }
 
 #[cfg(test)]

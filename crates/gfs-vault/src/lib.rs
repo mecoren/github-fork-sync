@@ -1,19 +1,13 @@
+mod cipher;
+
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use cipher::Cipher;
 use serde::{Deserialize, Serialize};
-use windows::{
-    Win32::{
-        Foundation::{HLOCAL, LocalFree},
-        Security::Cryptography::{
-            CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
-        },
-    },
-    core::PCWSTR,
-};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct TokenEntry {
@@ -77,6 +71,7 @@ fn new_token_id() -> String {
 
 pub struct VaultStore {
     path: PathBuf,
+    cipher: Cipher,
 }
 
 impl Default for VaultStore {
@@ -91,7 +86,30 @@ impl VaultStore {
     }
 
     pub fn at(path: PathBuf) -> Self {
-        Self { path }
+        Self {
+            path,
+            cipher: Cipher::Platform,
+        }
+    }
+
+    /// 使用宿主注入的 AES-256 密钥（移动端在读取系统安全存储后调用）。
+    pub fn at_with_key(path: PathBuf, key: [u8; 32]) -> Self {
+        Self {
+            path,
+            cipher: Cipher::Aes256Gcm(key),
+        }
+    }
+
+    /// 供 FFI 使用的密钥入口：校验长度后构造，避免把数组长度错误泄漏到调用方。
+    pub fn at_with_key_bytes(path: PathBuf, key: &[u8]) -> anyhow::Result<Self> {
+        let key: [u8; 32] = key
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("Token 数据密钥必须是 32 字节"))?;
+        Ok(Self::at_with_key(path, key))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     pub fn load(&self) -> (Vault, Option<String>) {
@@ -107,13 +125,14 @@ impl VaultStore {
                 );
             }
         };
-        let plain = match unprotect(&bytes) {
+        let plain = match self.cipher.unprotect(&bytes) {
             Ok(plain) => plain,
             Err(error) => {
                 return (
                     Vault::default(),
                     Some(self.backup(&format!(
-                        "Token 文件无法用当前 Windows 用户解密，已备份原文件：{error}"
+                        "Token 文件无法用{}解密，已备份原文件：{error}",
+                        platform_label()
                     ))),
                 );
             }
@@ -147,7 +166,7 @@ impl VaultStore {
             fs::create_dir_all(parent)?;
         }
         let json = serde_json::to_vec(vault)?;
-        let cipher = protect(&json)?;
+        let cipher = self.cipher.protect(&json)?;
         let temp = self.path.with_extension("dat.tmp");
         fs::write(&temp, cipher)?;
         fs::rename(&temp, &self.path)?;
@@ -155,54 +174,16 @@ impl VaultStore {
     }
 }
 
-fn protect(data: &[u8]) -> anyhow::Result<Vec<u8>> {
-    let input = CRYPT_INTEGER_BLOB {
-        cbData: data.len() as u32,
-        pbData: data.as_ptr() as *mut u8,
-    };
-    let mut output = CRYPT_INTEGER_BLOB::default();
-    unsafe {
-        CryptProtectData(
-            &input,
-            PCWSTR::null(),
-            None,
-            None,
-            None,
-            CRYPTPROTECT_UI_FORBIDDEN,
-            &mut output,
-        )?;
+/// 解密失败提示里描述"谁能解开这份文件"。
+fn platform_label() -> &'static str {
+    #[cfg(windows)]
+    {
+        "当前 Windows 用户"
     }
-    let bytes =
-        unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec() };
-    unsafe {
-        let _ = LocalFree(Some(HLOCAL(output.pbData as *mut core::ffi::c_void)));
+    #[cfg(not(windows))]
+    {
+        "当前设备密钥"
     }
-    Ok(bytes)
-}
-
-fn unprotect(data: &[u8]) -> anyhow::Result<Vec<u8>> {
-    let input = CRYPT_INTEGER_BLOB {
-        cbData: data.len() as u32,
-        pbData: data.as_ptr() as *mut u8,
-    };
-    let mut output = CRYPT_INTEGER_BLOB::default();
-    unsafe {
-        CryptUnprotectData(
-            &input,
-            None,
-            None,
-            None,
-            None,
-            CRYPTPROTECT_UI_FORBIDDEN,
-            &mut output,
-        )?;
-    }
-    let bytes =
-        unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec() };
-    unsafe {
-        let _ = LocalFree(Some(HLOCAL(output.pbData as *mut core::ffi::c_void)));
-    }
-    Ok(bytes)
 }
 
 pub fn write_temp_vault(path: &Path, vault: &Vault) -> anyhow::Result<()> {
@@ -214,14 +195,17 @@ pub fn write_temp_vault(path: &Path, vault: &Vault) -> anyhow::Result<()> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn dpapi_round_trips_arbitrary_bytes() {
         let plain = b"hello github token \x00\xff";
-        let cipher = protect(plain).unwrap();
-        assert_ne!(cipher, plain);
-        assert_eq!(unprotect(&cipher).unwrap(), plain);
+        let cipher = Cipher::Platform;
+        let sealed = cipher.protect(plain).unwrap();
+        assert_ne!(sealed, plain);
+        assert_eq!(cipher.unprotect(&sealed).unwrap(), plain);
     }
 
+    #[cfg(windows)]
     #[test]
     fn vault_round_trips_through_dpapi() {
         let path =
@@ -235,6 +219,30 @@ mod tests {
         assert!(warning.is_none());
         assert_eq!(loaded.tokens.len(), 1);
         assert_eq!(loaded.active().unwrap().name, "work");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn vault_round_trips_with_injected_key() {
+        let path = std::env::temp_dir().join(format!(
+            "github-fork-sync-vault-aes-{}.dat",
+            std::process::id()
+        ));
+        let store = VaultStore::at_with_key_bytes(path.clone(), &[9u8; 32]).unwrap();
+        let mut vault = Vault::default();
+        let id = vault.add("phone".into(), "ghp_abcdef".into());
+        vault.set_active(&id);
+        store.save(&vault).unwrap();
+
+        let (loaded, warning) = store.load();
+        assert!(warning.is_none());
+        assert_eq!(loaded.active().unwrap().value, "ghp_abcdef");
+
+        let wrong = VaultStore::at_with_key_bytes(path.clone(), &[8u8; 32]).unwrap();
+        let (empty, warning) = wrong.load();
+        assert!(empty.tokens.is_empty());
+        let warning = warning.expect("错密钥必须给出备份提示");
+        assert!(warning.contains("已备份原文件"));
         let _ = fs::remove_file(path);
     }
 

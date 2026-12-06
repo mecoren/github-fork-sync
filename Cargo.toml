@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*"]
+# Flutter 应用没有 Cargo.toml，必须排除，否则 apps/* 通配符无法展开。
+exclude = ["apps/multi-flutter"]
 # 根目录的 cargo run / cargo build / cargo test 默认作用于桌面端。
 default-members = ["apps/desktop-gpui"]
 
@@ -19,14 +21,19 @@ gfs-model = { path = "crates/gfs-model" }
 gfs-platform = { path = "crates/gfs-platform" }
 gfs-runtime = { path = "crates/gfs-runtime" }
 gfs-settings = { path = "crates/gfs-settings" }
+gfs-state = { path = "crates/gfs-state" }
 gfs-vault = { path = "crates/gfs-vault" }
 
 # 外部依赖（版本只在此声明一次）
+aes-gcm = "0.10"
 anyhow = "1"
 async-channel = "2"
+# Flutter 移动端桥接；codegen 与运行时版本必须严格一致。
+flutter_rust_bridge = "=2.13.0"
 futures-util = "0.3"
 log = { version = "0.4", features = ["std"] }
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy", "stream", "json", "query"] }
+# TLS 特性由 gfs-github 按目标平台追加（桌面 native-tls / 移动端 rustls）。
+reqwest = { version = "0.13", default-features = false, features = ["stream", "json", "query"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 time = { version = "0.3", features = ["formatting", "parsing", "local-offset", "macros"] }
@@ -37,6 +44,23 @@ windows = { version = "0.62", features = [
   "Win32_Security_Cryptography",
   "Win32_System_SystemInformation",
 ] }
+# Slint 前端依赖（仅 desktop-slint 使用）。1.19.1 是 2026-12 的最新版；
+# 两个 unstable-* feature 暴露 winit 窗口访问与字体集合 API，随精确版本一起锁定。
+slint = { version = "=1.19.1", default-features = false, features = [
+  "std",
+  "backend-winit",
+  "renderer-femtovg",
+  "renderer-software",
+  "accessibility",
+  "compat-1-2",
+  "raw-window-handle-06",
+  "unstable-winit-030",
+  "unstable-fontique-012",
+] }
+slint-build = "=1.19.1"
+# 文本测量：与 Slint 的排版共用 parley/fontique 字体栈（列宽自适应、详情高度）。
+parley = "=0.12.0"
+raw-window-handle = "0.6"
 
 [profile.release]
 codegen-units = 1
@@ -52,6 +76,13 @@ lto = false
 codegen-units = 16
 strip = false
 
+# 移动端动态库：thin LTO 兼顾体积与交叉编译速度（3 个 ABI）。
+[profile.mobile]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+strip = true
+
 [profile.dev]
 debug = "line-tables-only"
 
@@ -63,6 +94,9 @@ debug = false
 opt-level = 2
 
 [profile.dev.package.github-fork-sync-egui]
+opt-level = 2
+
+[profile.dev.package.github-fork-sync-slint]
 opt-level = 2
 
 # Tsinghua 镜像的 index 尚未收录 egui_glow 0.38，但 crates.io 已有该版本。
