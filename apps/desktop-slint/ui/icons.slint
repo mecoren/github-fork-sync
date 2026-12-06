@@ -1,0 +1,96 @@
+// 应用用到的 Lucide 线性图标，构建期内嵌；着色由 MovingIcon 的 colorize 完成。
+// id 是图标在 gfs_state::icon_name::Icon::ALL 中的序号，Rust 据此选择悬浮动效。
+export struct IconSpec {
+    glyph: image,
+    id: int,
+}
+
+export global Icons {
+    // 按 gfs_state::Icon::ALL 的序号取图标（菜单、对话框、Toast 等模型用）。
+    public pure function from-id(id: int) -> IconSpec {
+        if id == 0 { return root.git-fork; }
+        if id == 1 { return root.search; }
+        if id == 2 { return root.contrast; }
+        if id == 3 { return root.window-minimize; }
+        if id == 4 { return root.window-maximize; }
+        if id == 5 { return root.window-restore; }
+        if id == 6 { return root.window-close; }
+        if id == 7 { return root.key-round; }
+        if id == 8 { return root.settings; }
+        if id == 9 { return root.menu; }
+        if id == 10 { return root.list; }
+        if id == 11 { return root.arrow-down; }
+        if id == 12 { return root.arrow-up; }
+        if id == 13 { return root.check; }
+        if id == 14 { return root.circle-alert; }
+        if id == 15 { return root.panel-right; }
+        if id == 16 { return root.book; }
+        if id == 17 { return root.chevron-down; }
+        if id == 18 { return root.chevron-up; }
+        if id == 19 { return root.chevron-right; }
+        if id == 20 { return root.inbox; }
+        if id == 21 { return root.check-check; }
+        if id == 22 { return root.sort-ascending; }
+        if id == 23 { return root.sort-descending; }
+        if id == 24 { return root.move-horizontal; }
+        if id == 25 { return root.columns3; }
+        if id == 26 { return root.rotate-ccw; }
+        if id == 27 { return root.copy; }
+        if id == 28 { return root.square-arrow-out-up-right; }
+        if id == 29 { return root.eye; }
+        if id == 30 { return root.eye-off; }
+        if id == 31 { return root.triangle-alert; }
+        if id == 32 { return root.info; }
+        if id == 33 { return root.circle-check; }
+        if id == 34 { return root.circle-x; }
+        if id == 35 { return root.pencil; }
+        if id == 36 { return root.trash; }
+        if id == 37 { return root.monitor; }
+        if id == 38 { return root.sun; }
+        if id == 39 { return root.moon; }
+        if id == 40 { return root.refresh-cw; }
+        return root.git-fork;
+    }
+
+    out property <IconSpec> git-fork: { glyph: @image-url("../resources/icons/git-fork.svg"), id: 0 };
+    out property <IconSpec> search: { glyph: @image-url("../resources/icons/search.svg"), id: 1 };
+    out property <IconSpec> contrast: { glyph: @image-url("../resources/icons/contrast.svg"), id: 2 };
+    out property <IconSpec> window-minimize: { glyph: @image-url("../resources/icons/window-minimize.svg"), id: 3 };
+    out property <IconSpec> window-maximize: { glyph: @image-url("../resources/icons/window-maximize.svg"), id: 4 };
+    out property <IconSpec> window-restore: { glyph: @image-url("../resources/icons/window-restore.svg"), id: 5 };
+    out property <IconSpec> window-close: { glyph: @image-url("../resources/icons/window-close.svg"), id: 6 };
+    out property <IconSpec> key-round: { glyph: @image-url("../resources/icons/key-round.svg"), id: 7 };
+    out property <IconSpec> settings: { glyph: @image-url("../resources/icons/settings.svg"), id: 8 };
+    out property <IconSpec> menu: { glyph: @image-url("../resources/icons/menu.svg"), id: 9 };
+    out property <IconSpec> list: { glyph: @image-url("../resources/icons/list.svg"), id: 10 };
+    out property <IconSpec> arrow-down: { glyph: @image-url("../resources/icons/arrow-down.svg"), id: 11 };
+    out property <IconSpec> arrow-up: { glyph: @image-url("../resources/icons/arrow-up.svg"), id: 12 };
+    out property <IconSpec> check: { glyph: @image-url("../resources/icons/check.svg"), id: 13 };
+    out property <IconSpec> circle-alert: { glyph: @image-url("../resources/icons/circle-alert.svg"), id: 14 };
+    out property <IconSpec> panel-right: { glyph: @image-url("../resources/icons/panel-right.svg"), id: 15 };
+    out property <IconSpec> book: { glyph: @image-url("../resources/icons/book.svg"), id: 16 };
+    out property <IconSpec> chevron-down: { glyph: @image-url("../resources/icons/chevron-down.svg"), id: 17 };
+    out property <IconSpec> chevron-up: { glyph: @image-url("../resources/icons/chevron-up.svg"), id: 18 };
+    out property <IconSpec> chevron-right: { glyph: @image-url("../resources/icons/chevron-right.svg"), id: 19 };
+    out property <IconSpec> inbox: { glyph: @image-url("../resources/icons/inbox.svg"), id: 20 };
+    out property <IconSpec> check-check: { glyph: @image-url("../resources/icons/check-check.svg"), id: 21 };
+    out property <IconSpec> sort-ascending: { glyph: @image-url("../resources/icons/sort-ascending.svg"), id: 22 };
+    out property <IconSpec> sort-descending: { glyph: @image-url("../resources/icons/sort-descending.svg"), id: 23 };
+    out property <IconSpec> move-horizontal: { glyph: @image-url("../resources/icons/move-horizontal.svg"), id: 24 };
+    out property <IconSpec> columns3: { glyph: @image-url("../resources/icons/columns-3.svg"), id: 25 };
+    out property <IconSpec> rotate-ccw: { glyph: @image-url("../resources/icons/rotate-ccw.svg"), id: 26 };
+    out property <IconSpec> copy: { glyph: @image-url("../resources/icons/copy.svg"), id: 27 };
+    out property <IconSpec> square-arrow-out-up-right: { glyph: @image-url("../resources/icons/square-arrow-out-up-right.svg"), id: 28 };
+    out property <IconSpec> eye: { glyph: @image-url("../resources/icons/eye.svg"), id: 29 };
+    out property <IconSpec> eye-off: { glyph: @image-url("../resources/icons/eye-off.svg"), id: 30 };
+    out property <IconSpec> triangle-alert: { glyph: @image-url("../resources/icons/triangle-alert.svg"), id: 31 };
+    out property <IconSpec> info: { glyph: @image-url("../resources/icons/info.svg"), id: 32 };
+    out property <IconSpec> circle-check: { glyph: @image-url("../resources/icons/circle-check.svg"), id: 33 };
+    out property <IconSpec> circle-x: { glyph: @image-url("../resources/icons/circle-x.svg"), id: 34 };
+    out property <IconSpec> pencil: { glyph: @image-url("../resources/icons/pencil.svg"), id: 35 };
+    out property <IconSpec> trash: { glyph: @image-url("../resources/icons/trash.svg"), id: 36 };
+    out property <IconSpec> monitor: { glyph: @image-url("../resources/icons/monitor.svg"), id: 37 };
+    out property <IconSpec> sun: { glyph: @image-url("../resources/icons/sun.svg"), id: 38 };
+    out property <IconSpec> moon: { glyph: @image-url("../resources/icons/moon.svg"), id: 39 };
+    out property <IconSpec> refresh-cw: { glyph: @image-url("../resources/icons/refresh-cw.svg"), id: 40 };
+}

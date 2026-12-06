@@ -3,7 +3,7 @@
 ## 1. 目标结构
 
 ```
-crates/gfs-app-core/                # UI 无关状态机、表格数据、图标语义、布局常量
+crates/gfs-state/                # UI 无关状态机、表格数据、图标语义、布局常量
   Cargo.toml
   src/{lib,layout,state,state_table,icon_name}.rs
 apps/desktop-dioxus/                # 新增 Dioxus Native 桌面端，产物 github-fork-sync-dioxus.exe
@@ -24,7 +24,7 @@ apps/desktop-dioxus/                # 新增 Dioxus Native 桌面端，产物 gi
 prd/desktop-dioxus-parity/{requirements,design}.md
 ```
 
-不修改 `apps/desktop-gpui/**`；egui 仅把 `state/state_table/icon_name` 改为消费 `gfs-app-core`，布局常量改为 re-export。根 `default-members` 保持 GPUI。
+不修改 `apps/desktop-gpui/**`；egui 仅把 `state/state_table/icon_name` 改为消费 `gfs-state`，布局常量改为 re-export。根 `default-members` 保持 GPUI。
 
 ## 2. 关键技术决策
 
@@ -32,7 +32,7 @@ prd/desktop-dioxus-parity/{requirements,design}.md
 |---|---|---|
 | 渲染栈 | Dioxus Native `=0.8.0-alpha.4` + Blitz `=0.3.0-beta.6` | 2026-12 最新原生 Blitz 渲染路径，无 WebView；0.8 alpha 提供滚动条、winit 0.31、Parley 0.13 |
 | 构建 | 普通 Cargo 二进制 | `dx` 没有 native target；需单文件、可脚本化构建 |
-| 共享逻辑 | `crates/gfs-app-core` | 复用 egui 端已验证的状态机，避免第三份复制；符合 AGENTS.md |
+| 共享逻辑 | `crates/gfs-state` | 复用 egui 端已验证的状态机，避免第三份复制；符合 AGENTS.md |
 | 渲染后端 | Phase 0 实测后固定 `vello-gpu` 或 `vello-cpu-softbuffer` | 本机无独显时 wgpu 可能走 WARP，内存/帧率差异大；CPU softbuffer 可能更省内存 |
 | 样式 | RSX + 具体色值 CSS，不依赖 CSS 变量/transition | Blitz 对 CSS 变量/动画支持不确定；主题切换重新生成样式 |
 | 表格/滚动 | 完全自绘虚拟表格 + 手动滚动条/滑行 | Blitz `overflow:auto` 不可用；GPUI 表格交互本身需自绘 |
@@ -43,7 +43,7 @@ prd/desktop-dioxus-parity/{requirements,design}.md
 
 ## 3. 状态与事件桥
 
-`gfs-app-core` 的 `AppState` 保留 GPUI `ForkSyncApp` 的领域字段与命令，去掉 GPUI 实体：
+`gfs-state` 的 `AppState` 保留 GPUI `ForkSyncApp` 的领域字段与命令，去掉 GPUI 实体：
 
 - 数据：`repos/view/statuses/counts/sync_selected/detail_id/query/only_forks/filter/sort/loading/checking/syncing/progress/session/last_sync/fixture`。
 - 持久化：`SettingsStore`、`Vault`、`VaultStore`；直接读写既有路径。
@@ -103,7 +103,7 @@ Dioxus 侧：
 ## 9. 实现步骤
 
 1. PRD + GPUI 基线 + 最小 Dioxus 骨架（窗口/渲染/IME/CSS/标题栏 spike）。
-2. 抽取 `gfs-app-core`，egui 改为消费；搭建 Dioxus app/构建/资源/状态桥。
+2. 复用 master 已提供的 `gfs-state`（与 egui/Slint/Flutter 共用）；搭建 Dioxus app/构建/资源/状态桥。
 3. 主题/字体/图标/平台窗口 + 标题栏/导航/状态栏。
 4. 仓库页/虚拟表格/列交互/详情栏。
 5. 检查/同步/Token/设置/菜单/对话框/Toast/快捷键。
@@ -174,11 +174,11 @@ Dioxus 侧：
 - `--theme`、`--fixture`、`--opaque-window`、`--page`、`--stats`；共享设置/Token 路径。
 - Blitz 0.3 原生 IME 源码链路确认；英文/Unicode 输入可用。
 
-未完整验证/未实现：分段胶囊与图标 hover 逐帧动画、详情宽度 200ms 过渡、自定义工具提示、列边缘双击 fit（菜单 fit 使用近似文本度量）、滚动条滑块拖拽、同步确认后的真实网络结果（状态机逻辑复用 `gfs-app-core`，fixture 检查已验证）。
+未完整验证/未实现：分段胶囊与图标 hover 逐帧动画、详情宽度 200ms 过渡、自定义工具提示、列边缘双击 fit（菜单 fit 使用近似文本度量）、滚动条滑块拖拽、同步确认后的真实网络结果（状态机逻辑复用 `gfs-state`，fixture 检查已验证）。
 
 ### 12.5 工程验证
 
 - `cargo fmt --check`：通过。
 - `cargo clippy --workspace --all-targets`：通过（保留未使用变量等警告）。
-- `cargo test --workspace`：72 passed / 0 failed（`gfs-app-core` 10、Dioxus 7、egui 13、GPUI 21，其余后端 21）。
+- 合并 master（Flutter/Slint 与 `gfs-state`）后定向测试：57 passed / 0 failed（`gfs-state` 4、`gfs-model` 8、`gfs-github` 12、`gfs-settings` 6、`gfs-vault` 6、Dioxus 7、egui 14）；GPUI 21 与全 workspace 测试在合并前已通过。
 - `cargo build`：默认 GPUI 桌面端构建通过；`cargo build -p github-fork-sync-dioxus --release` 产出 `target/release/github-fork-sync-dioxus.exe`（约 18 MB）。

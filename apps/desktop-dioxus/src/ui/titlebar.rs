@@ -1,6 +1,6 @@
 use dioxus_native::prelude::*;
-use gfs_app_core::icon_name::Icon;
 use gfs_settings::{Page, ThemePref};
+use gfs_state::icon_name::Icon;
 
 use crate::{app::AppModel, icons::IconView, theme};
 

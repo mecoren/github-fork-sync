@@ -1,0 +1,33 @@
+import { IconSpec } from "../icons.slint";
+import { Ui } from "../state.slint";
+
+// 线性图标：colorize 保留原图的透明度、整体替换成 tint。
+// 悬浮/入场时按 Rust 算好的姿态做缩放、旋转与位移；只影响绘制，不改变布局。
+// 同一时刻只有一个图标在播放（Ui 上只有一组姿态属性）。
+export component MovingIcon inherits Rectangle {
+    in property <IconSpec> icon;
+    in property <color> tint: black;
+    in property <length> side: 14px;
+    // 动效键；空串表示不参与动效。
+    in property <string> control;
+
+    private property <bool> playing: root.control != "" && Ui.motion-key == root.control && Ui.motion >= 0;
+
+    width: side;
+    height: side;
+
+    Image {
+        width: root.side * (root.playing ? Ui.motion-scale : 1);
+        height: root.side * (root.playing ? Ui.motion-scale-y : 1);
+        x: (root.width - self.width) / 2 + (root.playing ? Ui.motion-dx : 0px);
+        y: (root.height - self.height) / 2 + (root.playing ? Ui.motion-dy : 0px);
+        transform-rotation: root.playing ? Ui.motion-turn : 0deg;
+        source: root.icon.glyph;
+        colorize: root.playing ? root.tint.with-alpha(Ui.motion-alpha) : root.tint;
+    }
+
+    // 图标被替换时播放入场动效。
+    changed icon => {
+        Ui.icon-enter(root.control, root.icon.id);
+    }
+}

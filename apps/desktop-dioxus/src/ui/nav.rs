@@ -1,11 +1,8 @@
 use std::time::Instant;
 
 use dioxus_native::prelude::*;
-use gfs_app_core::{
-    icon_name::Icon,
-    state::{page_icon, page_label},
-};
 use gfs_settings::Page;
+use gfs_state::{icon_name::Icon, page_icon, page_label};
 
 use crate::{app::AppModel, icons::IconView};
 

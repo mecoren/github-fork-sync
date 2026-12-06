@@ -1,5 +1,5 @@
 use dioxus_native::prelude::*;
-use gfs_app_core::{icon_name::Icon, state::ToastKind};
+use gfs_state::{ToastKind, icon_name::Icon};
 
 use crate::{app::AppModel, icons::IconView};
 

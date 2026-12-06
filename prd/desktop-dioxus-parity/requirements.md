@@ -16,7 +16,7 @@
 1. **视觉对等**：配色、字号、字体族、组件尺寸、间距、圆角、描边、阴影、动效时长/曲线与 GPUI 一致；同 DPI、同窗口尺寸下并排检查无感知差异。
 2. **功能对等**：仓库加载/搜索/筛选/排序、状态检查、批量/单个同步、Token 管理、设置、主题、字号、窗口与列布局持久化、全部弹层与快捷键一致。
 3. **性能不降**：启动时间、500 行列表滚动帧率、交互到重绘延迟、内存占用不低于 GPUI；允许并鼓励更优。
-4. **工程兼容**：新增独立应用目录；复用 `crates/gfs-*`；把 UI 无关状态机下沉到 `crates/gfs-app-core`；不修改 GPUI 应用与资源；遵循命名、注释、README、PRD 与构建约定。
+4. **工程兼容**：新增独立应用目录；复用 `crates/gfs-*`；把 UI 无关状态机下沉到 `crates/gfs-state`；不修改 GPUI 应用与资源；遵循命名、注释、README、PRD 与构建约定。
 5. **可验证**：样式、功能、性能三个维度逐项对比，保留截图、差异图、单测与测量数据。
 
 ## 3. 技术基线
@@ -131,7 +131,7 @@ Phase 0 同时测量 `vello-gpu` 与 `vello-cpu-softbuffer`，选择达标且更
 - Blitz 0.3.0-beta.6 已实现 IME 组合事件（`blitz-shell` 的 `winit_ime_to_blitz`、`blitz-dom` 的 `apply_ime_event`），无需应用内 Win32 IME 桥接；若实测某输入法仍有缺口，再按需回退到隐藏 EDIT 方案并记录。
 - Blitz 的 CSS transition/keyframes 不可靠，动效用 Rust 逐帧驱动；不依赖 CSS 变量。
 - 自定义标题栏、边缘缩放、Mica/DWM 通过 Win32 应用层实现；最大化按钮不保证 Snap Layouts 悬浮面板。
-- 跨端状态机已下沉到 `crates/gfs-app-core`；GPUI 应用代码与资源不改，egui 仅改为消费该 crate。
+- 跨端状态机已下沉到 `crates/gfs-state`；GPUI 应用代码与资源不改，egui 仅改为消费该 crate。
 - 不引入 WebView、前端框架、服务端或新功能。
 - 未经用户明确要求不执行 `git commit/push`。
 

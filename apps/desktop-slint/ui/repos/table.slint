@@ -1,0 +1,452 @@
+import { Theme } from "../theme.slint";
+import { Ui, ColumnView, RowView } from "../state.slint";
+import { IconSpec, Icons } from "../icons.slint";
+import { MovingIcon } from "../components/icon.slint";
+import { Label } from "../components/label.slint";
+import { Checkbox } from "../components/checkbox.slint";
+import { Button } from "../components/button.slint";
+import { Spinner } from "../components/spinner.slint";
+
+// 仓库表格：52px 两行表头 + 30px 行。选择列与名称列固定，其余列随横向
+// 滚动偏移移动；行虚拟化由 Rust 完成（Ui.rows 只包含可见窗口内的行）。
+component HeaderCell inherits Rectangle {
+    in property <ColumnView> column;
+    // 表头悬浮提示说明列含义；右键菜单打开时不显示（避免盖住菜单）。
+    private property <string> tip: Ui.table-menu.visible ? ""
+        : root.column.key == "name" ? "仓库名称；次级文字显示所属用户。"
+        : root.column.key == "status" ? "仓库与上游最新提交的比较结果。"
+        : root.column.key == "updated" ? "仓库默认分支最新一次提交的时间；无法获取时显示 —。"
+        : root.column.key == "description" ? "仓库简介；未填写时显示 —。"
+        : root.column.key == "homepage" ? "仓库的主页地址；未设置时显示 —。"
+        : "";
+
+    x: root.column.fixed ? root.column.x : root.column.x - Ui.table-fixed-width;
+    y: 0px;
+    width: root.column.width;
+    height: Theme.header-height;
+    background: Ui.hover-column == root.column.index ? (Ui.column-pressed ? Theme.press : Theme.hover) : transparent;
+    border-radius: 4px;
+
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if root.tip != "" {
+                Ui.tooltip-hover(root.tip, Ui.pointer-x, Ui.pointer-y, self.has-hover);
+            }
+        }
+    }
+
+    if root.column.key == "select": Checkbox {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        checked: Ui.all-selected;
+        indeterminate: !Ui.all-selected && Ui.some-selected;
+    }
+
+    if root.column.key != "select": Rectangle {
+        x: 10px;
+        y: 4px;
+        width: parent.width - 20px;
+        height: parent.height - 10px;
+        if root.column.has-summary: Label {
+            y: parent.height - 18.75px - 21.75px;
+            width: parent.width;
+            height: 18.75px;
+            text: root.column.summary;
+            font-family: Theme.font-display;
+            font-weight: 350;
+            font-size: Theme.font(15);
+            horizontal-alignment: root.column.right ? right : left;
+            vertical-alignment: center;
+        }
+        // 标签行：右对齐列整体靠右，排序箭头跟在标签后。
+        HorizontalLayout {
+            y: parent.height - 16.8px;
+            height: 16.8px;
+            spacing: 2px;
+            alignment: root.column.right ? end : start;
+            Label {
+                text: root.column.label;
+                font-size: Theme.font(12);
+                color: root.column.active ? Theme.ink : Theme.muted;
+                vertical-alignment: center;
+            }
+            if root.column.active: MovingIcon {
+                side: 12px;
+                icon: root.column.descending ? Icons.chevron-down : Icons.chevron-up;
+                tint: Theme.ink;
+                control: root.column.descending ? "sort-desc" : "sort-asc";
+            }
+        }
+    }
+}
+
+// 行底色：详情行用 15% 主题色 + 左侧 3px 指示条；悬停用 hover。
+
+component RowBackground inherits Rectangle {
+    in property <RowView> entry;
+
+    x: 0px;
+    y: root.entry.y;
+    height: Theme.row-height;
+    background: root.entry.detail ? Theme.accent.with-alpha(0.15)
+        : (Ui.hover-row == root.entry.index ? Theme.hover : transparent);
+    border-radius: 4px;
+
+    if root.entry.detail: Rectangle {
+        x: 0;
+        y: 8px;
+        width: 3px;
+        height: parent.height - 16px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+}
+
+// 单元格内容：按列 key 绘制（固定层与滚动层共用）。
+
+component CellContent inherits Rectangle {
+    in property <ColumnView> column;
+    in property <RowView> entry;
+
+    x: root.column.x;
+    y: 0px;
+    width: root.column.width;
+    height: Theme.row-height;
+
+    if root.column.key == "select": Checkbox {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        checked: root.entry.checked;
+    }
+
+    if root.column.key == "name": HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+        MovingIcon {
+            horizontal-stretch: 0;
+            side: 16px;
+            icon: root.entry.fork ? Icons.git-fork : Icons.book;
+            tint: root.entry.fork ? Theme.accent : Theme.faint;
+        }
+        Label {
+            horizontal-stretch: 0;
+            text: root.entry.name;
+            font-size: Theme.font(13);
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Label {
+            horizontal-stretch: 0;
+            max-width: 180px;
+            text: root.entry.owner;
+            font-size: Theme.font(12);
+            color: Theme.muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    if root.column.key == "status": HorizontalLayout {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        padding-right: 10px;
+        spacing: 7px;
+        alignment: end;
+        cross-axis-alignment: center;
+        Rectangle {
+            horizontal-stretch: 0;
+            width: 7px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: root.entry.kind == 1 ? Theme.warning
+                : root.entry.kind == 2 ? Theme.accent
+                : root.entry.kind == 3 ? Theme.success
+                : root.entry.kind == 4 ? Theme.danger : Theme.faint;
+        }
+        Label {
+            horizontal-stretch: 0;
+            height: parent.height;
+            text: root.entry.status;
+            font-size: Theme.font(12);
+            vertical-alignment: center;
+        }
+    }
+
+    if root.column.key == "updated": Label {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.entry.updated;
+        font-size: Theme.font(12);
+        color: Theme.muted;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+
+    if root.column.key == "description": Label {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.entry.description == "" ? "—" : root.entry.description;
+        font-size: Theme.font(12);
+        color: root.entry.description == "" ? Theme.faint : Theme.muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    if root.column.key == "homepage" && !root.entry.has-homepage: Label {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: "—";
+        font-size: Theme.font(12);
+        color: Theme.faint;
+        vertical-alignment: center;
+    }
+    if root.column.key == "homepage" && root.entry.has-homepage: Label {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.entry.homepage-label;
+        font-size: Theme.font(12);
+        color: Ui.homepage-hover-row == root.entry.index ? Theme.ink : Theme.accent;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// 空状态：图标 + 标题 + 提示（可带一个「添加 Token」按钮）。
+
+component EmptyState inherits Rectangle {
+    x: 0px;
+    y: 0px;
+    in property <IconSpec> icon;
+    in property <string> title;
+    in property <string> hint;
+    in property <bool> action-visible;
+
+    MovingIcon {
+        x: (parent.width - self.width) / 2;
+        y: parent.height / 2 - 48px - 20px;
+        side: 40px;
+        icon: root.icon;
+        tint: Theme.faint;
+    }
+    Label {
+        y: parent.height / 2 - 8px;
+        width: parent.width;
+        text: root.title;
+        font-size: Theme.font(13.5);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    Label {
+        y: parent.height / 2 + 18px;
+        width: parent.width;
+        text: root.hint;
+        font-size: Theme.font(12.5);
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.action-visible: Button {
+        x: (parent.width - self.width) / 2;
+        y: parent.height / 2 + 36px;
+        label: "添加 Token";
+        has-icon: false;
+        tone: 1;
+        clicked => { Ui.set-page(1); }
+    }
+}
+
+// 加载状态：40px 加载指示器 + 两行文案。
+
+component LoadingState inherits Rectangle {
+    x: 0px;
+    y: 0px;
+    background: Theme.layer;
+    Spinner {
+        x: (parent.width - self.width) / 2;
+        y: parent.height / 2 - 38px - 20px;
+        side: 40px;
+        tint: Theme.faint;
+    }
+    Label {
+        y: parent.height / 2 - 8px;
+        width: parent.width;
+        text: "正在加载仓库…";
+        font-size: Theme.font(13.5);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    Label {
+        y: parent.height / 2 + 18px;
+        width: parent.width;
+        text: "正在从 api.github.com 读取仓库列表与默认分支最新提交。";
+        font-size: Theme.font(12.5);
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// 纵向滚动条：轨道在表格右缘 10px 内，拇指 4px（悬停 6px）。
+
+component VerticalScrollbar inherits Rectangle {
+    visible: Ui.v-scroll-visible;
+
+    Rectangle {
+        x: Ui.v-scroll-hover ? 4px : 5px;
+        y: Ui.v-scroll-thumb;
+        width: Ui.v-scroll-hover ? 6px : 4px;
+        height: Ui.v-scroll-length;
+        border-radius: Ui.v-scroll-hover ? 3px : 2px;
+        background: Ui.v-scroll-hover ? Theme.scroll-thumb-hover : Theme.scroll-thumb;
+    }
+}
+
+// 横向滚动条：轨道在表格底部 10px 内（右侧让出纵向滚动条）。
+
+component HorizontalScrollbar inherits Rectangle {
+    visible: Ui.h-scroll-visible;
+
+    Rectangle {
+        x: Ui.h-scroll-thumb;
+        y: Ui.h-scroll-hover ? 4px : 5px;
+        width: Ui.h-scroll-length;
+        height: Ui.h-scroll-hover ? 6px : 4px;
+        border-radius: Ui.h-scroll-hover ? 3px : 2px;
+        background: Ui.h-scroll-hover ? Theme.scroll-thumb-hover : Theme.scroll-thumb;
+    }
+}
+
+export component RepoTable inherits Rectangle {
+    // 表头：先画滚动列，再画固定列（覆盖滚动内容）。
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: Theme.header-height;
+        Rectangle {
+            x: Ui.table-fixed-width;
+            width: parent.width - Ui.table-fixed-width - 10px;
+            height: parent.height;
+            clip: true;
+            Rectangle {
+                x: -Ui.table-scroll-x * 1px;
+                y: 0px;
+                width: Ui.table-fixed-width + 100000px;
+                height: parent.height;
+                for column in Ui.columns: HeaderCell {
+                    column: column;
+                    visible: !column.fixed;
+                }
+            }
+        }
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: Ui.table-fixed-width;
+            height: parent.height;
+            clip: true;
+            for column in Ui.columns: HeaderCell {
+                column: column;
+                visible: column.fixed;
+            }
+        }
+        // 表头底部分隔线。
+        Rectangle {
+            x: 0;
+            y: parent.height - 1px;
+            width: parent.width;
+            height: 1px;
+            background: Theme.stroke;
+        }
+    }
+
+    // 表体：裁剪 + 行背景 + 滚动列 + 固定列 + 空/加载状态 + 滚动条。
+    body := Rectangle {
+        x: 0px;
+        y: Theme.header-height;
+        width: parent.width;
+        height: parent.height - Theme.header-height;
+        clip: true;
+
+        for entry in Ui.rows: RowBackground { entry: entry; }
+
+        // 滚动列：固定列右侧的窗口，内容整体左移横向偏移。
+        Rectangle {
+            x: Ui.table-fixed-width;
+            y: 0px;
+            width: parent.width - Ui.table-fixed-width - 10px;
+            height: parent.height;
+            clip: true;
+            Rectangle {
+                x: -Ui.table-scroll-x * 1px;
+                y: 0px;
+                width: Ui.table-fixed-width + 100000px;
+                height: parent.height;
+                for entry in Ui.rows: Rectangle {
+                    x: 0px;
+                    y: entry.y;
+                    width: Ui.table-fixed-width + 100000px;
+                    height: Theme.row-height;
+                    for column in Ui.columns: CellContent {
+                        column: column;
+                        entry: entry;
+                        visible: !column.fixed;
+                        x: column.x - Ui.table-fixed-width;
+                    }
+                }
+            }
+        }
+        // 固定列：最后绘制，覆盖滚动内容。
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: Ui.table-fixed-width;
+            height: parent.height;
+            clip: true;
+            for entry in Ui.rows: Rectangle {
+                x: 0px;
+                y: entry.y;
+                width: Ui.table-fixed-width;
+                height: Theme.row-height;
+                for column in Ui.columns: CellContent {
+                    column: column;
+                    entry: entry;
+                    visible: column.fixed;
+                }
+            }
+        }
+
+        if Ui.no-token-state: EmptyState {
+            icon: Icons.key-round;
+            title: "还没有可用的 Token";
+            hint: "先添加一个 GitHub Personal Access Token，再加载仓库。";
+            action-visible: true;
+        }
+        if Ui.table-empty && !Ui.loading && !Ui.no-token-state: EmptyState {
+            icon: Icons.inbox;
+            title: "暂无仓库";
+            hint: "选择一个 Token 后加载仓库，或调整搜索与筛选条件。";
+        }
+        if Ui.loading: LoadingState { }
+
+        VerticalScrollbar { x: parent.width - 10px; y: 0px; width: 10px; height: parent.height; }
+        HorizontalScrollbar { x: 0px; y: parent.height - 10px; width: parent.width - 10px; height: 10px; }
+        if Ui.column-edge-x >= 0px: Rectangle {
+            x: Ui.column-edge-x - 1px;
+            y: 6px;
+            width: 2px;
+            height: parent.height - 12px;
+            background: Ui.column-edge-dragging ? Theme.accent : Theme.accent.with-alpha(0.8);
+        }
+    }
+}
+
+// 表头单元格：选择列的复选框或「汇总 + 标签」两行。

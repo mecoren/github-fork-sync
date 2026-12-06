@@ -1,7 +1,7 @@
 use dioxus_native::prelude::*;
-use gfs_app_core::icon_name::Icon;
 use gfs_model::StatusFilter;
 use gfs_settings::Page;
+use gfs_state::icon_name::Icon;
 
 use crate::{
     app::AppModel,

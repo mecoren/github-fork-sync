@@ -1,0 +1,40 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Icons } from "../icons.slint";
+import { MovingIcon } from "../components/icon.slint";
+import { Label } from "../components/label.slint";
+
+// Toast：右下角 360px 宽、8px 圆角、tip 面；左侧状态图标（信息/成功/错误），
+// 正文 12px、行高 1.45，高度由 Rust 测量后写入。
+export component ToastOverlay inherits Rectangle {
+    visible: Ui.toast.visible;
+    private property <length> toast-h: max(toast-label.preferred-height, 14px) + 24px;
+
+    Rectangle {
+        x: parent.width - 20px - 360px;
+        y: parent.height - 42px - self.height;
+        width: 360px;
+        height: root.toast-h;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.tip;
+        MovingIcon {
+            x: 12px;
+            y: 12px;
+            side: 14px;
+            icon: Ui.toast.kind == 1 ? Icons.circle-check : Ui.toast.kind == 2 ? Icons.circle-x : Icons.info;
+            tint: Ui.toast.kind == 1 ? Theme.success : Ui.toast.kind == 2 ? Theme.danger : Theme.accent;
+        }
+        toast-label := Label {
+            x: 34px;
+            y: 12px;
+            width: 360px - 24px - 14px - 8px;
+            height: self.preferred-height;
+            text: Ui.toast.text;
+            font-size: Theme.font(12);
+            line-height-factor: 1.45;
+            wrap: word-wrap;
+        }
+    }
+}

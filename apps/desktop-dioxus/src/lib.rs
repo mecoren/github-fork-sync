@@ -1,5 +1,6 @@
 mod app;
 mod icons;
+mod layout;
 mod platform;
 mod stats;
 mod theme;

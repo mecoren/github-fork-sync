@@ -17,9 +17,9 @@ use dioxus_native::winit::{
     window::Window,
 };
 use dioxus_native::{use_raw_window_handle, use_window, use_window_event};
-use gfs_app_core::state::{AppState, Effect, KeyMods, ToastKind};
 use gfs_runtime::{AppEvent, AppRuntime};
 use gfs_settings::{Page, SavedWindow, SettingsStore, ThemePref};
+use gfs_state::{AppState, Effect, KeyMods, ToastKind};
 use gfs_vault::VaultStore;
 
 use crate::{

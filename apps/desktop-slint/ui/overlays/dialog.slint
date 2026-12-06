@@ -1,0 +1,80 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Icons } from "../icons.slint";
+import { MovingIcon } from "../components/icon.slint";
+import { Label } from "../components/label.slint";
+import { Button } from "../components/button.slint";
+
+// 确认对话框：遮罩 28% 黑、440px 宽、8px 圆角；图标 + 标题、可换行正文、
+// 右下角「取消」与主操作按钮（同步用主题色，删除用危险色）。
+export component DialogOverlay inherits Rectangle {
+    visible: Ui.dialog.visible;
+    // 正文高度由 Slint 自己换行测量（与渲染一致，避免外部测量差一行）。
+    private property <length> body-h: body-label.preferred-height;
+    private property <length> card-w: 440px;
+    private property <length> card-h: 20px + 20px + 16px + self.body-h + 16px + 32px + 20px;
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: black.with-alpha(0.28);
+    }
+    // 吞掉遮罩上的点击（对话框不通过点击遮罩关闭）。
+    TouchArea { }
+    Rectangle {
+        x: (parent.width - root.card-w) / 2;
+        y: (parent.height - root.card-h) / 2;
+        width: root.card-w;
+        height: root.card-h;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.flyout.with-alpha(1);
+        TouchArea { }
+        MovingIcon {
+            x: 20px;
+            y: 20px;
+            side: 20px;
+            icon: Icons.from-id(Ui.dialog.icon-id);
+            tint: Ui.dialog.danger ? Theme.danger : Theme.accent;
+        }
+        Label {
+            x: 48px;
+            y: 20px;
+            width: parent.width - 48px - 20px;
+            height: 20px;
+            text: Ui.dialog.title;
+            font-size: Theme.font(15);
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        body-label := Label {
+            x: 20px;
+            y: 56px;
+            width: parent.width - 40px;
+            height: self.preferred-height;
+            text: Ui.dialog.body;
+            font-size: Theme.font(12.5);
+            color: Theme.muted;
+            line-height-factor: 1.6;
+            wrap: word-wrap;
+        }
+        Button {
+            label: "取消";
+            has-icon: false;
+            control: "dialog-cancel";
+            clicked => { Ui.dialog-cancel(); }
+            x: confirm.x - 8px - self.width;
+            y: parent.height - 20px - 32px;
+        }
+        confirm := Button {
+            label: Ui.dialog.confirm;
+            has-icon: false;
+            tone: Ui.dialog.danger ? 2 : 1;
+            control: "dialog-confirm";
+            clicked => { Ui.dialog-confirm(); }
+            x: parent.width - 20px - self.width;
+            y: parent.height - 20px - 32px;
+        }
+    }
+}

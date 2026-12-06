@@ -1,5 +1,5 @@
 use dioxus_native::prelude::*;
-use gfs_app_core::{icon_name::Icon, state::DialogKind};
+use gfs_state::{DialogKind, icon_name::Icon};
 
 use crate::{
     app::AppModel,

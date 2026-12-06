@@ -1,5 +1,5 @@
 use dioxus_native::prelude::*;
-use gfs_app_core::icon_name::Icon;
+use gfs_state::icon_name::Icon;
 
 pub fn svg(icon: Icon) -> &'static str {
     match icon {

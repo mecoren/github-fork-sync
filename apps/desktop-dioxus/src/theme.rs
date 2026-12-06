@@ -4,7 +4,7 @@ use gfs_model::StatusKind;
 use gfs_settings::ThemePref;
 use serde_json::Value;
 
-pub use gfs_app_core::layout::*;
+pub use crate::layout::*;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Color {

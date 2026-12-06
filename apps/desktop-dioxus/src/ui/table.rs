@@ -1,11 +1,11 @@
 use dioxus_native::prelude::dioxus_html::geometry::WheelDelta;
 use dioxus_native::prelude::dioxus_html::input_data::MouseButton;
 use dioxus_native::prelude::*;
-use gfs_app_core::{
+use gfs_model::StatusKind;
+use gfs_state::{
     icon_name::Icon,
     state_table::{RowCells, max_width, min_width, sort_key_for},
 };
-use gfs_model::StatusKind;
 
 use crate::{
     app::{AppModel, ColumnDrag},

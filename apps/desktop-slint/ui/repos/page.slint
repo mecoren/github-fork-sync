@@ -1,0 +1,390 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { IconSpec, Icons } from "../icons.slint";
+import { MovingIcon } from "../components/icon.slint";
+import { Label } from "../components/label.slint";
+import { Button } from "../components/button.slint";
+import { RepoTable } from "table.slint";
+import { DetailsPane } from "details.slint";
+
+// 仓库页：页头（标题 + 副标题 + 重新加载）→ 指标带 → 工作区卡片。
+// 卡片左侧是工具栏与表格，右侧是详情栏；详情栏宽度带 200ms 过渡。
+component Metric inherits Rectangle {
+    in property <int> index;
+    in property <string> label;
+    in property <string> text;
+    in property <string> hint;
+    in property <color> tint;
+    // 指标带的整体宽高（由调用方传入，组件根不能引用 parent）。
+    in property <length> w;
+    in property <length> h;
+
+    x: root.w / 4 * root.index;
+    y: 0px;
+    width: root.w / 4;
+    height: root.h;
+    // 第 2–4 列左侧有 1px 分隔线。
+    if root.index > 0: Rectangle {
+        width: 1px;
+        height: parent.height;
+        background: Theme.stroke;
+    }
+    content := Rectangle {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - 24px;
+        height: label-row.height + 3px + value.height + 3px + hint-row.height;
+        label-row := Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: Theme.font(12) * 1.4;
+            Rectangle {
+                x: 3px;
+                y: (parent.height - self.height) / 2;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.tint;
+            }
+            Label {
+                x: 12px;
+                width: parent.width - 12px;
+                height: parent.height;
+                text: root.label;
+                font-size: Theme.font(12);
+                color: Theme.muted;
+                vertical-alignment: center;
+            }
+        }
+        value := Label {
+            x: 0px;
+            y: label-row.height + 3px;
+            width: parent.width;
+            height: Theme.font(22) * 1.05;
+            text: root.text;
+            font-family: Theme.font-display;
+            font-weight: 350;
+            font-size: Theme.font(22);
+            line-height-factor: 1.05;
+            color: Theme.ink;
+            vertical-alignment: center;
+        }
+        hint-row := Label {
+            x: 0px;
+            y: label-row.height + 3px + value.height + 3px;
+            width: parent.width;
+            height: Theme.font(12) * 1.4;
+            text: root.hint;
+            font-size: Theme.font(12);
+            color: Theme.muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// 工具栏：范围分段（Fork/全部）、竖分隔线、状态分段（5 档）、弹性空白、
+// 检查状态、同步选中与详情栏开关。
+
+component SegmentItem inherits Rectangle {
+    in property <IconSpec> icon;
+    in property <string> label;
+    in property <int> count;
+    in property <bool> has-count: true;
+    in property <bool> selected;
+    in property <string> control;
+    callback clicked;
+    // 紧凑层级（隐藏计数或只剩图标）时用完整文本作为悬停提示。
+    private property <string> tip: Ui.segment-level == 0 ? ""
+        : root.has-count ? root.label + " " + root.count.to-string-unlocalized() : root.label;
+
+    height: 26px;
+    border-radius: 4px;
+    background: area.has-hover && !root.selected ? Theme.hover : transparent;
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if area.has-hover && !root.selected {
+                Ui.icon-hover(root.control, root.icon.id, true);
+            }
+            if root.tip != "" {
+                Ui.tooltip-hover(root.tip, Ui.pointer-x, Ui.pointer-y, area.has-hover);
+            }
+        }
+    }
+    content := HorizontalLayout {
+        padding-left: Ui.segment-level == 0 ? 8px : 10px;
+        padding-right: Ui.segment-level == 0 ? 8px : 10px;
+        spacing: 6px;
+        cross-axis-alignment: center;
+        MovingIcon {
+            horizontal-stretch: 0;
+            side: 14px;
+            icon: root.icon;
+            tint: root.selected ? Theme.ink : Theme.muted;
+            control: root.control;
+        }
+        if Ui.segment-level > 0: Label {
+            horizontal-stretch: 0;
+            text: root.label;
+            font-size: Theme.font(13);
+            color: root.selected ? Theme.ink : Theme.muted;
+        }
+        if Ui.segment-level == 2 && root.has-count: Label {
+            horizontal-stretch: 0;
+            text: root.count.to-string-unlocalized();
+            font-size: Theme.font(13);
+            color: Theme.faint;
+        }
+    }
+}
+
+// 范围分段：Fork / 全部（两项）。
+
+component ScopeSegmented inherits Rectangle {
+    height: 32px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.layer;
+    horizontal-stretch: 0;
+    preferred-width: track.preferred-width + 4px;
+
+    pill := Rectangle {
+        x: (Ui.only-forks ? item0.absolute-position.x : item1.absolute-position.x) - root.root-x - 1px;
+        y: 1px;
+        width: (Ui.only-forks ? item0.width : item1.width) + 2px;
+        height: 30px;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.control-checked;
+        animate x {
+            duration: Ui.reduced-motion ? 0ms : 250ms;
+            easing: cubic-bezier(0.33, 0, 0.1, 1);
+        }
+        animate width {
+            duration: Ui.reduced-motion ? 0ms : 250ms;
+            easing: cubic-bezier(0.33, 0, 0.1, 1);
+        }
+    }
+    track := HorizontalLayout {
+        x: 2px;
+        y: 3px;
+        height: 26px;
+        spacing: 2px;
+        item0 := SegmentItem { icon: Icons.git-fork; label: "Fork"; count: 0; has-count: false; selected: Ui.only-forks; control: "scope-forks"; clicked => { Ui.set-only-forks(true); } }
+        item1 := SegmentItem { icon: Icons.list; label: "全部"; count: 0; has-count: false; selected: !Ui.only-forks; control: "scope-all"; clicked => { Ui.set-only-forks(false); } }
+    }
+    private property <length> root-x: self.absolute-position.x;
+}
+
+// 状态分段：全部 / 落后 / 领先 / 最新 / 异常（五项，带计数）。
+
+component FilterSegmented inherits Rectangle {
+    height: 32px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.layer;
+    horizontal-stretch: 0;
+    preferred-width: track.preferred-width + 4px;
+
+    pill := Rectangle {
+        x: (Ui.filter-index == 0 ? item0.absolute-position.x
+            : Ui.filter-index == 1 ? item1.absolute-position.x
+            : Ui.filter-index == 2 ? item2.absolute-position.x
+            : Ui.filter-index == 3 ? item3.absolute-position.x
+            : item4.absolute-position.x) - root.root-x - 1px;
+        y: 1px;
+        width: (Ui.filter-index == 0 ? item0.width
+            : Ui.filter-index == 1 ? item1.width
+            : Ui.filter-index == 2 ? item2.width
+            : Ui.filter-index == 3 ? item3.width
+            : item4.width) + 2px;
+        height: 30px;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.control-checked;
+        animate x {
+            duration: Ui.reduced-motion ? 0ms : 250ms;
+            easing: cubic-bezier(0.33, 0, 0.1, 1);
+        }
+        animate width {
+            duration: Ui.reduced-motion ? 0ms : 250ms;
+            easing: cubic-bezier(0.33, 0, 0.1, 1);
+        }
+    }
+    track := HorizontalLayout {
+        x: 2px;
+        y: 3px;
+        height: 26px;
+        spacing: 2px;
+        item0 := SegmentItem { icon: Icons.list; label: "全部"; count: Ui.count-all; selected: Ui.filter-index == 0; control: "chip-全部"; clicked => { Ui.set-filter(0); } }
+        item1 := SegmentItem { icon: Icons.arrow-down; label: "落后"; count: Ui.count-behind; selected: Ui.filter-index == 1; control: "chip-落后"; clicked => { Ui.set-filter(1); } }
+        item2 := SegmentItem { icon: Icons.arrow-up; label: "领先"; count: Ui.count-ahead; selected: Ui.filter-index == 2; control: "chip-领先"; clicked => { Ui.set-filter(2); } }
+        item3 := SegmentItem { icon: Icons.check; label: "最新"; count: Ui.count-latest; selected: Ui.filter-index == 3; control: "chip-最新"; clicked => { Ui.set-filter(3); } }
+        item4 := SegmentItem { icon: Icons.circle-alert; label: "异常"; count: Ui.count-problem; selected: Ui.filter-index == 4; control: "chip-异常"; clicked => { Ui.set-filter(4); } }
+    }
+    private property <length> root-x: self.absolute-position.x;
+}
+
+component Toolbar inherits Rectangle {
+    height: Theme.toolbar-height;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        cross-axis-alignment: center;
+
+        ScopeSegmented { }
+        Rectangle {
+            horizontal-stretch: 0;
+            width: 1px;
+            height: 20px;
+            background: Theme.stroke;
+        }
+        FilterSegmented { }
+        Rectangle { horizontal-stretch: 1; }
+        actions := HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 8px;
+            cross-axis-alignment: center;
+            Button {
+                horizontal-stretch: 0;
+                label: Ui.toolbar-compact ? "" : "检查状态";
+                icon: Icons.refresh-cw;
+                busy: Ui.checking;
+                disabled: Ui.loading || Ui.checking || Ui.syncing || !Ui.has-repos;
+                control: "check-status";
+                tooltip: Ui.toolbar-compact ? "检查状态" : "";
+                clicked => { Ui.check-status(); }
+            }
+            Button {
+                horizontal-stretch: 0;
+                label: Ui.toolbar-compact ? "" : "同步选中 (" + Ui.sync-count.to-string-unlocalized() + ")";
+                icon: Icons.git-fork;
+                tone: Ui.toolbar-compact ? 0 : 1;
+                busy: Ui.syncing;
+                disabled: Ui.checking || Ui.syncing || Ui.sync-count == 0;
+                control: "sync-selected";
+                tooltip: Ui.toolbar-compact ? "同步选中 (" + Ui.sync-count.to-string-unlocalized() + ")" : "";
+                clicked => { Ui.sync-selected(); }
+            }
+        }
+        Button {
+            horizontal-stretch: 0;
+            label: "";
+            icon: Icons.panel-right;
+            toggled: Ui.details-shown;
+            control: "toggle-details";
+            tooltip: "显示或隐藏详情栏";
+            clicked => { Ui.toggle-details(); }
+        }
+    }
+}
+
+// 分段控件的一项：图标 + 文字 + 计数；选中态由胶囊覆盖，悬停显示底色。
+
+export component ReposPage inherits Rectangle {
+    private property <length> inner-width: self.width - 24px;
+    // 详情栏目标宽度：未显示时收缩到 0（宽度本身由 details 容器做过渡）。
+    private property <length> pane-target: Ui.details-shown ? Ui.details-width : 0px;
+
+    // —— 页头
+    Label {
+        x: 12px;
+        y: 12px;
+        height: 32px;
+        text: "仓库";
+        font-family: Theme.font-display;
+        font-weight: 400;
+        font-size: Theme.font(20);
+        vertical-alignment: center;
+    }
+    page-title := Text { visible: false; x: 0px; y: -100px; text: "仓库"; font-family: Theme.font-display; font-weight: 400; font-size: Theme.font(20); line-height-factor: 1.4; }
+    Label {
+        x: 12px + page-title.preferred-width + 8px;
+        y: 16.8px;
+        width: root.inner-width - 12px - page-title.preferred-width - 8px - reload.preferred-width - 8px;
+        height: 32px;
+        text: "批量同步 Fork 到上游默认分支";
+        font-size: Theme.font(12);
+        color: Theme.muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    reload := Button {
+        x: root.inner-width - self.width;
+        y: 12px;
+        label: "重新加载仓库";
+        icon: Icons.refresh-cw;
+        busy: Ui.loading;
+        disabled: Ui.loading;
+        control: "reload-repos";
+        clicked => { Ui.reload-repos(); }
+    }
+
+    // —— 指标带
+    Rectangle {
+        x: 12px;
+        y: 12px + 32px + 12px;
+        width: root.inner-width;
+        height: Theme.metrics-height;
+        border-radius: Theme.card-radius;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.surface;
+        Metric { index: 0; w: parent.width; h: parent.height; label: "仓库总数"; text: Ui.metric-repos; hint: "已加载到本地的仓库"; tint: Theme.ink; }
+        Metric { index: 1; w: parent.width; h: parent.height; label: "Fork 数"; text: Ui.metric-forks; hint: "可检查与同步的 Fork"; tint: Theme.accent; }
+        Metric { index: 2; w: parent.width; h: parent.height; label: "落后上游"; text: Ui.metric-behind; hint: "默认分支落后于上游"; tint: Theme.warning; }
+        Metric { index: 3; w: parent.width; h: parent.height; label: "已选 Fork"; text: Ui.metric-selected; hint: "将参与批量同步"; tint: Theme.accent; }
+    }
+
+    // —— 工作区卡片
+    card := Rectangle {
+        x: 12px;
+        y: 12px + 32px + 12px + Theme.metrics-height + 12px;
+        width: root.inner-width;
+        height: parent.height - self.y - 12px;
+        border-radius: Theme.card-radius;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.layer;
+
+        // 左侧：工具栏 + 表格（宽度让出详情栏）。
+        left := Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width - details.width;
+            height: parent.height;
+            clip: true;
+            toolbar := Toolbar { x: 0px; y: 0px; }
+            table-view := RepoTable {
+                x: 0px;
+                y: Theme.toolbar-height;
+                width: parent.width;
+                height: parent.height - Theme.toolbar-height;
+            }
+        }
+
+        // 右侧：详情栏。宽度在开关时做 200ms 过渡；拖动时立即跟手。
+        details := Rectangle {
+            x: parent.width - self.width;
+            width: root.pane-target;
+            height: parent.height;
+            clip: true;
+            animate width {
+                duration: Ui.details-dragging ? 0ms : 200ms;
+                easing: cubic-bezier(0.25, 0.1, 0.25, 1);
+            }
+            DetailsPane { width: parent.width; height: parent.height; visible: parent.width > 0.5px; }
+        }
+    }
+}
+
+// 指标带的一列：圆点标签、display 字体大数字、下方说明。

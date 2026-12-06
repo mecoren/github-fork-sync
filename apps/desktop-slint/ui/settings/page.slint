@@ -1,0 +1,265 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { IconSpec, Icons } from "../icons.slint";
+import { MovingIcon } from "../components/icon.slint";
+import { Label } from "../components/label.slint";
+import { Button } from "../components/button.slint";
+
+// 分段项：图标（可选）+ 文字，选中时文字用 ink。
+component ChoiceItem inherits Rectangle {
+    in property <string> label;
+    in property <IconSpec> icon;
+    in property <bool> icons-visible: true;
+    in property <bool> selected;
+    callback clicked;
+
+    height: 26px;
+    border-radius: 4px;
+    background: area.has-hover && !root.selected ? Theme.hover : transparent;
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    content := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        cross-axis-alignment: center;
+        if root.icons-visible: MovingIcon {
+            horizontal-stretch: 0;
+            side: 14px;
+            icon: root.icon;
+            tint: root.selected ? Theme.ink : Theme.muted;
+        }
+        Label {
+            horizontal-stretch: 0;
+            text: root.label;
+            font-size: Theme.font(13);
+            color: root.selected ? Theme.ink : Theme.muted;
+        }
+    }
+}
+
+// 三档分段控件（设置页的完整样式）：胶囊在选项之间滑动。
+component Choice3 inherits Rectangle {
+    in property <int> selected;
+    in property <string> label0;
+    in property <string> label1;
+    in property <string> label2;
+    in property <IconSpec> icon0;
+    in property <IconSpec> icon1;
+    in property <IconSpec> icon2;
+    in property <bool> icons-visible: true;
+    callback picked(int);
+
+    height: 32px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.layer;
+    horizontal-stretch: 0;
+    preferred-width: track.preferred-width + 4px;
+    width: track.preferred-width + 4px;
+
+    pill := Rectangle {
+        x: (root.selected == 0 ? item0.absolute-position.x
+            : root.selected == 1 ? item1.absolute-position.x
+            : item2.absolute-position.x) - root.root-x - 1px;
+        y: 1px;
+        width: (root.selected == 0 ? item0.width
+            : root.selected == 1 ? item1.width
+            : item2.width) + 2px;
+        height: 30px;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.control-checked;
+        animate x {
+            duration: Ui.reduced-motion ? 0ms : 250ms;
+            easing: cubic-bezier(0.33, 0, 0.1, 1);
+        }
+        animate width {
+            duration: Ui.reduced-motion ? 0ms : 250ms;
+            easing: cubic-bezier(0.33, 0, 0.1, 1);
+        }
+    }
+    track := HorizontalLayout {
+        x: 2px;
+        y: 3px;
+        height: 26px;
+        spacing: 2px;
+        item0 := ChoiceItem { label: root.label0; icon: root.icon0; icons-visible: root.icons-visible; selected: root.selected == 0; clicked => { root.picked(0); } }
+        item1 := ChoiceItem { label: root.label1; icon: root.icon1; icons-visible: root.icons-visible; selected: root.selected == 1; clicked => { root.picked(1); } }
+        item2 := ChoiceItem { label: root.label2; icon: root.icon2; icons-visible: root.icons-visible; selected: root.selected == 2; clicked => { root.picked(2); } }
+    }
+    private property <length> root-x: self.absolute-position.x;
+}
+
+// 设置卡片的面：左列标题/说明，右侧留给控件。65 高 = 内容 39 + 上下内边距 12 + 描边。
+component SettingCard inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    // 面板高度由 Rust 按换行后的提示文字测量（字号缩放后可能换成两行）。
+    in property <length> card-height: 65px;
+
+    private property <length> title-line: Theme.font(13) * 1.4;
+
+    height: root.card-height;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.layer;
+    Label {
+        x: 17px;
+        y: 13px;
+        width: 220px;
+        height: root.title-line;
+        text: root.title;
+        font-size: Theme.font(13);
+        vertical-alignment: center;
+    }
+    Label {
+        x: 17px;
+        y: 13px + root.title-line + 4px;
+        width: 220px;
+        height: parent.height - self.y - 13px;
+        text: root.hint;
+        font-size: Theme.font(12);
+        color: Theme.muted;
+        vertical-alignment: top;
+        wrap: word-wrap;
+    }
+}
+
+// 设置页：页头 + 三张设置卡片（外观 / 字号缩放 / 并发数）+ 关于卡片。
+export component SettingsPage inherits Rectangle {
+    private property <length> inner-width: self.width - 24px;
+    private property <length> title-line: Theme.font(13) * 1.4;
+    private property <length> hint-line: Theme.font(12) * 1.4;
+
+    Label {
+        x: 12px;
+        y: 12px;
+        height: 32px;
+        text: "设置";
+        font-family: Theme.font-display;
+        font-weight: 400;
+        font-size: Theme.font(20);
+        vertical-alignment: center;
+    }
+    title-measure := Text { visible: false; x: 0px; y: -100px; text: "设置"; font-family: Theme.font-display; font-weight: 400; font-size: Theme.font(20); line-height-factor: 1.4; }
+    Label {
+        x: 12px + title-measure.preferred-width + 8px;
+        y: 16.8px;
+        width: root.inner-width - 12px - title-measure.preferred-width - 8px;
+        height: 32px;
+        text: "外观、字号、并发与关于信息";
+        font-size: Theme.font(12);
+        color: Theme.muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    card0 := SettingCard {
+        x: 12px;
+        y: 12px + 32px + 12px;
+        width: root.inner-width;
+        card-height: Ui.settings-card-heights[0];
+        title: "外观";
+        hint: "跟随系统或固定亮/暗主题";
+    }
+    Choice3 {
+        x: parent.width - 29px - self.width;
+        y: card0.y + (card0.height - self.height) / 2;
+        selected: Ui.settings.theme-index;
+        label0: "跟随系统"; icon0: Icons.monitor;
+        label1: "亮"; icon1: Icons.sun;
+        label2: "暗"; icon2: Icons.moon;
+        picked(index) => { Ui.set-theme-pref(index); }
+    }
+    card1 := SettingCard {
+        x: 12px;
+        y: card0.y + card0.height + 12px;
+        width: root.inner-width;
+        card-height: Ui.settings-card-heights[1];
+        title: "字号缩放";
+        hint: "调整整个界面的字号与布局比例";
+    }
+    Choice3 {
+        x: parent.width - 29px - self.width;
+        y: card1.y + (card1.height - self.height) / 2;
+        selected: Ui.settings.scale-index;
+        label0: "100%";
+        label1: "110%";
+        label2: "125%";
+        icons-visible: false;
+        picked(index) => { Ui.set-scale-index(index); }
+    }
+    card2 := SettingCard {
+        x: 12px;
+        y: card1.y + card1.height + 12px;
+        width: root.inner-width;
+        card-height: Ui.settings-card-heights[2];
+        title: "并发数";
+        hint: "检查与同步时同时请求的仓库数量";
+    }
+    Choice3 {
+        x: parent.width - 29px - self.width;
+        y: card2.y + (card2.height - self.height) / 2;
+        selected: Ui.settings.concurrency-index;
+        label0: "2";
+        label1: "4";
+        label2: "8";
+        icons-visible: false;
+        picked(index) => { Ui.set-concurrency-index(index); }
+    }
+
+    // —— 关于卡片
+    Rectangle {
+        x: 12px;
+        y: card2.y + card2.height + 12px;
+        width: root.inner-width;
+        height: Ui.settings-card-heights[3];
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        background: Theme.layer;
+        MovingIcon {
+            x: 17px;
+            y: (parent.height - self.height) / 2;
+            side: 20px;
+            icon: Icons.info;
+            tint: Theme.accent;
+        }
+        Label {
+            x: 49px;
+            y: 13px;
+            width: 300px;
+            height: root.title-line;
+            text: "GitHub Fork 同步 " + version;
+            font-size: Theme.font(13);
+            vertical-alignment: center;
+        }
+        Label {
+            x: 49px;
+            y: 13px + root.title-line + 4px;
+            width: 400px;
+            height: parent.height - self.y - 13px;
+            text: "Rust + Slint · Windows 原生单文件应用";
+            font-size: Theme.font(12);
+            color: Theme.muted;
+            vertical-alignment: center;
+        }
+        docs := Button {
+            label: "GitHub API 文档";
+            icon: Icons.square-arrow-out-up-right;
+            tone: 0;
+            control: "open-docs";
+            clicked => { Ui.open-docs(); }
+            x: parent.width - 17px - self.width;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+
+    private property <string> version: "0.1.0";
+}

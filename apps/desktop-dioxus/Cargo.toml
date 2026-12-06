@@ -16,7 +16,7 @@ name = "github-fork-sync-dioxus"
 path = "src/main.rs"
 
 [dependencies]
-gfs-app-core.workspace = true
+gfs-state.workspace = true
 gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-platform.workspace = true

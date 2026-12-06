@@ -1,0 +1,340 @@
+// 界面快照与命令：Rust 的 bridge 在每次状态变化后把标量写进这里，
+// 用户的操作通过回调交还给状态机（gfs-state）。
+//
+// 表格的列、可见行窗口与滚动条几何都由 Rust 计算（虚拟化 + 命中测试在
+// Rust 侧完成），这里是它们的只读快照。
+
+export struct ColumnView {
+    index: int,
+    key: string,
+    label: string,
+    // 相对表格内容区左缘的坐标（不含横向滚动）与宽度。
+    x: length,
+    width: length,
+    fixed: bool,
+    summary: string,
+    has-summary: bool,
+    // 汇总与标签右对齐（状态、最新提交两列）。
+    right: bool,
+    active: bool,
+    descending: bool,
+}
+
+export struct RowView {
+    // 该行在视图中的序号（用于和 hover 状态比较）。
+    index: int,
+    // 相对表体内容区顶部的坐标（含滚动偏移），由 Rust 按窗口计算。
+    y: length,
+    detail: bool,
+    checked: bool,
+    name: string,
+    owner: string,
+    fork: bool,
+    status: string,
+    // 状态色：0 未知（灰）、1 落后（橙）、2 领先（蓝）、3 最新（绿）、4 异常（红）。
+    kind: int,
+    updated: string,
+    description: string,
+    homepage-label: string,
+    has-homepage: bool,
+}
+
+export struct DetailView {
+    open: bool,
+    fork: bool,
+    full-name: string,
+    description: string,
+    // 描述换行后的高度与失败详情框内文本的高度（Rust 用 parley 测量）。
+    description-height: length,
+    detail-height: length,
+    has-upstream: bool,
+    upstream-url: string,
+    repo-url: string,
+    status-text: string,
+    status-kind: int,
+    has-detail: bool,
+    detail: string,
+    default-branch: string,
+    upstream: string,
+    language: string,
+    stars: string,
+    latest: string,
+    homepage: string,
+    homepage-label: string,
+    has-homepage: bool,
+    // 详情正文的内容高度（Rust 按换行后的文本测量）。
+    content-height: length,
+}
+
+
+export struct MenuRow {
+    index: int,
+    y: length,
+    height: length,
+    separator: bool,
+    label: string,
+    // 图标序号（-1 表示无）；见 Icons.from-id。
+    icon-id: int,
+    checked: bool,
+    disabled: bool,
+    hint: string,
+    has-children: bool,
+}
+
+export struct TableMenuView {
+    visible: bool,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    sub-x: length,
+    sub-y: length,
+    sub-height: length,
+}
+
+export struct DialogView {
+    visible: bool,
+    title: string,
+    body: string,
+    body-height: length,
+    confirm: string,
+    danger: bool,
+    icon-id: int,
+    width: length,
+    height: length,
+}
+
+export struct ToastView {
+    visible: bool,
+    // 0 信息 / 1 成功 / 2 错误
+    kind: int,
+    text: string,
+    height: length,
+}
+
+export struct TokenRow {
+    name: string,
+    selected: bool,
+}
+
+export struct TokenCardView {
+    id: string,
+    name: string,
+    value: string,
+    active: bool,
+    revealed: bool,
+}
+
+export struct SettingsView {
+    // 0 跟随系统 / 1 亮 / 2 暗
+    theme-index: int,
+    // 0 100% / 1 110% / 2 125%
+    scale-index: int,
+    // 0 2 / 1 4 / 2 8
+    concurrency-index: int,
+}
+
+export global Ui {
+    // —— 页面与导航
+    in-out property <int> page: 0; // 0 仓库 / 1 令牌 / 2 设置
+    in-out property <bool> nav-expanded: true;
+    // 导航宽度：单一定义在 gfs-state::layout，由 Rust 在启动时写入。
+    in-out property <length> nav-width;
+    in-out property <length> nav-rail;
+    in-out property <string> active-token;
+    in-out property <bool> has-token;
+    in-out property <bool> has-tokens;
+    in-out property <bool> token-menu-open;
+
+    // —— 标题栏与窗口
+    in-out property <string> query;
+    // query 去掉首尾空白后非空：决定输入框的「已填写」外观。
+    in-out property <bool> query-filled;
+    in-out property <length> viewport-width;
+    in-out property <length> viewport-height;
+    // 有文本输入框持有焦点：快捷键据此区分「正在输入」。
+    in-out property <bool> typing;
+    in-out property <bool> maximized;
+    // 系统「减少动态效果」开启时关闭动效。
+    in-out property <bool> reduced-motion;
+    // 指针位置（窗口逻辑坐标）；输入框等没有 TouchArea 的控件靠它判断悬停。
+    in-out property <length> pointer-x: -1px;
+    in-out property <length> pointer-y: -1px;
+    // 页面入场进度 0→1（160ms 淡入上浮）；由 Rust 按时钟推进。
+    in-out property <float> enter: 1;
+
+    // —— 状态栏（文字在 Rust 侧按 GPUI 的格式拼好）
+    in-out property <string> status-left; // "500 个仓库 / 416 个 Fork"
+    in-out property <string> status-selected; // "已选 3 · 4 并发"
+    in-out property <string> status-progress; // "检查 3/119 检查中"；空串表示无进行中任务
+    in-out property <float> progress-share;
+
+    // —— 图标动效：同一时刻只有一个图标在播放，进度 < 0 表示静止。
+    in-out property <string> motion-key;
+    in-out property <float> motion: -1;
+    in-out property <float> motion-scale: 1;
+    in-out property <float> motion-scale-y: 1;
+    in-out property <angle> motion-turn: 0deg;
+    in-out property <length> motion-dx: 0px;
+    in-out property <length> motion-dy: 0px;
+    in-out property <float> motion-alpha: 1;
+
+    // —— 仓库页：指标带
+    in-out property <string> metric-repos;
+    in-out property <string> metric-forks;
+    in-out property <string> metric-behind;
+    in-out property <string> metric-selected;
+
+    // —— 仓库页：工具栏
+    in-out property <bool> only-forks;
+    in-out property <int> filter-index;
+    in-out property <int> count-all;
+    in-out property <int> count-behind;
+    in-out property <int> count-ahead;
+    in-out property <int> count-latest;
+    in-out property <int> count-problem;
+    in-out property <bool> loading;
+    in-out property <bool> checking;
+    in-out property <bool> syncing;
+    in-out property <bool> has-repos;
+    // 同步按钮上的选中数量与并发数之外的派生值。
+    in-out property <int> sync-count;
+    // 表格宽度决定分段控件的紧凑层级：2 完整 / 1 无计数 / 0 仅图标。
+    in-out property <int> segment-level;
+    // 工具栏右侧操作在窄表格下退化为图标按钮。
+    in-out property <bool> toolbar-compact;
+
+    // —— 仓库页：表格
+    in-out property <[ColumnView]> columns;
+    in-out property <[RowView]> rows;
+    in-out property <float> table-scroll-x;
+    in-out property <float> table-scroll-y;
+    in-out property <int> hover-row: -1;
+    // 指针所在表头列（-1 表示无）与首页链接所在行（-1 表示无）。
+    in-out property <int> hover-column: -1;
+    in-out property <int> homepage-hover-row: -1;
+    in-out property <length> table-fixed-width;
+    // 表头复选框：全选 / 部分选中。
+    in-out property <bool> all-selected;
+    in-out property <bool> some-selected;
+    // 表头按下态与列宽拖拽态。
+    in-out property <bool> column-pressed;
+    in-out property <bool> column-edge-dragging;
+    // 空态与加载态（Rust 按 GPUI 的条件计算）。
+    in-out property <bool> no-token-state;
+    in-out property <bool> table-empty;
+    // 0 默认 / 1 横向缩放 / 2 手形指针。
+    in-out property <int> table-cursor;
+    in-out property <bool> v-scroll-visible;
+    in-out property <length> v-scroll-thumb: 0px;
+    in-out property <length> v-scroll-length: 0px;
+    in-out property <bool> v-scroll-hover;
+    in-out property <bool> h-scroll-visible;
+    in-out property <length> h-scroll-thumb: 0px;
+    in-out property <length> h-scroll-length: 0px;
+    in-out property <bool> h-scroll-hover;
+    // 列宽拖拽的悬停/拖拽指示线（表格内容坐标；-1 表示无）。
+    in-out property <length> column-edge-x: -1px;
+
+    // —— 仓库页：详情栏
+    in-out property <bool> details-shown;
+    in-out property <length> details-width;
+    in-out property <bool> details-dragging;
+    in-out property <DetailView> detail;
+    in-out property <float> details-scroll-y;
+    in-out property <bool> details-v-scroll-visible;
+    in-out property <length> details-scroll-thumb: 0px;
+    in-out property <length> details-scroll-length: 0px;
+    in-out property <bool> details-scroll-hover;
+
+    // —— 浮层：表头/行右键菜单、对话框、Toast、Token 下拉列表
+    in-out property <TableMenuView> table-menu;
+    // 菜单行单独作为数组属性：struct 里的数组字段默认没有模型，首次布局会读到空模型。
+    in-out property <[MenuRow]> menu-rows;
+    in-out property <[MenuRow]> menu-sub-rows;
+    in-out property <DialogView> dialog;
+    in-out property <ToastView> toast;
+    in-out property <[TokenRow]> token-rows;
+
+    // —— 令牌页
+    in-out property <bool> editing-token;
+    in-out property <string> token-name;
+    in-out property <string> token-value;
+    in-out property <bool> token-masked: true;
+    in-out property <[TokenCardView]> token-cards;
+    in-out property <float> tokens-scroll-y;
+    in-out property <length> tokens-content-height;
+    in-out property <length> tokens-note-height: 42px;
+    in-out property <bool> tokens-scroll-visible;
+    in-out property <length> tokens-scroll-thumb: 0px;
+    in-out property <length> tokens-scroll-length: 0px;
+    in-out property <bool> tokens-scroll-hover;
+
+    // —— 设置页
+    in-out property <SettingsView> settings;
+    // 悬停提示（Rust 负责 500ms 出现 / 300ms 消失的时序与位置钳制）。
+    in-out property <string> tooltip-text;
+    in-out property <length> tooltip-x;
+    in-out property <length> tooltip-y;
+    in-out property <bool> tooltip-visible;
+    // 四张设置卡片的高度（Rust 按字号缩放后的文字换行测量，避免 Slint 重复换行）。
+    in-out property <[length]> settings-card-heights: [65px, 65px, 65px, 65px];
+
+    // —— 命令
+    callback set-page(int);
+    callback toggle-nav();
+    callback toggle-theme();
+    callback toggle-token-menu();
+    callback close-token-menu();
+    callback query-changed(string);
+    callback clear-search();
+    callback minimize();
+    callback toggle-maximize();
+    callback close-window();
+    // 8 个方向：0 西、1 西北、2 北、3 东北、4 东、5 东南、6 南、7 西南。
+    callback begin-resize(int);
+    // (控件名, 图标序号, 是否进入)
+    callback icon-hover(string, int, bool);
+    callback icon-enter(string, int);
+    // (输入框名, 是否持有焦点)
+    callback text-focus(string, bool);
+
+    // 仓库页
+    callback reload-repos();
+    callback set-only-forks(bool);
+    callback set-filter(int);
+    callback toggle-details();
+    callback check-status();
+    callback sync-selected();
+    callback open-url(string);
+    callback details-open();
+    callback details-check();
+    callback details-sync();
+    // 右键菜单与对话框
+    callback menu-hover(int, bool);
+    callback menu-click(int, bool);
+    callback menu-close();
+    callback dialog-cancel();
+    callback dialog-confirm();
+    callback token-activate(int);
+    // 令牌页
+    callback toggle-token-mask();
+    callback clear-token-value();
+    callback save-token();
+    callback cancel-token-edit();
+    callback token-reveal(string);
+    callback token-edit(string);
+    callback token-delete(string);
+    callback token-set-active(string);
+    // 设置页
+    callback set-theme-pref(int);
+    callback set-scale-index(int);
+    callback set-concurrency-index(int);
+    callback open-docs();
+    // 控件悬停提示：文本、触发物中心 x / 顶边 y、是否进入。
+    callback tooltip-hover(string, length, length, bool);
+    callback begin-details-drag();
+    callback drag-details(length);
+    callback end-details-drag();
+    callback reset-details-width();
+}
