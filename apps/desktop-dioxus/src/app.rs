@@ -92,6 +92,29 @@ impl AppModel {
         let mut revision = self.revision;
         revision.set((revision)().wrapping_add(1));
         self.flush_effects();
+        self.sync_scroll_target();
+    }
+
+    /// 键盘上下移动详情行时，`gfs-state` 会把目标行放进 scroll_to_row；
+    /// 这里只在目标超出视口时滚动，避免每次移动都跳动。
+    fn sync_scroll_target(&self) {
+        let target = self.state.borrow_mut().take_scroll_target();
+        let Some(index) = target else {
+            return;
+        };
+        let row_height = 30.0;
+        let height = (self.table_height)().max(120.0);
+        let rows = self.state.borrow().table.cells.len();
+        let max = (rows as f32 * row_height - height).max(0.0);
+        let top = index as f32 * row_height;
+        let current = (self.table_scroll)();
+        if top < current || top + row_height > current + height {
+            let desired = top.clamp(0.0, max);
+            let mut scroll = self.table_scroll;
+            scroll.set(desired);
+            let mut animated = self.scroll_target;
+            animated.set(desired);
+        }
     }
 
     pub fn flush_effects(&self) {
@@ -160,7 +183,7 @@ fn approx_text_width(text: &str, size: f32) -> f32 {
         .sum()
 }
 
-fn fit_column_width(state: &AppState, key: &str) -> f32 {
+pub(crate) fn fit_column_width(state: &AppState, key: &str) -> f32 {
     let columns = state.columns();
     let Some(column) = columns.iter().find(|column| column.key == key) else {
         return 100.0;
@@ -498,6 +521,7 @@ pub fn App() -> Element {
                     let Some(key) = map_key(&event.logical_key) else {
                         return;
                     };
+                    crate::stats::input();
                     let state = modifiers.get();
                     let key_mods = KeyMods {
                         control: state.control_key(),
@@ -561,6 +585,7 @@ pub fn App() -> Element {
                     position,
                     ..
                 } => {
+                    crate::stats::input();
                     if let Some(drag) = (model.column_drag)() {
                         let mut signal = model.column_drag;
                         signal.set(None);
@@ -585,6 +610,7 @@ pub fn App() -> Element {
                     }
                 }
                 WindowEvent::MouseWheel { delta, .. } => {
+                    crate::stats::input();
                     let scale = window.scale_factor() as f64;
                     let (cx, cy) = cursor.get();
                     let (cx, cy) = (cx / scale, cy / scale);
@@ -703,6 +729,10 @@ fn PageHost() -> Element {
         let mut last = page_model.last_page;
         if last() != current {
             last.set(current);
+            // 输入框随页面卸载时不会触发 blur，若不清零 typing，之后所有
+            // 快捷键都会被当成“正在输入”而失效。
+            let mut typing = page_model.typing;
+            typing.set(false);
             let mut start = page_model.page_start;
             start.set(Instant::now());
             page_model.start_animation(160);

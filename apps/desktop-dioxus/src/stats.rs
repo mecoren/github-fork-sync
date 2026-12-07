@@ -13,6 +13,8 @@ struct Stats {
     first_frame: bool,
     last: Instant,
     samples: Vec<f32>,
+    input_pending: Option<Instant>,
+    input_samples: Vec<f32>,
     path: PathBuf,
 }
 
@@ -42,8 +44,23 @@ pub fn init() {
         first_frame: true,
         last: now,
         samples: Vec::with_capacity(121),
+        input_pending: None,
+        input_samples: Vec::with_capacity(121),
         path,
     }));
+}
+
+/// 记录一次会触发界面更新的输入（点击/按键/滚轮）的时间点；
+/// 下一次渲染时换算成输入到首帧的延迟。
+pub fn input() {
+    let Some(stats) = STATS.get() else {
+        return;
+    };
+    if let Ok(mut stats) = stats.lock()
+        && stats.input_pending.is_none()
+    {
+        stats.input_pending = Some(Instant::now());
+    }
 }
 
 pub fn frame() {
@@ -67,6 +84,17 @@ pub fn frame() {
         );
         return;
     }
+    if let Some(started) = stats.input_pending.take() {
+        let latency = (now - started).as_secs_f64() * 1000.0;
+        // 超过 250ms 说明期间界面空闲（并未因该输入重绘），不计入输入延迟。
+        if latency <= 250.0 {
+            stats.input_samples.push(latency as f32);
+            if stats.input_samples.len() >= 120 {
+                write_percentiles(&stats.path, "input", &stats.input_samples);
+                stats.input_samples.clear();
+            }
+        }
+    }
     let elapsed = (now - stats.last).as_secs_f64() * 1000.0;
     stats.last = now;
     if elapsed > 250.0 {
@@ -76,24 +104,29 @@ pub fn frame() {
     }
     stats.samples.push(elapsed as f32);
     if stats.samples.len() >= 120 {
-        let mut sorted = stats.samples.clone();
-        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        let pick = |q: f32| {
-            let index = ((sorted.len() - 1) as f32 * q).round() as usize;
-            sorted[index]
-        };
-        append(
-            &stats.path,
-            &json!({
-                "event": "frames",
-                "count": sorted.len(),
-                "p50_ms": pick(0.50),
-                "p95_ms": pick(0.95),
-                "max_ms": sorted[sorted.len() - 1],
-            }),
-        );
+        write_percentiles(&stats.path, "frames", &stats.samples);
         stats.samples.clear();
     }
+}
+
+fn write_percentiles(path: &PathBuf, event: &str, samples: &[f32]) {
+    let mut sorted = samples.to_vec();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let pick = |q: f32| {
+        let index = ((sorted.len() - 1) as f32 * q).round() as usize;
+        sorted[index]
+    };
+    append(
+        path,
+        &json!({
+            "event": event,
+            "count": sorted.len(),
+            "p50_ms": pick(0.50),
+            "p95_ms": pick(0.95),
+            "p99_ms": pick(0.99),
+            "max_ms": sorted[sorted.len() - 1],
+        }),
+    );
 }
 
 fn append(path: &PathBuf, value: &serde_json::Value) {

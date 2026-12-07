@@ -40,7 +40,7 @@ pub fn SettingsPage() -> Element {
             style: "flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px;",
             PageHeader { title: "设置".to_owned(), subtitle: "外观、字号、并发与关于信息".to_owned(), div {} }
             div {
-                style: "flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;margin-top:12px;overflow:hidden;",
+                style: "flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;margin-top:12px;overflow-y:auto;overflow-x:hidden;",
                 SettingCard {
                     title: "外观".to_owned(),
                     hint: "跟随系统或固定亮/暗主题".to_owned(),

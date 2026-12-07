@@ -60,7 +60,7 @@ pub fn TokensPage() -> Element {
             style: "flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px;",
             PageHeader { title: "令牌".to_owned(), subtitle: "Token 使用当前 Windows 用户的 DPAPI 加密保存在本机".to_owned(), div {} }
             div {
-                style: "flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;margin-top:12px;overflow:hidden;",
+                style: "flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;margin-top:12px;overflow-y:auto;overflow-x:hidden;",
                 div {
                     style: "padding:12px 16px;border-radius:6px;background:{layer};border:1px solid {stroke};display:flex;flex-direction:column;gap:10px;",
                     div {

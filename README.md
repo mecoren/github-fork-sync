@@ -154,7 +154,7 @@ cargo run
 
 参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`、`--stats`（输出到 `GFS_STATS_PATH`，默认日志目录下的 `dioxus-stats.jsonl`）。
 
-Dioxus 端使用 Dioxus Native + Blitz 原生渲染，不用 WebView、不用 `dx serve/bundle`；默认 `vello-cpu-softbuffer` 后端（低内存）。Blitz 0.3 beta 已实现 IME 组合输入，中文输入法可直接用于搜索框/Token 名称。依赖版本在 `apps/desktop-dioxus/Cargo.toml` 精确锁定。
+Dioxus 端使用 Dioxus Native + Blitz 原生渲染，不用 WebView、不用 `dx serve/bundle`；默认 `vello-cpu-softbuffer` 后端（低内存）。Blitz 0.3 beta 自带 IME 组合输入链路，中文输入法可用于搜索框/Token 名称；本仓库尚未在实机验收候选框与组合文本，若表现异常以 GPUI 端为准。依赖版本在 `apps/desktop-dioxus/Cargo.toml` 精确锁定。
 
 ### Slint
 

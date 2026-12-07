@@ -144,9 +144,9 @@ pub fn Details() -> Element {
                 }
             }
             div {
-                style: "flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:12px;",
+                style: "flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px;display:flex;flex-direction:column;gap:12px;",
                 div {
-                    style: "display:flex;align-items:center;gap:8px;padding:10px 8px;border-radius:6px;background:{hover};",
+                    style: "display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;background:{hover};",
                     div { style: "width:7px;height:7px;border-radius:50%;background:{status_color};flex:0 0 auto;" }
                     span { style: "font-size:{status_font};color:{ink};", "{status_text}" }
                 }

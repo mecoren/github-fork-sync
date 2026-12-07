@@ -23,6 +23,15 @@ struct ResizeState {
 }
 
 #[derive(Clone)]
+struct ScrollDrag {
+    start: f32,
+    start_value: f32,
+    travel: f32,
+    max_value: f32,
+    horizontal: bool,
+}
+
+#[derive(Clone)]
 struct HeaderCell {
     key: String,
     label: &'static str,
@@ -30,6 +39,28 @@ struct HeaderCell {
     fixed: bool,
     summary: String,
     right: bool,
+}
+
+/// 指针落在哪一列：固定列从 0 开始，非固定列再叠加水平滚动偏移。
+fn column_at(
+    x: f32,
+    headers: &[HeaderCell],
+    name_width: f32,
+    fixed_width: f32,
+    h_scroll: f32,
+) -> Option<String> {
+    let name_start = fixed_width - name_width;
+    if x >= name_start && x < name_start + name_width {
+        return Some("name".to_owned());
+    }
+    let mut offset = x - fixed_width + h_scroll;
+    for header in headers.iter().filter(|header| !header.fixed) {
+        if offset < header.width {
+            return Some(header.key.clone());
+        }
+        offset -= header.width;
+    }
+    None
 }
 
 #[derive(Clone)]
@@ -74,12 +105,10 @@ pub fn RepoTable() -> Element {
         )
     };
 
-    if view_len == 0 {
-        return rsx! { TableEmpty {} };
-    }
-
     let mut resize = use_signal(|| None::<ResizeState>);
     let mut resize_width = use_signal(|| 0f32);
+    let mut scroll_drag = use_signal(|| Option::<ScrollDrag>::None);
+
     let resize_state = (resize)();
     let resizing_width = (resize_width)();
     if let Some(resize) = &resize_state
@@ -186,6 +215,19 @@ pub fn RepoTable() -> Element {
     } else {
         0.0
     };
+    let scroll_drag_state = (scroll_drag)();
+    let scroll_cursor = scroll_drag_state
+        .as_ref()
+        .map(|drag| {
+            if drag.horizontal {
+                "ew-resize"
+            } else {
+                "ns-resize"
+            }
+        })
+        .unwrap_or("default");
+    let menu_headers = headers.clone();
+    let model_scroll_overlay = model.clone();
 
     let mut model_wheel = model.clone();
     let model_select_all = model.clone();
@@ -216,18 +258,20 @@ pub fn RepoTable() -> Element {
                             let key = header.key.clone();
                             let key_menu = header.key.clone();
                             let handle_key = header.key.clone();
+                            let handle_key_dbl = header.key.clone();
                             let handle_width = header.width;
                             let handle_min = min_width(&handle_key);
                             let handle_max = max_width(&handle_key);
                             let sort_key = sort_key_for(&key);
                             let active = sort_key.is_some_and(|sort_key| sort.key == sort_key);
                             let label_color = if active { ink.clone() } else { muted.clone() };
-                            let arrow = if active { Some(if sort.descending { Icon::ArrowDown } else { Icon::ArrowUp }) } else { None };
+                            let arrow = if active { Some(if sort.descending { Icon::ChevronDown } else { Icon::ChevronUp }) } else { None };
                             let resize_sig = resize;
                             let resize_width_sig = resize_width;
+                            let model_fit = model.clone();
                             rsx! {
                                 div {
-                                    style: "position:relative;width:{header.width}px;flex:0 0 {header.width}px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:2px;border-radius:4px;",
+                                    style: "position:relative;width:{header.width}px;flex:0 0 {header.width}px;padding:4px 10px 6px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;border-radius:4px;",
                                     class: "g-hover",
                                     onclick: move |_| {
                                         if let Some(sort_key) = sort_key {
@@ -272,6 +316,15 @@ pub fn RepoTable() -> Element {
                                             let mut rw = resize_width_sig;
                                             rw.set(handle_width);
                                         },
+                                        ondblclick: move |event| {
+                                            event.stop_propagation();
+                                            let mut model = model_fit.clone();
+                                            let width = {
+                                                let state = model.state.borrow();
+                                                crate::app::fit_column_width(&state, &handle_key_dbl)
+                                            };
+                                            model.update(|app| app.set_column_width(&handle_key_dbl, width));
+                                        },
                                     }
                                 }
                             }
@@ -290,17 +343,20 @@ pub fn RepoTable() -> Element {
                                 let key = header.key.clone();
                                 let key_menu = header.key.clone();
                                 let handle_key = header.key.clone();
+                                let handle_key_dbl = header.key.clone();
                                 let handle_width = header.width;
                                 let handle_min = min_width(&handle_key);
                                 let handle_max = max_width(&handle_key);
                                 let sort_key = sort_key_for(&key);
                                 let active = sort_key.is_some_and(|sort_key| sort.key == sort_key);
                                 let label_color = if active { ink.clone() } else { muted.clone() };
-                                let arrow = if active { Some(if sort.descending { Icon::ArrowDown } else { Icon::ArrowUp }) } else { None };
+                                let arrow = if active { Some(if sort.descending { Icon::ChevronDown } else { Icon::ChevronUp }) } else { None };
                                 let justify = if header.right { "flex-end" } else { "flex-start" };
                                 let text_align = if header.right { "right" } else { "left" };
+                                let items_align = justify;
                                 let resize_sig = resize;
                                 let resize_width_sig = resize_width;
+                                let model_fit = model.clone();
                                 let model_drag = model.clone();
                                 let model_suppress = model.clone();
                                 let drag_key = header.key.clone();
@@ -310,7 +366,7 @@ pub fn RepoTable() -> Element {
                                     .unwrap_or(0);
                                 rsx! {
                                     div {
-                                        style: "position:relative;width:{header.width}px;flex:0 0 {header.width}px;padding:0 10px;display:flex;flex-direction:column;justify-content:center;gap:2px;border-radius:4px;",
+                                        style: "position:relative;width:{header.width}px;flex:0 0 {header.width}px;padding:4px 10px 6px;display:flex;flex-direction:column;justify-content:flex-end;align-items:{items_align};gap:2px;border-radius:4px;",
                                         class: "g-hover",
                                         onmousedown: move |event| {
                                             if event.trigger_button() != Some(MouseButton::Primary) {
@@ -373,6 +429,15 @@ pub fn RepoTable() -> Element {
                                                 let mut rw = resize_width_sig;
                                                 rw.set(handle_width);
                                             },
+                                            ondblclick: move |event| {
+                                                event.stop_propagation();
+                                                let mut model = model_fit.clone();
+                                                let width = {
+                                                    let state = model.state.borrow();
+                                                    crate::app::fit_column_width(&state, &handle_key_dbl)
+                                                };
+                                                model.update(|app| app.set_column_width(&handle_key_dbl, width));
+                                            },
                                         }
                                     }
                                 }
@@ -386,6 +451,13 @@ pub fn RepoTable() -> Element {
                 div {
                     style: "position:absolute;left:0;right:0;top:0;height:{row_height}px;",
                 }
+                // 空列表仍保留表头（GPUI 的 DataTable 行为），空态放在表体区域。
+                if view_len == 0 {
+                    div {
+                        style: "position:absolute;left:0;right:0;top:0;bottom:0;display:flex;",
+                        TableEmpty {}
+                    }
+                }
                 for row in rows.iter() {
                     {
                         let row = row.clone();
@@ -394,6 +466,7 @@ pub fn RepoTable() -> Element {
                         let model_click = model.clone();
                         let model_check = model.clone();
                         let model_menu = model.clone();
+                        let row_headers = menu_headers.clone();
                         let selected_bg = if row.selected { accent_selected.clone() } else if row.sync_selected { hover.clone() } else { "transparent".to_string() };
                         let status_color = palette_for_rows.status(row.status_kind).css();
                         rsx! {
@@ -405,13 +478,20 @@ pub fn RepoTable() -> Element {
                                 oncontextmenu: move |event| {
                                     event.prevent_default();
                                     let coords = event.client_coordinates();
+                                    let column = column_at(
+                                        event.element_coordinates().x as f32,
+                                        &row_headers,
+                                        name_width,
+                                        fixed_width,
+                                        h_scroll,
+                                    );
                                     let mut model = model_menu.clone();
                                     model.update(|app| {
-                                        app.open_repo_row_menu(view_index, None, coords.x as f32, coords.y as f32);
+                                        app.open_repo_row_menu(view_index, column.clone(), coords.x as f32, coords.y as f32);
                                     });
                                 },
                                 if row.selected {
-                                    div { style: "position:absolute;left:8px;top:8px;bottom:8px;width:3px;border-radius:1.5px;background:{accent};" }
+                                    div { style: "position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:1.5px;background:{accent};" }
                                 }
                                 div {
                                     style: "width:36px;flex:0 0 36px;display:flex;align-items:center;justify-content:center;",
@@ -508,7 +588,17 @@ pub fn RepoTable() -> Element {
                         div {
                             class: "g-scroll-thumb",
                             style: "position:absolute;right:3px;top:{thumb_top:.2}px;width:4px;height:{thumb_height:.2}px;background:{scroll_thumb};border-radius:2px;",
-                            onmouseenter: move |_| {},
+                            onmousedown: move |event| {
+                                event.stop_propagation();
+                                let mut signal = scroll_drag;
+                                signal.set(Some(ScrollDrag {
+                                    start: event.client_coordinates().y as f32,
+                                    start_value: scroll,
+                                    travel: (body_height - thumb_height).max(1.0),
+                                    max_value: max_scroll,
+                                    horizontal: false,
+                                }));
+                            },
                         }
                     }
                 }
@@ -518,6 +608,17 @@ pub fn RepoTable() -> Element {
                         div {
                             class: "g-scroll-thumb",
                             style: "position:absolute;bottom:3px;left:{h_thumb_left:.2}px;width:{h_thumb_width:.2}px;height:4px;background:{scroll_thumb};border-radius:2px;",
+                            onmousedown: move |event| {
+                                event.stop_propagation();
+                                let mut signal = scroll_drag;
+                                signal.set(Some(ScrollDrag {
+                                    start: event.client_coordinates().x as f32,
+                                    start_value: h_scroll,
+                                    travel: (scroll_area_width - h_thumb_width).max(1.0),
+                                    max_value: max_h_scroll,
+                                    horizontal: true,
+                                }));
+                            },
                         }
                     }
                 }
@@ -543,6 +644,52 @@ pub fn RepoTable() -> Element {
                                 model.update(|app| app.set_column_width(&key, width));
                                 let mut rs = resize;
                                 rs.set(None);
+                            },
+                            onmouseleave: move |_| {
+                                // 指针移出窗口时没有 mouseup，必须主动结束拖拽。
+                                let mut rs = resize;
+                                rs.set(None);
+                            },
+                        }
+                    }
+                }
+            }
+            if let Some(drag) = scroll_drag_state.clone() {
+                {
+                    let drag_move = drag.clone();
+                    let model_scroll = model_scroll_overlay.clone();
+                    rsx! {
+                        div {
+                            style: "position:fixed;left:0;top:0;right:0;bottom:0;cursor:{scroll_cursor};",
+                            onmousemove: move |event| {
+                                let position = if drag_move.horizontal {
+                                    event.client_coordinates().x as f32
+                                } else {
+                                    event.client_coordinates().y as f32
+                                };
+                                let value = (drag_move.start_value
+                                    + (position - drag_move.start) / drag_move.travel
+                                        * drag_move.max_value)
+                                    .clamp(0.0, drag_move.max_value);
+                                if drag_move.horizontal {
+                                    let mut current = model_scroll.table_h_scroll;
+                                    current.set(value);
+                                    let mut target = model_scroll.h_scroll_target;
+                                    target.set(value);
+                                } else {
+                                    let mut current = model_scroll.table_scroll;
+                                    current.set(value);
+                                    let mut target = model_scroll.scroll_target;
+                                    target.set(value);
+                                }
+                            },
+                            onmouseup: move |_| {
+                                let mut signal = scroll_drag;
+                                signal.set(None);
+                            },
+                            onmouseleave: move |_| {
+                                let mut signal = scroll_drag;
+                                signal.set(None);
                             },
                         }
                     }

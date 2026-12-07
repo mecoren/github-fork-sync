@@ -29,7 +29,7 @@ pub fn MetricsBand() -> Element {
     let cell = |title: &'static str, value: usize, color: &str, hint: &'static str, dot: &str| {
         rsx! {
             div {
-                style: "display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 14px;flex:1;min-width:0;border-left:1px solid {stroke};",
+                style: "display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 12px;flex:1;min-width:0;border-left:1px solid {stroke};",
                 div {
                     style: "display:flex;align-items:center;gap:6px;",
                     div { style: "width:6px;height:6px;border-radius:50%;background:{dot};flex:0 0 auto;" }
@@ -48,7 +48,7 @@ pub fn MetricsBand() -> Element {
         div {
             style: "height:78px;margin:12px 0;display:flex;border:1px solid {stroke};border-radius:8px;background:{surface};overflow:hidden;flex:0 0 78px;",
             div {
-                style: "display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 14px;flex:1;min-width:0;",
+                style: "display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 12px;flex:1;min-width:0;",
                 div {
                     style: "display:flex;align-items:center;gap:6px;",
                     div { style: "width:6px;height:6px;border-radius:50%;background:{muted};flex:0 0 auto;" }
