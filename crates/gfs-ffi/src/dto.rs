@@ -32,6 +32,8 @@ pub struct AppConfig {
 }
 
 /// 全量元数据快照：除表格单元格以外的所有界面状态。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MetaSnapshot {
     pub generation: i64,
     pub table_revision: i64,
@@ -79,17 +81,23 @@ pub struct MetaSnapshot {
 }
 
 /// 表格行快照：仅在 `table_revision` 变化时重新拉取。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RowsSnapshot {
     pub table_revision: i64,
     pub rows: Vec<RowDto>,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProgressDto {
     pub phase: String,
     pub done: u32,
     pub total: u32,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CountsDto {
     pub all: u32,
     pub behind: u32,
@@ -98,6 +106,8 @@ pub struct CountsDto {
     pub problem: u32,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SyncSummaryDto {
     pub updated: u32,
     pub latest: u32,
@@ -105,6 +115,8 @@ pub struct SyncSummaryDto {
     pub failed: u32,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RowDto {
     pub id: i64,
     pub fork: bool,
@@ -118,6 +130,8 @@ pub struct RowDto {
     pub homepage_url: Option<String>,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ColumnDto {
     pub key: String,
     pub label: String,
@@ -126,6 +140,8 @@ pub struct ColumnDto {
     pub hidden: bool,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LayoutDto {
     pub order: Vec<String>,
     pub hidden: Vec<String>,
@@ -133,6 +149,8 @@ pub struct LayoutDto {
     pub full_width: bool,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TokenDto {
     pub id: String,
     pub name: String,
@@ -143,12 +161,16 @@ pub struct TokenDto {
     pub value: Option<String>,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TokenEditDto {
     pub id: String,
     pub name: String,
     pub value: String,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DetailDto {
     pub id: i64,
     pub full_name: String,
@@ -171,6 +193,8 @@ pub struct DetailDto {
     pub busy_sync: bool,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DialogDto {
     pub kind: String,
     pub count: u32,
@@ -178,6 +202,8 @@ pub struct DialogDto {
     pub token_id: Option<String>,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ToastDto {
     pub id: i64,
     pub kind: String,
@@ -185,6 +211,8 @@ pub struct ToastDto {
     pub remaining_ms: u32,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MenuDto {
     pub heading: String,
     pub items: Vec<MenuItemDto>,
@@ -196,6 +224,8 @@ pub struct MenuDto {
 }
 
 /// 上次窗口位置/尺寸；桌面端启动时用于恢复。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WindowBoundsDto {
     pub x: f64,
     pub y: f64,
@@ -204,6 +234,8 @@ pub struct WindowBoundsDto {
     pub maximized: bool,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MenuItemDto {
     pub label: String,
     pub icon: Option<String>,
@@ -214,12 +246,16 @@ pub struct MenuItemDto {
     pub has_children: bool,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EffectDto {
     /// open_url | copy_text | focus_search | fit_column
     pub kind: String,
     pub text: String,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PageDto {
     pub key: String,
     pub label: String,

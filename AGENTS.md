@@ -81,3 +81,4 @@ cargo build --release   # 或 --profile quick
 - `gfs-session` 是两个桌面端共用的状态机与视图数据，新增端必须复用它，不得重写筛选/排序/菜单/表格布局逻辑。
 - `apps/desktop-tauri` 依赖系统 WebView2 运行时与 Node.js/pnpm 构建前端；生产构建前必须先执行 `pnpm build`。
 - GPUI 端使用原生窗口命中测试（含 Windows 11 贴靠布局）；Tauri 自绘标题栏无法复现该浮出，属已知差异。
+- `apps/mobile-rn` 通过 `crates/gfs-ffi` 的新 C ABI（camelCase JSON）复用 `gfs-state`；构建需要 JDK 17、Android SDK/NDK 27.1、CMake 3.22.1 与 Android Rust targets，iOS 需 macOS/Xcode/CocoaPods。RN 端不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥。

@@ -4053,6 +4053,8 @@ dependencies = [
  "gfs-state",
  "gfs-vault",
  "log",
+ "serde",
+ "serde_json",
  "time",
 ]
 
