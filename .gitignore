@@ -22,3 +22,14 @@ desktop.ini
 node_modules/
 apps/desktop-tauri/dist/
 apps/desktop-tauri/src-tauri/gen/
+apps/mobile-rn/android/.gradle/
+apps/mobile-rn/android/build/
+apps/mobile-rn/android/app/build/
+apps/mobile-rn/android/app/.cxx/
+apps/mobile-rn/android/local.properties
+apps/mobile-rn/android/app/src/main/rust/
+apps/mobile-rn/ios/Pods/
+apps/mobile-rn/ios/build/
+apps/mobile-rn/ios/Rust/
+apps/mobile-rn/*.xcworkspace/
+apps/mobile-rn/ios/*.xcworkspace/

@@ -1,0 +1,15 @@
+[package]
+name = "gfs-jni"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "gfs-bridge 的 JNI 导出（Desktop JVM / Android）"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gfs-bridge.workspace = true
+jni.workspace = true

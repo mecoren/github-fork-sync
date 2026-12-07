@@ -1908,7 +1908,7 @@ impl ForkSyncApp {
 
     fn handle_keys(&mut self, ui: &mut Ui<'_>) {
         let typing = self.typing;
-        let mut mods = KeyMods {
+        let mods = KeyMods {
             control: false,
             shift: false,
             alt: false,

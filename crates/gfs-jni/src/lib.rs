@@ -1,0 +1,218 @@
+//! `gfs-bridge` 的 JNI 导出。
+//!
+//! 桌面 JVM 与 Android 共用同一份动态库；Kotlin 侧只做字符串/句柄传递，
+//! 所有状态与业务规则仍在 `gfs-state` 中。
+
+use gfs_bridge::{AppHandle, create_app_from_json};
+use jni::JNIEnv;
+use jni::objects::{JObject, JString};
+use jni::sys::{jboolean, jlong, jstring};
+
+fn rust_string(env: &mut JNIEnv, value: &JString) -> Option<String> {
+    env.get_string(value).ok().map(Into::into)
+}
+
+fn java_string(env: &mut JNIEnv, value: &str) -> jstring {
+    env.new_string(value)
+        .map(|value| value.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
+fn throw(env: &mut JNIEnv, class: &str, message: &str) {
+    let _ = env.throw_new(class, message);
+}
+
+fn app<'a>(handle: jlong) -> Option<&'a AppHandle> {
+    if handle == 0 {
+        None
+    } else {
+        // 句柄由 Kotlin 侧保证在 destroy 前一直有效；这里只做只读借用。
+        Some(unsafe { &*(handle as *const AppHandle) })
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeCreate(
+    mut env: JNIEnv,
+    _this: JObject,
+    config: JString,
+) -> jlong {
+    let Some(config) = rust_string(&mut env, &config) else {
+        throw(
+            &mut env,
+            "java/lang/IllegalArgumentException",
+            "配置不是有效字符串",
+        );
+        return 0;
+    };
+    match create_app_from_json(&config) {
+        Ok(handle) => Box::into_raw(Box::new(handle)) as jlong,
+        Err(error) => {
+            throw(
+                &mut env,
+                "java/lang/IllegalStateException",
+                &error.to_string(),
+            );
+            0
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeDestroy(
+    _env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) {
+    if handle != 0 {
+        drop(unsafe { Box::from_raw(handle as *mut AppHandle) });
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeAppConfig(
+    mut env: JNIEnv,
+    _this: JObject,
+) -> jstring {
+    java_string(&mut env, &gfs_bridge::api::app_config_json())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeAppVersion(
+    mut env: JNIEnv,
+    _this: JObject,
+) -> jstring {
+    java_string(&mut env, gfs_bridge::api::app_version())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeMeta(
+    mut env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) -> jstring {
+    let Some(app) = app(handle) else {
+        throw(
+            &mut env,
+            "java/lang/IllegalStateException",
+            "应用句柄已释放",
+        );
+        return std::ptr::null_mut();
+    };
+    java_string(&mut env, &app.meta_json())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeRows(
+    mut env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) -> jstring {
+    let Some(app) = app(handle) else {
+        throw(
+            &mut env,
+            "java/lang/IllegalStateException",
+            "应用句柄已释放",
+        );
+        return std::ptr::null_mut();
+    };
+    java_string(&mut env, &app.rows_json())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeTableRevision(
+    _env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) -> jlong {
+    app(handle).map_or(-1, AppHandle::table_revision)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativePump(
+    _env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) -> jboolean {
+    app(handle).is_some_and(AppHandle::pump) as jboolean
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeTakeEffects(
+    mut env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) -> jstring {
+    let Some(app) = app(handle) else {
+        throw(
+            &mut env,
+            "java/lang/IllegalStateException",
+            "应用句柄已释放",
+        );
+        return std::ptr::null_mut();
+    };
+    java_string(&mut env, &app.effects_json())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeTakeScrollTarget(
+    _env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) -> jlong {
+    app(handle)
+        .and_then(AppHandle::take_scroll_target)
+        .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeWindowBounds(
+    mut env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+) -> jstring {
+    let Some(app) = app(handle) else {
+        return std::ptr::null_mut();
+    };
+    match app.window_bounds_json() {
+        Some(value) => java_string(&mut env, &value),
+        None => std::ptr::null_mut(),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeCommand(
+    mut env: JNIEnv,
+    _this: JObject,
+    handle: jlong,
+    command: JString,
+) -> jstring {
+    let Some(app) = app(handle) else {
+        throw(
+            &mut env,
+            "java/lang/IllegalStateException",
+            "应用句柄已释放",
+        );
+        return std::ptr::null_mut();
+    };
+    let Some(command) = rust_string(&mut env, &command) else {
+        throw(
+            &mut env,
+            "java/lang/IllegalArgumentException",
+            "命令不是有效字符串",
+        );
+        return std::ptr::null_mut();
+    };
+    match app.command_json(&command) {
+        Ok(Some(value)) => java_string(&mut env, &value),
+        Ok(None) => std::ptr::null_mut(),
+        Err(error) => {
+            throw(
+                &mut env,
+                "java/lang/IllegalStateException",
+                &error.to_string(),
+            );
+            std::ptr::null_mut()
+        }
+    }
+}
