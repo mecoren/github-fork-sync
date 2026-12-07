@@ -20,6 +20,8 @@ gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-runtime.workspace = true
 gfs-settings.workspace = true
+# 与 egui / Slint / CPUI 等端共用同一份跨端状态机与表格布局逻辑。
+gfs-state.workspace = true
 gfs-vault.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true

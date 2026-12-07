@@ -1,5 +1,7 @@
 use iced::{Border, Color, Element, Length, Padding, Shadow, alignment};
 
+use gfs_state::ToastKind;
+
 use crate::{
     app::{App, Message},
     icons::Icon,
@@ -7,15 +9,8 @@ use crate::{
     ui::widgets,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToastKind {
-    Info,
-    Success,
-    Error,
-}
-
 pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Option<Element<'a, Message>> {
-    let toast = app.toast.as_ref()?;
+    let toast = app.state.toast.as_ref()?;
     let (glyph, color) = match toast.kind {
         ToastKind::Info => (Icon::Info, palette.accent),
         ToastKind::Success => (Icon::CircleCheck, palette.success),

@@ -21,8 +21,8 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
             Icon::RefreshCw,
             "重新加载仓库",
             Tone::Plain,
-            app.loading,
-            app.loading,
+            app.state.loading,
+            app.state.loading,
             palette,
             app.hovered_control == Some("reload-repos"),
             Message::LoadRepos,
@@ -108,15 +108,15 @@ fn rule<'a>(palette: Palette) -> Element<'a, Message> {
 }
 
 fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
-    let style = widgets::segment_style(app.table_width);
-    let compact_actions = app.table_width < 980. * (theme::font(13.) / 13.);
+    let style = widgets::segment_style(app.state.table_width);
+    let compact_actions = app.state.table_width < 980. * (theme::font(13.) / 13.);
     let scope: Element<'a, Message> = Segmented::new(
         "repo-scope",
         style,
         vec![
-            SegmentOption::new("Fork", app.only_forks, Message::SetOnlyForks(true))
+            SegmentOption::new("Fork", app.state.only_forks, Message::SetOnlyForks(true))
                 .icon(Icon::GitFork),
-            SegmentOption::new("全部", !app.only_forks, Message::SetOnlyForks(false))
+            SegmentOption::new("全部", !app.state.only_forks, Message::SetOnlyForks(false))
                 .icon(Icon::List),
         ],
         palette,
@@ -129,39 +129,39 @@ fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
         vec![
             SegmentOption::new(
                 "全部",
-                app.filter == StatusFilter::All,
+                app.state.filter == StatusFilter::All,
                 Message::SetFilter(StatusFilter::All),
             )
             .icon(Icon::List)
-            .count(app.counts.get(StatusFilter::All)),
+            .count(app.state.counts.get(StatusFilter::All)),
             SegmentOption::new(
                 "落后",
-                app.filter == StatusFilter::Behind,
+                app.state.filter == StatusFilter::Behind,
                 Message::SetFilter(StatusFilter::Behind),
             )
             .icon(Icon::ArrowDown)
-            .count(app.counts.get(StatusFilter::Behind)),
+            .count(app.state.counts.get(StatusFilter::Behind)),
             SegmentOption::new(
                 "领先",
-                app.filter == StatusFilter::Ahead,
+                app.state.filter == StatusFilter::Ahead,
                 Message::SetFilter(StatusFilter::Ahead),
             )
             .icon(Icon::ArrowUp)
-            .count(app.counts.get(StatusFilter::Ahead)),
+            .count(app.state.counts.get(StatusFilter::Ahead)),
             SegmentOption::new(
                 "最新",
-                app.filter == StatusFilter::Latest,
+                app.state.filter == StatusFilter::Latest,
                 Message::SetFilter(StatusFilter::Latest),
             )
             .icon(Icon::Check)
-            .count(app.counts.get(StatusFilter::Latest)),
+            .count(app.state.counts.get(StatusFilter::Latest)),
             SegmentOption::new(
                 "异常",
-                app.filter == StatusFilter::Problem,
+                app.state.filter == StatusFilter::Problem,
                 Message::SetFilter(StatusFilter::Problem),
             )
             .icon(Icon::CircleAlert)
-            .count(app.counts.get(StatusFilter::Problem)),
+            .count(app.state.counts.get(StatusFilter::Problem)),
         ],
         palette,
         app.reduce_motion,
@@ -187,7 +187,7 @@ fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
                 "toggle-details",
                 Icon::PanelRight,
                 false,
-                app.settings.value.details_shown,
+                app.state.settings.value.details_shown,
                 false,
                 palette,
                 app.hovered_control == Some("toggle-details"),
@@ -207,7 +207,7 @@ fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
     })
     .align_y(alignment::Vertical::Center);
 
-    let body: Element<'a, Message> = if app.vault.active().is_none() && !app.fixture {
+    let body: Element<'a, Message> = if app.state.vault.active().is_none() && !app.state.fixture {
         widgets::empty_state(
             palette,
             Icon::KeyRound,
@@ -222,7 +222,7 @@ fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
                 Message::SetPage(Page::Tokens),
             )),
         )
-    } else if app.loading {
+    } else if app.state.loading {
         widgets::loading_state(
             palette,
             "正在加载仓库…",
@@ -230,16 +230,18 @@ fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
             app.reduce_motion,
         )
     } else {
-        let columns =
-            crate::table_model::build_columns(&app.settings.value.repo_table, app.table_name_width);
+        let columns = crate::table_model::build_columns(
+            &app.state.settings.value.repo_table,
+            app.state.table_name_width(),
+        );
         RepoTable {
-            data: app.table_data.clone(),
+            data: app.state.table.clone(),
             columns,
-            sort: app.sort,
-            detail_id: app.detail_id,
-            sync_selected: &app.sync_selected,
+            sort: app.state.sort,
+            detail_id: app.state.detail_id,
+            sync_selected: &app.state.sync_selected,
             palette,
-            epoch: app.table_epoch,
+            epoch: std::sync::Arc::as_ptr(&app.state.table) as usize as u64,
             scroll_to: app
                 .table_scroll_to
                 .map(|index| (app.table_scroll_gen, index)),
@@ -263,14 +265,15 @@ fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
 }
 
 fn list_actions<'a>(app: &'a App, palette: Palette, compact: bool) -> Element<'a, Message> {
-    let check_disabled = app.loading || app.checking || app.syncing || app.repos.is_empty();
-    let sync_label = format!("同步选中 ({})", app.sync_selected.len());
+    let check_disabled =
+        app.state.loading || app.state.checking || app.state.syncing || app.state.repos.is_empty();
+    let sync_label = format!("同步选中 ({})", app.state.sync_selected.len());
     let check: Element<'a, Message> = if compact {
         widgets::with_tooltip(
             widgets::tool_button(
                 "check-status",
                 Icon::RefreshCw,
-                app.checking,
+                app.state.checking,
                 false,
                 check_disabled,
                 palette,
@@ -286,20 +289,21 @@ fn list_actions<'a>(app: &'a App, palette: Palette, compact: bool) -> Element<'a
             Icon::RefreshCw,
             "检查状态",
             Tone::Plain,
-            app.checking,
+            app.state.checking,
             check_disabled,
             palette,
             app.hovered_control == Some("check-status"),
             Message::CheckStatus,
         )
     };
-    let sync_disabled = app.checking || app.syncing || app.sync_selected.is_empty();
+    let sync_disabled =
+        app.state.checking || app.state.syncing || app.state.sync_selected.is_empty();
     let sync: Element<'a, Message> = if compact {
         widgets::with_tooltip(
             widgets::tool_button(
                 "sync-selected",
                 Icon::GitFork,
-                app.syncing,
+                app.state.syncing,
                 false,
                 sync_disabled,
                 palette,
@@ -316,7 +320,7 @@ fn list_actions<'a>(app: &'a App, palette: Palette, compact: bool) -> Element<'a
             Icon::GitFork,
             sync_label,
             Tone::Accent,
-            app.syncing,
+            app.state.syncing,
             sync_disabled,
             palette,
             app.hovered_control == Some("sync-selected"),

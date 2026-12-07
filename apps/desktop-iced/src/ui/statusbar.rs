@@ -5,8 +5,9 @@ use gfs_runtime::Phase;
 use crate::{app::App, theme, ui::widgets};
 
 pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Element<'a, Message> {
-    let selected = app.sync_selected.len();
+    let selected = app.state.sync_selected.len();
     let progress_text = app
+        .state
         .progress
         .map(|(phase, done, total)| match phase {
             Phase::Check => format!("检查 {done}/{total}"),
@@ -14,6 +15,7 @@ pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Element<'a, Message>
         })
         .unwrap_or_default();
     let progress_share = app
+        .state
         .progress
         .map(|(_, done, total)| {
             if total == 0 {
@@ -41,8 +43,8 @@ pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Element<'a, Message>
         widgets::text(
             format!(
                 "{} 个仓库 / {} 个 Fork",
-                app.repos.len(),
-                app.repos.iter().filter(|row| row.fork).count()
+                app.state.repos.len(),
+                app.state.repos.iter().filter(|row| row.fork).count()
             ),
             12.,
             palette.faint
@@ -53,7 +55,7 @@ pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Element<'a, Message>
     .height(Length::Fill)
     .align_y(alignment::Vertical::Center);
 
-    if let Some((phase, _, _)) = app.progress {
+    if let Some((phase, _, _)) = app.state.progress {
         row = row
             .push(widgets::spinner(
                 "statusbar-progress",
@@ -78,7 +80,7 @@ pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Element<'a, Message>
     row = row.push(widgets::text(
         format!(
             "已选 {} · {} 并发",
-            selected, app.settings.value.concurrency
+            selected, app.state.settings.value.concurrency
         ),
         12.,
         palette.faint,

@@ -112,6 +112,56 @@ impl Icon {
     }
 }
 
+/// 与 `gfs_state::Icon` 一一对应：状态机只产出语义图标，各端自行取资源。
+impl From<gfs_state::Icon> for Icon {
+    fn from(icon: gfs_state::Icon) -> Self {
+        use gfs_state::Icon as StateIcon;
+        match icon {
+            StateIcon::GitFork => Self::GitFork,
+            StateIcon::KeyRound => Self::KeyRound,
+            StateIcon::Settings => Self::Settings,
+            StateIcon::Menu => Self::Menu,
+            StateIcon::RefreshCw => Self::RefreshCw,
+            StateIcon::List => Self::List,
+            StateIcon::ArrowDown => Self::ArrowDown,
+            StateIcon::ArrowUp => Self::ArrowUp,
+            StateIcon::Check => Self::Check,
+            StateIcon::CircleAlert => Self::CircleAlert,
+            StateIcon::PanelRight => Self::PanelRight,
+            StateIcon::Search => Self::Search,
+            StateIcon::Contrast => Self::Contrast,
+            StateIcon::WindowMinimize => Self::WindowMinimize,
+            StateIcon::WindowMaximize => Self::WindowMaximize,
+            StateIcon::WindowRestore => Self::WindowRestore,
+            StateIcon::WindowClose => Self::WindowClose,
+            StateIcon::ChevronDown => Self::ChevronDown,
+            StateIcon::ChevronUp => Self::ChevronUp,
+            StateIcon::ChevronRight => Self::ChevronRight,
+            StateIcon::SquareArrowOutUpRight => Self::SquareArrowOutUpRight,
+            StateIcon::Eye => Self::Eye,
+            StateIcon::EyeOff => Self::EyeOff,
+            StateIcon::Pencil => Self::Pencil,
+            StateIcon::Trash => Self::Trash,
+            StateIcon::Info => Self::Info,
+            StateIcon::CircleCheck => Self::CircleCheck,
+            StateIcon::CircleX => Self::CircleX,
+            StateIcon::TriangleAlert => Self::TriangleAlert,
+            StateIcon::Inbox => Self::Inbox,
+            StateIcon::Book => Self::Book,
+            StateIcon::Columns3 => Self::Columns3,
+            StateIcon::Copy => Self::Copy,
+            StateIcon::MoveHorizontal => Self::MoveHorizontal,
+            StateIcon::RotateCcw => Self::RotateCcw,
+            StateIcon::SortAscending => Self::SortAscending,
+            StateIcon::SortDescending => Self::SortDescending,
+            StateIcon::CheckCheck => Self::CheckCheck,
+            StateIcon::Monitor => Self::Monitor,
+            StateIcon::Sun => Self::Sun,
+            StateIcon::Moon => Self::Moon,
+        }
+    }
+}
+
 /// 自定义 widget 中直接绘制图标；颜色过滤与 SVG widget 的 `Style::color` 一致。
 pub fn draw(
     renderer: &mut iced::Renderer,

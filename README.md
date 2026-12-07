@@ -1,6 +1,6 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / CPUI / Flutter / Compose / React Native 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / iced / Slint / CPUI / Flutter / Compose / React Native 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
 
 ## 应用一览
 
@@ -124,7 +124,7 @@ cargo run
 
 参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。iced 端始终使用不透明窗口背景：wgpu 的 Win32 HWND surface 只支持 `Opaque` alpha 模式，无法像 GPUI 那样透出 Mica；亮/暗背景由同一份主题令牌绘制，静态视觉与 GPUI 的 Mica 背景一致，`--opaque-window` 可共用启动脚本但对 iced 端无额外效果。iced 与 GPUI 共用 `%APPDATA%\github-fork-sync\settings.json` 与 `tokens.dat`。
 
-iced 端使用 iced 0.14 + wgpu 渲染；`apps/desktop-iced/vendor/iced_graphics` 只为字体系统做了裁剪（不再全量加载 Windows Fonts 目录），其余与 iced_graphics 0.14.0 一致，通过根 `Cargo.toml` 的 `[patch.crates-io]` 接入。
+iced 端使用 iced 0.14 + wgpu 渲染；筛选/排序、表格布局、检查/同步流程、Token 与菜单数据复用 `gfs-state`（与 egui / Slint / CPUI 同一份状态机），应用层只保留窗口、输入焦点与动画。`apps/desktop-iced/vendor/iced_graphics` 只为字体系统做了裁剪（不再全量加载 Windows Fonts 目录），其余与 iced_graphics 0.14.0 一致，通过根 `Cargo.toml` 的 `[patch.crates-io]` 接入。
 
 ### egui
 
@@ -456,7 +456,7 @@ crates/             后端逻辑（gfs- 前缀 crate）
   gfs-platform      Windows 平台能力探测
   gfs-fixture       演示数据（--fixture 模式）
   gfs-session       跨端状态机、菜单模型与表格视图数据（GPUI / Tauri 共用）
-  gfs-state         与 UI 无关的应用状态机（egui / Dioxus / Slint / Flutter 共用）
+  gfs-state         与 UI 无关的应用状态机（egui / Dioxus / iced / Slint / Flutter 共用）
   gfs-ffi           flutter_rust_bridge 桥接层
   gfs-bridge        Compose 多端的 JSON 快照/命令桥（复用 gfs-state）
   gfs-jni           gfs-bridge 的 JNI 导出（Desktop JVM / Android）

@@ -3,14 +3,14 @@ use iced::{Border, Element, Length, Padding, alignment};
 use crate::{app::App, theme, ui::widgets};
 
 pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Element<'a, Message> {
-    let forks = app.repos.iter().filter(|row| row.fork).count();
-    let behind = app.counts.behind;
-    let selected = app.sync_selected.len();
+    let forks = app.state.repos.iter().filter(|row| row.fork).count();
+    let behind = app.state.counts.behind;
+    let selected = app.state.sync_selected.len();
     let columns: Vec<Element<'a, Message>> = vec![
         metric(
             palette,
             "仓库总数",
-            app.repos.len().to_string(),
+            app.state.repos.len().to_string(),
             "已加载到本地的仓库",
             palette.ink,
             false,

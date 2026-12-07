@@ -38,7 +38,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     } else {
         palette
     };
-    let page: Element<'_, Message> = match app.page {
+    let page: Element<'_, Message> = match app.state.page {
         gfs_settings::Page::Repos => repo_page::render(app, page_palette),
         gfs_settings::Page::Tokens => tokens_page::render(app, page_palette),
         gfs_settings::Page::Settings => settings_page::render(app, page_palette),
@@ -91,7 +91,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     if let Some(menu) = menu::render(app, palette) {
         layers = layers.push(menu);
     }
-    if app.table_menu.is_none()
+    if app.state.table_menu.is_none()
         && let Some(tooltip) = tooltip_layer(app, palette)
     {
         layers = layers.push(tooltip);

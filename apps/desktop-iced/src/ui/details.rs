@@ -44,9 +44,9 @@ pub fn render<'a>(app: &'a App, palette: Palette, width: f32) -> Element<'a, Mes
     let detail = status.and_then(|status| status.detail.as_ref().map(|text| text.to_string()));
     let id = row.id;
     let busy_check =
-        app.checking && status.is_some_and(|status| status.kind == StatusKind::Checking);
-    let busy_sync = app.syncing && app.sync_selected.contains(&id);
-    let actions_disabled = app.checking || app.syncing;
+        app.state.checking && status.is_some_and(|status| status.kind == StatusKind::Checking);
+    let busy_sync = app.state.syncing && app.state.sync_selected.contains(&id);
+    let actions_disabled = app.state.checking || app.state.syncing;
     let html_url = row.html_url.to_string();
     let upstream_url = row
         .parent_full_name
@@ -300,7 +300,7 @@ pub fn render<'a>(app: &'a App, palette: Palette, width: f32) -> Element<'a, Mes
         .height(Length::Fill)
         .width(Length::Fill);
 
-    let splitter = DetailsSplitter::new(palette, app.details_drag.is_some());
+    let splitter = DetailsSplitter::new(palette, app.state.details_drag.is_some());
     iced::widget::container(iced::widget::stack![content, Element::from(splitter)])
         .width(Length::Fill)
         .height(Length::Fill)

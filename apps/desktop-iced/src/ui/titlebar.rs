@@ -22,7 +22,7 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .align_y(alignment::Vertical::Center);
-    if app.page == Page::Repos {
+    if app.state.page == Page::Repos {
         center = center
             .push(drag_region())
             .push(search_box(app, palette))
@@ -85,9 +85,9 @@ fn drag_wrap<'a>(content: Element<'a, Message>) -> Element<'a, Message> {
 
 fn search_box<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
     let width = (app.window_size.width * 0.3).clamp(180., 480.);
-    let filled = !app.query.trim().is_empty();
+    let filled = !app.state.query.trim().is_empty();
     let focused = app.input_focus.search;
-    let empty = app.query.is_empty();
+    let empty = app.state.query.is_empty();
     let placeholder = "搜索仓库…";
     let fit = crate::table_model::measure_text(placeholder, theme::sans(), theme::font(13.))
         + 34.
@@ -97,7 +97,7 @@ fn search_box<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
         crate::table_model::measure_text("Ctrl+F", theme::sans(), theme::font(11.)) + 10. + 2. + 8.;
     let hint = empty && !focused && width >= fit + hint_width;
 
-    let input = iced::widget::text_input(placeholder, &app.query)
+    let input = iced::widget::text_input(placeholder, &app.state.query)
         .id(iced::advanced::widget::Id::new(SEARCH_INPUT))
         .on_input(Message::SearchChanged)
         .padding(Padding {

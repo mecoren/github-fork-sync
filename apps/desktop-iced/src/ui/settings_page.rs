@@ -109,7 +109,7 @@ fn setting_card<'a>(
 }
 
 fn theme_choices<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
-    let current = app.settings.value.theme;
+    let current = app.state.settings.value.theme;
     Segmented::new(
         "theme-choice",
         SegmentStyle::Full,
@@ -140,7 +140,7 @@ fn theme_choices<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
 }
 
 fn scale_choices<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
-    let current = app.settings.value.font_scale;
+    let current = app.state.settings.value.font_scale;
     let options = [1.0_f32, 1.1, 1.25]
         .into_iter()
         .map(|scale| {
@@ -163,7 +163,7 @@ fn scale_choices<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
 }
 
 fn concurrency_choices<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
-    let current = app.settings.value.concurrency;
+    let current = app.state.settings.value.concurrency;
     let options = [2_usize, 4, 8]
         .into_iter()
         .map(|amount| {

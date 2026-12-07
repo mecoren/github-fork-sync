@@ -50,7 +50,7 @@ fn nav_button_style(
 }
 
 pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
-    let width = if app.nav_expanded {
+    let width = if app.state.nav_expanded {
         theme::NAV_WIDTH
     } else {
         theme::NAV_RAIL
@@ -64,7 +64,10 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
     .spacing(theme::ITEM_GAP)
     .width(Length::Fill);
     let indicator = NavIndicator::new(
-        PAGES.iter().position(|page| *page == app.page).unwrap_or(0),
+        PAGES
+            .iter()
+            .position(|page| *page == app.state.page)
+            .unwrap_or(0),
         palette,
         app.reduce_motion,
     );
@@ -95,7 +98,7 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
 use iced::Padding;
 
 fn nav_toggle<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
-    let expanded = app.nav_expanded;
+    let expanded = app.state.nav_expanded;
     let content = iced::widget::row![MotionIcon::new(
         Icon::Menu,
         16.,
@@ -143,8 +146,8 @@ fn nav_toggle<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
 }
 
 fn nav_item<'a>(app: &'a App, palette: Palette, page: Page) -> Element<'a, Message> {
-    let selected = app.page == page;
-    let expanded = app.nav_expanded;
+    let selected = app.state.page == page;
+    let expanded = app.state.nav_expanded;
     let control = match page {
         Page::Repos => "nav-仓库",
         Page::Tokens => "nav-令牌",
@@ -193,8 +196,8 @@ fn nav_item<'a>(app: &'a App, palette: Palette, page: Page) -> Element<'a, Messa
 
 fn token_footer<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
     let name = app.active_token_name().unwrap_or("未选择 Token");
-    let expanded = app.nav_expanded;
-    let empty = app.vault.tokens.is_empty();
+    let expanded = app.state.nav_expanded;
+    let empty = app.state.vault.tokens.is_empty();
     let content = iced::widget::row![widgets::dot(
         if app.active_token_name().is_some() {
             palette.success

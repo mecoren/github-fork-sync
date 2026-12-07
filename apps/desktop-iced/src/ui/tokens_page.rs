@@ -11,6 +11,7 @@ use crate::{
 
 pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
     let list: Vec<Element<'a, Message>> = app
+        .state
         .vault
         .tokens
         .iter()
@@ -20,7 +21,7 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
     let mut content = iced::widget::column![
         add_card(app, palette),
         iced::widget::container(widgets::text(
-            format!("已保存的 Token（{}）", app.vault.tokens.len()),
+            format!("已保存的 Token（{}）", app.state.vault.tokens.len()),
             12.,
             palette.muted,
         ))
@@ -36,7 +37,7 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
     for card in list {
         content = content.push(card);
     }
-    if app.vault.tokens.is_empty() {
+    if app.state.vault.tokens.is_empty() {
         content = content.push(
             iced::widget::container(
                 widgets::text("还没有保存任何 Token。", 12.5, palette.faint)
@@ -102,7 +103,7 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
 }
 
 fn add_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
-    let editing = app.editing_token.is_some();
+    let editing = app.state.editing_token.is_some();
     let name_focused = app.input_focus.token_name;
     let value_focused = app.input_focus.token_value;
 
@@ -391,8 +392,8 @@ fn token_card<'a>(
     palette: Palette,
     token: &'a gfs_vault::TokenEntry,
 ) -> Element<'a, Message> {
-    let active = app.vault.active_id.as_deref() == Some(token.id.as_str());
-    let revealed = app.revealed_token.as_deref() == Some(token.id.as_str());
+    let active = app.state.vault.active_id.as_deref() == Some(token.id.as_str());
+    let revealed = app.state.revealed_token.as_deref() == Some(token.id.as_str());
     let shown = if revealed {
         token.value.clone()
     } else {

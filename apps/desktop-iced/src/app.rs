@@ -1,5 +1,4 @@
 use std::{
-    collections::{HashMap, HashSet},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -9,26 +8,16 @@ use iced::{
     keyboard::{self, Key, key::Named},
     mouse, window,
 };
-use time::OffsetDateTime;
 
-use gfs_model::{
-    RepoRow, RepoStatus, SortKey, SortOrder, StatusCounts, StatusFilter, StatusKind, format,
-    status_counts, visible_indices,
-};
-use gfs_runtime::{AppEvent, AppRuntime, Phase, SyncOutcome};
-use gfs_settings::{Page, SavedWindow, SettingsStore, ThemePref};
+use gfs_settings::{Page, SavedWindow, ThemePref};
+use gfs_state::{AppOptions, AppState, Effect, KeyMods, ToastKind};
 use gfs_vault::{Vault, VaultStore};
 
 use crate::{
     icons::Icon,
-    table_model::{self, TableData, repo_details_text, sort_key_for, table_name_width_for},
+    table_model,
     theme::{self, Palette},
-    ui::{
-        dialogs::{Dialog, DialogKind},
-        menu_model::{self, TableMenu, TableMenuAction},
-        table::{TableEvent, TableTooltip},
-        toasts::ToastKind,
-    },
+    ui::table::{TableEvent, TableTooltip},
 };
 
 pub const SEARCH_INPUT: &str = "search-input";
@@ -79,13 +68,6 @@ pub struct DetailsAnim {
     pub start: Instant,
 }
 
-#[derive(Clone, Debug)]
-pub struct Toast {
-    pub kind: ToastKind,
-    pub text: String,
-    pub started: Instant,
-}
-
 #[derive(Debug, Clone)]
 pub enum Message {
     None,
@@ -101,7 +83,7 @@ pub enum Message {
     FocusCheck,
     FocusPart(InputPart, bool),
     GlobalCursorMoved(Point),
-    RuntimeBatch(Vec<AppEvent>),
+    RuntimeBatch(Vec<gfs_runtime::AppEvent>),
     Frame(Instant),
     UiTick,
     OpenUrl(String),
@@ -113,8 +95,8 @@ pub enum Message {
     ClearSearch,
     FocusSearch,
     SetOnlyForks(bool),
-    SetFilter(StatusFilter),
-    SetSort(SortKey, bool),
+    SetFilter(gfs_model::StatusFilter),
+    SetSort(gfs_model::SortKey, bool),
     SelectRow(u64),
     ToggleSync(u64, bool),
     SelectAll(bool),
@@ -156,52 +138,13 @@ pub enum Message {
     ClearInput(InputPart),
 }
 
+/// iced 专属的外壳状态；页面、筛选、表格、Token 等业务状态在 [`AppState`]。
 pub struct App {
-    pub page: Page,
-    pub nav_expanded: bool,
-    pub vault: Vault,
-    pub vault_store: VaultStore,
-    pub settings: SettingsStore,
-    pub repos: Arc<Vec<RepoRow>>,
-    pub view: Arc<Vec<u32>>,
-    pub statuses: Arc<HashMap<u64, RepoStatus>>,
-    pub counts: StatusCounts,
-    pub sync_selected: HashSet<u64>,
-    pub detail_id: Option<u64>,
-    pub query: String,
-    pub only_forks: bool,
-    pub filter: StatusFilter,
-    pub sort: SortOrder,
-    pub loading: bool,
-    pub checking: bool,
-    pub syncing: bool,
-    pub progress: Option<(Phase, usize, usize)>,
-    pub session: u64,
-    pub table_data: Arc<TableData>,
-    pub table_epoch: u64,
-    pub table_width: f32,
-    pub table_name_width: f32,
-    pub table_scroll_gen: u64,
-    pub table_scroll_to: Option<usize>,
-    pub shift_down: bool,
-    pub hovered_control: Option<&'static str>,
-    pub token_name: String,
-    pub token_value: String,
-    pub token_value_visible: bool,
-    pub editing_token: Option<String>,
-    pub revealed_token: Option<String>,
-    pub dialog: Option<Dialog>,
-    pub table_menu: Option<TableMenu>,
-    pub token_menu_open: bool,
-    pub toast: Option<Toast>,
-    pub tooltip: Option<Tooltip>,
-    pub last_sync: (usize, usize, usize, usize),
-    pub fixture: bool,
+    pub state: AppState,
     pub window_id: Option<window::Id>,
     pub window_size: Size,
     pub window_pos: Option<Point>,
     pub window_maximized: bool,
-    pub window_save_generation: u64,
     pub window_save_dirty: bool,
     pub window_save_since: Instant,
     pub raw_handle: Option<u64>,
@@ -212,20 +155,26 @@ pub struct App {
     pub page_enter_start: Instant,
     pub page_enter_page: Page,
     pub details_anim: Option<DetailsAnim>,
-    pub details_drag: Option<(f32, f32)>,
     pub now: Instant,
-    _runtime: AppRuntime,
+    pub shift_down: bool,
+    pub hovered_control: Option<&'static str>,
+    pub token_name: String,
+    pub token_value: String,
+    pub token_value_visible: bool,
+    pub tooltip: Option<Tooltip>,
+    pub table_scroll_gen: u64,
+    pub table_scroll_to: Option<usize>,
 }
 
 impl App {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        settings: SettingsStore,
+        settings: gfs_settings::SettingsStore,
         vault: Vault,
         vault_warning: Option<String>,
         settings_warning: Option<String>,
-        runtime: AppRuntime,
-        rx: async_channel::Receiver<AppEvent>,
+        runtime: gfs_runtime::AppRuntime,
+        rx: async_channel::Receiver<gfs_runtime::AppEvent>,
         fixture: bool,
         page: Page,
         system_dark: bool,
@@ -237,72 +186,21 @@ impl App {
     ) -> (Self, Task<Message>) {
         theme::set_font_scale(settings.value.font_scale);
         let now = Instant::now();
-        let details_width = if settings.value.details_shown {
-            clamp_details_width(
-                window_size.width,
-                &settings.value,
-                settings.value.details_width,
-            )
-        } else {
-            0.
-        };
-        let table_width = (window_size.width
-            - nav_width(settings.value.nav_expanded)
-            - 2. * theme::PAGE_PADDING
-            - details_width)
-            .max(0.);
-        let table_name_width = table_name_width_for(table_width, &settings.value.repo_table);
-        let mut app = Self {
-            page,
-            nav_expanded: settings.value.nav_expanded,
-            vault,
-            vault_store: VaultStore::new(),
+        let mut state = AppState::with_options(
             settings,
-            repos: Arc::new(Vec::new()),
-            view: Arc::new(Vec::new()),
-            statuses: Arc::new(HashMap::new()),
-            counts: StatusCounts::default(),
-            sync_selected: HashSet::new(),
-            detail_id: None,
-            query: String::new(),
-            only_forks: true,
-            filter: StatusFilter::All,
-            sort: SortOrder::default(),
-            loading: false,
-            checking: false,
-            syncing: false,
-            progress: None,
-            session: 0,
-            table_data: Arc::new(TableData::new(
-                Arc::new(Vec::new()),
-                Arc::new(Vec::new()),
-                Arc::new(HashMap::new()),
-                OffsetDateTime::now_utc(),
-            )),
-            table_epoch: 0,
-            table_width,
-            table_name_width,
-            table_scroll_gen: 0,
-            table_scroll_to: None,
-            shift_down: false,
-            hovered_control: None,
-            token_name: String::new(),
-            token_value: String::new(),
-            token_value_visible: false,
-            editing_token: None,
-            revealed_token: None,
-            dialog: None,
-            table_menu: None,
-            token_menu_open: false,
-            toast: None,
-            tooltip: None,
-            last_sync: (0, 0, 0, 0),
-            fixture,
+            vault,
+            VaultStore::new(),
+            runtime,
+            rx,
+            AppOptions { page, fixture },
+        );
+        state.set_viewport_width(window_size.width);
+        let mut app = Self {
+            state,
             window_id: None,
             window_size,
             window_pos,
             window_maximized,
-            window_save_generation: 0,
             window_save_dirty: false,
             window_save_since: now,
             raw_handle: None,
@@ -313,20 +211,26 @@ impl App {
             page_enter_start: now,
             page_enter_page: page,
             details_anim: None,
-            details_drag: None,
             now,
-            _runtime: runtime,
+            shift_down: false,
+            hovered_control: None,
+            token_name: String::new(),
+            token_value: String::new(),
+            token_value_visible: false,
+            tooltip: None,
+            table_scroll_gen: 0,
+            table_scroll_to: None,
         };
-        if app.fixture {
-            app.install_fixture();
-        } else if app.active_token().is_some() {
-            app.load_repos();
+        if app.state.fixture {
+            app.state.install_fixture();
+        } else if app.state.active_token().is_some() {
+            app.state.load_repos();
         }
         if let Some(warning) = settings_warning.or(vault_warning) {
-            app.push_toast(ToastKind::Error, warning);
+            app.state.push_toast(ToastKind::Error, warning);
         }
 
-        let stream = futures_util::stream::unfold(rx, |rx| async move {
+        let stream = futures_util::stream::unfold(app.state.rx.clone(), |rx| async move {
             let first = rx.recv().await.ok()?;
             let mut batch = vec![first];
             while let Ok(next) = rx.try_recv() {
@@ -341,7 +245,10 @@ impl App {
     }
 
     pub fn effective_dark(&self) -> bool {
-        match self.theme_override.unwrap_or(self.settings.value.theme) {
+        match self
+            .theme_override
+            .unwrap_or(self.state.settings.value.theme)
+        {
             ThemePref::Light => false,
             ThemePref::Dark => true,
             ThemePref::System => self.system_dark,
@@ -357,7 +264,7 @@ impl App {
     }
 
     pub fn page_enter(&self) -> f32 {
-        if self.reduce_motion || self.page_enter_page != self.page {
+        if self.reduce_motion || self.page_enter_page != self.state.page {
             return 1.;
         }
         let progress = (self
@@ -380,12 +287,9 @@ impl App {
             }
             return anim.to;
         }
-        if self.settings.value.details_shown {
-            clamp_details_width(
-                self.window_size.width,
-                &self.settings.value,
-                self.settings.value.details_width,
-            )
+        if self.state.settings.value.details_shown {
+            self.state
+                .clamp_details_width(self.state.settings.value.details_width)
         } else {
             0.
         }
@@ -395,7 +299,7 @@ impl App {
         if self.reduce_motion {
             return false;
         }
-        let page = self.page_enter_page == self.page
+        let page = self.page_enter_page == self.state.page
             && self.now.saturating_duration_since(self.page_enter_start)
                 < Duration::from_millis(160);
         let details = self.details_anim.is_some_and(|anim| {
@@ -405,475 +309,100 @@ impl App {
     }
 
     fn needs_ticks(&self) -> bool {
-        self.toast.is_some()
+        self.state.toast.is_some()
             || self.tooltip.as_ref().is_some_and(|tooltip| !tooltip.shown)
             || self.window_save_dirty
     }
 
     pub fn active_token_name(&self) -> Option<&str> {
-        self.vault.active().map(|token| token.name.as_str())
+        self.state.active_token_name()
     }
 
-    pub fn active_token(&self) -> Option<String> {
-        self.vault.active().map(|token| token.value.clone())
+    pub fn detail_repo(&self) -> Option<&gfs_model::RepoRow> {
+        self.state.detail_repo()
     }
 
-    pub fn detail_repo(&self) -> Option<&RepoRow> {
-        self.detail_id
-            .and_then(|id| self.repos.iter().find(|row| row.id == id))
-    }
-
-    pub fn status_of(&self, id: u64) -> Option<&RepoStatus> {
-        self.statuses.get(&id)
+    pub fn status_of(&self, id: u64) -> Option<&gfs_model::RepoStatus> {
+        self.state.status_of(id)
     }
 
     pub fn is_sync_selected(&self, id: u64) -> bool {
-        self.sync_selected.contains(&id)
-    }
-
-    pub fn visible_forks(&self) -> Vec<RepoRow> {
-        self.view
-            .iter()
-            .map(|index| &self.repos[*index as usize])
-            .filter(|row| row.fork)
-            .cloned()
-            .collect()
-    }
-
-    pub fn sync_targets(&self) -> Vec<RepoRow> {
-        self.repos
-            .iter()
-            .filter(|row| row.fork && self.sync_selected.contains(&row.id))
-            .cloned()
-            .collect()
+        self.state.is_sync_selected(id)
     }
 
     pub fn selected_visible_count(&self) -> usize {
-        self.view
-            .iter()
-            .filter(|index| {
-                let row = &self.repos[**index as usize];
-                row.fork && self.sync_selected.contains(&row.id)
-            })
-            .count()
+        self.state.selected_visible_count()
     }
 
     pub fn all_visible_selected(&self) -> bool {
-        let total = self
-            .view
-            .iter()
-            .filter(|index| self.repos[**index as usize].fork)
-            .count();
-        total > 0 && self.selected_visible_count() == total
-    }
-
-    pub fn install_fixture(&mut self) {
-        self.repos = Arc::new(gfs_fixture::rows(500));
-        self.statuses = Arc::new(gfs_fixture::statuses(&self.repos));
-        self.sync_selected.clear();
-        for row in self.repos.iter().filter(|row| row.fork).take(3) {
-            self.sync_selected.insert(row.id);
-        }
-        self.detail_id = self.repos.iter().find(|row| row.fork).map(|row| row.id);
-        if self.vault.tokens.is_empty() {
-            let id = "fixture-token".to_owned();
-            self.vault.tokens.push(gfs_vault::TokenEntry {
-                id: id.clone(),
-                name: "演示 Token".into(),
-                value: "ghp_demo1234567890abcdef".into(),
-            });
-            self.vault.active_id = Some(id);
-        }
-        self.rebuild_view();
-        self.push_toast(ToastKind::Info, "已加载 500 条模拟仓库（fixture 模式）");
-    }
-
-    fn install_table_data(&mut self) {
-        let now = OffsetDateTime::now_utc();
-        self.table_data = Arc::new(TableData::new(
-            self.repos.clone(),
-            self.view.clone(),
-            self.statuses.clone(),
-            now,
-        ));
-        self.table_epoch = self.table_epoch.wrapping_add(1);
-    }
-
-    pub fn rebuild_view(&mut self) {
-        self.view = Arc::new(visible_indices(
-            &self.repos,
-            &self.statuses,
-            &self.query,
-            self.only_forks,
-            self.filter,
-            self.sort,
-        ));
-        self.counts = status_counts(&self.repos, &self.statuses, &self.query, self.only_forks);
-        self.install_table_data();
-    }
-
-    pub fn set_sync_selected(&mut self, id: u64, checked: bool) {
-        if checked {
-            self.sync_selected.insert(id);
-        } else {
-            self.sync_selected.remove(&id);
-        }
-    }
-
-    pub fn select_all_visible(&mut self, checked: bool) {
-        let ids: Vec<u64> = self
-            .view
-            .iter()
-            .map(|index| &self.repos[*index as usize])
-            .filter(|row| row.fork)
-            .map(|row| row.id)
-            .collect();
-        for id in ids {
-            if checked {
-                self.sync_selected.insert(id);
-            } else {
-                self.sync_selected.remove(&id);
-            }
-        }
-    }
-
-    /// 点击列表行：选择并展开详情；详情已展开时再次点击同一行收起。
-    pub fn select_detail(&mut self, id: u64) {
-        let (detail, shown) = toggled_detail(self.detail_id, self.settings.value.details_shown, id);
-        self.detail_id = detail;
-        self.set_details_shown(shown);
-        self.refresh_table_layout();
-    }
-
-    /// 选中并展开某行的详情，不因重复选择而收起。
-    pub fn show_detail(&mut self, id: u64) {
-        if self.detail_id == Some(id) && self.settings.value.details_shown {
-            return;
-        }
-        self.detail_id = Some(id);
-        self.set_details_shown(true);
-        self.refresh_table_layout();
-    }
-
-    fn set_details_shown(&mut self, shown: bool) {
-        if self.settings.value.details_shown == shown {
-            return;
-        }
-        let from = self.details_width();
-        self.settings.value.details_shown = shown;
-        let target = if shown {
-            clamp_details_width(
-                self.window_size.width,
-                &self.settings.value,
-                self.settings.value.details_width,
-            )
-        } else {
-            0.
-        };
-        if self.reduce_motion {
-            self.details_anim = None;
-        } else {
-            self.details_anim = Some(DetailsAnim {
-                from,
-                to: target,
-                start: Instant::now(),
-            });
-        }
-        self.now = Instant::now();
-    }
-
-    /// 在当前过滤结果内移动详情行。
-    pub fn move_detail(&mut self, delta: isize) {
-        let Some(index) = self.detail_step(delta) else {
-            return;
-        };
-        self.set_detail_index(index);
-    }
-
-    pub fn select_detail_edge(&mut self, last: bool) {
-        if self.view.is_empty() {
-            return;
-        }
-        self.set_detail_index(if last { self.view.len() - 1 } else { 0 });
-    }
-
-    fn detail_step(&self, delta: isize) -> Option<usize> {
-        let current = self.detail_id.and_then(|id| {
-            self.view.iter().position(|&index| {
-                self.repos
-                    .get(index as usize)
-                    .is_some_and(|row| row.id == id)
-            })
-        });
-        step_index(current, self.view.len(), delta)
-    }
-
-    fn set_detail_index(&mut self, index: usize) {
-        let Some(&row_index) = self.view.get(index) else {
-            return;
-        };
-        let Some(row) = self.repos.get(row_index as usize) else {
-            return;
-        };
-        self.detail_id = Some(row.id);
-        self.set_details_shown(true);
-        self.table_scroll_gen = self.table_scroll_gen.wrapping_add(1);
-        self.table_scroll_to = Some(index);
-        self.refresh_table_layout();
-    }
-
-    pub fn set_filter(&mut self, filter: StatusFilter) {
-        self.filter = filter;
-        self.rebuild_view();
-    }
-
-    pub fn set_only_forks(&mut self, only_forks: bool) {
-        self.only_forks = only_forks;
-        self.rebuild_view();
-    }
-
-    pub fn set_sort(&mut self, key: SortKey, descending: bool) {
-        self.sort = SortOrder { key, descending };
-        self.rebuild_view();
+        self.state.all_visible_selected()
     }
 
     pub fn set_page(&mut self, page: Page) {
-        if self.page == page {
+        if self.state.page == page {
             return;
         }
-        self.page = page;
-        self.settings.value.start_page = page;
-        let _ = self.settings.save();
-        self.page_enter_page = page;
-        self.page_enter_start = Instant::now();
-        self.now = Instant::now();
+        self.state.set_page(page);
     }
 
     pub fn toggle_nav(&mut self) {
-        self.nav_expanded = !self.nav_expanded;
-        self.settings.value.nav_expanded = self.nav_expanded;
-        let _ = self.settings.save();
-        self.refresh_table_layout();
+        self.state.toggle_nav();
     }
 
-    pub fn toggle_details(&mut self) {
-        self.set_details_shown(!self.settings.value.details_shown);
-        let _ = self.settings.save();
-        self.refresh_table_layout();
+    pub fn set_theme(&mut self, theme: ThemePref) {
+        self.theme_override = None;
+        self.state.set_theme(theme);
+        self.apply_window_style();
+    }
+
+    pub fn set_font_scale(&mut self, scale: f32) {
+        self.state.set_font_scale(scale);
+        theme::set_font_scale(self.state.settings.value.font_scale);
+    }
+
+    pub fn set_concurrency(&mut self, amount: usize) {
+        self.state.set_concurrency(amount);
+    }
+
+    pub fn focus_search(&mut self) -> Task<Message> {
+        self.input_focus.search = true;
+        iced::widget::operation::focus(iced::advanced::widget::Id::new(SEARCH_INPUT))
+    }
+
+    pub fn clear_search(&mut self) {
+        self.state.clear_search();
     }
 
     pub fn begin_details_drag(&mut self, x: f32) {
-        self.details_drag = Some((x, self.details_width().max(300.)));
-        self.settings.value.details_shown = true;
+        let width = self.details_width().max(300.);
+        self.state.begin_details_drag(x);
+        self.state.details_drag = Some((x, width));
+        self.state.settings.value.details_shown = true;
+        self.details_anim = None;
     }
 
-    /// 拖动详情栏左缘：宽度跟随指针，松开前不重建表格列。
     pub fn drag_details(&mut self, x: f32) {
-        let Some((origin, start)) = self.details_drag else {
-            return;
-        };
-        let desired = start - (x - origin);
-        let width = clamp_details_width(self.window_size.width, &self.settings.value, desired);
-        if (width - self.settings.value.details_width).abs() >= 0.5 {
-            self.settings.value.details_width = width;
-            self.details_anim = None;
-        }
+        self.state.drag_details(x);
+        self.details_anim = None;
     }
 
     pub fn end_details_drag(&mut self) {
-        if self.details_drag.take().is_some() {
-            let _ = self.settings.save();
-            self.refresh_table_layout();
-        }
+        self.state.end_details_drag();
     }
 
     pub fn reset_details_width(&mut self) {
-        self.settings.value.details_width = theme::DETAILS_WIDTH;
-        let _ = self.settings.save();
+        self.state.reset_details_width();
         self.details_anim = None;
-        self.refresh_table_layout();
-    }
-
-    pub fn refresh_table_layout(&mut self) {
-        let details = if self.settings.value.details_shown {
-            clamp_details_width(
-                self.window_size.width,
-                &self.settings.value,
-                self.settings.value.details_width,
-            )
-        } else {
-            0.
-        };
-        self.table_width = (self.window_size.width
-            - nav_width(self.nav_expanded)
-            - 2. * theme::PAGE_PADDING
-            - details)
-            .max(0.);
-        self.table_name_width =
-            table_name_width_for(self.table_width, &self.settings.value.repo_table);
-    }
-
-    pub fn toggle_repo_column(&mut self, key: &str) {
-        if key == "name" {
-            return;
-        }
-        let layout = &mut self.settings.value.repo_table;
-        if let Some(index) = layout.hidden.iter().position(|hidden| hidden == key) {
-            layout.hidden.remove(index);
-        } else {
-            layout.hidden.push(key.to_owned());
-        }
-        let _ = self.settings.save();
-        self.refresh_table_layout();
-    }
-
-    pub fn toggle_repo_full_width(&mut self) {
-        let layout = &mut self.settings.value.repo_table;
-        layout.full_width = !layout.full_width;
-        let _ = self.settings.save();
-        self.refresh_table_layout();
-    }
-
-    pub fn reset_repo_columns(&mut self) {
-        self.settings.value.repo_table = gfs_settings::TableLayout::default();
-        let _ = self.settings.save();
-        self.refresh_table_layout();
-    }
-
-    pub fn set_repo_auto_width(&mut self, value: bool) {
-        self.settings.value.repo_table.auto_width = value;
-        let _ = self.settings.save();
-        self.refresh_table_layout();
-    }
-
-    pub fn open_repo_header_menu(&mut self, key: &str, position: Point) {
-        let items = menu_model::header_items(self, key);
-        self.table_menu = Some(TableMenu {
-            items,
-            position,
-            open_sub: None,
-        });
-    }
-
-    pub fn toggle_token_menu(&mut self) {
-        self.token_menu_open = !self.token_menu_open;
-    }
-
-    pub fn close_token_menu(&mut self) {
-        self.token_menu_open = false;
-    }
-
-    pub fn open_repo_row_menu(&mut self, row_ix: usize, column: Option<String>, position: Point) {
-        let Some(&index) = self.view.get(row_ix) else {
-            return;
-        };
-        let Some(row) = self.repos.get(index as usize).cloned() else {
-            return;
-        };
-        let status = self.statuses.get(&row.id).cloned();
-        self.show_detail(row.id);
-        let items = menu_model::row_items(self, &row, column.as_deref(), status.as_ref());
-        self.table_menu = Some(TableMenu {
-            items,
-            position,
-            open_sub: None,
-        });
-    }
-
-    pub fn close_table_menu(&mut self) {
-        self.table_menu = None;
-    }
-
-    pub fn table_menu_hover(&mut self, index: usize, sub: bool) {
-        if sub {
-            return;
-        }
-        let children = self
-            .table_menu
-            .as_ref()
-            .and_then(|menu| menu.items.get(index))
-            .is_some_and(|item| !item.children.is_empty());
-        let next = children.then_some(index);
-        if let Some(menu) = self.table_menu.as_mut()
-            && menu.open_sub != next
-        {
-            menu.open_sub = next;
-        }
-    }
-
-    pub fn table_menu_click(&mut self, index: usize, sub: bool) {
-        let (disabled, separator, has_children, action) = {
-            let Some(menu) = self.table_menu.as_ref() else {
-                return;
-            };
-            let item = if sub {
-                menu.open_sub
-                    .and_then(|open| menu.items.get(open))
-                    .and_then(|parent| parent.children.get(index))
-            } else {
-                menu.items.get(index)
-            };
-            let Some(item) = item else {
-                return;
-            };
-            (
-                item.disabled,
-                item.separator,
-                !item.children.is_empty(),
-                item.action.clone(),
-            )
-        };
-        if disabled || separator {
-            return;
-        }
-        if !sub && has_children {
-            if let Some(menu) = self.table_menu.as_mut() {
-                menu.open_sub = Some(index);
-            }
-            return;
-        }
-        self.table_menu = None;
-        if let Some(action) = action {
-            self.run_table_menu_action(action);
-        }
-    }
-
-    fn run_table_menu_action(&mut self, action: TableMenuAction) {
-        match action {
-            TableMenuAction::ShowDetail(id) => self.show_detail(id),
-            TableMenuAction::OpenUrl(url) => crate::platform::open_url(&url),
-            TableMenuAction::Copy(text) => {
-                crate::platform::copy_to_clipboard(&text);
-                self.push_toast(ToastKind::Info, "已复制到剪贴板");
-            }
-            TableMenuAction::Check(id) => self.check_single(id),
-            TableMenuAction::ToggleSync { id, checked } => {
-                self.set_sync_selected(id, checked);
-            }
-            TableMenuAction::Sync(id) => self.sync_single(id),
-            TableMenuAction::SelectAll(checked) => self.select_all_visible(checked),
-            TableMenuAction::Sort { key, descending } => self.set_sort(key, descending),
-            TableMenuAction::ToggleColumn(key) => self.toggle_repo_column(&key),
-            TableMenuAction::FitColumn(key) => self.fit_repo_column(&key),
-            TableMenuAction::SetAutoWidth(value) => self.set_repo_auto_width(value),
-            TableMenuAction::ToggleFullWidth => self.toggle_repo_full_width(),
-            TableMenuAction::ResetColumns => self.reset_repo_columns(),
-        }
     }
 
     pub fn fit_repo_column(&mut self, key: &str) {
         let width = self.fitted_width(key);
-        self.settings
-            .value
-            .repo_table
-            .widths
-            .insert(key.to_owned(), width);
-        let _ = self.settings.save();
-        self.refresh_table_layout();
+        self.state.set_column_width(key, width);
     }
 
     fn apply_column_width(&mut self, key: &str, width: f32) {
         let current = self
+            .state
             .settings
             .value
             .repo_table
@@ -882,14 +411,8 @@ impl App {
             .copied()
             .unwrap_or_else(|| table_model::default_width(key));
         if key != "name" || (current - width).abs() > 0.5 {
-            self.settings
-                .value
-                .repo_table
-                .widths
-                .insert(key.to_owned(), width);
+            self.state.set_column_width(key, width);
         }
-        let _ = self.settings.save();
-        self.refresh_table_layout();
     }
 
     fn fitted_width(&self, key: &str) -> f32 {
@@ -898,7 +421,7 @@ impl App {
             theme::sans(),
             theme::font(12.),
         );
-        if sort_key_for(key).is_some() {
+        if table_model::sort_key_for(key).is_some() {
             width += 14.;
         }
         if let Some(summary) = self.summary(key) {
@@ -909,7 +432,7 @@ impl App {
             ));
         }
         let mut widest: f32 = 0.;
-        for cells in self.table_data.cells.iter() {
+        for cells in self.state.table.cells.iter() {
             let cell = match key {
                 "name" => {
                     let name =
@@ -953,495 +476,58 @@ impl App {
 
     fn summary(&self, key: &str) -> Option<Arc<str>> {
         match key {
-            "name" => Some(self.table_data.name_summary.clone()),
-            "status" => Some(self.table_data.behind_summary.clone()),
-            "updated" => Some(self.table_data.updated_summary.clone()),
+            "name" => Some(self.state.table.name_summary.clone()),
+            "status" => Some(self.state.table.behind_summary.clone()),
+            "updated" => Some(self.state.table.updated_summary.clone()),
             _ => None,
         }
     }
 
-    pub fn set_theme(&mut self, theme: ThemePref) {
-        self.theme_override = None;
-        self.settings.value.theme = theme;
-        let _ = self.settings.save();
-        self.apply_window_style();
+    fn save_token(&mut self) {
+        if self
+            .state
+            .save_token(self.token_name.clone(), self.token_value.clone())
+        {
+            self.token_name.clear();
+            self.token_value.clear();
+        }
     }
 
-    pub fn set_font_scale(&mut self, scale: f32) {
-        self.settings.value.font_scale = scale;
-        theme::set_font_scale(scale);
-        let _ = self.settings.save();
-    }
-
-    pub fn set_concurrency(&mut self, amount: usize) {
-        self.settings.value.concurrency = amount.clamp(2, 8);
-        let _ = self.settings.save();
-    }
-
-    pub fn focus_search(&mut self) -> Task<Message> {
-        self.input_focus.search = true;
-        iced::widget::operation::focus(iced::advanced::widget::Id::new(SEARCH_INPUT))
-    }
-
-    pub fn clear_search(&mut self) {
-        self.query.clear();
-        self.rebuild_view();
-    }
-
-    pub fn load_repos(&mut self) {
-        let Some(token) = self.active_token() else {
-            self.set_page(Page::Tokens);
-            self.push_toast(ToastKind::Error, "请先添加并选择一个 Token");
+    fn edit_token(&mut self, id: &str) {
+        let Some((name, value)) = self.state.edit_token(id) else {
             return;
         };
-        self.session = self.session.wrapping_add(1);
-        self.loading = true;
-        self.progress = None;
-        self.repos = Arc::new(Vec::new());
-        self.view = Arc::new(Vec::new());
-        self.statuses = Arc::new(HashMap::new());
-        self.sync_selected.clear();
-        self.detail_id = None;
-        self.counts = StatusCounts::default();
-        self.install_table_data();
-        self._runtime
-            .load_repos(self.session, token, self.settings.value.concurrency);
+        self.token_name = name;
+        self.token_value = value;
     }
 
-    pub fn check_status(&mut self) {
-        if self.checking || self.syncing {
-            return;
-        }
-        let Some(token) = self.active_token() else {
-            self.push_toast(ToastKind::Error, "请先选择一个 Token");
-            return;
-        };
-        let targets = self.visible_forks();
-        if targets.is_empty() {
-            self.push_toast(ToastKind::Info, "当前列表没有可检查的 Fork");
-            return;
-        }
-        if self.fixture {
-            for (index, row) in targets.iter().enumerate() {
-                Arc::make_mut(&mut self.statuses).insert(row.id, gfs_fixture::sample_status(index));
-            }
-            self.checking = false;
-            self.progress = None;
-            self.rebuild_view();
-            self.push_toast(
-                ToastKind::Info,
-                format!("检查完成：{} 个 Fork（fixture 模拟）", targets.len()),
-            );
-            return;
-        }
-        self.session = self.session.wrapping_add(1);
-        self.checking = true;
-        self.progress = Some((Phase::Check, 0, targets.len()));
-        for row in &targets {
-            Arc::make_mut(&mut self.statuses).insert(row.id, RepoStatus::checking());
-        }
-        self.install_table_data();
-        self._runtime.check_status(
-            self.session,
-            token,
-            targets,
-            self.settings.value.concurrency,
-        );
-    }
-
-    pub fn check_single(&mut self, id: u64) {
-        if self.checking || self.syncing {
-            return;
-        }
-        let Some(token) = self.active_token() else {
-            self.push_toast(ToastKind::Error, "请先选择一个 Token");
-            return;
-        };
-        let Some(row) = self.repos.iter().find(|row| row.id == id).cloned() else {
-            return;
-        };
-        if self.fixture {
-            Arc::make_mut(&mut self.statuses).insert(id, gfs_fixture::sample_status(id as usize));
-            self.rebuild_view();
-            return;
-        }
-        self.session = self.session.wrapping_add(1);
-        self.checking = true;
-        self.progress = Some((Phase::Check, 0, 1));
-        Arc::make_mut(&mut self.statuses).insert(id, RepoStatus::checking());
-        self.install_table_data();
-        self._runtime
-            .check_status(self.session, token, vec![row], 1);
-    }
-
-    pub fn sync_single(&mut self, id: u64) {
-        self.sync_selected.insert(id);
-        self.request_sync();
-    }
-
-    pub fn request_sync(&mut self) {
-        let targets = self.sync_targets();
-        if targets.is_empty() {
-            self.push_toast(ToastKind::Info, "请先勾选要同步的 Fork");
-            return;
-        }
-        self.dialog = Some(Dialog {
-            kind: DialogKind::SyncConfirm,
-            count: targets.len(),
-        });
-    }
-
-    pub fn confirm_sync(&mut self) {
-        let Some(token) = self.active_token() else {
-            self.push_toast(ToastKind::Error, "请先选择一个 Token");
-            return;
-        };
-        let targets = self.sync_targets();
-        if targets.is_empty() {
-            self.dialog = None;
-            return;
-        }
-        self.dialog = None;
-        if self.fixture {
-            let mut updated = 0;
-            let mut latest = 0;
-            let mut conflict = 0;
-            let mut failed = 0;
-            for (index, row) in targets.iter().enumerate() {
-                let status = match index % 6 {
-                    0 => {
-                        conflict += 1;
-                        RepoStatus::problem(
-                            "冲突，需手动处理",
-                            "该 Fork 与上游存在合并冲突，GitHub 无法自动合并。",
-                        )
-                    }
-                    1 => {
-                        failed += 1;
-                        RepoStatus::problem("同步失败", "示例错误：无法访问上游仓库。")
-                    }
-                    2 => {
-                        latest += 1;
-                        RepoStatus::latest()
-                    }
-                    _ => {
-                        updated += 1;
-                        RepoStatus::synced("已同步")
-                    }
-                };
-                Arc::make_mut(&mut self.statuses).insert(row.id, status);
-            }
-            self.last_sync = (updated, latest, conflict, failed);
-            self.syncing = false;
-            self.progress = None;
-            self.rebuild_view();
-            self.push_toast(
-                ToastKind::Info,
-                format!(
-                    "同步完成：{updated} 个已更新，{latest} 个本来最新，{conflict} 个冲突，{failed} 个失败（fixture 模拟）"
-                ),
-            );
-            return;
-        }
-        self.session = self.session.wrapping_add(1);
-        self.syncing = true;
-        self.last_sync = (0, 0, 0, 0);
-        self.progress = Some((Phase::Sync, 0, targets.len()));
-        for row in &targets {
-            Arc::make_mut(&mut self.statuses).insert(row.id, RepoStatus::syncing());
-        }
-        self.install_table_data();
-        self._runtime.sync(
-            self.session,
-            token,
-            targets,
-            self.settings.value.concurrency,
-        );
-    }
-
-    fn apply_events(&mut self, events: Vec<AppEvent>) {
-        let mut view_dirty = false;
-        let mut table_dirty = false;
-        for event in events {
-            match event {
-                AppEvent::Loaded { session, repos } => {
-                    if session != self.session {
-                        continue;
-                    }
-                    self.repos = Arc::new(repos);
-                    self.statuses = Arc::new(HashMap::new());
-                    self.sync_selected.clear();
-                    self.detail_id = None;
-                    self.loading = false;
-                    self.progress = None;
-                    view_dirty = true;
-                    self.push_toast(
-                        ToastKind::Success,
-                        format!(
-                            "已加载 {} 个仓库，其中 {} 个是 Fork",
-                            self.repos.len(),
-                            self.repos.iter().filter(|row| row.fork).count()
-                        ),
-                    );
-                }
-                AppEvent::LoadFailed { session, error } => {
-                    if session != self.session {
-                        continue;
-                    }
-                    self.loading = false;
-                    self.progress = None;
-                    self.push_toast(ToastKind::Error, format!("加载失败：{}", error.message));
-                    log::warn!("load repositories failed: {}", error.display_text());
-                }
-                AppEvent::Status {
-                    session,
-                    id,
-                    status,
-                } => {
-                    if session != self.session {
-                        continue;
-                    }
-                    Arc::make_mut(&mut self.statuses).insert(id, status);
-                    view_dirty = true;
-                    table_dirty = true;
-                }
-                AppEvent::Progress {
-                    session,
-                    phase,
-                    done,
-                    total,
-                } => {
-                    if session == self.session {
-                        self.progress = Some((phase, done, total));
-                    }
-                }
-                AppEvent::CheckFinished { session, total } => {
-                    if session != self.session {
-                        continue;
-                    }
-                    self.checking = false;
-                    self.progress = None;
-                    let behind = self
-                        .statuses
-                        .values()
-                        .filter(|status| status.kind == StatusKind::Behind)
-                        .count();
-                    self.push_toast(
-                        ToastKind::Info,
-                        format!("检查完成：{total} 个 Fork 中 {behind} 个落后于上游"),
-                    );
-                }
-                AppEvent::SyncResult {
-                    session,
-                    id,
-                    outcome,
-                } => {
-                    if session != self.session {
-                        continue;
-                    }
-                    let status = match outcome {
-                        SyncOutcome::Updated(text) => {
-                            self.last_sync.0 += 1;
-                            RepoStatus::synced(text)
-                        }
-                        SyncOutcome::Latest => {
-                            self.last_sync.1 += 1;
-                            RepoStatus::latest()
-                        }
-                        SyncOutcome::Conflict => {
-                            self.last_sync.2 += 1;
-                            RepoStatus::problem(
-                                "冲突，需手动处理",
-                                "该 Fork 与上游存在合并冲突，GitHub 无法自动合并。请打开仓库网页手动解决冲突后再尝试同步。",
-                            )
-                        }
-                        SyncOutcome::Failed(error) => {
-                            self.last_sync.3 += 1;
-                            RepoStatus::problem("同步失败", error.display_text())
-                        }
-                    };
-                    Arc::make_mut(&mut self.statuses).insert(id, status);
-                    view_dirty = true;
-                    table_dirty = true;
-                }
-                AppEvent::SyncFinished { session, .. } => {
-                    if session != self.session {
-                        continue;
-                    }
-                    self.syncing = false;
-                    self.progress = None;
-                    let (updated, latest, conflict, failed) = self.last_sync;
-                    self.push_toast(
-                        ToastKind::Info,
-                        format!(
-                            "同步完成：{updated} 个已更新，{latest} 个本来最新，{conflict} 个冲突，{failed} 个失败"
-                        ),
-                    );
-                }
-            }
-        }
-        if view_dirty {
-            self.rebuild_view();
-        } else if table_dirty {
-            self.install_table_data();
-        }
-    }
-
-    pub fn push_toast(&mut self, kind: ToastKind, text: impl Into<String>) {
-        self.toast = Some(Toast {
-            kind,
-            text: text.into(),
-            started: Instant::now(),
-        });
-    }
-
-    pub fn save_token(&mut self) {
-        let name = self.token_name.trim().to_owned();
-        let value = self.token_value.trim().to_owned();
-        if name.is_empty() || value.is_empty() {
-            self.push_toast(ToastKind::Error, "Token 名称和值都不能为空");
-            return;
-        }
-        let editing = self.editing_token.take();
-        let edited_active = editing
-            .as_ref()
-            .is_some_and(|id| self.vault.active_id.as_deref() == Some(id.as_str()));
-        if let Some(id) = editing {
-            if let Some(token) = self.vault.tokens.iter_mut().find(|token| token.id == id) {
-                token.name = name;
-                token.value = value;
-            }
-        } else {
-            self.vault.add(name, value);
-        }
-        if let Err(error) = self.vault_store.save(&self.vault) {
-            self.push_toast(ToastKind::Error, format!("Token 保存失败：{error}"));
-            return;
-        }
-        self.token_name.clear();
-        self.token_value.clear();
-        self.push_toast(ToastKind::Success, "Token 已保存");
-        if edited_active {
-            self.load_repos();
-        }
-    }
-
-    pub fn edit_token(&mut self, id: &str) {
-        let Some(token) = self.vault.tokens.iter().find(|token| token.id == id) else {
-            return;
-        };
-        self.token_name = token.name.clone();
-        self.token_value = token.value.clone();
-        self.editing_token = Some(id.to_owned());
-    }
-
-    pub fn cancel_edit_token(&mut self) {
-        self.editing_token = None;
+    fn cancel_edit_token(&mut self) {
+        self.state.cancel_edit_token();
         self.token_name.clear();
         self.token_value.clear();
     }
 
-    pub fn activate_token(&mut self, id: &str) {
-        if self.vault.active_id.as_deref() == Some(id) {
-            self.close_token_menu();
-            return;
-        }
-        self.token_menu_open = false;
-        self.vault.set_active(id);
-        if let Err(error) = self.vault_store.save(&self.vault) {
-            self.push_toast(ToastKind::Error, format!("Token 保存失败：{error}"));
-            return;
-        }
-        self.load_repos();
+    fn activate_token(&mut self, id: &str) {
+        self.state.activate_token(id);
     }
 
-    pub fn delete_token(&mut self, id: &str) {
-        let was_active = self.vault.active_id.as_deref() == Some(id);
-        self.vault.remove(id);
-        if let Err(error) = self.vault_store.save(&self.vault) {
-            self.push_toast(ToastKind::Error, format!("Token 保存失败：{error}"));
-            return;
-        }
-        self.dialog = None;
-        self.push_toast(ToastKind::Info, "Token 已删除");
-        if was_active {
-            self.repos = Arc::new(Vec::new());
-            self.view = Arc::new(Vec::new());
-            self.statuses = Arc::new(HashMap::new());
-            self.sync_selected.clear();
-            self.detail_id = None;
-            self.counts = StatusCounts::default();
-            self.install_table_data();
-            if self.active_token().is_some() {
-                self.load_repos();
-            } else {
-                self.set_page(Page::Tokens);
-            }
-        }
+    fn open_delete_token(&mut self, id: &str) {
+        self.state.open_delete_token(id);
     }
 
-    pub fn open_delete_token(&mut self, id: &str) {
-        let name = self
-            .vault
-            .tokens
-            .iter()
-            .find(|token| token.id == id)
-            .map(|token| token.name.clone())
-            .unwrap_or_default();
-        self.dialog = Some(Dialog {
-            kind: DialogKind::DeleteToken {
-                id: id.to_owned(),
-                name,
-            },
-            count: 0,
-        });
-    }
-
-    pub fn confirm_dialog(&mut self) {
-        let Some(dialog) = self.dialog.take() else {
-            return;
-        };
-        match dialog.kind {
-            DialogKind::SyncConfirm => self.confirm_sync(),
-            DialogKind::DeleteToken { id, .. } => self.delete_token(&id),
-        }
-    }
-
-    pub fn close_dialog(&mut self) {
-        self.dialog = None;
-    }
-
-    /// Ctrl+C 复制当前详情仓库的名称，Ctrl+Shift+C 复制分项详情。
-    pub fn copy_detail(&mut self, details: bool) -> Task<Message> {
-        let Some(row) = self.detail_repo().cloned() else {
-            return Task::none();
-        };
-        let text = if details {
-            repo_details_text(&row, self.status_of(row.id))
-        } else {
-            row.full_name.to_string()
-        };
-        crate::platform::copy_to_clipboard(&text);
-        self.push_toast(
-            ToastKind::Info,
-            if details {
-                "已复制仓库详情"
-            } else {
-                "已复制仓库名称"
-            },
-        );
-        Task::none()
+    fn reveal_token(&mut self, id: &str) {
+        self.state.toggle_reveal_token(id);
     }
 
     pub fn save_window_bounds(&mut self) {
-        self.settings.value.window = Some(SavedWindow {
+        self.state.set_window_bounds(SavedWindow {
             x: self.window_pos.map(|point| point.x).unwrap_or(0.),
             y: self.window_pos.map(|point| point.y).unwrap_or(0.),
             width: self.window_size.width,
             height: self.window_size.height,
             maximized: self.window_maximized,
         });
-        let _ = self.settings.save();
+        self.state.save_settings();
     }
 
     fn apply_window_style(&mut self) {
@@ -1463,79 +549,39 @@ impl App {
         let keyboard::Event::KeyPressed { key, modifiers, .. } = event else {
             return Task::none();
         };
-        let typing = self.input_focus.typing();
-        let escape = key == Key::Named(Named::Escape);
-        if escape && self.token_menu_open {
-            self.close_token_menu();
-            return Task::none();
-        }
-        if escape && self.table_menu.is_some() {
-            self.close_table_menu();
-            return Task::none();
-        }
-        if modifiers.control() && key_matches(&key, 'f') {
-            return self.focus_search();
-        } else if modifiers.control() && key_matches(&key, 'b') {
-            self.toggle_nav();
-        } else if modifiers.control() && key == Key::Character("1".into()) {
-            self.set_page(Page::Repos);
-        } else if modifiers.control() && key == Key::Character("2".into()) {
-            self.set_page(Page::Tokens);
-        } else if modifiers.control() && key == Key::Character("3".into()) {
-            self.set_page(Page::Settings);
-        } else if modifiers.control() && key_matches(&key, 'a') {
-            if !typing {
-                self.select_all_visible(true);
-            }
-        } else if modifiers.control() && key_matches(&key, 'c') {
-            if !typing {
-                return self.copy_detail(modifiers.shift());
-            }
-        } else if escape {
-            if self.dialog.is_some() {
-                self.close_dialog();
-            } else if !self.query.is_empty() {
-                self.clear_search();
-            }
-        } else if key_matches(&key, '/') && !modifiers.control() && !modifiers.alt() && !typing {
-            return self.focus_search();
-        } else if key == Key::Named(Named::Space) && !typing {
-            if let Some(id) = self.detail_id {
-                let checked = !self.sync_selected.contains(&id);
-                self.set_sync_selected(id, checked);
-            }
-        } else if !typing
-            && self.page == Page::Repos
-            && self.dialog.is_none()
-            && !modifiers.control()
-            && !modifiers.alt()
-        {
-            match key {
-                Key::Named(Named::ArrowUp) => self.move_detail(-1),
-                Key::Named(Named::ArrowDown) => self.move_detail(1),
-                Key::Named(Named::Home) => self.select_detail_edge(false),
-                Key::Named(Named::End) => self.select_detail_edge(true),
-                Key::Named(Named::PageUp) => self.move_detail(-10),
-                Key::Named(Named::PageDown) => self.move_detail(10),
-                _ => {}
-            }
-        }
+        let key = match &key {
+            Key::Character(value) => value.to_lowercase(),
+            Key::Named(Named::Escape) => "escape".to_owned(),
+            Key::Named(Named::Space) => "space".to_owned(),
+            Key::Named(Named::ArrowUp) => "up".to_owned(),
+            Key::Named(Named::ArrowDown) => "down".to_owned(),
+            Key::Named(Named::Home) => "home".to_owned(),
+            Key::Named(Named::End) => "end".to_owned(),
+            Key::Named(Named::PageUp) => "pageup".to_owned(),
+            Key::Named(Named::PageDown) => "pagedown".to_owned(),
+            _ => return Task::none(),
+        };
+        self.state.handle_key(
+            &key,
+            KeyMods {
+                control: modifiers.control(),
+                shift: modifiers.shift(),
+                alt: modifiers.alt(),
+            },
+            self.input_focus.typing(),
+        );
         Task::none()
     }
 
     fn global_cursor_moved(&mut self, position: Point) {
-        if self.details_drag.is_some() {
+        if self.state.details_drag.is_some() {
             self.drag_details(position.x);
         }
     }
 
     fn tick(&mut self) {
         let now = Instant::now();
-        if let Some(toast) = &self.toast
-            && now.saturating_duration_since(toast.started) >= Duration::from_secs(5)
-        {
-            self.toast = None;
-        }
+        self.state.expire_toast(now);
         if let Some(tooltip) = self.tooltip.as_mut()
             && !tooltip.shown
             && now.saturating_duration_since(tooltip.started) >= Duration::from_millis(500)
@@ -1558,7 +604,7 @@ impl App {
             iced::system::theme_changes().map(Message::SystemThemeChanged),
             iced::event::listen_with(focus_listener),
         ];
-        if self.details_drag.is_some() {
+        if self.state.details_drag.is_some() {
             subscriptions.push(iced::event::listen_with(drag_listener));
         }
         if self.animating() {
@@ -1572,6 +618,63 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        let page = self.state.page;
+        let details_shown = self.state.settings.value.details_shown;
+        let task = self.dispatch(message);
+        self.sync_animations(page, details_shown);
+        if let Some(index) = self.state.take_scroll_target() {
+            self.table_scroll_gen = self.table_scroll_gen.wrapping_add(1);
+            self.table_scroll_to = Some(index);
+        }
+        Task::batch([task, self.run_effects()])
+    }
+
+    /// 状态机改页面/详情栏时启动 iced 的过渡动画。
+    fn sync_animations(&mut self, page: Page, details_shown: bool) {
+        let now = Instant::now();
+        if self.state.page != page {
+            self.page_enter_page = self.state.page;
+            self.page_enter_start = now;
+            self.now = now;
+        }
+        let shown = self.state.settings.value.details_shown;
+        if shown == details_shown {
+            return;
+        }
+        self.now = now;
+        let from = self.details_width();
+        let target = if shown {
+            self.state
+                .clamp_details_width(self.state.settings.value.details_width)
+        } else {
+            0.
+        };
+        if self.reduce_motion {
+            self.details_anim = None;
+        } else {
+            self.details_anim = Some(DetailsAnim {
+                from,
+                to: target,
+                start: now,
+            });
+        }
+    }
+
+    /// 执行状态机排队的效果：打开链接、写剪贴板、聚焦搜索、列宽自适应。
+    fn run_effects(&mut self) -> Task<Message> {
+        let mut tasks = Vec::new();
+        for effect in self.state.take_effects() {
+            match effect {
+                Effect::OpenUrl(url) => crate::platform::open_url(&url),
+                Effect::CopyText(text) => crate::platform::copy_to_clipboard(&text),
+                Effect::FocusSearch => tasks.push(self.focus_search()),
+                Effect::FitColumn(key) => self.fit_repo_column(&key),
+            }
+        }
+        Task::batch(tasks)
+    }
+
+    fn dispatch(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::None => Task::none(),
             Message::WindowOpened(id) => {
@@ -1595,12 +698,12 @@ impl App {
                 match event {
                     window::Event::Opened { position, size } => {
                         self.window_size = size;
+                        self.state.set_viewport_width(size.width);
                         if let Some(position) = position
                             && self.window_position_trackable()
                         {
                             self.window_pos = Some(position);
                         }
-                        self.refresh_table_layout();
                         // release 启动很快时 window::oldest() 可能返回 None，
                         // 这里再取一次 HWND，保证 DWM 样式与任务栏图标一定应用。
                         window::raw_id::<Message>(id).map(Message::WindowRawHandle)
@@ -1615,7 +718,7 @@ impl App {
                             return Task::none();
                         }
                         self.window_size = size;
-                        self.refresh_table_layout();
+                        self.state.set_viewport_width(size.width);
                         self.window_save_dirty = true;
                         self.window_save_since = Instant::now();
                         Task::batch([
@@ -1647,7 +750,7 @@ impl App {
             }
             Message::WindowMeasured(size) => {
                 self.window_size = size;
-                self.refresh_table_layout();
+                self.state.set_viewport_width(size.width);
                 Task::none()
             }
             Message::WindowMoved(position) => {
@@ -1718,7 +821,7 @@ impl App {
                 Task::none()
             }
             Message::RuntimeBatch(events) => {
-                self.apply_events(events);
+                self.state.apply_events(events);
                 Task::none()
             }
             Message::Frame(now) => {
@@ -1735,7 +838,7 @@ impl App {
             }
             Message::Copy(text) => {
                 crate::platform::copy_to_clipboard(&text);
-                self.push_toast(ToastKind::Info, "已复制到剪贴板");
+                self.state.push_toast(ToastKind::Info, "已复制到剪贴板");
                 Task::none()
             }
             Message::HoverControl(control, hovered) => {
@@ -1756,8 +859,8 @@ impl App {
                 Task::none()
             }
             Message::SearchChanged(value) => {
-                self.query = value;
-                self.rebuild_view();
+                self.state.query = value;
+                self.state.query_changed();
                 Task::none()
             }
             Message::ClearSearch => {
@@ -1766,59 +869,59 @@ impl App {
             }
             Message::FocusSearch => self.focus_search(),
             Message::SetOnlyForks(value) => {
-                self.set_only_forks(value);
+                self.state.set_only_forks(value);
                 Task::none()
             }
             Message::SetFilter(filter) => {
-                self.set_filter(filter);
+                self.state.set_filter(filter);
                 Task::none()
             }
             Message::SetSort(key, descending) => {
-                self.set_sort(key, descending);
+                self.state.set_sort(key, descending);
                 Task::none()
             }
             Message::SelectRow(id) => {
-                self.select_detail(id);
+                self.state.select_detail(id);
                 Task::none()
             }
             Message::ToggleSync(id, checked) => {
-                self.set_sync_selected(id, checked);
+                self.state.set_sync_selected(id, checked);
                 Task::none()
             }
             Message::SelectAll(checked) => {
-                self.select_all_visible(checked);
+                self.state.select_all_visible(checked);
                 Task::none()
             }
             Message::LoadRepos => {
-                self.load_repos();
+                self.state.load_repos();
                 Task::none()
             }
             Message::CheckStatus => {
-                self.check_status();
+                self.state.check_status();
                 Task::none()
             }
             Message::RequestSync => {
-                self.request_sync();
+                self.state.request_sync();
                 Task::none()
             }
             Message::ConfirmSync => {
-                self.confirm_sync();
+                self.state.confirm_sync();
                 Task::none()
             }
             Message::ConfirmDialog => {
-                self.confirm_dialog();
+                self.state.confirm_dialog();
                 Task::none()
             }
             Message::CheckSingle(id) => {
-                self.check_single(id);
+                self.state.check_single(id);
                 Task::none()
             }
             Message::SyncSingle(id) => {
-                self.sync_single(id);
+                self.state.sync_single(id);
                 Task::none()
             }
             Message::CloseDialog => {
-                self.close_dialog();
+                self.state.close_dialog();
                 Task::none()
             }
             Message::SetPage(page) => {
@@ -1834,7 +937,7 @@ impl App {
                 Task::none()
             }
             Message::ToggleTheme => {
-                let next = if self.settings.value.theme == ThemePref::Dark {
+                let next = if self.state.settings.value.theme == ThemePref::Dark {
                     ThemePref::Light
                 } else {
                     ThemePref::Dark
@@ -1851,7 +954,7 @@ impl App {
                 Task::none()
             }
             Message::ToggleDetails => {
-                self.toggle_details();
+                self.state.toggle_details();
                 Task::none()
             }
             Message::ResetDetailsWidth => {
@@ -1872,23 +975,23 @@ impl App {
             }
             Message::Table(event) => self.handle_table_event(event),
             Message::MenuHover { index, sub } => {
-                self.table_menu_hover(index, sub);
+                self.state.table_menu_hover(index, sub);
                 Task::none()
             }
             Message::MenuClick { index, sub } => {
-                self.table_menu_click(index, sub);
+                self.state.table_menu_click(index, sub);
                 Task::none()
             }
             Message::CloseMenu => {
-                self.close_table_menu();
+                self.state.close_table_menu();
                 Task::none()
             }
             Message::ToggleTokenMenu => {
-                self.toggle_token_menu();
+                self.state.toggle_token_menu();
                 Task::none()
             }
             Message::CloseTokenMenu => {
-                self.close_token_menu();
+                self.state.close_token_menu();
                 Task::none()
             }
             Message::ActivateToken(id) => {
@@ -1937,19 +1040,12 @@ impl App {
                 Task::none()
             }
             Message::RevealToken(id) => {
-                if self.revealed_token.as_deref() == Some(id.as_str()) {
-                    self.revealed_token = None;
-                } else {
-                    self.revealed_token = Some(id);
-                }
+                self.reveal_token(&id);
                 Task::none()
             }
             Message::ClearInput(part) => {
                 match part {
-                    InputPart::Search => {
-                        self.query.clear();
-                        self.rebuild_view();
-                    }
+                    InputPart::Search => self.state.clear_search(),
                     InputPart::TokenName => self.token_name.clear(),
                     InputPart::TokenValue => self.token_value.clear(),
                 }
@@ -1965,38 +1061,39 @@ impl App {
 
     fn handle_table_event(&mut self, event: TableEvent) -> Task<Message> {
         match event {
-            TableEvent::SelectRow(id) => self.select_detail(id),
-            TableEvent::ToggleSync(id, checked) => self.set_sync_selected(id, checked),
-            TableEvent::SelectAll(checked) => self.select_all_visible(checked),
+            TableEvent::SelectRow(id) => self.state.select_detail(id),
+            TableEvent::ToggleSync(id, checked) => self.state.set_sync_selected(id, checked),
+            TableEvent::SelectAll(checked) => self.state.select_all_visible(checked),
             TableEvent::Sort(key) => {
-                if let Some(sort_key) = sort_key_for(&key) {
-                    let descending = if self.sort.key == sort_key {
-                        !self.sort.descending
+                if let Some(sort_key) = table_model::sort_key_for(&key) {
+                    let descending = if self.state.sort.key == sort_key {
+                        !self.state.sort.descending
                     } else {
                         false
                     };
-                    self.set_sort(sort_key, descending);
+                    self.state.set_sort(sort_key, descending);
                 }
             }
             TableEvent::HeaderMenu { key, position } => {
-                self.open_repo_header_menu(&key, position);
+                self.state
+                    .open_repo_header_menu(&key, position.x, position.y);
             }
             TableEvent::RowMenu {
                 row_ix,
                 column,
                 position,
             } => {
-                self.open_repo_row_menu(row_ix, column, position);
+                self.state
+                    .open_repo_row_menu(row_ix, column, position.x, position.y);
             }
             TableEvent::ColumnWidth { key, width } => {
                 self.apply_column_width(&key, width);
             }
             TableEvent::ColumnOrder(order) => {
-                let layout = self.settings.value.repo_table.clone();
-                self.settings.value.repo_table.order =
+                let layout = self.state.settings.value.repo_table.clone();
+                self.state.settings.value.repo_table.order =
                     table_model::reordered_order(&layout, &order);
-                let _ = self.settings.save();
-                self.refresh_table_layout();
+                self.state.save_settings();
             }
             TableEvent::FitColumn(key) => self.fit_repo_column(&key),
             TableEvent::Homepage(url) => crate::platform::open_url(&url),
@@ -2015,26 +1112,6 @@ impl App {
     pub fn view(&self) -> iced::Element<'_, Message> {
         crate::ui::view(self)
     }
-}
-
-fn nav_width(expanded: bool) -> f32 {
-    if expanded {
-        theme::NAV_WIDTH
-    } else {
-        theme::NAV_RAIL
-    }
-}
-
-/// 详情栏宽度：不低于 300px，同时给表格至少保留固定列与最小名称列。
-pub fn clamp_details_width(viewport: f32, settings: &gfs_settings::Settings, width: f32) -> f32 {
-    let nav = nav_width(settings.nav_expanded);
-    let fixed_columns = 36. + 140. + 100.;
-    let room = viewport - nav - 2. * theme::PAGE_PADDING - fixed_columns - 200.;
-    width.clamp(300., 560.).min(room.max(280.))
-}
-
-fn key_matches(key: &Key, expected: char) -> bool {
-    matches!(key, Key::Character(value) if value.eq_ignore_ascii_case(expected.to_string().as_str()))
 }
 
 fn focus_listener(
@@ -2076,74 +1153,10 @@ fn focus_task() -> Task<Message> {
     ])
 }
 
-/// 键盘在过滤结果内移动详情行：当前行上下偏移并夹在两端；没有当前行时，
-/// 向上从末尾开始、向下从首行开始。
-pub fn step_index(current: Option<usize>, len: usize, delta: isize) -> Option<usize> {
-    if len == 0 {
-        return None;
-    }
-    Some(match current.filter(|index| *index < len) {
-        Some(index) => (index as isize + delta).clamp(0, len as isize - 1) as usize,
-        None if delta < 0 => len - 1,
-        None => 0,
-    })
-}
-
-/// 行点击后的详情状态：详情栏展开时再次点击同一行则取消选择并收起。
-pub fn toggled_detail(current: Option<u64>, shown: bool, clicked: u64) -> (Option<u64>, bool) {
-    if shown && current == Some(clicked) {
-        (None, false)
-    } else {
-        (Some(clicked), true)
-    }
-}
-
 pub fn page_label(page: Page) -> &'static str {
-    match page {
-        Page::Repos => "仓库",
-        Page::Tokens => "令牌",
-        Page::Settings => "设置",
-    }
+    gfs_state::page_label(page)
 }
 
 pub fn page_icon(page: Page) -> Icon {
-    match page {
-        Page::Repos => Icon::GitFork,
-        Page::Tokens => Icon::KeyRound,
-        Page::Settings => Icon::Settings,
-    }
-}
-
-pub fn relative(updated: OffsetDateTime) -> String {
-    format::relative_time(updated, OffsetDateTime::now_utc())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{step_index, toggled_detail};
-
-    #[test]
-    fn keyboard_moves_the_detail_row_within_the_view() {
-        assert_eq!(step_index(Some(2), 5, 1), Some(3));
-        assert_eq!(step_index(Some(2), 5, -1), Some(1));
-        assert_eq!(step_index(Some(0), 5, -1), Some(0));
-        assert_eq!(step_index(Some(4), 5, 1), Some(4));
-        assert_eq!(step_index(None, 5, 1), Some(0));
-        assert_eq!(step_index(None, 5, -1), Some(4));
-        assert_eq!(step_index(None, 0, 1), None);
-        assert_eq!(step_index(Some(9), 5, 1), Some(0));
-    }
-
-    #[test]
-    fn clicking_a_row_selects_it_and_opens_the_pane() {
-        assert_eq!(toggled_detail(None, false, 7), (Some(7), true));
-        assert_eq!(toggled_detail(Some(3), false, 7), (Some(7), true));
-        assert_eq!(toggled_detail(Some(7), true, 7), (None, false));
-    }
-
-    #[test]
-    fn clicking_the_selected_row_again_closes_the_pane() {
-        assert_eq!(toggled_detail(Some(7), true, 7), (None, false));
-        assert_eq!(toggled_detail(Some(7), false, 7), (Some(7), true));
-    }
+    Icon::from(gfs_state::page_icon(page))
 }

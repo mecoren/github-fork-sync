@@ -5,7 +5,7 @@
 - 包名：`github-fork-sync-iced`
 - 目录：`apps/desktop-iced`
 - 产物：`target/{debug,release,quick}/github-fork-sync-iced.exe`
-- 复用：`gfs-model`、`gfs-runtime`、`gfs-settings`、`gfs-vault`、`gfs-platform`、`gfs-fixture`
+- 复用：`gfs-model`、`gfs-runtime`、`gfs-settings`、`gfs-vault`、`gfs-platform`、`gfs-fixture`、`gfs-state`
 - 与 GPUI 端共享 `%APPDATA%\github-fork-sync\settings.json` 与 DPAPI `tokens.dat`。
 
 ## 技术栈
@@ -21,10 +21,10 @@
 
 ```
 src/
-  app.rs          应用状态、Message、业务编排、快捷键、订阅
+  app.rs          iced 外壳状态、Message、窗口/焦点/动画；业务状态委托 `gfs-state::AppState`
   theme.rs        theme.json 令牌、字体、缓动、滚动条样式
   icons.rs        Lucide 图标（与 gpui-kit-assets 同一套 SVG）
-  table_model.rs  行缓存、列规格、文本测量与省略
+  table_model.rs  `gfs-state` 列布局的 iced 视图映射、文本测量与省略
   platform.rs     Mica/DWM、系统主题/动效设置、外链、剪贴板
   ui/
     table.rs      自绘虚拟表格（滚动/列宽/列序/右键/提示）
@@ -35,8 +35,8 @@ src/
 
 ## 数据流
 
-- `AppRuntime` 通过 `async_channel` 推送 `AppEvent`；启动时用 `Task::run` 读取，按 16ms 批处理为 `RuntimeBatch`，与 GPUI 端一致。
-- 视图由 `App` 直接构建；表格数据在筛选/排序/状态变化时重建 `TableData`，滚动帧不重建。
+- `AppRuntime` 通过 `async_channel` 推送 `AppEvent`；启动时用 `Task::run` 读取，按 16ms 批处理为 `RuntimeBatch`，交给 `gfs-state` 的 `apply_events`。
+- 视图由 `App` 直接构建；筛选、排序、表格行缓存与检查/同步流程由 `gfs-state` 维护，滚动帧不重建。
 - 表格的滚动偏移、滚轮滑行、悬停、列宽拖拽、列排序预览保存在 widget 的 Tree state；只有需要持久化或跨视图的交互才回到 `App`。
 - 窗口大小/位置通过 `window::events()` 更新，400ms 防抖后写回设置；关闭前同步保存。
 

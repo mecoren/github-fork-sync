@@ -1,5 +1,7 @@
 use iced::{Border, Color, Element, Length, Padding, Shadow, alignment};
 
+use gfs_state::DialogKind;
+
 use crate::{
     app::{App, Message},
     icons::Icon,
@@ -7,18 +9,8 @@ use crate::{
     ui::widgets::{self, Tone},
 };
 
-pub struct Dialog {
-    pub kind: DialogKind,
-    pub count: usize,
-}
-
-pub enum DialogKind {
-    SyncConfirm,
-    DeleteToken { id: String, name: String },
-}
-
 pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Option<Element<'a, Message>> {
-    let dialog = app.dialog.as_ref()?;
+    let dialog = app.state.dialog.as_ref()?;
     let (title, body, confirm_label, danger) = match &dialog.kind {
         DialogKind::SyncConfirm => (
             "同步选中的 Fork".to_owned(),

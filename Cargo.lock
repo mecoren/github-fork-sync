@@ -4424,6 +4424,7 @@ dependencies = [
  "gfs-model",
  "gfs-runtime",
  "gfs-settings",
+ "gfs-state",
  "gfs-vault",
  "iced",
  "log",

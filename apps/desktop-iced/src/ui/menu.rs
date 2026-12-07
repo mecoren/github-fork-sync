@@ -38,7 +38,7 @@ fn menu_style(
 }
 
 pub fn render<'a>(app: &'a App, palette: Palette) -> Option<Element<'a, Message>> {
-    let menu = app.table_menu.as_ref()?;
+    let menu = app.state.table_menu.as_ref()?;
     let (x, y) = menu_model::menu_origin(menu, app.window_size);
     let scrim = iced::widget::mouse_area(
         iced::widget::container(iced::widget::space::horizontal())
@@ -138,7 +138,7 @@ fn row<'a>(
     let glyph = if item.checked {
         Some(Icon::Check)
     } else {
-        item.icon
+        item.icon.map(Icon::from)
     };
     let has_children = !item.children.is_empty();
     let mut content = iced::widget::row![
@@ -179,17 +179,17 @@ fn row<'a>(
 }
 
 pub fn render_token_menu<'a>(app: &'a App, palette: Palette) -> Option<Element<'a, Message>> {
-    if !app.token_menu_open || app.vault.tokens.is_empty() {
+    if !app.state.token_menu_open || app.state.vault.tokens.is_empty() {
         return None;
     }
     const ROW: f32 = 32.;
     const INSET: f32 = 4.;
     const GAP: f32 = 4.;
-    let height = app.vault.tokens.len() as f32 * ROW + INSET * 2. + 2.;
+    let height = app.state.vault.tokens.len() as f32 * ROW + INSET * 2. + 2.;
     let top = app.window_size.height - 8. - theme::ITEM_HEIGHT - GAP - height;
-    let active_id = app.vault.active().map(|token| token.id.clone());
+    let active_id = app.state.vault.active().map(|token| token.id.clone());
     let mut list = iced::widget::column![].padding(INSET).width(Length::Fill);
-    for (index, token) in app.vault.tokens.iter().enumerate() {
+    for (index, token) in app.state.vault.tokens.iter().enumerate() {
         let selected = active_id.as_deref() == Some(token.id.as_str());
         let color = if selected {
             palette.accent
@@ -313,12 +313,13 @@ pub fn render_token_menu<'a>(app: &'a App, palette: Palette) -> Option<Element<'
 }
 
 fn token_menu_width(app: &App) -> f32 {
-    let nav = if app.nav_expanded {
+    let nav = if app.state.nav_expanded {
         theme::NAV_WIDTH
     } else {
         theme::NAV_RAIL
     };
     let widest = app
+        .state
         .vault
         .tokens
         .iter()
