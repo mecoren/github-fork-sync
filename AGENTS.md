@@ -57,6 +57,15 @@ prd/      需求与设计文档
 - 工具链由根 `rust-toolchain.toml` 锁定，`target-dir` 由 `.cargo/config.toml` 统一，不要在子包内另设。
 - 可执行文件名、运行时数据路径、CLI 参数属于对外契约，重构时不得变更。
 
+## 敏感数据与本地产物（强制）
+
+- **不得入库**：测试与界面验证截图、录屏、视觉回归比对输出（`png` / `jpg` / `webp` / `gif` / `mp4`），以及构建/测试日志、性能采样、崩溃转储。
+- **不得入库**：真实凭据与隐私数据，包括 GitHub Token、Cookie、私钥、证书、口令、DPAPI 密文、Android Keystore 导出物、代理账号，以及真实接口抓包（HAR、网络日志）和真实用户仓库数据的导出文件（`*.json` / `*.db` / `*.sqlite`）。
+- 验证产物只写本地已被忽略的目录：`/.screenshots/`、`/.tmp/`、`/target/`；需要保留时放在这些目录内，**不得新建会被跟踪的目录存放截图或日志**。
+- 文档、PRD、测试用例、提交信息中涉及凭据一律用占位符（如 `GITHUB_TOKEN`、`ghp_xxxxxxxx`、`<redacted>`），禁止粘贴真实值或新增 `*.env` / `local.properties` 之类的本地配置文件。
+- 提交前用 `git status --ignored` 与 `git check-ignore -v <path>` 确认忽略规则生效；**禁止用 `git add -f` 绕过 `.gitignore`**。
+- 一旦发现敏感文件已被跟踪：先 `git rm --cached <path>` 并补充 `.gitignore`，同时提示用户轮换已泄露的凭据，不得直接提交。
+
 ## 提交前验证
 
 ```powershell
@@ -66,7 +75,7 @@ cargo test --workspace
 cargo build --release   # 或 --profile quick
 ```
 
-- 界面验证产物（截图等）只放本地已被忽略的目录（`/.screenshots/`），不得入库。
+- 界面验证产物（截图等）只放本地已被忽略的目录（`/.screenshots/`），具体口径见「敏感数据与本地产物（强制）」。
 - 未经用户明确要求，不执行 `git commit` / `git push`。
 
 ## 文档约定

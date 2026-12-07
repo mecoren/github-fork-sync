@@ -6,8 +6,37 @@
 
 # 截图与代理工作区（设计稿、临时文档）
 /.screenshots/
+/.screenshots-*/
+/screenshots/
+/recordings/
+/.tmp/
+/test-results/
+/coverage/
 /.trae/
 /.zcode/
+
+# 凭据、密钥与本地环境配置（不提交任何真实凭据）
+.env
+.env.*
+!.env.example
+local.properties
+signing.properties
+*.jks
+*.keystore
+# RN 模板自带的公开调试签名，允许入库
+!apps/mobile-rn/android/app/debug.keystore
+*.p12
+*.pfx
+*.pem
+/credentials/
+/creds/
+
+# 抓包、导出数据与崩溃转储
+*.har
+*.sqlite
+*.sqlite3
+*.trace
+*.dmp
 
 # 系统与编辑器杂项
 .DS_Store
