@@ -56,8 +56,15 @@ pub fn create_app(config: AppConfig) -> anyhow::Result<AppHandle> {
     let vault_store = build_vault_store(&config)?;
     let (vault, vault_warning) = vault_store.load();
     let (runtime, rx) = gfs_runtime::AppRuntime::new()?;
+    // 空字符串表示“沿用设置里的 start_page”，与 GPUI 端一致；
+    // 显式 --page 仍优先，供截图/测试固定起始页。
+    let page = if config.page.trim().is_empty() {
+        settings_store.value.start_page
+    } else {
+        dto::parse_page(&config.page)
+    };
     let options = AppOptions {
-        page: dto::parse_page(&config.page),
+        page,
         fixture: config.fixture,
     };
     let mut state =

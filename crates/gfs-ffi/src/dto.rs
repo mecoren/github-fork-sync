@@ -21,7 +21,7 @@ pub struct AppConfig {
     pub log_dir: Option<String>,
     /// AES-256 数据密钥（32 字节）。移动端必填；Windows 桌面调试可留空走 DPAPI。
     pub vault_key: Vec<u8>,
-    /// 起始页：repos | tokens | settings。
+    /// 起始页：repos | tokens | settings；为空时沿用设置里的 start_page。
     pub page: String,
     /// 临时覆盖主题：light | dark；为空沿用设置。
     pub theme: Option<String>,
