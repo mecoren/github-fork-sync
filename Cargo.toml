@@ -23,6 +23,7 @@ publish = false
 
 [workspace.dependencies]
 # 内部后端 crate
+gfs-bridge = { path = "crates/gfs-bridge" }
 gfs-fixture = { path = "crates/gfs-fixture" }
 gfs-github = { path = "crates/gfs-github" }
 gfs-model = { path = "crates/gfs-model" }
@@ -40,6 +41,8 @@ async-channel = "2"
 # Flutter 移动端桥接；codegen 与运行时版本必须严格一致。
 flutter_rust_bridge = "=2.13.0"
 futures-util = "0.3"
+# Compose/JVM JNI 桥接。0.22 重写了 Env API，这里沿用稳定的 0.21。
+jni = "0.21.1"
 log = { version = "0.4", features = ["std"] }
 # TLS 特性由 gfs-github 按目标平台追加（桌面 native-tls / 移动端 rustls）。
 reqwest = { version = "0.13", default-features = false, features = ["stream", "json", "query"] }

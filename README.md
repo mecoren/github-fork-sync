@@ -1,6 +1,6 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / Flutter 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。各端共享同一份设置与 Token 数据。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / Flutter / Compose 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。各端共享同一份设置与 Token 数据。
 
 ## 应用一览
 
@@ -13,8 +13,9 @@
 | GitHub Fork Sync Dioxus 桌面端 | Rust + Dioxus Native 0.8 alpha / Blitz 0.3 beta | `apps/desktop-dioxus` | `github-fork-sync-dioxus` | `github-fork-sync-dioxus.exe` |
 | GitHub Fork Sync 多端 | Flutter 3.50.2 / Dart 3.14.2 | `apps/multi-flutter` | `github_fork_sync` | `github-fork-sync-flutter.exe`（Windows）/ `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync Slint 桌面端 | Rust + Slint 1.19.1 | `apps/desktop-slint` | `github-fork-sync-slint` | `github-fork-sync-slint.exe` |
+| GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 
-Flutter 端一份代码覆盖三档布局：
+Flutter / Compose 端一份代码覆盖三档布局：
 
 - `<600` 手机：底栏 + 单列 + 底部抽屉；
 - `600–979` 平板：左侧导航栏 + 单内容栏；
@@ -30,6 +31,7 @@ Flutter 端一份代码覆盖三档布局：
 - Android 构建需要 Android SDK + NDK，并设置 `ANDROID_HOME` / `ANDROID_NDK_HOME`
 - iOS 构建需要 macOS + Xcode（本仓库只在 Windows 上验证了工程配置）
 - Tauri 端：Node.js ≥ 20.19 + pnpm（本仓库使用 pnpm 11），以及 WebView2 Runtime（Windows 11 自带；Windows 10 需安装 Evergreen Runtime）
+- Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -183,6 +185,35 @@ Flutter 端参数与 GPUI 一致：`--theme`、`--fixture`、`--opaque-window`�
 
 Flutter Windows 与 GPUI 共用 `%APPDATA%\github-fork-sync\settings.json`、`tokens.dat` 与日志目录，可交替启动验证互操作。Android/iOS 使用应用沙盒 + `flutter_secure_storage` 中的 32 字节密钥 + AES-256-GCM。
 
+### Compose Multiplatform（Windows / Android）
+
+```powershell
+# 先构建 Windows JNI（仓库根目录）
+cargo build -p gfs-jni
+
+cd apps/multi-compose
+$env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
+
+# Windows 桌面端（GPUI 视觉/交互基准）
+.\gradlew.bat :composeApp:run --args="--fixture --theme dark"
+.\gradlew.bat :composeApp:run --args="--fixture --page tokens"
+
+# 移动端分档预览（同一套代码，<600dp 底栏 / 600–979dp 图标栏 / ≥980dp 桌面三栏）
+.\gradlew.bat :composeApp:run --args="--fixture --size 420x800"
+
+# Android：构建 JNI -> APK -> 安装（fixture 模式便于无 Token 验证）
+powershell -File scripts/build-android-jni.ps1
+.\gradlew.bat :composeApp:assembleDebug
+adb install -r composeApp/build/outputs/apk/debug/composeApp-debug.apk
+adb shell am start -n ai.githubforksync.compose/.MainActivity --ez fixture true
+```
+
+参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`；`--size WxH` 仅用于桌面端分档预览。Android 通过 Intent extra `fixture`/`page`/`theme` 传入同等参数。
+
+Compose 端视觉基准为 **Salt Player for Windows / Android 的界面语言**（用户确认），组件库使用 **SaltUI 3.1.0**：全高侧栏、白色内容区、彩色导航图标、独立指标卡、胶囊按钮与底部悬浮状态栏；移动端为大标题 + 2×2 指标卡 + 胶囊筛选 + 白色列表。SaltUI 以 Apache-2.0 许可使用。
+
+Compose Windows 与 GPUI 共用 `%APPDATA%\github-fork-sync` 下的设置、DPAPI Token 与日志；Android 使用应用沙盒目录 + Android Keystore 包裹的 32 字节 AES-256 密钥（`gfs-vault` 注入密钥路径）。
+
 ## 编译与检查
 
 ```powershell
@@ -205,6 +236,12 @@ cd apps/multi-flutter
 flutter analyze
 dart format --output=none --set-exit-if-changed .
 flutter test
+
+# Compose Multiplatform
+cd apps/multi-compose
+$env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
+.\gradlew.bat :composeApp:desktopTest
+.\gradlew.bat :composeApp:assembleDebug
 ```
 
 `flutter test` 中的桌面冒烟测试会加载 `../../target/debug/gfs_ffi.dll`，运行前请先执行：
@@ -256,6 +293,17 @@ flutter build windows --release
 # Flutter Android
 flutter build apk --release
 # 产物：build/app/outputs/flutter-apk/app-release.apk
+
+# Compose Multiplatform Windows（Jpackage 可分发目录）
+cd apps/multi-compose
+$env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
+powershell -File scripts/build-desktop-jni.ps1
+.\gradlew.bat :composeApp:createDistributable
+# 产物：composeApp/build/compose/binaries/main/app/GitHubForkSync/GitHubForkSync.exe
+
+# Compose Android（先执行 scripts/build-android-jni.ps1）
+.\gradlew.bat :composeApp:assembleRelease
+# 产物：composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk
 ```
 
 快速验证 Rust 发布行为可用 `cargo build --profile quick`（未 strip）。
@@ -266,6 +314,7 @@ flutter build apk --release
 - 日志：`%LOCALAPPDATA%\github-fork-sync\logs`
 - Token：DPAPI 加密后保存为同目录下的 `tokens.dat`（Windows）；移动端为沙盒内 AES-GCM 文件
 - 支持 `GFS_CONFIG_DIR` / `GFS_LOG_DIR` 覆盖目录
+- Compose Windows 与 GPUI 共用以上设置/Token/日志；Compose Android 使用沙盒目录与 Android Keystore 密钥
 
 ## 验证脚本
 
@@ -290,6 +339,19 @@ powershell -File scripts/measure-input-latency.ps1 `
   -AppName flutter
 ```
 
+Compose 端脚本位于 `apps/multi-compose/scripts/`：
+
+```powershell
+# 捕获可见窗口（本地验证）
+powershell -File apps/multi-compose/scripts/capture-window.ps1 -ProcessName java -OutFile .screenshots/verify-compose/desktop.png
+
+# 右键/点击模拟
+powershell -File apps/multi-compose/scripts/click-window.ps1 -ProcessName java -X 308 -Y 469 -Button right
+
+# Android JNI 构建
+powershell -File apps/multi-compose/scripts/build-android-jni.ps1
+```
+
 截图与性能证据只写入已被忽略的 `.screenshots/`。
 
 Dioxus 端脚本位于 `apps/desktop-dioxus/scripts/`，可用 `capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1` 与 `ui-drive.ps1` 做同样的截图/性能/交互验证。
@@ -308,6 +370,8 @@ crates/             后端逻辑（gfs- 前缀 crate）
   gfs-session       跨端状态机、菜单模型与表格视图数据（GPUI / Tauri 共用）
   gfs-state         与 UI 无关的应用状态机（egui / Dioxus / Slint / Flutter 共用）
   gfs-ffi           flutter_rust_bridge 桥接层
+  gfs-bridge        Compose 多端的 JSON 快照/命令桥（复用 gfs-state）
+  gfs-jni           gfs-bridge 的 JNI 导出（Desktop JVM / Android）
 apps/               前端 UI 应用
   desktop-gpui/       GPUI 桌面端（功能/视觉基准）
   desktop-iced/       iced 桌面端（iced 0.14 + wgpu，复用 gfs-* 后端）
@@ -322,12 +386,18 @@ apps/               前端 UI 应用
     lib/src/ui/widgets/   共享设计系统组件
     windows/              Windows runner + DWM 外观通道
     android/ ios/         移动端工程（Gradle / Xcode）
+  multi-compose/      Compose Multiplatform 多端（Windows / Android / iOS 配置）
+    composeApp/src/commonMain/  设计令牌、桌面三栏、移动分档、共享页面
+    composeApp/src/desktopMain/ 窗口/JNA/系统字体
+    composeApp/src/androidMain/ MainActivity、Android Keystore、JNI 加载
+    scripts/                    JNI 构建、截图、点击模拟
 prd/                需求与设计文档
   desktop-slint-parity/  Slint 桌面端的需求、设计与验收记录
   desktop-iced/          iced 桌面端的需求、设计与验证记录
   tauri-desktop/         Tauri 桌面端的需求与设计
   desktop-dioxus-parity/ Dioxus 桌面端的需求、设计与验收记录
   multi-flutter-parity/  Flutter 多端的需求、设计与验收记录
+  multi-compose/         Compose 多端的需求、设计、验收记录
 ```
 
 结构约定见 [`AGENTS.md`](AGENTS.md)：后端逻辑一律放 `crates/`（`gfs-` 前缀），前端应用一律放 `apps/<app-name>/`，新增端复用 `crates/`，不要复制后端代码。

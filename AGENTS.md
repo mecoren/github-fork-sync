@@ -78,6 +78,8 @@ cargo build --release   # 或 --profile quick
 
 - `gfs-vault` / `gfs-platform` 直接依赖 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
 - `gfs-fixture` 仅提供演示数据（`--fixture`），生产链路不得依赖它。
-- `gfs-session` 是两个桌面端共用的状态机与视图数据，新增端必须复用它，不得重写筛选/排序/菜单/表格布局逻辑。
+- `gfs-session` 是 GPUI / Tauri 两个桌面端共用的状态机与视图数据；只做桌面单端时复用它。含移动端的多端应用复用 `gfs-state`（Flutter / Compose）。两者都封装筛选/排序/菜单/表格布局逻辑，UI 端不得重写。
 - `apps/desktop-tauri` 依赖系统 WebView2 运行时与 Node.js/pnpm 构建前端；生产构建前必须先执行 `pnpm build`。
+- `apps/multi-compose` 通过 `crates/gfs-bridge` + `crates/gfs-jni` 复用 `gfs-state`；视觉基准为 Salt Player（Windows/Android）界面语言，组件库 SaltUI 3.1.0（用户确认覆盖 GPUI 1:1），桌面端必须 JDK 25。Windows 与 GPUI 共用设置/DPAPI Token，Android 使用 Android Keystore 包裹的 32 字节 AES 密钥。iOS 目标本轮未完成运行验证。
+- Compose 桌面端使用 Win32/DWM 实现 Mica、圆角与暗色外观；Windows 11 Snap Layouts 浮出尚未复现，属已知差异。
 - GPUI 端使用原生窗口命中测试（含 Windows 11 贴靠布局）；Tauri 自绘标题栏无法复现该浮出，属已知差异。

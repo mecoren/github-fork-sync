@@ -4041,6 +4041,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "gfs-bridge"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "gfs-fixture",
+ "gfs-model",
+ "gfs-runtime",
+ "gfs-settings",
+ "gfs-state",
+ "gfs-vault",
+ "log",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
 name = "gfs-ffi"
 version = "0.1.0"
 dependencies = [
@@ -4074,6 +4091,14 @@ dependencies = [
  "serde",
  "serde_json",
  "time",
+]
+
+[[package]]
+name = "gfs-jni"
+version = "0.1.0"
+dependencies = [
+ "gfs-bridge",
+ "jni 0.21.1",
 ]
 
 [[package]]

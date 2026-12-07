@@ -1,0 +1,23 @@
+[package]
+name = "gfs-bridge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Compose Multiplatform 的 JSON 桥接层"
+
+[dependencies]
+gfs-model.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-state.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+gfs-fixture.workspace = true
