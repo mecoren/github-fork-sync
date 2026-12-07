@@ -40,6 +40,8 @@ export function RepoList({
   const { palette, fontScale, font, display } = useGfsTheme();
   const rows = useAppStore(state => state.rows);
   const columns = useAppStore(state => state.columns);
+  const layout = useAppStore(state => state.layout);
+  const order = layout?.order ?? [];
   const selectedSet = useAppStore(state => state.selectedSet);
   const selectionVersion = useAppStore(state => state.selectionVersion);
   const detailId = useAppStore(state => state.meta?.detailId ?? null);
@@ -82,6 +84,7 @@ export function RepoList({
       <RepoRow
         row={item}
         columns={columns}
+        order={order}
         selected={selectedSet.has(item.id)}
         detailSelected={detailsShown && detailId === item.id}
         showDescription={columns.some(
@@ -95,7 +98,7 @@ export function RepoList({
         onCheck={checked => controller.setSyncSelected(item.id, checked)}
       />
     ),
-    [columns, controller, detailId, detailsShown, extent, onOpen, selectedSet],
+    [columns, controller, detailId, detailsShown, extent, onOpen, order, selectedSet],
   );
 
   if (loading) {
@@ -182,6 +185,7 @@ export function RepoList({
           selectionVersion,
           detailId,
           columns,
+          order,
           extent,
         }}
         getItemType={() => 'repo'}

@@ -38,6 +38,7 @@ describe('RepoRow', () => {
         <RepoRow
           row={row}
           columns={columns}
+          order={['name', 'status', 'updated', 'description']}
           selected={false}
           detailSelected={false}
           showDescription

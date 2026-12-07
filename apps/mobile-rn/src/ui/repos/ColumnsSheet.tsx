@@ -155,6 +155,18 @@ export function ColumnsSheet({
       ? layout.order
       : columns.map(column => column.key);
   const byKey = new Map(columns.map(column => [column.key, column]));
+  // move_column 的索引以完整列（含固定选择列与名称列）为准：select=0、name=1，
+  // 第一个可移动列是 2；隐藏列不参与 Rust 的可见列表，因此也不能在这里移动。
+  const movableKeys = order.filter(
+    key => key !== 'name' && !layout.hidden.includes(key),
+  );
+  const fullIndexFor = (key: string): number | null => {
+    if (key === 'name' || layout.hidden.includes(key)) {
+      return null;
+    }
+    const index = movableKeys.indexOf(key);
+    return index < 0 ? null : index + 2;
+  };
 
   return (
     <BottomSheet
@@ -183,23 +195,28 @@ export function ColumnsSheet({
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}>
         <SectionLabel>按字段排序</SectionLabel>
-        {order.map((fieldKey, index) => (
-          <FieldRow
-            key={fieldKey}
-            fieldKey={fieldKey}
-            column={byKey.get(fieldKey)}
-            sortKey={sortKey}
-            descending={sortDescending}
-            hidden={layout.hidden.includes(fieldKey)}
-            canHide={fieldKey !== 'name'}
-            canMoveUp={index > 1}
-            canMoveDown={index < order.length - 1}
-            onSort={(key, descending) => controller.setSort(key, descending)}
-            onToggleColumn={key => controller.toggleRepoColumn(key)}
-            onMove={(from, to) => controller.moveColumn(from, to)}
-            fullIndex={index + 2}
-          />
-        ))}
+        {order.map(fieldKey => {
+          const fullIndex = fullIndexFor(fieldKey);
+          return (
+            <FieldRow
+              key={fieldKey}
+              fieldKey={fieldKey}
+              column={byKey.get(fieldKey)}
+              sortKey={sortKey}
+              descending={sortDescending}
+              hidden={layout.hidden.includes(fieldKey)}
+              canHide={fieldKey !== 'name'}
+              canMoveUp={fullIndex !== null && fullIndex > 2}
+              canMoveDown={
+                fullIndex !== null && fullIndex < movableKeys.length + 1
+              }
+              onSort={(key, descending) => controller.setSort(key, descending)}
+              onToggleColumn={key => controller.toggleRepoColumn(key)}
+              onMove={(from, to) => controller.moveColumn(from, to)}
+              fullIndex={fullIndex ?? 0}
+            />
+          );
+        })}
         <View style={styles.sectionGap} />
         <SectionLabel>布局</SectionLabel>
         <View style={styles.switchRow}>

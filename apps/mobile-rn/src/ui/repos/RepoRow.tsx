@@ -16,6 +16,8 @@ function visible(columns: ColumnDto[], key: string): boolean {
 export interface RepoRowProps {
   row: RowDto;
   columns: ColumnDto[];
+  /** Rust 端保存的完整列顺序（含 name），移动端按它排列次级信息。 */
+  order: string[];
   selected: boolean;
   detailSelected: boolean;
   showDescription: boolean;
@@ -28,6 +30,7 @@ export interface RepoRowProps {
 function RepoRowInner({
   row,
   columns,
+  order,
   selected,
   detailSelected,
   showDescription,
@@ -40,6 +43,17 @@ function RepoRowInner({
   const [pressed, setPressed] = useState(false);
   const hasDescription =
     showDescription && (row.description ?? '').length > 0;
+  // 名称与描述在移动端固定为标题/副标题；状态、更新、主页按 Rust 列序排列，
+  // 让「字段与排序」里的上移/下移能直接在列表中看到效果。
+  const metaKeys = (order.length > 0
+    ? order
+    : ['status', 'updated', 'homepage']
+  ).filter(
+    key =>
+      (key === 'status' || key === 'updated' || key === 'homepage') &&
+      visible(columns, key) &&
+      (key !== 'homepage' || Boolean(row.homepageLabel)),
+  );
 
   const backgroundColor = detailSelected
     ? palette.selectionTint
@@ -117,71 +131,76 @@ function RepoRowInner({
             </Text>
           ) : null}
           <View style={styles.metaRow}>
-            {visible(columns, 'status') ? (
-              <View style={styles.metaItem}>
-                <StatusDot
-                  color={palette.status(row.statusKind)}
-                  size={7}
-                />
-                <Text
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  style={[
-                    font(12, fontScale, { color: palette.ink }),
-                    styles.metaText,
-                  ]}>
-                  {row.statusText}
-                </Text>
-              </View>
-            ) : null}
-            {visible(columns, 'updated') ? (
-              <View style={styles.metaItem}>
-                {visible(columns, 'status') ? (
+            {metaKeys.map((key, index) => {
+              const separator =
+                index > 0 ? (
                   <Text
                     allowFontScaling={false}
                     style={font(12, fontScale, { color: palette.faint })}>
                     ·
                   </Text>
-                ) : null}
-                <Text
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  style={[
-                    font(12, fontScale, { color: palette.muted }),
-                    styles.metaText,
-                  ]}>
-                  更新 {row.updated}
-                </Text>
-              </View>
-            ) : null}
-            {visible(columns, 'homepage') && row.homepageLabel ? (
-              <View style={styles.metaItem}>
-                <Text
-                  allowFontScaling={false}
-                  style={font(12, fontScale, { color: palette.faint })}>
-                  ·
-                </Text>
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={row.homepageLabel}
-                  onPress={event => {
-                    event.stopPropagation();
-                    if (row.homepageUrl) {
-                      void openUrl(row.homepageUrl);
-                    }
-                  }}>
-                  <Text
-                    allowFontScaling={false}
-                    numberOfLines={1}
-                    style={[
-                      font(12, fontScale, { color: palette.accent }),
-                      styles.homepage,
-                    ]}>
-                    {row.homepageLabel}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
+                ) : null;
+              if (key === 'status') {
+                return (
+                  <View key={key} style={styles.metaItem}>
+                    {separator}
+                    <StatusDot
+                      color={palette.status(row.statusKind)}
+                      size={7}
+                    />
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={[
+                        font(12, fontScale, { color: palette.ink }),
+                        styles.metaText,
+                      ]}>
+                      {row.statusText}
+                    </Text>
+                  </View>
+                );
+              }
+              if (key === 'updated') {
+                return (
+                  <View key={key} style={styles.metaItem}>
+                    {separator}
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={[
+                        font(12, fontScale, { color: palette.muted }),
+                        styles.metaText,
+                      ]}>
+                      更新 {row.updated}
+                    </Text>
+                  </View>
+                );
+              }
+              return (
+                <View key={key} style={styles.metaItem}>
+                  {separator}
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel={row.homepageLabel ?? '主页'}
+                    onPress={event => {
+                      event.stopPropagation();
+                      if (row.homepageUrl) {
+                        void openUrl(row.homepageUrl);
+                      }
+                    }}>
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={[
+                        font(12, fontScale, { color: palette.accent }),
+                        styles.homepage,
+                      ]}>
+                      {row.homepageLabel}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
           </View>
         </View>
       </View>

@@ -6,6 +6,7 @@ import {
 } from 'react';
 import {
   Animated,
+  Modal,
   PanResponder,
   Pressable,
   StyleSheet,
@@ -119,50 +120,60 @@ export function BottomSheet({
     background === 'surface' ? palette.surface : palette.menuBackground;
 
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: palette.overlayScrim, opacity: progress },
-        ]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="关闭"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
-      </Animated.View>
-      <Animated.View
-        accessibilityViewIsModal
-        style={[
-          styles.surface,
-          {
-            maxHeight: height ?? screenHeight * maxHeightFactor,
-            height,
-            marginHorizontal: 8,
-            marginBottom: 8,
-            borderRadius: sheetRadius,
-            backgroundColor: body,
-            borderColor: palette.stroke,
-            transform: [{ translateY }],
-          },
-        ]}>
-        <View
-          {...pan.panHandlers}
-          style={styles.handleArea}
-          accessibilityRole="adjustable">
-          {showHandle ? (
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: palette.strokeStrong },
-              ]}
-            />
-          ) : null}
-        </View>
-        {children}
-      </Animated.View>
-    </View>
+    // 用 Modal 承载抽屉：遮罩必须盖住顶栏与底部导航（页面内的 absoluteFill
+    // 只能覆盖内容区），同时系统返回键也能正确关闭。
+    <Modal
+      visible={mounted}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="none"
+      onRequestClose={closeRef.current}>
+      <View style={StyleSheet.absoluteFill}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: palette.overlayScrim, opacity: progress },
+          ]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="关闭"
+            style={StyleSheet.absoluteFill}
+            onPress={onClose}
+          />
+        </Animated.View>
+        <Animated.View
+          accessibilityViewIsModal
+          style={[
+            styles.surface,
+            {
+              maxHeight: height ?? screenHeight * maxHeightFactor,
+              height,
+              marginHorizontal: 8,
+              marginBottom: 8,
+              borderRadius: sheetRadius,
+              backgroundColor: body,
+              borderColor: palette.stroke,
+              transform: [{ translateY }],
+            },
+          ]}>
+          <View
+            {...pan.panHandlers}
+            style={styles.handleArea}
+            accessibilityRole="adjustable">
+            {showHandle ? (
+              <View
+                style={[
+                  styles.handle,
+                  { backgroundColor: palette.strokeStrong },
+                ]}
+              />
+            ) : null}
+          </View>
+          {children}
+        </Animated.View>
+      </View>
+    </Modal>
   );
 }
 

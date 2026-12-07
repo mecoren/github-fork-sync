@@ -69,12 +69,13 @@ describe('GPUI design token parity', () => {
   });
 
   it('matches GPUI layout constants used by the mobile shell', () => {
-    const themeRs = read('apps/desktop-gpui/src/theme.rs');
-    expect(metrics.topBarHeight).toBe(rustConst(themeRs, 'TITLEBAR_HEIGHT'));
-    expect(metrics.pagePadding).toBe(rustConst(themeRs, 'PAGE_PADDING'));
-    expect(metrics.cardRadius).toBe(rustConst(themeRs, 'CARD_RADIUS'));
-    expect(BASE_FONT_SIZE).toBe(rustConst(themeRs, 'BASE_FONT'));
-    expect(LINE_HEIGHT).toBe(1.4);
+    // 布局常量已收敛到 gfs-state::layout（GPUI theme.rs 只是 re-export）。
+    const layoutRs = read('crates/gfs-state/src/layout.rs');
+    expect(metrics.topBarHeight).toBe(rustConst(layoutRs, 'TITLEBAR_HEIGHT'));
+    expect(metrics.pagePadding).toBe(rustConst(layoutRs, 'PAGE_PADDING'));
+    expect(metrics.cardRadius).toBe(rustConst(layoutRs, 'CARD_RADIUS'));
+    expect(BASE_FONT_SIZE).toBe(rustConst(layoutRs, 'BASE_FONT'));
+    expect(LINE_HEIGHT).toBe(rustConst(layoutRs, 'LINE_HEIGHT'));
     expect(metrics.menuRadius).toBe(8);
     expect(metrics.buttonRadius).toBe(4);
     expect(metrics.checkboxRadius).toBe(4);

@@ -12,7 +12,6 @@ import { RepoList } from './RepoList';
 import { SearchField } from './SearchField';
 
 export function ReposPage({ controller }: { controller: AppController }) {
-  const [detailOpen, setDetailOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const detail = useAppStore(state => state.detail);
   const detailsShown = useAppStore(state => state.meta?.detailsShown ?? false);
@@ -25,8 +24,12 @@ export function ReposPage({ controller }: { controller: AppController }) {
     state => state.meta?.sortDescending ?? true,
   );
 
+  // 抽屉可见性以 Rust 的 detailsShown/detailId 为唯一来源：菜单“查看详情”
+  // 只改 Rust 状态，若再用本地 detailOpen 判定抽屉就会打不开或双份状态冲突。
+  const visibleDetail =
+    detailsShown && detail !== null && detailId !== null;
+
   const closeDetail = useCallback(() => {
-    setDetailOpen(false);
     if (detailsShown) {
       controller.toggleDetails();
     }
@@ -34,9 +37,9 @@ export function ReposPage({ controller }: { controller: AppController }) {
 
   const setLocalSheetOpen = useAppStore(state => state.setLocalSheetOpen);
   useEffect(() => {
-    setLocalSheetOpen(detailOpen || columnsOpen);
+    setLocalSheetOpen(visibleDetail || columnsOpen);
     return () => setLocalSheetOpen(false);
-  }, [columnsOpen, detailOpen, setLocalSheetOpen]);
+  }, [columnsOpen, setLocalSheetOpen, visibleDetail]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -46,7 +49,7 @@ export function ReposPage({ controller }: { controller: AppController }) {
           setColumnsOpen(false);
           return true;
         }
-        if (detailOpen) {
+        if (visibleDetail) {
           closeDetail();
           return true;
         }
@@ -54,19 +57,14 @@ export function ReposPage({ controller }: { controller: AppController }) {
       },
     );
     return () => subscription.remove();
-  }, [closeDetail, columnsOpen, detailOpen]);
+  }, [closeDetail, columnsOpen, visibleDetail]);
 
   const openDetail = useCallback(
-    (index: number, row: RowDto) => {
-      const closing = detailsShown && detailId === row.id;
+    (_index: number, row: RowDto) => {
       controller.selectDetail(row.id);
-      setDetailOpen(!closing);
     },
-    [controller, detailId, detailsShown],
+    [controller],
   );
-
-  const visibleDetail =
-    detailOpen && detailsShown && detail !== null && detailId !== null;
 
   return (
     <View
