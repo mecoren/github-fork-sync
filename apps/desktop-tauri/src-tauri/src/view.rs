@@ -98,6 +98,10 @@ pub struct SettingsView {
     pub concurrency: usize,
     pub details_shown: bool,
     pub details_width: f32,
+    /// 详情栏宽度的可拖动范围（由 `Session::clamp_details_width` 推导），
+    /// 前端直接使用，避免再写一份 clamp 公式。
+    pub details_min_width: f32,
+    pub details_max_width: f32,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -287,9 +291,13 @@ pub enum StatePatch {
     Settings {
         settings: SettingsView,
         nav_expanded: bool,
+        /// 并发数等设置会进入状态栏，必须随设置一起下发，否则状态栏停在旧值。
+        statusbar: StatusbarView,
     },
     Vault {
         vault: VaultView,
+        /// 当前 Token 名称显示在状态栏。
+        statusbar: StatusbarView,
     },
     Query {
         query: String,
@@ -299,6 +307,9 @@ pub enum StatePatch {
         detail_id: Option<u64>,
         detail: Box<Option<DetailView>>,
         scroll_to: Option<usize>,
+        /// 勾选数量同时出现在指标带与状态栏。
+        metrics: MetricsView,
+        statusbar: StatusbarView,
     },
     Rows {
         rows: RowsView,
@@ -307,6 +318,8 @@ pub enum StatePatch {
     Progress {
         progress: Option<ProgressView>,
         statusbar: StatusbarView,
+        /// 检查/同步/加载的起止只标记 Progress，忙碌标志必须在这里一起复位。
+        flags: FlagsView,
     },
     Toast {
         toast: Option<ToastView>,
@@ -329,6 +342,9 @@ pub enum StatePatch {
     Form {
         form: Option<FormView>,
         revealed: Option<RevealedView>,
+        /// 没有表单脚本时（例如仅切换 Token 显隐）前端仍需保留编辑态，
+        /// 因此单独下发当前是否处于编辑模式。
+        editing: bool,
     },
 }
 
@@ -403,9 +419,11 @@ pub fn patches(session: &mut Session, cache: &mut PatchCache) -> Vec<StatePatch>
             DirtyArea::Settings => out.push(StatePatch::Settings {
                 settings: settings(session),
                 nav_expanded: session.nav_expanded,
+                statusbar: statusbar(session),
             }),
             DirtyArea::Vault => out.push(StatePatch::Vault {
                 vault: vault(session),
+                statusbar: statusbar(session),
             }),
             DirtyArea::Query => out.push(StatePatch::Query {
                 query: session.query.clone(),
@@ -415,6 +433,8 @@ pub fn patches(session: &mut Session, cache: &mut PatchCache) -> Vec<StatePatch>
                 detail_id: session.detail_id,
                 detail: Box::new(detail(session)),
                 scroll_to: session.take_scroll_target(),
+                metrics: metrics(session),
+                statusbar: statusbar(session),
             }),
             DirtyArea::Rows => out.push(StatePatch::Rows {
                 rows: rows(session, cache),
@@ -423,6 +443,7 @@ pub fn patches(session: &mut Session, cache: &mut PatchCache) -> Vec<StatePatch>
             DirtyArea::Progress => out.push(StatePatch::Progress {
                 progress: progress(session),
                 statusbar: statusbar(session),
+                flags: flags(session),
             }),
             DirtyArea::Toast => out.push(StatePatch::Toast {
                 toast: toast(session),
@@ -447,6 +468,7 @@ pub fn patches(session: &mut Session, cache: &mut PatchCache) -> Vec<StatePatch>
                     .take_form_script()
                     .map(|script| form_view(script, session.editing_token.is_some())),
                 revealed: revealed(session),
+                editing: session.editing_token.is_some(),
             }),
         }
     }
@@ -482,12 +504,16 @@ fn rows(session: &Session, cache: &mut PatchCache) -> RowsView {
 
 fn settings(session: &Session) -> SettingsView {
     let value = &session.settings.value;
+    // clamp(f32::MAX) 只保留上界：min(560, 空间上限)；下界随之上移。
+    let max_width = session.clamp_details_width(f32::MAX);
     SettingsView {
         theme: value.theme,
         font_scale: value.font_scale,
         concurrency: value.concurrency,
         details_shown: value.details_shown,
         details_width: value.details_width,
+        details_min_width: gfs_session::table::DETAILS_MIN_WIDTH.min(max_width),
+        details_max_width: max_width,
     }
 }
 
@@ -788,5 +814,143 @@ fn phase_name(phase: Phase) -> &'static str {
     match phase {
         Phase::Check => "check",
         Phase::Sync => "sync",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gfs_runtime::AppEvent;
+    use std::sync::Arc;
+
+    fn fixture_session() -> Session {
+        let mut session = Session::for_tests();
+        session.install_fixture();
+        session.take_dirty();
+        session
+    }
+
+    fn online_session() -> Session {
+        let mut session = Session::for_tests();
+        let id = session.vault.add("work".into(), "ghp_1".into());
+        session.vault.set_active(&id);
+        session.repos = Arc::new(gfs_fixture::rows(4));
+        session.rebuild_view();
+        session.take_dirty();
+        session
+    }
+
+    fn progress_patch(patches: &[StatePatch]) -> &StatePatch {
+        patches
+            .iter()
+            .find(|patch| matches!(patch, StatePatch::Progress { .. }))
+            .expect("progress patch")
+    }
+
+    #[test]
+    fn progress_patch_stops_the_busy_state() {
+        let mut session = online_session();
+        session.check_status();
+        assert!(session.checking);
+        let patches = patches(&mut session, &mut PatchCache::default());
+        let StatePatch::Progress { flags, .. } = progress_patch(&patches) else {
+            unreachable!()
+        };
+        assert!(flags.checking);
+        assert!(!flags.loading);
+    }
+
+    #[test]
+    fn selection_patch_refreshes_metrics_and_statusbar() {
+        let mut session = fixture_session();
+        let id = session.view.first().copied().expect("visible row");
+        let row_id = session.repos[id as usize].id;
+        session.set_sync_selected(row_id, true);
+        let patches = patches(&mut session, &mut PatchCache::default());
+        let StatePatch::Selection {
+            metrics, statusbar, ..
+        } = patches
+            .iter()
+            .find(|patch| matches!(patch, StatePatch::Selection { .. }))
+            .expect("selection patch")
+        else {
+            unreachable!()
+        };
+        assert_eq!(metrics.selected, session.sync_selected.len());
+        assert_eq!(statusbar.selected, session.sync_selected.len());
+    }
+
+    #[test]
+    fn settings_patch_refreshes_concurrency_in_the_statusbar() {
+        let mut session = fixture_session();
+        session.set_concurrency(8);
+        let patches = patches(&mut session, &mut PatchCache::default());
+        let StatePatch::Settings { statusbar, .. } = patches
+            .iter()
+            .find(|patch| matches!(patch, StatePatch::Settings { .. }))
+            .expect("settings patch")
+        else {
+            unreachable!()
+        };
+        assert_eq!(statusbar.concurrency, 8);
+    }
+
+    #[test]
+    fn revealing_a_token_keeps_the_editing_flag() {
+        let mut session = fixture_session();
+        let id = session
+            .vault
+            .tokens
+            .first()
+            .map(|token| token.id.clone())
+            .expect("fixture token");
+        session.begin_edit_token(&id);
+        let _ = patches(&mut session, &mut PatchCache::default());
+        session.toggle_revealed_token(&id);
+        let patches = patches(&mut session, &mut PatchCache::default());
+        let StatePatch::Form { form, editing, .. } = patches
+            .iter()
+            .find(|patch| matches!(patch, StatePatch::Form { .. }))
+            .expect("form patch")
+        else {
+            unreachable!()
+        };
+        assert!(form.is_none());
+        assert!(*editing);
+    }
+
+    #[test]
+    fn vault_patch_carries_the_active_token_name() {
+        // 不使用 activate_token：它需要写 DPAPI vault 文件，测试环境未必可写。
+        // install_fixture 会标记 Vault 并把演示 Token 设为当前。
+        let mut session = Session::for_tests();
+        session.install_fixture();
+        let patches = patches(&mut session, &mut PatchCache::default());
+        let StatePatch::Vault { statusbar, .. } = patches
+            .iter()
+            .find(|patch| matches!(patch, StatePatch::Vault { .. }))
+            .expect("vault patch")
+        else {
+            unreachable!()
+        };
+        assert_eq!(statusbar.token.as_deref(), Some("演示 Token"));
+    }
+
+    #[test]
+    fn finished_check_clears_the_busy_state_through_events() {
+        let mut session = online_session();
+        session.check_status();
+        assert!(session.checking);
+        let effects = session.apply_events(vec![AppEvent::CheckFinished {
+            session: session.session,
+            total: 3,
+        }]);
+        assert!(!session.checking);
+        assert!(!effects.is_empty());
+        let patches = patches(&mut session, &mut PatchCache::default());
+        let StatePatch::Progress { flags, .. } = progress_patch(&patches) else {
+            unreachable!()
+        };
+        assert!(!flags.checking);
     }
 }

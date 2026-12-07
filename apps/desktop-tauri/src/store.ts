@@ -83,12 +83,18 @@ function reduce(state: AppState, patch: Patch, nextSeq: () => number): AppState 
     case "page":
       return { ...state, page: patch.page, tokenMenuOpen: patch.tokenMenuOpen };
     case "settings":
-      return { ...state, settings: patch.settings, navExpanded: patch.navExpanded };
+      return {
+        ...state,
+        settings: patch.settings,
+        navExpanded: patch.navExpanded,
+        statusbar: patch.statusbar,
+      };
     case "vault":
       return {
         ...state,
         vault: patch.vault,
         activeTokenName: patch.vault.activeName,
+        statusbar: patch.statusbar,
       };
     case "query":
       return { ...state, query: patch.query };
@@ -103,6 +109,8 @@ function reduce(state: AppState, patch: Patch, nextSeq: () => number): AppState 
         syncSet: new Set(patch.syncSelected),
         detailId: patch.detailId,
         detail: patch.detail,
+        metrics: patch.metrics,
+        statusbar: patch.statusbar,
         selectionVersion: state.selectionVersion + 1,
         scrollRequest,
       };
@@ -125,7 +133,12 @@ function reduce(state: AppState, patch: Patch, nextSeq: () => number): AppState 
       };
     }
     case "progress":
-      return { ...state, progress: patch.progress, statusbar: patch.statusbar };
+      return {
+        ...state,
+        progress: patch.progress,
+        statusbar: patch.statusbar,
+        flags: patch.flags,
+      };
     case "toast":
       return { ...state, toast: patch.toast };
     case "dialog":
@@ -142,13 +155,12 @@ function reduce(state: AppState, patch: Patch, nextSeq: () => number): AppState 
         segmentStyle: patch.segmentStyle,
         compactActions: patch.compactActions,
       };
-    case "form":
-      return {
-        ...state,
-        form: patch.form,
-        revealed: patch.revealed,
-        formSeq: state.formSeq + 1,
-      };
+    case "form": {
+      // 切换 Token 显隐只会标记 Form 而没有表单脚本；此时保留已有表单值，
+      // 仅同步编辑态，避免点“眼睛”后编辑卡片消失或输入被清空。
+      const form = patch.form ?? (state.form ? { ...state.form, editing: patch.editing } : null);
+      return { ...state, form, revealed: patch.revealed, formSeq: state.formSeq + 1 };
+    }
     default:
       return state;
   }

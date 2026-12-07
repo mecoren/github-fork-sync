@@ -17,17 +17,21 @@ import { applyTheme } from "./theme";
 export default function App() {
   const state = useApp();
   useGlobalKeyboard();
+  // --theme 只决定启动时的初始主题（与 GPUI/iced 一致）；消费一次后清空，
+  // 否则它会永久压过设置页与标题栏的主题切换。
+  const themeOverride = useRef(state.themeOverride);
 
   useEffect(() => {
-    applyTheme(state.settings, state.themeOverride);
-  }, [state.settings, state.themeOverride]);
+    applyTheme(state.settings, themeOverride.current);
+    themeOverride.current = null;
+  }, [state.settings]);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyTheme(state.settings, state.themeOverride);
+    const onChange = () => applyTheme(state.settings, themeOverride.current);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
-  }, [state.settings, state.themeOverride]);
+  }, [state.settings]);
 
   const pageHost = useRef<HTMLDivElement>(null);
   useEffect(() => {

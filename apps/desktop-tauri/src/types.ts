@@ -45,6 +45,8 @@ export interface SettingsView {
   concurrency: number;
   detailsShown: boolean;
   detailsWidth: number;
+  detailsMinWidth: number;
+  detailsMaxWidth: number;
 }
 
 export interface TokenView {
@@ -213,8 +215,13 @@ export interface Snapshot {
 
 export type Patch =
   | { kind: "page"; page: Page; tokenMenuOpen: boolean }
-  | { kind: "settings"; settings: SettingsView; navExpanded: boolean }
-  | { kind: "vault"; vault: VaultView }
+  | {
+      kind: "settings";
+      settings: SettingsView;
+      navExpanded: boolean;
+      statusbar: StatusbarView;
+    }
+  | { kind: "vault"; vault: VaultView; statusbar: StatusbarView }
   | { kind: "query"; query: string }
   | {
       kind: "selection";
@@ -222,9 +229,16 @@ export type Patch =
       detailId: number | null;
       detail: DetailView | null;
       scrollTo: number | null;
+      metrics: MetricsView;
+      statusbar: StatusbarView;
     }
   | { kind: "rows"; rows: RowsView; detail: DetailView | null }
-  | { kind: "progress"; progress: ProgressView | null; statusbar: StatusbarView }
+  | {
+      kind: "progress";
+      progress: ProgressView | null;
+      statusbar: StatusbarView;
+      flags: FlagsView;
+    }
   | { kind: "toast"; toast: ToastView | null }
   | { kind: "dialog"; dialog: DialogView | null }
   | { kind: "menu"; menu: MenuView | null }
@@ -236,7 +250,12 @@ export type Patch =
       segmentStyle: "full" | "withoutCounts" | "icons";
       compactActions: boolean;
     }
-  | { kind: "form"; form: FormView | null; revealed: RevealedView | null };
+  | {
+      kind: "form";
+      form: FormView | null;
+      revealed: RevealedView | null;
+      editing: boolean;
+    };
 
 export interface EffectEvent {
   type: "focusSearch" | "fitColumn";

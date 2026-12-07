@@ -21,7 +21,7 @@ use gfs_vault::VaultStore;
 use serde::Serialize;
 use tauri::{
     Emitter, Manager, RunEvent, WindowEvent,
-    window::{Effect as WindowEffect, EffectState, EffectsBuilder},
+    window::{Color, Effect as WindowEffect, EffectState, EffectsBuilder},
 };
 
 pub struct AppState {
@@ -71,6 +71,10 @@ pub fn run() {
     }
     let (runtime, rx) = AppRuntime::new().expect("github runtime");
     let mica = gfs_platform::supports_mica();
+    // --opaque-window 要求彻底关闭透明合成：配置里的 transparent:true 无法在
+    // 运行时撤销，改为给 WebView 铺一层与主题一致的不透明底色，避免系统在
+    // 首帧前透出桌面（Mica 已同时被 supports_mica 关闭）。
+    let opaque = cli.opaque_window;
     let theme_override = cli.theme;
 
     tauri::Builder::default()
@@ -97,6 +101,26 @@ pub fn run() {
                     .state(EffectState::FollowsWindowActiveState)
                     .build();
                 let _ = window.set_effects(effects);
+            }
+            if opaque {
+                let state = app.state::<AppState>();
+                let preference = state
+                    .session
+                    .lock()
+                    .map(|session| session.settings.value.theme)
+                    .unwrap_or(ThemePref::System);
+                let dark = match preference {
+                    ThemePref::Dark => true,
+                    ThemePref::Light => false,
+                    ThemePref::System => matches!(window.theme(), Ok(tauri::Theme::Dark)),
+                };
+                // 与 tokens.css 的 --window-bg 保持一致（亮 #fafcff / 暗 #0b0d12）。
+                let color = if dark {
+                    Color(11, 13, 18, 255)
+                } else {
+                    Color(250, 252, 255, 255)
+                };
+                let _ = window.set_background_color(Some(color));
             }
             restore_bounds(app, &window);
             attach_window_events(app.handle().clone(), window.clone());

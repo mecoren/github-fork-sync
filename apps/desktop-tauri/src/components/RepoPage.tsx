@@ -9,14 +9,12 @@ import { Button, Segmented } from "./primitives";
 import { RepoTable } from "./RepoTable";
 
 export function RepoPage({ state }: { state: AppState }) {
-  const nav = state.navExpanded ? 184 : 48;
-  const clamp = (width: number) => {
-    const viewport = window.innerWidth;
-    const room = viewport - nav - 24 - (36 + 140 + 100) - 200;
-    return Math.min(560, Math.max(300, width), Math.max(280, room));
-  };
+  // 宽度上下限由 Rust 的 `Session::clamp_details_width` 下发，前端不再复制公式。
   const paneWidth = state.settings.detailsShown
-    ? clamp(state.settings.detailsWidth)
+    ? Math.min(
+        state.settings.detailsMaxWidth,
+        Math.max(state.settings.detailsMinWidth, state.settings.detailsWidth),
+      )
     : 0;
   const [dragging, setDragging] = useState(false);
   const [dragOrigin, setDragOrigin] = useState<{ x: number; width: number } | null>(null);

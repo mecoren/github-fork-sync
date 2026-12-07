@@ -24,15 +24,15 @@ export function Details({
 
   return (
     <div className="details-inner" style={{ width: "100%", height: "100%" }}>
-      <div
-        className="splitter"
-        onPointerDown={onBeginDrag}
-        onDoubleClick={onResetDrag}
-      >
-        <span className="splitter-grip" />
-      </div>
       {detail ? (
         <>
+          <div
+            className="splitter"
+            onPointerDown={onBeginDrag}
+            onDoubleClick={onResetDrag}
+          >
+            <span className="splitter-grip" />
+          </div>
           <DetailsHeader detail={detail} />
           <div className="details-body">
             <div className="details-status">
