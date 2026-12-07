@@ -40,7 +40,9 @@ class GfsFilterBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: GfsLayout.pagePadding),
+          padding: const EdgeInsets.symmetric(
+            horizontal: GfsLayout.pagePadding,
+          ),
           child: Row(
             children: [
               SizedBox(
@@ -63,7 +65,9 @@ class GfsFilterBar extends StatelessWidget {
               ),
               GfsIconButton(
                 icon: 'git-fork',
-                tooltip: meta.selectedCount > 0 ? '同步选中 ${meta.selectedCount}' : '同步选中',
+                tooltip: meta.selectedCount > 0
+                    ? '同步选中 ${meta.selectedCount}'
+                    : '同步选中',
                 tone: meta.selectedCount > 0 ? GfsTone.accent : GfsTone.plain,
                 onPressed: busy ? null : onSync,
               ),
@@ -79,7 +83,9 @@ class GfsFilterBar extends StatelessWidget {
           height: 40,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: GfsLayout.pagePadding),
+            padding: const EdgeInsets.symmetric(
+              horizontal: GfsLayout.pagePadding,
+            ),
             children: [
               for (final (key, label, countKey) in _filters)
                 GfsFilterChip(
@@ -103,10 +109,10 @@ class GfsFilterBar extends StatelessWidget {
   }
 
   int _count(String key) => switch (key) {
-        'behind' => meta.counts.behind,
-        'ahead' => meta.counts.ahead,
-        'latest' => meta.counts.latest,
-        'problem' => meta.counts.problem,
-        _ => meta.counts.all,
-      };
+    'behind' => meta.counts.behind,
+    'ahead' => meta.counts.ahead,
+    'latest' => meta.counts.latest,
+    'problem' => meta.counts.problem,
+    _ => meta.counts.all,
+  };
 }

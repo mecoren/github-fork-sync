@@ -235,11 +235,7 @@ class _MiniIconButton extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                   )
                 : null,
-            child: GfsIcon(
-              icon,
-              size: 14,
-              color: active ? p.accent : p.muted,
-            ),
+            child: GfsIcon(icon, size: 14, color: active ? p.accent : p.muted),
           ),
         ),
       ),
@@ -274,10 +270,7 @@ class _SwitchRow extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             label,
-            style: context.type.style(
-              12.5,
-              color: disabled ? p.faint : p.ink,
-            ),
+            style: context.type.style(12.5, color: disabled ? p.faint : p.ink),
           ),
         ],
       ),

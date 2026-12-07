@@ -99,7 +99,8 @@ class _GfsTokensPageState extends State<GfsTokensPage> {
                       icon: _revealInput ? 'eye-off' : 'eye',
                       tooltip: _revealInput ? '隐藏 Token' : '显示 Token',
                       tone: GfsTone.ghost,
-                      onPressed: () => setState(() => _revealInput = !_revealInput),
+                      onPressed: () =>
+                          setState(() => _revealInput = !_revealInput),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -109,7 +110,8 @@ class _GfsTokensPageState extends State<GfsTokensPage> {
                         label: '保存',
                         icon: 'check',
                         tone: GfsTone.accent,
-                        onPressed: _name.text.trim().isEmpty ||
+                        onPressed:
+                            _name.text.trim().isEmpty ||
                                 _value.text.trim().isEmpty
                             ? null
                             : _save,
@@ -196,15 +198,14 @@ class _TokenCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: token.active ? p.selectionTint : p.surface,
         borderRadius: BorderRadius.circular(GfsLayout.cardRadius),
-        border: Border.all(color: token.active ? p.accent.withValues(alpha: 0.55) : p.stroke),
+        border: Border.all(
+          color: token.active ? p.accent.withValues(alpha: 0.55) : p.stroke,
+        ),
       ),
       padding: const EdgeInsets.fromLTRB(12, 6, 2, 6),
       child: Row(
         children: [
-          GfsStatusDot(
-            color: token.active ? p.success : p.faint,
-            size: 8,
-          ),
+          GfsStatusDot(color: token.active ? p.success : p.faint, size: 8),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -232,13 +233,20 @@ class _TokenCard extends StatelessWidget {
                         ),
                         child: Text(
                           '当前',
-                          style: context.type.style(10, color: p.accent, height: 1.1),
+                          style: context.type.style(
+                            10,
+                            color: p.accent,
+                            height: 1.1,
+                          ),
                         ),
                       ),
                     ],
                     if (editing) ...[
                       const SizedBox(width: 6),
-                      Text('编辑中', style: context.type.style(10, color: p.muted)),
+                      Text(
+                        '编辑中',
+                        style: context.type.style(10, color: p.muted),
+                      ),
                     ],
                   ],
                 ),

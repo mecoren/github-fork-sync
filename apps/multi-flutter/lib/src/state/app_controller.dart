@@ -1,11 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../bridge/api.dart';
 import '../bridge/dto.dart';
 import '../platform/effects.dart';
 import '../theme/motion.dart';
+
+/// 一次「自动调整此列宽度」请求。用对象身份而非值比较触发通知，
+/// 这样连续两次适配同一列（列宽未变）也能重新执行。
+class FitColumnRequest {
+  const FitColumnRequest(this.key);
+
+  final String key;
+}
 
 /// 列表渲染所需的全部状态：行数据 + 勾选 + 详情行。
 class RepoListState {
@@ -44,6 +53,7 @@ class AppController {
     fontScaleN = ValueNotifier(meta.fontScale);
     listN = ValueNotifier(_listState(meta));
     searchFocusN = ValueNotifier(0);
+    fitColumnN = ValueNotifier(null);
   }
 
   final AppHandle handle;
@@ -58,6 +68,7 @@ class AppController {
   late final ValueNotifier<double> fontScaleN;
   late final ValueNotifier<RepoListState> listN;
   late final ValueNotifier<int> searchFocusN;
+  late final ValueNotifier<FitColumnRequest?> fitColumnN;
 
   Timer? _pump;
   Timer? _toast;
@@ -102,7 +113,13 @@ class AppController {
   void _runEffects() {
     final effects = handle.takeEffects();
     if (effects.isEmpty) return;
-    unawaited(_effects.run(effects, focusSearch: () => searchFocusN.value++));
+    unawaited(
+      _effects.run(
+        effects,
+        focusSearch: () => searchFocusN.value++,
+        fitColumn: (key) => fitColumnN.value = FitColumnRequest(key),
+      ),
+    );
   }
 
   void _schedulePump() {
@@ -146,6 +163,7 @@ class AppController {
     fontScaleN.dispose();
     listN.dispose();
     searchFocusN.dispose();
+    fitColumnN.dispose();
   }
 
   // ---- 页面与外观 ----
@@ -158,11 +176,16 @@ class AppController {
   void setConcurrency(int value) =>
       _run(() => handle.setConcurrency(amount: value));
 
-  /// 只更新 Rust 侧的视口宽度（用于列宽与详情宽度推算），不触发重绘，
-  /// 避免布局阶段的 setState/通知循环。
+  /// 只更新 Rust 侧的视口宽度（用于列宽与详情宽度推算）。
+  ///
+  /// 调用点在 `LayoutBuilder` 的 build 阶段，不能同步 refresh（会触发
+  /// setState during build）；延迟到本帧结束后再拉取新快照。
   void syncViewport(double width) {
     if ((_meta.viewportWidth - width).abs() <= 1) return;
     handle.setViewportWidth(width: width);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!_disposed) refresh();
+    });
   }
 
   void openExternal(String url) => unawaited(_effects.openUrl(url));

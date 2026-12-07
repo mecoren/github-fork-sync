@@ -8,7 +8,6 @@ import '../../../bridge/dto.dart';
 import '../../../state/app_controller.dart';
 import '../../../theme/desktop_metrics.dart';
 import '../../../theme/gfs_theme.dart';
-import '../../../theme/palette.dart';
 import '../../../theme/tokens.dart';
 import '../../widgets/gfs_widgets.dart';
 import '../desktop_widgets.dart';
@@ -44,8 +43,10 @@ class _DesktopReposPageState extends State<DesktopReposPage> {
             if (!_draggingDetails) _detailsWidth = width;
             return LayoutBuilder(
               builder: (context, constraints) {
-                // 把窗口逻辑宽度同步给状态机，列宽/详情栏按它推算。
-                controller.syncViewport(constraints.maxWidth);
+                // Rust 的 viewport 是整窗逻辑宽度（含导航栏），GPUI 也是按
+                // window.viewport_size 写入；这里必须用 MediaQuery 而不是
+                // 内容区 constraints，否则名称列会被重复扣掉导航宽度。
+                controller.syncViewport(MediaQuery.sizeOf(context).width);
                 return Padding(
                   padding: const EdgeInsets.all(GfsLayout.pagePadding),
                   child: Column(
@@ -69,21 +70,20 @@ class _DesktopReposPageState extends State<DesktopReposPage> {
                       _MetricsBand(meta: meta),
                       const SizedBox(height: 12),
                       Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: paletteLayer(context),
-                                  borderRadius: BorderRadius.circular(
-                                    GfsLayout.cardRadius,
-                                  ),
-                                  border: Border.all(
-                                    color: context.palette.stroke,
-                                  ),
-                                ),
-                                clipBehavior: Clip.antiAlias,
+                        // 表格与详情共处一张卡片：单一圆角/描边，接缝只画一条分隔线。
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: paletteLayer(context),
+                            borderRadius: BorderRadius.circular(
+                              GfsLayout.cardRadius,
+                            ),
+                            border: Border.all(color: context.palette.stroke),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
                                 child: _RepoTableArea(
                                   controller: controller,
                                   meta: meta,
@@ -99,62 +99,71 @@ class _DesktopReposPageState extends State<DesktopReposPage> {
                                   },
                                 ),
                               ),
-                            ),
-                            if (showDetails)
-                              AnimatedContainer(
-                                duration:
-                                    _draggingDetails || context.gfs.reduceMotion
-                                    ? Duration.zero
-                                    : const Duration(
-                                        milliseconds:
-                                            GfsDesktop.detailsTransitionMs,
+                              if (showDetails)
+                                AnimatedContainer(
+                                  duration:
+                                      _draggingDetails ||
+                                          context.gfs.reduceMotion
+                                      ? Duration.zero
+                                      : const Duration(
+                                          milliseconds:
+                                              GfsDesktop.detailsTransitionMs,
+                                        ),
+                                  width: _draggingDetails
+                                      ? _detailsWidth
+                                      : width,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Positioned.fill(
+                                        child: _DetailsPane(
+                                          controller: controller,
+                                          meta: meta,
+                                        ),
                                       ),
-                                width: _draggingDetails ? _detailsWidth : width,
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Positioned.fill(
-                                      child: _DetailsPane(
-                                        controller: controller,
-                                        meta: meta,
+                                      Positioned(
+                                        left: -4,
+                                        top: 0,
+                                        bottom: 0,
+                                        width: 8,
+                                        child: _DetailsSplitter(
+                                          dragging: _draggingDetails,
+                                          onStart: (globalX) {
+                                            setState(() {
+                                              _draggingDetails = true;
+                                              _dragOriginX = globalX;
+                                              _dragStartWidth =
+                                                  meta.detailsWidth;
+                                            });
+                                            controller.beginDetailsDrag(
+                                              globalX,
+                                            );
+                                          },
+                                          onUpdate: (globalX) {
+                                            final next =
+                                                (_dragStartWidth -
+                                                        (globalX -
+                                                            _dragOriginX))
+                                                    .clamp(300.0, 560.0);
+                                            setState(
+                                              () => _detailsWidth = next,
+                                            );
+                                            controller.dragDetails(globalX);
+                                          },
+                                          onEnd: () {
+                                            controller.endDetailsDrag();
+                                            setState(
+                                              () => _draggingDetails = false,
+                                            );
+                                          },
+                                          onReset: controller.resetDetailsWidth,
+                                        ),
                                       ),
-                                    ),
-                                    Positioned(
-                                      left: -4,
-                                      top: 0,
-                                      bottom: 0,
-                                      width: 8,
-                                      child: _DetailsSplitter(
-                                        dragging: _draggingDetails,
-                                        onStart: (globalX) {
-                                          setState(() {
-                                            _draggingDetails = true;
-                                            _dragOriginX = globalX;
-                                            _dragStartWidth = meta.detailsWidth;
-                                          });
-                                          controller.beginDetailsDrag(globalX);
-                                        },
-                                        onUpdate: (globalX) {
-                                          final next =
-                                              (_dragStartWidth -
-                                                      (globalX - _dragOriginX))
-                                                  .clamp(300.0, 560.0);
-                                          setState(() => _detailsWidth = next);
-                                          controller.dragDetails(globalX);
-                                        },
-                                        onEnd: () {
-                                          controller.endDetailsDrag();
-                                          setState(
-                                            () => _draggingDetails = false,
-                                          );
-                                        },
-                                        onReset: controller.resetDetailsWidth,
-                                      ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -313,12 +322,49 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
   final _vertical = ScrollController();
   double _scrollX = 0;
   final Map<String, double> _widths = {};
+
+  /// Rust 侧最近一次下发的列宽；Rust 值变化（自动宽度/恢复默认/全宽）
+  /// 时丢弃本地覆盖，避免一次拖拽后永久屏蔽状态机的列宽更新。
+  final Map<String, double> _baseWidths = {};
   String? _resizeKey;
   double _resizeOriginX = 0;
   double _resizeOriginWidth = 0;
   int? _reorderFrom;
   int? _reorderTarget;
   double _reorderX = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _rememberWidths(widget.meta);
+    widget.controller.fitColumnN.addListener(_onFitColumn);
+  }
+
+  @override
+  void didUpdateWidget(covariant _RepoTableArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _rememberWidths(widget.meta);
+  }
+
+  void _rememberWidths(MetaSnapshot meta) {
+    for (final column in meta.columns) {
+      final previous = _baseWidths[column.key];
+      if (previous == null || (previous - column.width).abs() > 0.01) {
+        _baseWidths[column.key] = column.width;
+        _widths.remove(column.key);
+      }
+    }
+  }
+
+  void _onFitColumn() {
+    final request = widget.controller.fitColumnN.value;
+    if (request == null) return;
+    // 菜单点击会同步触发 refresh，适配必须在当前帧布局完成后测量。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _fitColumn(request.key, widget.meta, widget.list);
+    });
+  }
 
   double _widthOf(ColumnDto column) => _widths[column.key] ?? column.width;
 
@@ -341,7 +387,14 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
   void _beginResize(String key, double globalX) {
     _resizeKey = key;
     _resizeOriginX = globalX;
-    _resizeOriginWidth = _widths[key] ?? 0;
+    var origin = _widths[key] ?? 0;
+    for (final column in widget.meta.columns) {
+      if (column.key == key) {
+        origin = _widthOf(column);
+        break;
+      }
+    }
+    _resizeOriginWidth = origin;
   }
 
   void _updateResize(String key, double globalX) {
@@ -513,6 +566,7 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
 
   @override
   void dispose() {
+    widget.controller.fitColumnN.removeListener(_onFitColumn);
     _vertical.dispose();
     super.dispose();
   }
@@ -578,8 +632,13 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
         final maxScroll = math.max(0.0, contentWidth - restWidth);
         return Column(
           children: [
-            SizedBox(
+            Container(
               height: GfsLayout.headerHeight,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: context.palette.stroke),
+                ),
+              ),
               child: Row(
                 children: [
                   SizedBox(
@@ -676,7 +735,6 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
                 ],
               ),
             ),
-            Divider(height: 1, thickness: 1, color: context.palette.stroke),
             Expanded(
               child: Stack(
                 children: [
@@ -709,6 +767,10 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
                           selectWidth: selectWidth,
                           nameWidth: nameWidth,
                           columns: rest,
+                          widths: {
+                            for (final column in rest)
+                              column.key: _widthOf(column),
+                          },
                           controller: widget.controller,
                         );
                       },
@@ -1103,6 +1165,7 @@ class _RepoRow extends StatefulWidget {
     required this.selectWidth,
     required this.nameWidth,
     required this.columns,
+    required this.widths,
     required this.controller,
   });
 
@@ -1115,6 +1178,9 @@ class _RepoRow extends StatefulWidget {
   final double selectWidth;
   final double nameWidth;
   final List<ColumnDto> columns;
+
+  /// 表头当前实际使用的列宽；拖动过程中必须与表头同源，否则单元格错位。
+  final Map<String, double> widths;
   final AppController controller;
 
   @override
@@ -1123,6 +1189,21 @@ class _RepoRow extends StatefulWidget {
 
 class _RepoRowState extends State<_RepoRow> {
   bool _hover = false;
+
+  /// 右键命中的列：先扣掉固定选择列与名称列，再按水平滚动偏移换算。
+  String? _columnAt(double localX) {
+    final nameStart = widget.selectWidth;
+    if (localX >= nameStart && localX < nameStart + widget.nameWidth) {
+      return 'name';
+    }
+    var x = localX - (widget.selectWidth + widget.nameWidth) + widget.scrollX;
+    for (final column in widget.columns) {
+      final width = widget.widths[column.key] ?? column.width;
+      if (x < width) return column.key;
+      x -= width;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1148,7 +1229,7 @@ class _RepoRowState extends State<_RepoRow> {
         onSecondaryTapDown: (details) {
           widget.controller.openRowMenu(
             widget.index,
-            null,
+            _columnAt(details.localPosition.dx),
             details.globalPosition.dx,
             details.globalPosition.dy,
           );
@@ -1186,6 +1267,8 @@ class _RepoRowState extends State<_RepoRow> {
                                 _Cell(
                                   row: row,
                                   column: column,
+                                  width:
+                                      widget.widths[column.key] ?? column.width,
                                   controller: widget.controller,
                                 ),
                             ],
@@ -1268,11 +1351,13 @@ class _Cell extends StatefulWidget {
   const _Cell({
     required this.row,
     required this.column,
+    required this.width,
     required this.controller,
   });
 
   final RowDto row;
   final ColumnDto column;
+  final double width;
   final AppController controller;
 
   @override
@@ -1357,7 +1442,7 @@ class _CellState extends State<_Cell> {
         content = const SizedBox.shrink();
     }
     return SizedBox(
-      width: widget.column.width,
+      width: widget.width,
       height: GfsLayout.rowHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),

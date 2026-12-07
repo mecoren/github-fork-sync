@@ -25,8 +25,9 @@ class GfsSearchField extends StatefulWidget {
 }
 
 class _GfsSearchFieldState extends State<GfsSearchField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.query);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.query,
+  );
   bool _focused = false;
 
   @override
@@ -44,7 +45,9 @@ class _GfsSearchFieldState extends State<GfsSearchField> {
     super.didUpdateWidget(oldWidget);
     if (widget.query != _controller.text && !widget.focusNode.hasFocus) {
       _controller.text = widget.query;
-      _controller.selection = TextSelection.collapsed(offset: widget.query.length);
+      _controller.selection = TextSelection.collapsed(
+        offset: widget.query.length,
+      );
     }
   }
 
@@ -100,7 +103,11 @@ class _GfsSearchFieldState extends State<GfsSearchField> {
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(vertical: 8),
                       hintText: '搜索仓库名称或描述',
-                      hintStyle: context.type.style(13, color: p.faint, height: 1.25),
+                      hintStyle: context.type.style(
+                        13,
+                        color: p.faint,
+                        height: 1.25,
+                      ),
                     ),
                   ),
                 ),

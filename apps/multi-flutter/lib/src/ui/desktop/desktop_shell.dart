@@ -53,44 +53,51 @@ class _DesktopShellState extends State<DesktopShell> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _Nav(controller: controller, meta: meta),
+                          // 状态栏只在内容列内，左侧导航贯穿到底（GPUI 基准）。
                           Expanded(
-                            child: AnimatedSwitcher(
-                              duration: Duration(
-                                milliseconds: context.gfs.reduceMotion
-                                    ? 0
-                                    : GfsDesktop.pageTransitionDurationMs,
-                              ),
-                              transitionBuilder: (child, animation) {
-                                final value = CurvedAnimation(
-                                  parent: animation,
-                                  curve: easeOut,
-                                );
-                                return FadeTransition(
-                                  opacity: value,
-                                  child: AnimatedBuilder(
-                                    animation: value,
-                                    builder: (context, inner) =>
-                                        Transform.translate(
-                                          offset: Offset(
-                                            0,
-                                            6 * (1 - value.value),
-                                          ),
-                                          child: inner,
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: AnimatedSwitcher(
+                                    duration: Duration(
+                                      milliseconds: context.gfs.reduceMotion
+                                          ? 0
+                                          : GfsDesktop.pageTransitionDurationMs,
+                                    ),
+                                    transitionBuilder: (child, animation) {
+                                      final value = CurvedAnimation(
+                                        parent: animation,
+                                        curve: easeOut,
+                                      );
+                                      return FadeTransition(
+                                        opacity: value,
+                                        child: AnimatedBuilder(
+                                          animation: value,
+                                          builder: (context, inner) =>
+                                              Transform.translate(
+                                                offset: Offset(
+                                                  0,
+                                                  6 * (1 - value.value),
+                                                ),
+                                                child: inner,
+                                              ),
+                                          child: child,
                                         ),
-                                    child: child,
+                                      );
+                                    },
+                                    child: KeyedSubtree(
+                                      key: ValueKey(meta.page),
+                                      child: page,
+                                    ),
                                   ),
-                                );
-                              },
-                              child: KeyedSubtree(
-                                key: ValueKey(meta.page),
-                                child: page,
-                              ),
+                                ),
+                                _StatusBar(controller: controller, meta: meta),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ),
-                    _StatusBar(controller: controller, meta: meta),
                   ],
                 ),
                 if (meta.tokenMenuOpen)
@@ -199,8 +206,7 @@ class _TitleBar extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 12, right: 4),
                 child: Row(
                   children: [
-                    const SizedBox(width: 10),
-                    const GfsIcon('git-fork', size: 24, color: null),
+                    GfsIcon('git-fork', size: 24, color: palette.accent),
                     const SizedBox(width: 10),
                     Text(
                       'GitHub Fork 同步',

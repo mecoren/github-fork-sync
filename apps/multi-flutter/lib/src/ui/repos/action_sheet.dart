@@ -45,7 +45,11 @@ class GfsActionSheet extends StatelessWidget {
                     children: [
                       Transform.rotate(
                         angle: 3.14159,
-                        child: GfsIcon('chevron-right', size: 14, color: p.muted),
+                        child: GfsIcon(
+                          'chevron-right',
+                          size: 14,
+                          color: p.muted,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Text('返回', style: context.type.style(12, color: p.muted)),

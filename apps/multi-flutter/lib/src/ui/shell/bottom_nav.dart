@@ -23,7 +23,9 @@ class GfsBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final index = pages.indexWhere((page) => page.key == current).clamp(0, pages.length - 1);
+    final index = pages
+        .indexWhere((page) => page.key == current)
+        .clamp(0, pages.length - 1);
     return Container(
       decoration: BoxDecoration(
         color: p.surface,
@@ -50,7 +52,9 @@ class GfsBottomNav extends StatelessWidget {
                     child: Container(
                       decoration: BoxDecoration(
                         color: p.accent,
-                        borderRadius: BorderRadius.circular(GfsLayout.navIndicatorRadius),
+                        borderRadius: BorderRadius.circular(
+                          GfsLayout.navIndicatorRadius,
+                        ),
                       ),
                     ),
                   ),
@@ -68,14 +72,18 @@ class GfsBottomNav extends StatelessWidget {
                                 GfsIcon(
                                   page.icon,
                                   size: 20,
-                                  color: page.key == current ? p.accent : p.faint,
+                                  color: page.key == current
+                                      ? p.accent
+                                      : p.faint,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   page.label,
                                   style: context.type.style(
                                     11,
-                                    color: page.key == current ? p.ink : p.muted,
+                                    color: page.key == current
+                                        ? p.ink
+                                        : p.muted,
                                     height: 1.2,
                                   ),
                                 ),

@@ -57,7 +57,9 @@ class LaunchOptions {
     }
 
     const fixture = bool.fromEnvironment('GFS_FIXTURE');
-    const page = String.fromEnvironment('GFS_PAGE', defaultValue: 'repos');
+    // 默认留空：桌面端沿用设置里的 start_page（与 GPUI 一致），
+    // 移动端设置默认是仓库页；显式 --page/GFS_PAGE 仍优先。
+    const page = String.fromEnvironment('GFS_PAGE');
     const theme = String.fromEnvironment('GFS_THEME');
 
     return LaunchOptions(

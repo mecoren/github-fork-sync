@@ -8,7 +8,12 @@ import '../widgets/gfs_widgets.dart';
 /// 移动端顶栏：保留 GPUI 标题栏的 logo、标题、当前 Token 与主题切换；
 /// 去掉窗口最小化/最大化/关闭按钮；搜索框下放到仓库页。
 class GfsTopBar extends StatelessWidget {
-  const GfsTopBar({super.key, required this.meta, required this.onTokenTap, required this.onThemeTap});
+  const GfsTopBar({
+    super.key,
+    required this.meta,
+    required this.onTokenTap,
+    required this.onThemeTap,
+  });
 
   final MetaSnapshot meta;
   final VoidCallback onTokenTap;

@@ -158,7 +158,9 @@ class GfsDialogView extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: GfsLayout.dialogWidth),
+              constraints: const BoxConstraints(
+                maxWidth: GfsLayout.dialogWidth,
+              ),
               child: Container(
                 padding: const EdgeInsets.all(GfsLayout.dialogPadding),
                 decoration: BoxDecoration(
@@ -187,7 +189,11 @@ class GfsDialogView extends StatelessWidget {
                     const SizedBox(height: 14),
                     Text(
                       body,
-                      style: context.type.style(12.5, color: p.muted, height: 1.6),
+                      style: context.type.style(
+                        12.5,
+                        color: p.muted,
+                        height: 1.6,
+                      ),
                     ),
                     const SizedBox(height: 18),
                     Row(
@@ -219,7 +225,11 @@ class GfsDialogView extends StatelessWidget {
 
 /// 遮罩 + 底部滑入动画（220ms，ease_move）。
 class GfsSheetScaffold extends StatelessWidget {
-  const GfsSheetScaffold({super.key, required this.child, required this.onDismiss});
+  const GfsSheetScaffold({
+    super.key,
+    required this.child,
+    required this.onDismiss,
+  });
 
   final Widget child;
   final VoidCallback onDismiss;
@@ -243,11 +253,7 @@ class GfsSheetScaffold extends StatelessWidget {
 
 /// 单个动作行：30px 行高、4px 面板内边距、图标 15、勾选标记。
 class GfsMenuItemTile extends StatelessWidget {
-  const GfsMenuItemTile({
-    super.key,
-    required this.item,
-    required this.onTap,
-  });
+  const GfsMenuItemTile({super.key, required this.item, required this.onTap});
 
   final MenuItemDto item;
   final VoidCallback? onTap;
@@ -273,7 +279,9 @@ class GfsMenuItemTile extends StatelessWidget {
             children: [
               SizedBox(
                 width: 22,
-                child: item.icon == null ? null : GfsIcon(item.icon!, size: 15, color: color),
+                child: item.icon == null
+                    ? null
+                    : GfsIcon(item.icon!, size: 15, color: color),
               ),
               Expanded(
                 child: Text(
@@ -284,7 +292,8 @@ class GfsMenuItemTile extends StatelessWidget {
                 ),
               ),
               if (item.checked) GfsIcon('check', size: 14, color: p.accent),
-              if (item.hasChildren) GfsIcon('chevron-right', size: 14, color: p.faint),
+              if (item.hasChildren)
+                GfsIcon('chevron-right', size: 14, color: p.faint),
             ],
           ),
         ),

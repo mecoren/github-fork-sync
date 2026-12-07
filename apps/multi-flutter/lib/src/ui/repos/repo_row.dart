@@ -46,7 +46,9 @@ class _GfsRepoRowState extends State<GfsRepoRow> {
     final p = context.palette;
     final row = widget.row;
     final hasDescription =
-        _visible('description') && row.description != null && row.description!.isNotEmpty;
+        _visible('description') &&
+        row.description != null &&
+        row.description!.isNotEmpty;
     final metaItems = <Widget>[];
 
     if (_visible('status')) {
@@ -67,7 +69,10 @@ class _GfsRepoRowState extends State<GfsRepoRow> {
     if (_visible('updated')) {
       if (metaItems.isNotEmpty) metaItems.add(_dot(p));
       metaItems.add(
-        Text('更新 ${row.updated}', style: context.type.style(11, color: p.muted)),
+        Text(
+          '更新 ${row.updated}',
+          style: context.type.style(11, color: p.muted),
+        ),
       );
     }
     if (_visible('homepage') && row.homepageLabel != null) {
@@ -165,7 +170,7 @@ class _GfsRepoRowState extends State<GfsRepoRow> {
   }
 
   Widget _dot(GfsPalette p) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Text('·', style: context.type.style(11, color: p.faint)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    child: Text('·', style: context.type.style(11, color: p.faint)),
+  );
 }

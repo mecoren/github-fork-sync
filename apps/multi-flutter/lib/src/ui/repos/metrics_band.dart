@@ -14,7 +14,10 @@ class GfsMetricsBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: GfsLayout.pagePadding, vertical: 12),
+      margin: const EdgeInsets.symmetric(
+        horizontal: GfsLayout.pagePadding,
+        vertical: 12,
+      ),
       decoration: BoxDecoration(
         color: context.palette.surface,
         borderRadius: BorderRadius.circular(GfsLayout.cardRadius),
@@ -94,7 +97,9 @@ class _Metric extends StatelessWidget {
       height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: divided
-          ? BoxDecoration(border: Border(left: BorderSide(color: p.stroke)))
+          ? BoxDecoration(
+              border: Border(left: BorderSide(color: p.stroke)),
+            )
           : null,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

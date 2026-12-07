@@ -10,6 +10,7 @@ class PlatformEffects {
   Future<void> run(
     List<EffectDto> effects, {
     required void Function() focusSearch,
+    required void Function(String key) fitColumn,
   }) async {
     for (final effect in effects) {
       switch (effect.kind) {
@@ -20,8 +21,8 @@ class PlatformEffects {
         case 'focus_search':
           focusSearch();
         case 'fit_column':
-          // 移动端列表没有列宽概念，宽度动作映射为「字段占满整行」。
-          break;
+          // 桌面端据此重新测量并写回列宽；移动端没有列宽概念，回调为空实现。
+          fitColumn(effect.text);
       }
     }
   }
