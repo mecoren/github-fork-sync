@@ -563,12 +563,7 @@ fn token_card(
         &mut app.motion,
     );
     if eye.clicked() {
-        app.state.revealed_token = if app.state.revealed_token.as_deref() == Some(token.id.as_str())
-        {
-            None
-        } else {
-            Some(token.id.clone())
-        };
+        app.state.toggle_reveal_token(&token.id);
     }
     if is_active {
         let pill_width = paint::measure_width(
