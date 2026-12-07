@@ -8,6 +8,7 @@ members = [
   "apps/desktop-egui",
   "apps/desktop-dioxus",
   "apps/desktop-slint",
+  "apps/desktop-cpui",
   "apps/desktop-iced",
   "apps/desktop-tauri/src-tauri",
 ]
@@ -73,6 +74,8 @@ slint-build = "=1.19.1"
 # 文本测量：与 Slint 的排版共用 parley/fontique 字体栈（列宽自适应、详情高度）。
 parley = "=0.12.0"
 raw-window-handle = "0.6"
+# CPUI 前端依赖：0.1.4 是 2026-12-06 发布的最新版，CPU 渲染、无 GPU/WebView。
+cpui = "=0.1.4"
 
 [profile.release]
 codegen-units = 1
@@ -120,9 +123,16 @@ opt-level = 2
 [profile.dev.package.github-fork-sync-slint]
 opt-level = 2
 
+[profile.dev.package.github-fork-sync-cpui]
+opt-level = 2
+
 # Tsinghua 镜像的 index 尚未收录 egui_glow 0.38，但 crates.io 已有该版本。
 # 为了让 eframe 0.38 可以使用低内存的 OpenGL 渲染器，这里 vendor 一份源码。
 # iced 字体系统定向裁剪：只加载界面实际使用的系统字体，避免 fontdb 全量加载。
 [patch.crates-io]
 egui_glow = { path = "vendor/egui_glow" }
 iced_graphics = { path = "apps/desktop-iced/vendor/iced_graphics" }
+# CPUI 0.1.4 的 bare() 仅 crate 内可见。桌面端需要自绘输入框外壳（GPUI 的
+# 32px 面、2px 聚焦底边），这里只把该 API 公开并保留输入框的整高可点击区域，
+# 不改变框架行为；升级 CPUI 时需重新应用此补丁。
+cpui = { path = "vendor/cpui" }
