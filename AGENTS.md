@@ -78,6 +78,7 @@ cargo build --release   # 或 --profile quick
 
 - `gfs-vault` / `gfs-platform` 直接依赖 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
 - `gfs-fixture` 仅提供演示数据（`--fixture`），生产链路不得依赖它。
-- `gfs-session` 是两个桌面端共用的状态机与视图数据，新增端必须复用它，不得重写筛选/排序/菜单/表格布局逻辑。
+- `gfs-session` 供 GPUI/Tauri 共用；`gfs-state` 是当前跨端状态机（egui / Dioxus / Slint / CPUI / Flutter 共用，含快捷键与表格视图模型）。新增端必须复用其一，不得重写筛选/排序/菜单/表格布局逻辑。
 - `apps/desktop-tauri` 依赖系统 WebView2 运行时与 Node.js/pnpm 构建前端；生产构建前必须先执行 `pnpm build`。
-- GPUI 端使用原生窗口命中测试（含 Windows 11 贴靠布局）；Tauri 自绘标题栏无法复现该浮出，属已知差异。
+- GPUI 端使用原生窗口命中测试（含 Windows 11 贴靠布局）；Tauri / CPUI 等自绘标题栏无法复现该浮出，属已知差异。
+- `apps/desktop-cpui` 使用 CPUI 0.1.4 CPU 渲染；`vendor/cpui` 仅公开 `TextInput::bare`（自绘输入框外壳），升级 CPUI 时必须重新应用补丁并重跑视觉矩阵。自绘标题栏无法提供 Snap Layouts/系统标题栏菜单，Mica 以不透明 `window-bg` 近似，`tnum` 特性不可用。

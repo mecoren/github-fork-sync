@@ -1,0 +1,49 @@
+[package]
+name = "github-fork-sync-cpui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, native CPUI desktop app"
+
+[lib]
+name = "github_fork_sync_cpui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-cpui"
+path = "src/main.rs"
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-runtime.workspace = true
+gfs-state.workspace = true
+gfs-settings.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+log.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+# CPUI 前端专属依赖：CPU 立即模式渲染，不依赖 GPU/WebView。
+cpui.workspace = true
+# DWM 外观、窗口查找、系统主题/减少动效与剪贴板。
+windows = { workspace = true, features = [
+  "Win32_Graphics_Dwm",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = "3"
+# 构建期把 Lucide SVG 路径归一化为 Move/Line/Cubic/Close 指令。
+svgtypes = "0.16"

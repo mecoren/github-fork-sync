@@ -1,6 +1,6 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / Flutter 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。各端共享同一份设置与 Token 数据。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / CPUI / Flutter 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。各端共享同一份设置与 Token 数据。
 
 ## 应用一览
 
@@ -13,6 +13,7 @@
 | GitHub Fork Sync Dioxus 桌面端 | Rust + Dioxus Native 0.8 alpha / Blitz 0.3 beta | `apps/desktop-dioxus` | `github-fork-sync-dioxus` | `github-fork-sync-dioxus.exe` |
 | GitHub Fork Sync 多端 | Flutter 3.50.2 / Dart 3.14.2 | `apps/multi-flutter` | `github_fork_sync` | `github-fork-sync-flutter.exe`（Windows）/ `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync Slint 桌面端 | Rust + Slint 1.19.1 | `apps/desktop-slint` | `github-fork-sync-slint` | `github-fork-sync-slint.exe` |
+| GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
 
 Flutter 端一份代码覆盖三档布局：
 
@@ -30,6 +31,7 @@ Flutter 端一份代码覆盖三档布局：
 - Android 构建需要 Android SDK + NDK，并设置 `ANDROID_HOME` / `ANDROID_NDK_HOME`
 - iOS 构建需要 macOS + Xcode（本仓库只在 Windows 上验证了工程配置）
 - Tauri 端：Node.js ≥ 20.19 + pnpm（本仓库使用 pnpm 11），以及 WebView2 Runtime（Windows 11 自带；Windows 10 需安装 Evergreen Runtime）
+- CPUI 端：无额外运行时依赖；CPU 软件渲染，不需要 GPU、WebView2 或 Node.js
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -54,6 +56,19 @@ cargo run
 ```
 
 参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
+
+### CPUI
+
+```powershell
+# 仓库根目录
+cargo run -p github-fork-sync-cpui -- --fixture --theme dark --page repos
+
+# 应用目录
+cd apps/desktop-cpui
+cargo run -- --fixture
+```
+
+参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。CPUI 端与 GPUI 共用设置、Token 与 `gfs-state` 状态机；输入法、窗口与无障碍走系统接口，不依赖 WebView。
 
 ### Tauri
 
@@ -192,6 +207,7 @@ cargo clippy --workspace --all-targets
 cargo test --workspace
 cargo build
 cargo build -p github-fork-sync-dioxus
+cargo build -p github-fork-sync-cpui
 cargo build -p github-fork-sync-iced
 cargo build -p github-fork-sync-tauri
 
@@ -219,6 +235,10 @@ cargo build -p gfs-ffi
 # GPUI（默认）
 cargo build --release
 # 产物：target/release/github-fork-sync.exe
+
+# CPUI
+cargo build -p github-fork-sync-cpui --release
+# 产物：target/release/github-fork-sync-cpui.exe
 
 # iced
 cargo build -p github-fork-sync-iced --release
@@ -292,7 +312,7 @@ powershell -File scripts/measure-input-latency.ps1 `
 
 截图与性能证据只写入已被忽略的 `.screenshots/`。
 
-Dioxus 端脚本位于 `apps/desktop-dioxus/scripts/`，可用 `capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1` 与 `ui-drive.ps1` 做同样的截图/性能/交互验证。
+Dioxus 端脚本位于 `apps/desktop-dioxus/scripts/`，可用 `capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1` 与 `ui-drive.ps1` 做同样的截图/性能/交互验证。CPUI 端脚本位于 `apps/desktop-cpui/scripts/`（`capture-window.ps1`、`measure-performance.ps1`、`click-relative.ps1`）。
 
 ## 目录结构
 
@@ -315,6 +335,7 @@ apps/               前端 UI 应用
   desktop-egui/       egui 桌面端
   desktop-dioxus/     Dioxus Native 桌面端
   desktop-slint/      Slint 桌面端
+  desktop-cpui/       CPUI 桌面端（CPU 立即模式，自绘 GPUI 等价控件）
   multi-flutter/      Flutter 多端（Windows / Android / iOS）
     lib/src/ui/desktop/   桌面三栏：标题栏、导航、表格、详情、页面
     lib/src/ui/tablet/    平板双栏
@@ -327,6 +348,7 @@ prd/                需求与设计文档
   desktop-iced/          iced 桌面端的需求、设计与验证记录
   tauri-desktop/         Tauri 桌面端的需求与设计
   desktop-dioxus-parity/ Dioxus 桌面端的需求、设计与验收记录
+  desktop-cpui-parity/   CPUI 桌面端的需求、设计与验收记录
   multi-flutter-parity/  Flutter 多端的需求、设计与验收记录
 ```
 
