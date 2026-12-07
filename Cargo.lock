@@ -4212,6 +4212,7 @@ dependencies = [
  "gfs-model",
  "gfs-runtime",
  "gfs-settings",
+ "gfs-state",
  "gfs-vault",
  "log",
  "time",
@@ -4363,7 +4364,6 @@ dependencies = [
  "serde_json",
  "time",
  "webbrowser",
- "windows 0.62.2",
 ]
 
 [[package]]
@@ -4405,6 +4405,7 @@ dependencies = [
  "gfs-runtime",
  "gfs-session",
  "gfs-settings",
+ "gfs-state",
  "gfs-vault",
  "gpui-kit",
  "log",

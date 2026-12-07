@@ -4,17 +4,11 @@ use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 use serde_json::Value;
 
-pub const TITLEBAR_HEIGHT: f32 = 48.;
-pub const NAV_WIDTH: f32 = 184.;
-pub const NAV_RAIL: f32 = 48.;
-pub const DETAILS_WIDTH: f32 = 348.;
-pub const STATUS_HEIGHT: f32 = 30.;
-pub const PAGE_PADDING: f32 = 12.;
-pub const CARD_RADIUS: f32 = 8.;
-pub const ROW_HEIGHT: f32 = 30.;
-pub const HEADER_HEIGHT: f32 = 52.;
-pub const METRICS_HEIGHT: f32 = 78.;
-pub const BASE_FONT: f32 = 13.;
+// 布局常量统一放在 `gfs-state::layout`，各端只做 re-export，避免数值漂移。
+pub use gfs_state::layout::{
+    BASE_FONT, CARD_RADIUS, DETAILS_WIDTH, HEADER_HEIGHT, METRICS_HEIGHT, NAV_RAIL, NAV_WIDTH,
+    PAGE_PADDING, ROW_HEIGHT, STATUS_HEIGHT, TITLEBAR_HEIGHT,
+};
 
 /// 标签/标题的强调字重。组件库 0.11 在请求 500 时会把
 /// 「Segoe UI Variable Text」解析到 Semibold(600) 命名实例，再用该实例

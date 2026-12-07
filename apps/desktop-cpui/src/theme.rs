@@ -8,18 +8,12 @@ use std::sync::OnceLock;
 use cpui::Color;
 use serde_json::Value;
 
-pub const TITLEBAR_HEIGHT: f32 = 48.0;
-pub const NAV_WIDTH: f32 = 184.0;
-pub const NAV_RAIL: f32 = 48.0;
-pub const DETAILS_WIDTH: f32 = 348.0;
-pub const STATUS_HEIGHT: f32 = 30.0;
-pub const PAGE_PADDING: f32 = 12.0;
-pub const CARD_RADIUS: f32 = 8.0;
-pub const ROW_HEIGHT: f32 = 30.0;
-pub const HEADER_HEIGHT: f32 = 52.0;
-pub const METRICS_HEIGHT: f32 = 78.0;
-pub const BASE_FONT: f32 = 13.0;
-pub const LINE_HEIGHT: f32 = 1.4;
+// 布局常量统一由 `gfs-state::layout` 提供，避免与 GPUI 基准分叉。
+pub use gfs_state::layout::{
+    BASE_FONT, CARD_RADIUS, DETAILS_WIDTH, HEADER_HEIGHT, LINE_HEIGHT, METRICS_HEIGHT, NAV_RAIL,
+    NAV_WIDTH, PAGE_PADDING, ROW_HEIGHT, STATUS_HEIGHT, TITLEBAR_HEIGHT,
+};
+
 pub const LABEL_WEIGHT: cpui::FontWeight = cpui::FontWeight::NORMAL;
 
 pub const TRANSPARENT: Color = Color::hex(0).alpha(0.0);

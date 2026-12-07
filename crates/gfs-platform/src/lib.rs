@@ -1,3 +1,10 @@
+//! 跨应用复用的 Windows 平台能力：Mica 探测与原生窗口操作。
+//!
+//! 窗口句柄相关能力（无边框缩放、DWM 外观、标题栏拖动）从 Dioxus 端下沉
+//! 到这里，避免平台代码散落在 `apps/` 中。
+
+pub mod window;
+
 use windows::Win32::{Foundation::NTSTATUS, System::SystemInformation::OSVERSIONINFOW};
 
 /// Mica is available from Windows 11 22H2 (build 22621), the first build

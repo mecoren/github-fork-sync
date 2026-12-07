@@ -8,22 +8,12 @@ use std::{collections::HashMap, sync::Arc};
 
 use gfs_model::{RepoRow, RepoStatus, SortKey, StatusKind, format};
 use gfs_settings::TableLayout;
+// 布局常量统一由 `gfs-state::layout` 提供，避免 GPUI/Tauri/多端各存一份。
+pub use gfs_state::layout::{
+    CELL_PADDING, DEFAULT_NAME_WIDTH, DETAILS_MAX_WIDTH, DETAILS_MIN_WIDTH, DETAILS_WIDTH,
+    NAME_MAX_WIDTH, NAME_MIN_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, SELECT_WIDTH,
+};
 use time::OffsetDateTime;
-
-/// 固定在最左的选择列宽度。
-pub const SELECT_WIDTH: f32 = 36.;
-pub const DEFAULT_NAME_WIDTH: f32 = 280.;
-pub const NAME_MIN_WIDTH: f32 = 180.;
-pub const NAME_MAX_WIDTH: f32 = 900.;
-
-/// 单元格与表头的左右内边距，与 Argus 的 10px 一致。
-pub const CELL_PADDING: f32 = 10.;
-
-/// 导航与页面布局中参与表格宽度计算的常量（与 theme.rs 同名常量保持一致）。
-pub const NAV_WIDTH: f32 = 184.;
-pub const NAV_RAIL: f32 = 48.;
-pub const PAGE_PADDING: f32 = 12.;
-pub const DETAILS_WIDTH: f32 = 348.;
 
 pub fn nav_width(expanded: bool) -> f32 {
     if expanded { NAV_WIDTH } else { NAV_RAIL }
@@ -312,7 +302,9 @@ pub fn repo_details_text(row: &RepoRow, status: Option<&RepoStatus>) -> String {
 pub fn clamp_details_width(viewport_width: f32, nav_expanded: bool, width: f32) -> f32 {
     let fixed_columns = 36. + 140. + 100.;
     let room = viewport_width - nav_width(nav_expanded) - 2. * PAGE_PADDING - fixed_columns - 200.;
-    width.clamp(300., 560.).min(room.max(280.))
+    width
+        .clamp(DETAILS_MIN_WIDTH, DETAILS_MAX_WIDTH)
+        .min(room.max(280.))
 }
 
 /// 表格卡片可用的宽度：窗口减去导航、页面内边距与详情栏。

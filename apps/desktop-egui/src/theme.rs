@@ -3,23 +3,14 @@ use std::sync::OnceLock;
 use egui::{Color32, CornerRadius, Margin, Stroke, Vec2};
 use serde_json::Value;
 
-// 状态机计算用到的布局常量定义在 gfs-state；这里再导出，保持 `crate::theme::…` 引用不变。
+// 状态机计算与渲染共用的布局常量统一定义在 gfs-state；这里再导出，
+// 保持 `crate::theme::…` 引用不变。
 pub use gfs_state::layout::{
-    CELL_PADDING, DEFAULT_NAME_WIDTH, DETAILS_WIDTH, NAME_MAX_WIDTH, NAME_MIN_WIDTH, NAV_RAIL,
-    NAV_WIDTH, PAGE_PADDING, SELECT_WIDTH,
+    BASE_FONT, CAPTION_HEIGHT, CAPTION_WIDTH, CARD_RADIUS, CELL_PADDING, DEFAULT_NAME_WIDTH,
+    DETAILS_WIDTH, HEADER_HEIGHT, METRICS_HEIGHT, NAME_MAX_WIDTH, NAME_MIN_WIDTH, NAV_ITEM_GAP,
+    NAV_ITEM_HEIGHT, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, ROW_HEIGHT, SELECT_WIDTH, STATUS_HEIGHT,
+    TITLEBAR_HEIGHT, TOOLBAR_HEIGHT,
 };
-pub const TITLEBAR_HEIGHT: f32 = 48.;
-pub const STATUS_HEIGHT: f32 = 30.;
-pub const CARD_RADIUS: f32 = 8.;
-pub const ROW_HEIGHT: f32 = 30.;
-pub const HEADER_HEIGHT: f32 = 52.;
-pub const METRICS_HEIGHT: f32 = 78.;
-pub const BASE_FONT: f32 = 13.;
-pub const TOOLBAR_HEIGHT: f32 = 48.;
-pub const CAPTION_WIDTH: f32 = 46.;
-pub const CAPTION_HEIGHT: f32 = 32.;
-pub const NAV_ITEM_HEIGHT: f32 = 36.;
-pub const NAV_ITEM_GAP: f32 = 4.;
 
 pub const FAMILY_SANS: &str = "gfs-sans";
 pub const FAMILY_DISPLAY: &str = "gfs-display";

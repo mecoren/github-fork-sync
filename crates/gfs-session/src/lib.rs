@@ -380,6 +380,9 @@ impl Session {
             self.settings.value.details_shown,
             self.settings.value.details_width,
         );
+        // 详情栏的 clamp 上下限依赖视口宽度；视口变化时同步下发 Settings，
+        // 否则前端会一直用旧的上下限裁剪宽度。
+        self.mark(DirtyArea::Settings);
         self.mark(DirtyArea::TableLayout);
     }
 

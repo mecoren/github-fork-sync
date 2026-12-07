@@ -12,6 +12,7 @@ gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-runtime.workspace = true
 gfs-settings.workspace = true
+gfs-state.workspace = true
 gfs-vault.workspace = true
 log.workspace = true
 time.workspace = true

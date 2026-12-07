@@ -45,13 +45,6 @@ dioxus-native = { version = "=0.8.0-alpha.4", default-features = false, features
 arboard = "3"
 futures-timer = "3"
 webbrowser = "1"
-windows = { workspace = true, features = [
-  "Win32_Graphics_Dwm",
-  "Win32_System_Registry",
-  "Win32_UI_Input_KeyboardAndMouse",
-  "Win32_UI_Shell",
-  "Win32_UI_WindowsAndMessaging",
-] }
 
 [build-dependencies]
 embed-resource = "3"

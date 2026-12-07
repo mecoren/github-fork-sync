@@ -5,7 +5,14 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "github-fork-sync 的 Windows 平台能力探测"
+description = "github-fork-sync 的 Windows 平台能力探测与原生窗口操作"
 
 [dependencies]
-windows.workspace = true
+# 除版本外，feature 由本 crate 按实际使用的 Win32 API 追加。
+windows = { workspace = true, features = [
+  "Win32_Graphics_Dwm",
+  "Win32_System_Registry",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }

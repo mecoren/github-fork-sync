@@ -6,19 +6,12 @@ use std::{
 use iced::{Color, Font};
 use serde_json::Value;
 
-pub const TITLEBAR_HEIGHT: f32 = 48.;
-pub const NAV_WIDTH: f32 = 184.;
-pub const NAV_RAIL: f32 = 48.;
-pub const DETAILS_WIDTH: f32 = 348.;
-pub const STATUS_HEIGHT: f32 = 30.;
-pub const PAGE_PADDING: f32 = 12.;
-pub const CARD_RADIUS: f32 = 8.;
-pub const ROW_HEIGHT: f32 = 30.;
-pub const HEADER_HEIGHT: f32 = 52.;
-pub const METRICS_HEIGHT: f32 = 78.;
-pub const BASE_FONT: f32 = 13.;
-pub const ITEM_HEIGHT: f32 = 36.;
-pub const ITEM_GAP: f32 = 4.;
+// 布局常量统一由 `gfs-state::layout` 提供；导航项在本端沿用 ITEM_* 命名。
+pub use gfs_state::layout::{
+    BASE_FONT, CARD_RADIUS, DETAILS_WIDTH, HEADER_HEIGHT, METRICS_HEIGHT, NAV_ITEM_GAP as ITEM_GAP,
+    NAV_ITEM_HEIGHT as ITEM_HEIGHT, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, ROW_HEIGHT, STATUS_HEIGHT,
+    TITLEBAR_HEIGHT,
+};
 
 fn design() -> &'static Value {
     static DESIGN: OnceLock<Value> = OnceLock::new();
