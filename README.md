@@ -1,6 +1,6 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / Flutter / Compose 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。各端共享同一份设置与 Token 数据。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / Slint / Flutter / Compose / React Native 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；iced 端复用 `crates/gfs-*` 后端。桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
 
 ## 应用一览
 
@@ -14,6 +14,7 @@
 | GitHub Fork Sync 多端 | Flutter 3.50.2 / Dart 3.14.2 | `apps/multi-flutter` | `github_fork_sync` | `github-fork-sync-flutter.exe`（Windows）/ `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync Slint 桌面端 | Rust + Slint 1.19.1 | `apps/desktop-slint` | `github-fork-sync-slint` | `github-fork-sync-slint.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
+| GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
 
 Flutter / Compose 端一份代码覆盖三档布局：
 
@@ -32,6 +33,7 @@ Flutter / Compose 端一份代码覆盖三档布局：
 - iOS 构建需要 macOS + Xcode（本仓库只在 Windows 上验证了工程配置）
 - Tauri 端：Node.js ≥ 20.19 + pnpm（本仓库使用 pnpm 11），以及 WebView2 Runtime（Windows 11 自带；Windows 10 需安装 Evergreen Runtime）
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
+- React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -214,6 +216,48 @@ Compose 端视觉基准为 **Salt Player for Windows / Android 的界面语言**
 
 Compose Windows 与 GPUI 共用 `%APPDATA%\github-fork-sync` 下的设置、DPAPI Token 与日志；Android 使用应用沙盒目录 + Android Keystore 包裹的 32 字节 AES-256 密钥（`gfs-vault` 注入密钥路径）。
 
+### React Native（Android / iOS）
+
+```powershell
+cd apps/mobile-rn
+npm ci
+
+# 终端 1：Metro（调试构建需要）
+npm start
+
+# 终端 2：安装并启动 Android 调试版
+npm run android
+```
+
+Release / fixture 验证（Gradle 会自动交叉编译 `crates/gfs-ffi` 并打包静态库）：
+
+```powershell
+cd apps/mobile-rn/android
+$env:JAVA_HOME = "C:\path\to\jdk-17"   # Gradle 插件要求 JDK 17
+.\gradlew.bat assembleRelease
+# 产物：apps/mobile-rn/android/app/build/outputs/apk/release/app-release.apk
+
+adb install -r app\build\outputs\apk\release\app-release.apk
+adb shell am start -n ai.githubforksync.rn/.MainActivity --ez fixture true --es theme dark --es page repos
+```
+
+启动参数通过 Android Intent extras / iOS 启动参数提供：`--fixture`、`--theme dark|light`、`--page repos|tokens|settings`。
+`--theme` 只影响本次运行，与 GPUI 一致。
+
+iOS（macOS）：
+
+```bash
+cd apps/mobile-rn
+./scripts/build-ios-rust.sh
+cd ios
+pod install
+# 打开 GitHubForkSync.xcworkspace 运行
+```
+
+RN 端业务逻辑全部来自 Rust `gfs-state`（经 `gfs-ffi` 的新 C ABI）；JS 只存快照与渲染。
+Android 使用应用沙盒 + Android Keystore AES-GCM 密钥；iOS 使用 Keychain 密钥；不读取桌面
+`%APPDATA%` 数据。
+
 ## 编译与检查
 
 ```powershell
@@ -242,6 +286,12 @@ cd apps/multi-compose
 $env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
 .\gradlew.bat :composeApp:desktopTest
 .\gradlew.bat :composeApp:assembleDebug
+
+# React Native
+cd apps/mobile-rn
+npm run typecheck
+npm run lint
+npm test
 ```
 
 `flutter test` 中的桌面冒烟测试会加载 `../../target/debug/gfs_ffi.dll`，运行前请先执行：
@@ -304,6 +354,12 @@ powershell -File scripts/build-desktop-jni.ps1
 # Compose Android（先执行 scripts/build-android-jni.ps1）
 .\gradlew.bat :composeApp:assembleRelease
 # 产物：composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk
+
+# React Native Android（Gradle 自动构建 Rust 静态库）
+cd apps/mobile-rn/android
+$env:JAVA_HOME = "C:\path\to\jdk-17"
+.\gradlew.bat assembleRelease
+# 产物：apps/mobile-rn/android/app/build/outputs/apk/release/app-release.apk
 ```
 
 快速验证 Rust 发布行为可用 `cargo build --profile quick`（未 strip）。
@@ -313,6 +369,8 @@ powershell -File scripts/build-desktop-jni.ps1
 - 设置：`%APPDATA%\github-fork-sync\settings.json`
 - 日志：`%LOCALAPPDATA%\github-fork-sync\logs`
 - Token：DPAPI 加密后保存为同目录下的 `tokens.dat`（Windows）；移动端为沙盒内 AES-GCM 文件
+- React Native：Android `filesDir/github-fork-sync/{settings.json,tokens.dat,logs}`；iOS Application Support 同结构。
+  数据密钥由 Android Keystore / iOS Keychain 保护，不进入 JS。
 - 支持 `GFS_CONFIG_DIR` / `GFS_LOG_DIR` 覆盖目录
 - Compose Windows 与 GPUI 共用以上设置/Token/日志；Compose Android 使用沙盒目录与 Android Keystore 密钥
 
@@ -356,6 +414,16 @@ powershell -File apps/multi-compose/scripts/build-android-jni.ps1
 
 Dioxus 端脚本位于 `apps/desktop-dioxus/scripts/`，可用 `capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1` 与 `ui-drive.ps1` 做同样的截图/性能/交互验证。
 
+React Native 端脚本位于 `apps/mobile-rn/scripts/`：
+
+```powershell
+# 通过 adb 启动 fixture 并截图（输出到 .screenshots/verify-rn/）
+powershell -File scripts/capture-screenshots.ps1 -Name repos-dark -Theme dark -Page repos
+
+# 冷启动 / PSS / 帧统计（需已安装 release APK 与 connected emulator）
+powershell -File scripts/measure-performance.ps1
+```
+
 ## 目录结构
 
 ```
@@ -372,6 +440,8 @@ crates/             后端逻辑（gfs- 前缀 crate）
   gfs-ffi           flutter_rust_bridge 桥接层
   gfs-bridge        Compose 多端的 JSON 快照/命令桥（复用 gfs-state）
   gfs-jni           gfs-bridge 的 JNI 导出（Desktop JVM / Android）
+
+  gfs-ffi           移动端桥接层（flutter_rust_bridge + React Native C ABI）
 apps/               前端 UI 应用
   desktop-gpui/       GPUI 桌面端（功能/视觉基准）
   desktop-iced/       iced 桌面端（iced 0.14 + wgpu，复用 gfs-* 后端）
@@ -391,6 +461,11 @@ apps/               前端 UI 应用
     composeApp/src/desktopMain/ 窗口/JNA/系统字体
     composeApp/src/androidMain/ MainActivity、Android Keystore、JNI 加载
     scripts/                    JNI 构建、截图、点击模拟
+
+  mobile-rn/          React Native 移动端（Android / iOS，同步 TurboModule + Rust C ABI）
+    src/                应用外壳、仓库/令牌/设置页、主题、store/controller
+    android/ ios/       原生 TurboModule 与 Rust 静态库构建
+    specs/ scripts/     codegen 规格、交叉编译/截图/性能脚本
 prd/                需求与设计文档
   desktop-slint-parity/  Slint 桌面端的需求、设计与验收记录
   desktop-iced/          iced 桌面端的需求、设计与验证记录
@@ -398,6 +473,8 @@ prd/                需求与设计文档
   desktop-dioxus-parity/ Dioxus 桌面端的需求、设计与验收记录
   multi-flutter-parity/  Flutter 多端的需求、设计与验收记录
   multi-compose/         Compose 多端的需求、设计、验收记录
+
+  mobile-rn-parity/      React Native 移动端的需求、设计与验收记录
 ```
 
 结构约定见 [`AGENTS.md`](AGENTS.md)：后端逻辑一律放 `crates/`（`gfs-` 前缀），前端应用一律放 `apps/<app-name>/`，新增端复用 `crates/`，不要复制后端代码。

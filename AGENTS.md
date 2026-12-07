@@ -83,3 +83,4 @@ cargo build --release   # 或 --profile quick
 - `apps/multi-compose` 通过 `crates/gfs-bridge` + `crates/gfs-jni` 复用 `gfs-state`；视觉基准为 Salt Player（Windows/Android）界面语言，组件库 SaltUI 3.1.0（用户确认覆盖 GPUI 1:1），桌面端必须 JDK 25。Windows 与 GPUI 共用设置/DPAPI Token，Android 使用 Android Keystore 包裹的 32 字节 AES 密钥。iOS 目标本轮未完成运行验证。
 - Compose 桌面端使用 Win32/DWM 实现 Mica、圆角与暗色外观；Windows 11 Snap Layouts 浮出尚未复现，属已知差异。
 - GPUI 端使用原生窗口命中测试（含 Windows 11 贴靠布局）；Tauri 自绘标题栏无法复现该浮出，属已知差异。
+- `apps/mobile-rn` 通过 `crates/gfs-ffi` 的新 C ABI（camelCase JSON）复用 `gfs-state`；构建需要 JDK 17、Android SDK/NDK 27.1、CMake 3.22.1 与 Android Rust targets，iOS 需 macOS/Xcode/CocoaPods。RN 端不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥。
