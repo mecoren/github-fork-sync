@@ -30,7 +30,7 @@ pub struct Platform {
 
 impl Platform {
     fn hwnd(self) -> Option<HWND> {
-        (self.hwnd != 0).then(|| HWND(self.hwnd as *mut core::ffi::c_void))
+        (self.hwnd != 0).then_some(HWND(self.hwnd as *mut core::ffi::c_void))
     }
 
     pub fn configure(self, dark: bool, mica: bool) -> bool {
