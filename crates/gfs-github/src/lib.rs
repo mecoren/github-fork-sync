@@ -1,4 +1,9 @@
-use std::{fmt, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    fmt,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use serde::{Deserialize, de::DeserializeOwned};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
@@ -171,6 +176,14 @@ struct ErrorDto {
 #[derive(Clone)]
 pub struct GithubClient {
     http: reqwest::Client,
+    // 提交时间按「仓库 + 分支」缓存 ETag 与结果：刷新时命中 304 不消耗主配额。
+    commit_cache: Arc<Mutex<HashMap<(String, String), CachedCommit>>>,
+}
+
+#[derive(Clone)]
+struct CachedCommit {
+    etag: String,
+    committed_at: Option<OffsetDateTime>,
 }
 
 impl GithubClient {
@@ -180,7 +193,10 @@ impl GithubClient {
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
             .build()?;
-        Ok(Self { http })
+        Ok(Self {
+            http,
+            commit_cache: Arc::new(Mutex::new(HashMap::new())),
+        })
     }
 
     fn request(&self, token: &str, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
@@ -247,22 +263,48 @@ impl GithubClient {
         full_name: &str,
         branch: &str,
     ) -> Result<Option<OffsetDateTime>, ApiError> {
+        let key = (full_name.to_owned(), branch.to_owned());
+        let cached = self
+            .commit_cache
+            .lock()
+            .expect("commit cache poisoned")
+            .get(&key)
+            .cloned();
         let mut query = vec![("per_page", "1")];
         if !branch.is_empty() {
             query.push(("sha", branch));
         }
-        let response = self
+        let mut request = self
             .request(
                 token,
                 reqwest::Method::GET,
                 &format!("/repos/{full_name}/commits"),
             )
-            .query(&query)
+            .query(&query);
+        if let Some(cached) = &cached {
+            request = request.header(reqwest::header::IF_NONE_MATCH, cached.etag.clone());
+        }
+        let response = request
             .send()
             .await
             .map_err(|error| ApiError::network(&error))?;
+        if response.status() == reqwest::StatusCode::NOT_MODIFIED {
+            return Ok(cached.and_then(|cached| cached.committed_at));
+        }
+        let etag = response
+            .headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
         let commits: Vec<CommitDto> = self.decode(response).await?;
-        Ok(commits.first().and_then(CommitDto::committed_at))
+        let committed_at = commits.first().and_then(CommitDto::committed_at);
+        if let Some(etag) = etag {
+            self.commit_cache
+                .lock()
+                .expect("commit cache poisoned")
+                .insert(key, CachedCommit { etag, committed_at });
+        }
+        Ok(committed_at)
     }
 
     pub async fn parent_of(
@@ -320,6 +362,10 @@ impl GithubClient {
     }
 }
 
+fn header_text<'a>(headers: &'a reqwest::header::HeaderMap, name: &str) -> Option<&'a str> {
+    headers.get(name).and_then(|value| value.to_str().ok())
+}
+
 fn error_from_response(
     status: reqwest::StatusCode,
     headers: &reqwest::header::HeaderMap,
@@ -329,38 +375,70 @@ fn error_from_response(
         message: String::new(),
         documentation_url: None,
     });
-    let message = if error.message.is_empty() {
+    let raw_message = error.message;
+    let lower_message = raw_message.to_ascii_lowercase();
+    let remaining = header_text(headers, "x-ratelimit-remaining")
+        .and_then(|value| value.trim().parse::<u64>().ok());
+    let reset = header_text(headers, "x-ratelimit-reset")
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .and_then(|seconds| OffsetDateTime::from_unix_timestamp(seconds).ok());
+    let retry_after =
+        header_text(headers, "retry-after").and_then(|value| value.trim().parse::<u64>().ok());
+
+    // 主限流看 remaining=0；仓库级 403 的文案比 retry-after 更明确，优先判为拦截；
+    // 其余才看次级限流。不能因为状态码同为 403 就展示配额信息。
+    let primary = remaining == Some(0) || lower_message.contains("api rate limit exceeded");
+    let blocked = !primary
+        && (lower_message.contains("repository access blocked")
+            || status == reqwest::StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS);
+    let secondary = !primary
+        && !blocked
+        && (retry_after.is_some()
+            || lower_message.contains("secondary rate limit")
+            || status == reqwest::StatusCode::TOO_MANY_REQUESTS);
+
+    let mut detail = String::new();
+    if let Some(url) = error.documentation_url {
+        detail.push_str(&format!("文档：{url}\n"));
+    }
+
+    let message = if primary {
+        if let Some(remaining) = remaining {
+            detail.push_str(&format!("剩余 API 额度：{remaining}\n"));
+        }
+        if let Some(reset) = reset {
+            let local = reset
+                .to_offset(time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC));
+            detail.push_str(&format!("额度重置：{local}\n"));
+        } else {
+            detail.push_str("请等待配额窗口重置后重试。\n");
+        }
+        "API 配额已用尽".into()
+    } else if secondary {
+        detail.push_str("GitHub 次级限流（请求过于频繁），与剩余额度无关。\n");
+        if let Some(seconds) = retry_after {
+            detail.push_str(&format!("请等待 {seconds} 秒后重试。\n"));
+        } else {
+            detail.push_str("请至少等待 1 分钟后重试。\n");
+        }
+        "请求过于频繁".into()
+    } else if blocked {
+        detail.push_str("GitHub 返回：Repository access blocked\n");
+        detail.push_str("该仓库或其上游仓库被限制访问，也可能是组织限制了第三方应用。\n");
+        detail.push_str("这不是 API 额度问题，等待额度重置不会恢复；请在浏览器打开该仓库确认。\n");
+        "仓库访问被 GitHub 拦截".into()
+    } else if raw_message.is_empty() {
         match status.as_u16() {
             401 => "Token 无效或已过期".into(),
-            403 => "没有权限或触发限流".into(),
+            403 => "没有权限访问该资源".into(),
             404 => "仓库不存在或不可访问".into(),
             409 => "与上游存在合并冲突".into(),
             code => format!("GitHub 请求失败（HTTP {code}）"),
         }
     } else {
-        error.message
+        raw_message
     };
-    let mut detail = String::new();
-    if let Some(url) = error.documentation_url {
-        detail.push_str(&format!("文档：{url}\n"));
-    }
-    if status.as_u16() == 403
-        && let Some(remaining) = headers.get("x-ratelimit-remaining")
-    {
-        detail.push_str(&format!(
-            "剩余 API 额度：{}\n",
-            remaining.to_str().unwrap_or("?")
-        ));
-    }
-    if status.as_u16() == 403
-        && let Some(reset) = headers.get("x-ratelimit-reset")
-        && let Ok(seconds) = reset.to_str().unwrap_or("0").parse::<i64>()
-        && let Ok(time) = time::OffsetDateTime::from_unix_timestamp(seconds)
-    {
-        let local =
-            time.to_offset(time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC));
-        detail.push_str(&format!("额度重置：{}", local));
-    }
+
     ApiError {
         status: Some(status.as_u16()),
         message,
@@ -433,5 +511,86 @@ mod tests {
     #[test]
     fn rfc3339_times_parse() {
         assert!(time::OffsetDateTime::parse("2026-12-01T10:00:00Z", &Rfc3339).is_ok());
+    }
+
+    fn header_map(pairs: &[(&str, &str)]) -> reqwest::header::HeaderMap {
+        let mut headers = reqwest::header::HeaderMap::new();
+        for (name, value) in pairs {
+            headers.insert(
+                reqwest::header::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                reqwest::header::HeaderValue::from_str(value).unwrap(),
+            );
+        }
+        headers
+    }
+
+    #[test]
+    fn blocked_repository_is_not_reported_as_a_rate_limit() {
+        // 配额充足但仓库被拦截：不能展示“剩余额度/重置时间”，否则会误导成限流。
+        let headers = header_map(&[
+            ("x-ratelimit-remaining", "4772"),
+            ("x-ratelimit-reset", "1700000000"),
+            // 即使 403 同时带了 retry-after，仓库拦截的文案也比限流信号更明确。
+            ("retry-after", "30"),
+        ]);
+        let error = error_from_response(
+            reqwest::StatusCode::FORBIDDEN,
+            &headers,
+            br#"{"message":"Repository access blocked"}"#,
+        );
+        assert_eq!(error.status, Some(403));
+        assert!(error.message.contains("拦截"));
+        assert!(error.detail.contains("Repository access blocked"));
+        assert!(!error.detail.contains("剩余 API 额度"));
+        assert!(!error.detail.contains("额度重置："));
+    }
+
+    #[test]
+    fn legal_block_uses_the_same_message() {
+        let error = error_from_response(
+            reqwest::StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS,
+            &reqwest::header::HeaderMap::new(),
+            br#"{"message":"Repository access blocked"}"#,
+        );
+        assert!(error.message.contains("拦截"));
+    }
+
+    #[test]
+    fn primary_rate_limit_reports_the_reset() {
+        let headers = header_map(&[
+            ("x-ratelimit-remaining", "0"),
+            ("x-ratelimit-reset", "1700000000"),
+        ]);
+        let error = error_from_response(
+            reqwest::StatusCode::FORBIDDEN,
+            &headers,
+            br#"{"message":"API rate limit exceeded for user ID 1."}"#,
+        );
+        assert_eq!(error.message, "API 配额已用尽");
+        assert!(error.detail.contains("剩余 API 额度：0"));
+        assert!(error.detail.contains("额度重置："));
+    }
+
+    #[test]
+    fn secondary_rate_limit_uses_retry_after() {
+        let headers = header_map(&[("x-ratelimit-remaining", "4772"), ("retry-after", "30")]);
+        let error = error_from_response(
+            reqwest::StatusCode::FORBIDDEN,
+            &headers,
+            br#"{"message":"You have exceeded a secondary rate limit."}"#,
+        );
+        assert_eq!(error.message, "请求过于频繁");
+        assert!(error.detail.contains("请等待 30 秒后重试"));
+        assert!(!error.detail.contains("剩余 API 额度"));
+    }
+
+    #[test]
+    fn unknown_403_keeps_the_github_message() {
+        let error = error_from_response(
+            reqwest::StatusCode::FORBIDDEN,
+            &reqwest::header::HeaderMap::new(),
+            br#"{"message":"Resource not accessible by integration"}"#,
+        );
+        assert_eq!(error.message, "Resource not accessible by integration");
     }
 }

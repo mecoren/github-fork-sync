@@ -1,10 +1,17 @@
-use std::sync::Arc;
+use std::{
+    future::Future,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use async_channel::{Receiver, Sender, unbounded};
 use futures_util::StreamExt;
 
 use gfs_github::{ApiError, GithubClient};
 use gfs_model::{RepoRow, RepoStatus};
+
+/// GitHub 对内容生成请求限制为 80 次/分钟；同步是批量写请求，串行且留出间隔。
+const SYNC_INTERVAL: Duration = Duration::from_millis(1_100);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -63,6 +70,9 @@ pub struct AppRuntime {
     runtime: tokio::runtime::Runtime,
     client: Arc<GithubClient>,
     tx: Sender<AppEvent>,
+    // 刷新/切 Token 后旧会话的任务仍在发请求，只靠 session 过滤会白耗配额；
+    // 保留句柄，新加载开始时取消旧任务。
+    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
 impl AppRuntime {
@@ -78,15 +88,29 @@ impl AppRuntime {
                 runtime,
                 client: Arc::new(GithubClient::new()?),
                 tx,
+                tasks: Mutex::new(Vec::new()),
             },
             rx,
         ))
     }
 
+    fn spawn_task(&self, task: impl Future<Output = ()> + Send + 'static) {
+        let handle = self.runtime.spawn(task);
+        self.tasks.lock().expect("task list poisoned").push(handle);
+    }
+
+    fn cancel_tasks(&self) {
+        let tasks = std::mem::take(&mut *self.tasks.lock().expect("task list poisoned"));
+        for task in tasks {
+            task.abort();
+        }
+    }
+
     pub fn load_repos(&self, session: u64, token: String, concurrency: usize) {
+        self.cancel_tasks();
         let client = self.client.clone();
         let tx = self.tx.clone();
-        self.runtime.spawn(async move {
+        self.spawn_task(async move {
             let mut repos = match client.list_repos(&token).await {
                 Ok(repos) => repos,
                 Err(error) => {
@@ -136,7 +160,7 @@ impl AppRuntime {
     ) {
         let client = self.client.clone();
         let tx = self.tx.clone();
-        self.runtime.spawn(async move {
+        self.spawn_task(async move {
             let total = rows.len();
             let tasks = rows.into_iter().map(|row| {
                 let client = client.clone();
@@ -170,46 +194,41 @@ impl AppRuntime {
         });
     }
 
-    pub fn sync(&self, session: u64, token: String, rows: Vec<RepoRow>, concurrency: usize) {
+    pub fn sync(&self, session: u64, token: String, rows: Vec<RepoRow>, _concurrency: usize) {
         let client = self.client.clone();
         let tx = self.tx.clone();
-        self.runtime.spawn(async move {
+        self.spawn_task(async move {
             let total = rows.len();
-            let tasks = rows.into_iter().map(|row| {
-                let client = client.clone();
-                let token = token.clone();
-                let tx = tx.clone();
-                async move {
-                    let outcome = match client
-                        .merge_upstream(&token, &row.full_name, &row.default_branch)
-                        .await
-                    {
-                        Ok(Some(kind)) if kind == "none" => SyncOutcome::Latest,
-                        Ok(Some(kind)) if kind == "merge" => {
-                            SyncOutcome::Updated("已同步（合并提交）".into())
-                        }
-                        Ok(_) => SyncOutcome::Updated("已同步".into()),
-                        Err(error) if error.status == Some(409) => SyncOutcome::Conflict,
-                        Err(error) => SyncOutcome::Failed(error),
-                    };
-                    let _ = tx
-                        .send(AppEvent::SyncResult {
-                            session,
-                            id: row.id,
-                            outcome,
-                        })
-                        .await;
+            for (index, row) in rows.into_iter().enumerate() {
+                // GitHub 的内容生成请求限制为 80 次/分钟，merge-upstream 是写请求；
+                // 这里忽略并发设置串行执行，并给相邻请求留出间隔，避免触发次级限流。
+                if index > 0 {
+                    tokio::time::sleep(SYNC_INTERVAL).await;
                 }
-            });
-            let mut done = 0;
-            let mut stream = futures_util::stream::iter(tasks).buffer_unordered(concurrency.max(1));
-            while let Some(()) = stream.next().await {
-                done += 1;
+                let outcome = match client
+                    .merge_upstream(&token, &row.full_name, &row.default_branch)
+                    .await
+                {
+                    Ok(Some(kind)) if kind == "none" => SyncOutcome::Latest,
+                    Ok(Some(kind)) if kind == "merge" => {
+                        SyncOutcome::Updated("已同步（合并提交）".into())
+                    }
+                    Ok(_) => SyncOutcome::Updated("已同步".into()),
+                    Err(error) if error.status == Some(409) => SyncOutcome::Conflict,
+                    Err(error) => SyncOutcome::Failed(error),
+                };
+                let _ = tx
+                    .send(AppEvent::SyncResult {
+                        session,
+                        id: row.id,
+                        outcome,
+                    })
+                    .await;
                 let _ = tx
                     .send(AppEvent::Progress {
                         session,
                         phase: Phase::Sync,
-                        done,
+                        done: index + 1,
                         total,
                     })
                     .await;

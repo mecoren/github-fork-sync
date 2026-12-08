@@ -1002,6 +1002,10 @@ impl Session {
         };
         self.session = self.session.wrapping_add(1);
         self.loading = true;
+        // 新加载会开启新 session，旧的检查/同步事件随 session 失配被丢弃；
+        // 必须同时复位忙碌标志，否则检查/同步按钮会一直不可用。
+        self.checking = false;
+        self.syncing = false;
         self.progress = None;
         self.repos = Arc::new(Vec::new());
         self.view = Arc::new(Vec::new());
