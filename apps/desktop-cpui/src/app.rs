@@ -20,6 +20,7 @@ use crate::ui::{self, ButtonSpec, InputSpec, SegmentSpec, Tone};
 
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 const ENTER_DURATION: Duration = Duration::from_millis(160);
+const DETAILS_DURATION: Duration = Duration::from_millis(200);
 const TOOLTIP_SHOW: Duration = Duration::from_millis(500);
 const TOOLTIP_HIDE: Duration = Duration::from_millis(300);
 
@@ -41,6 +42,11 @@ pub struct ForkSyncApp {
     viewport: (f32, f32),
     table: TableView,
     enter_started: Instant,
+    details_anim: f32,
+    details_anim_from: f32,
+    details_anim_target: f32,
+    details_anim_started: Instant,
+    details_anim_active: bool,
     shown_page: Page,
     focus_search: bool,
     typing: bool,
@@ -76,6 +82,11 @@ impl ForkSyncApp {
             toolbar: 48.0,
             padding: theme::PAGE_PADDING,
         };
+        let details_anim = if state.settings.value.details_shown {
+            state.clamp_details_width(state.settings.value.details_width)
+        } else {
+            0.0
+        };
         let mut app = Self {
             state,
             palette,
@@ -86,6 +97,11 @@ impl ForkSyncApp {
             viewport: (1180.0, 760.0),
             table: TableView::new(metrics),
             enter_started: Instant::now(),
+            details_anim,
+            details_anim_from: details_anim,
+            details_anim_target: details_anim,
+            details_anim_started: Instant::now(),
+            details_anim_active: false,
             shown_page: Page::Repos,
             focus_search: false,
             typing: false,
@@ -125,13 +141,49 @@ impl ForkSyncApp {
         }
     }
 
-    fn details_width(&self) -> f32 {
+    fn details_target(&self) -> f32 {
         if self.state.settings.value.details_shown {
             self.state
                 .clamp_details_width(self.state.settings.value.details_width)
         } else {
             0.0
         }
+    }
+
+    /// 详情栏宽度：开关时 200ms 过渡，拖动时立即跟手（与 GPUI/egui 一致）。
+    fn details_width(&mut self) -> f32 {
+        let target = self.details_target();
+        if self.state.details_drag.is_some() {
+            self.details_anim = target;
+            self.details_anim_from = target;
+            self.details_anim_target = target;
+            self.details_anim_active = false;
+            return target;
+        }
+        if (self.details_anim_target - target).abs() > 0.5 {
+            self.details_anim_from = self.details_anim;
+            self.details_anim_target = target;
+            self.details_anim_started = Instant::now();
+            self.details_anim_active = true;
+        }
+        if self.details_anim_active {
+            if self.reduce_motion {
+                self.details_anim = target;
+                self.details_anim_active = false;
+            } else {
+                let t = (self.details_anim_started.elapsed().as_secs_f32()
+                    / DETAILS_DURATION.as_secs_f32())
+                .min(1.0);
+                let eased = gfs_state::motion::ease_out(t);
+                self.details_anim =
+                    self.details_anim_from + (target - self.details_anim_from) * eased;
+                if t >= 1.0 {
+                    self.details_anim = target;
+                    self.details_anim_active = false;
+                }
+            }
+        }
+        self.details_anim
     }
 
     fn sync_palette(&mut self) {
@@ -433,7 +485,14 @@ impl ForkSyncApp {
                 } else {
                     (nav_width - 14.0) / 2.0
                 };
-                icons::draw(p, *icon, Rect::new(icon_x, y + 11.0, 14.0, 14.0), color);
+                ui::draw_icon_hover(
+                    p,
+                    &format!("nav:{label}"),
+                    *icon,
+                    Rect::new(icon_x, y + 11.0, 14.0, 14.0),
+                    color,
+                    hovered,
+                );
                 if expanded && !label.is_empty() {
                     p.text(
                         Font::ui(13.0),
@@ -520,6 +579,7 @@ impl ForkSyncApp {
 
     fn status_bar(&mut self, ui: &mut Ui<'_>) {
         let palette = self.palette;
+        let scale = self.state.settings.value.font_scale;
         let token = self
             .state
             .active_token_name()
@@ -546,10 +606,14 @@ impl ForkSyncApp {
                 ui.canvas(6, 6).paint(move |p| {
                     ui::dot(p, (3.0, 3.0), 3.0, dot);
                 });
-                ui.text(token).text_size(12.0).text_color(palette.faint);
-                ui.text("·").text_size(12.0).text_color(palette.faint);
+                ui.text(token)
+                    .text_size(12.0 * scale)
+                    .text_color(palette.faint);
+                ui.text("·")
+                    .text_size(12.0 * scale)
+                    .text_color(palette.faint);
                 ui.text(format!("{repos} 个仓库 / {forks} 个 Fork"))
-                    .text_size(12.0)
+                    .text_size(12.0 * scale)
                     .text_color(palette.faint);
                 ui.spacer();
                 if let Some((phase, done, total)) = progress {
@@ -557,8 +621,16 @@ impl ForkSyncApp {
                         gfs_runtime::Phase::Check => "检查",
                         gfs_runtime::Phase::Sync => "同步",
                     };
+                    ui.canvas(12, 12).paint(|p| {
+                        ui::draw_spinner(
+                            p,
+                            Rect::new(0.0, 0.0, 12.0, 12.0),
+                            palette.accent,
+                            Instant::now(),
+                        );
+                    });
                     ui.text(format!("{verb} {done}/{total} {verb}中"))
-                        .text_size(12.0)
+                        .text_size(12.0 * scale)
                         .text_color(palette.faint);
                     ui.canvas(120, 3).paint(move |p| {
                         p.rounded(Rect::new(0.0, 0.0, 120.0, 3.0), 1.5, palette.stroke);
@@ -571,7 +643,7 @@ impl ForkSyncApp {
                     });
                 }
                 ui.text(format!("已选 {selected} · {concurrency} 并发"))
-                    .text_size(12.0)
+                    .text_size(12.0 * scale)
                     .text_color(palette.faint);
             });
     }
@@ -590,7 +662,7 @@ impl ForkSyncApp {
                         .font(self.fonts.display)
                         .text_color(palette.ink);
                     ui.text(subtitle)
-                        .text_size(12.0)
+                        .text_size(12.0 * self.state.settings.value.font_scale)
                         .text_color(palette.muted)
                         .truncate();
                 });
@@ -682,14 +754,20 @@ impl ForkSyncApp {
         let palette = self.palette;
         let viewport = self.viewport;
         let nav = self.nav_width();
-        let content_height =
-            (viewport.1 - theme::STATUS_HEIGHT - theme::PAGE_PADDING - self.metrics_card_top())
-                .max(0.0);
+        let scale = self.state.settings.value.font_scale;
+        let content_height = (viewport.1
+            - gfs_state::layout::status_bar_height(scale)
+            - theme::PAGE_PADDING
+            - self.metrics_card_top())
+        .max(0.0);
         self.page_header(ui, "仓库", "批量同步 Fork 到上游默认分支");
         ui.canvas(Sizing::FILL, 12.0).paint(|_| {});
         self.metrics_band(ui);
         ui.canvas(Sizing::FILL, 12.0).paint(|_| {});
         let details = self.details_width();
+        if self.details_anim_active {
+            ui.request_repaint_after(Duration::from_millis(16));
+        }
         let table_width = (viewport.0 - nav - 2.0 * theme::PAGE_PADDING - details).max(0.0);
         ui.row()
             .w_fill()
@@ -1080,63 +1158,64 @@ impl ForkSyncApp {
                 .children(|ui| {
                     if let Some(row) = detail {
                         let homepage = row.homepage.clone();
-                        ui.column().w_fill().p(16.0).gap(8.0).children(|ui| {
-                            ui.row().gap(8.0).items_center().children(|ui| {
-                                icons::paint(
-                                    ui,
-                                    if row.fork { Icon::GitFork } else { Icon::Book },
-                                    20.0,
-                                    if row.fork {
-                                        palette.accent
-                                    } else {
-                                        palette.muted
-                                    },
-                                );
-                                ui.text(row.full_name.clone())
-                                    .text_size(14.0)
-                                    .text_color(palette.ink)
-                                    .truncate();
-                                ui.spacer();
-                                ui.row()
-                                    .h(18.0)
-                                    .px(7.0)
-                                    .rounded(9.0)
-                                    .bg(palette.hover_strong)
-                                    .items_center()
-                                    .children(|ui| {
-                                        ui.text(if row.private { "Private" } else { "Public" })
-                                            .text_size(10.5)
-                                            .text_color(palette.muted);
-                                    });
+                        ui.column()
+                            .w_fill()
+                            .px(16.0)
+                            .py(12.0)
+                            .gap(8.0)
+                            .children(|ui| {
+                                ui.row().gap(8.0).items_center().children(|ui| {
+                                    icons::paint(
+                                        ui,
+                                        if row.fork { Icon::GitFork } else { Icon::Book },
+                                        20.0,
+                                        if row.fork {
+                                            palette.accent
+                                        } else {
+                                            palette.muted
+                                        },
+                                    );
+                                    ui.text(row.full_name.clone())
+                                        .text_size(14.0)
+                                        .text_color(palette.ink)
+                                        .truncate();
+                                    ui.spacer();
+                                    ui.row()
+                                        .h(18.0)
+                                        .px(7.0)
+                                        .rounded(9.0)
+                                        .bg(palette.hover_strong)
+                                        .items_center()
+                                        .children(|ui| {
+                                            ui.text(if row.private { "Private" } else { "Public" })
+                                                .text_size(10.5)
+                                                .text_color(palette.muted);
+                                        });
+                                });
+                                let description = if row.description.is_empty() {
+                                    "暂无描述"
+                                } else {
+                                    row.description.as_ref()
+                                };
+                                ui.text(description.to_owned())
+                                    .text_size(12.0 * scale)
+                                    .text_color(palette.muted);
+                                let upstream = row
+                                    .parent_full_name
+                                    .as_deref()
+                                    .map(|name| format!("https://github.com/{name}"));
+                                let project = format!("https://github.com/{}", row.full_name);
+                                self.address_row(ui, "上游仓库", upstream.as_deref(), true);
+                                self.address_row(ui, "本项目", Some(&project), true);
                             });
-                            let description = if row.description.is_empty() {
-                                "暂无描述"
-                            } else {
-                                row.description.as_ref()
-                            };
-                            ui.text(description.to_owned())
-                                .text_size(12.0 * scale)
-                                .text_color(palette.muted);
-                            let upstream = row
-                                .parent_full_name
-                                .as_deref()
-                                .map(|name| format!("https://github.com/{name}"));
-                            let project = format!("https://github.com/{}", row.full_name);
-                            self.address_row(ui, "上游仓库", upstream.as_deref(), true);
-                            self.address_row(ui, "本项目", Some(&project), true);
-                        });
                         ui.canvas(Sizing::FILL, 1.0).paint(|p| {
                             p.rect(Rect::new(0.0, 0.0, p.size().0, 1.0), palette.stroke);
                         });
-                        ui.column()
-                            .w_fill()
-                            .fill()
-                            .p(16.0)
-                            .gap(12.0)
-                            .children(|ui| {
+                        ui.scroll().fill().children(|ui| {
+                            ui.column().w_fill().p(16.0).gap(12.0).children(|ui| {
                                 if let Some(status) = status.as_ref() {
                                     ui.row()
-                                        .h(35.0)
+                                        .h(16.0 + 12.5 * scale * ui::LINE)
                                         .rounded(6.0)
                                         .px(10.0)
                                         .gap(7.0)
@@ -1185,6 +1264,7 @@ impl ForkSyncApp {
                                         .text_color(palette.accent);
                                 }
                             });
+                        });
                         ui.canvas(Sizing::FILL, 1.0).paint(|p| {
                             p.rect(Rect::new(0.0, 0.0, p.size().0, 1.0), palette.stroke);
                         });
@@ -1815,7 +1895,7 @@ impl ForkSyncApp {
                     .p(theme::PAGE_PADDING)
                     .gap(0.0)
                     .opacity(0.4 + 0.6 * eased)
-                    .offset(0.0, 0.0)
+                    .offset(0.0, 6.0 * (1.0 - eased))
                     .children(|ui| match self.state.page {
                         Page::Repos => self.repos_page(ui),
                         Page::Tokens => self.tokens_page(ui),
@@ -2040,6 +2120,8 @@ impl cpui::App for ForkSyncApp {
         }
         let palette = self.palette;
         let scale = self.state.settings.value.font_scale;
+        ui::begin_icon_motion_frame();
+        ui::set_icon_motion_reduce(self.reduce_motion);
         let appearance = match self.state.settings.value.theme {
             ThemePref::System => cpui::Appearance::System,
             ThemePref::Light => cpui::Appearance::Light,
@@ -2074,6 +2156,9 @@ impl cpui::App for ForkSyncApp {
                 self.page(ui);
                 self.overlays(ui);
             });
+        if ui::icon_motion_active() {
+            ui.request_repaint_after(Duration::from_millis(16));
+        }
         self.observe_window(ui);
         self.handle_keys(ui);
         if self.state.loading || self.state.checking || self.state.syncing {
@@ -2103,9 +2188,9 @@ enum Segment {
 }
 
 fn segment_style(width: f32, scale: f32) -> Segment {
-    if width >= 940.0 * scale {
+    if width >= gfs_state::layout::SEGMENT_FULL_WIDTH * scale {
         Segment::Full
-    } else if width >= 560.0 * scale {
+    } else if width >= gfs_state::layout::SEGMENT_WITHOUT_COUNTS_WIDTH * scale {
         Segment::WithoutCounts
     } else {
         Segment::Icons

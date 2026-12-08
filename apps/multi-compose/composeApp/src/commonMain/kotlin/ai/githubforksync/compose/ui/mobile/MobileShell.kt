@@ -36,16 +36,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -102,7 +104,12 @@ fun MobileShell(
         Modifier
             .fillMaxSize()
             .background(SaltTheme.colors.subBackground)
-            .windowInsetsPadding(WindowInsets.statusBars),
+            // 横屏/刘海屏的左右安全区；顶部沿用状态栏高度，底部由导航栏单独处理。
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
+                ),
+            ),
     ) {
         val windowWidth = maxWidth
         LaunchedEffect(maxWidth) {
@@ -253,7 +260,6 @@ private fun MobileRail(meta: MetaSnapshot, onPage: (String) -> Unit) {
             .width(76.dp)
             .fillMaxSize()
             .background(palette.background)
-            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -601,6 +607,8 @@ private fun MobileDialog(controller: AppController, meta: MetaSnapshot) {
 internal fun MobileSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val palette = LocalGfsTheme.current.palette
     val offset = remember { Animatable(1f) }
+    // 拖拽阈值按 dp 换算，避免高密度设备上 80 个物理像素只有约 27dp。
+    val dismissThreshold = with(LocalDensity.current) { 80.dp.toPx() }
     LaunchedEffect(Unit) {
         offset.animateTo(0f, tween(220, easing = GfsMotion.easeMove))
     }
@@ -646,7 +654,7 @@ internal fun MobileSheet(onDismiss: () -> Unit, content: @Composable () -> Unit)
                                 drag += amount
                             },
                             onDragEnd = {
-                                if (drag > 80f) onDismiss()
+                                if (drag > dismissThreshold) onDismiss()
                                 drag = 0f
                             },
                             onDragCancel = { drag = 0f },

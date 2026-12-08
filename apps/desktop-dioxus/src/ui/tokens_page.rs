@@ -66,50 +66,50 @@ pub fn TokensPage() -> Element {
                     div {
                         style: "display:flex;align-items:center;gap:8px;",
                         IconView { icon: Icon::KeyRound, size: 20.0, color: accent.clone() }
-                        div { style: "font-size:{body_font};color:{ink};", "{form_title}" }
+                        div { style: "font-size:{body_font}px;color:{ink};", "{form_title}" }
                     }
                     div {
                         style: "display:flex;align-items:flex-end;gap:12px;",
                         div {
                             style: "width:240px;flex:0 0 240px;display:flex;flex-direction:column;gap:4px;",
-                            span { style: "font-size:{label_font};color:{muted};", "名称" }
+                            span { style: "font-size:{label_font}px;color:{muted};", "名称" }
                             div {
                                 style: "position:relative;height:32px;",
                                 input {
                                     r#type: "text",
                                     value: "{name_value}",
                                     aria_label: "名称",
-                                    style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 8px;font-size:{body_font};color:{ink};",
+                                    style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 8px;font-size:{body_font}px;color:{ink};",
                                     oninput: move |event| name.set(event.value()),
                                     onfocus: move |_| model_name_focus.typing.set(true),
                                     onblur: move |_| model_name_blur.typing.set(false),
                                 }
                                 if name_value.is_empty() {
-                                    div { style: "position:absolute;left:8px;top:8px;font-size:{body_font};color:{faint};pointer-events:none;", "名称" }
+                                    div { style: "position:absolute;left:8px;top:8px;font-size:{body_font}px;color:{faint};pointer-events:none;", "名称" }
                                 }
                             }
                         }
                         div {
                             style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;",
-                            span { style: "font-size:{label_font};color:{muted};", "Token" }
+                            span { style: "font-size:{label_font}px;color:{muted};", "Token" }
                             div {
                                 style: "position:relative;height:32px;",
                                 input {
                                     r#type: "text",
                                     value: "{value_value}",
                                     aria_label: "Token",
-                                    style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 8px;font-size:{body_font};color:{ink};font-family:{mono};",
+                                    style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 8px;font-size:{body_font}px;color:{ink};font-family:{mono};",
                                     oninput: move |event| value.set(event.value()),
                                     onfocus: move |_| model_value_focus.typing.set(true),
                                     onblur: move |_| model_value_blur.typing.set(false),
                                 }
                                 if value_value.is_empty() {
-                                    div { style: "position:absolute;left:8px;top:8px;font-size:{body_font};color:{faint};pointer-events:none;font-family:{mono};", "Token（ghp_…）" }
+                                    div { style: "position:absolute;left:8px;top:8px;font-size:{body_font}px;color:{faint};pointer-events:none;font-family:{mono};", "Token（ghp_…）" }
                                 }
                             }
                         }
                     }
-                    div { style: "font-size:{label_font};color:{faint};", "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。" }
+                    div { style: "font-size:{label_font}px;color:{faint};", "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。" }
                     div {
                         style: "display:flex;align-items:center;gap:8px;",
                         Button {
@@ -142,13 +142,13 @@ pub fn TokensPage() -> Element {
                     }
                 }
                 div {
-                    style: "font-size:{font};color:{muted};font-weight:400;padding:4px 0;",
+                    style: "font-size:{font}px;color:{muted};font-weight:400;padding:4px 0;",
                     "已保存的 Token（{tokens.len()}）"
                 }
                 div {
                     style: "flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden;",
                     if tokens.is_empty() {
-                        div { style: "padding:24px;text-align:center;color:{faint};font-size:{font};", "还没有保存任何 Token。" }
+                        div { style: "padding:24px;text-align:center;color:{faint};font-size:{font}px;", "还没有保存任何 Token。" }
                     }
                     for token in tokens.iter() {
                         {
@@ -175,14 +175,14 @@ pub fn TokensPage() -> Element {
                                     key: "{id}",
                                     style: "padding:12px 16px;border-radius:6px;background:{layer};border:1px solid {stroke};display:flex;align-items:center;gap:10px;",
                                     div { style: "width:8px;height:8px;border-radius:50%;background:{dot};flex:0 0 auto;" }
-                                    span { style: "width:160px;flex:0 0 160px;font-size:{font};color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{token.name}" }
-                                    span { style: "flex:1;min-width:0;font-size:{mono_font};color:{muted};font-family:{mono};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{shown}" }
+                                    span { style: "width:160px;flex:0 0 160px;font-size:{font}px;color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{token.name}" }
+                                    span { style: "flex:1;min-width:0;font-size:{mono_font}px;color:{muted};font-family:{mono};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{shown}" }
                                     if is_active {
-                                        span { style: "height:18px;padding:0 7px;display:flex;align-items:center;border-radius:9px;background:{accent_bg};color:{accent};font-size:{label_font};", "当前" }
+                                        span { style: "height:18px;padding:0 7px;display:flex;align-items:center;border-radius:9px;background:{accent_bg};color:{accent};font-size:{label_font}px;", "当前" }
                                     } else {
                                         button {
                                             class: "g-hover",
-                                            style: "height:24px;padding:0 8px;border-radius:4px;font-size:{label_font};color:{muted};",
+                                            style: "height:24px;padding:0 8px;border-radius:4px;font-size:{label_font}px;color:{muted};",
                                             onclick: move |_| model_activate.update(|app| app.activate_token(&id_activate)),
                                             "设为当前"
                                         }
@@ -225,7 +225,7 @@ pub fn TokensPage() -> Element {
                         }
                     }
                 }
-                div { style: "font-size:{label_font};color:{faint};line-height:1.5;", "Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。" }
+                div { style: "font-size:{label_font}px;color:{faint};line-height:1.5;", "Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。" }
             }
         }
     }

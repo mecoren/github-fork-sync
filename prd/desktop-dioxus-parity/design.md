@@ -182,3 +182,9 @@ Dioxus 侧：
 - `cargo clippy --workspace --all-targets`：通过（保留未使用变量等警告）。
 - 合并 master（Flutter/Slint 与 `gfs-state`）后定向测试：57 passed / 0 failed（`gfs-state` 4、`gfs-model` 8、`gfs-github` 12、`gfs-settings` 6、`gfs-vault` 6、Dioxus 7、egui 14）；GPUI 21 与全 workspace 测试在合并前已通过。
 - `cargo build`：默认 GPUI 桌面端构建通过；`cargo build -p github-fork-sync-dioxus --release` 产出 `target/release/github-fork-sync-dioxus.exe`（约 18 MB）。
+
+## 13. 布局对齐审计（2026-12-08）
+
+已修复：详情宽度按 `AppState::clamp_details_width` 计算；详情信息行改为 76/12/12.5 与 gap 12；描述/错误行高 1.4；设置卡 `12px 16px` 与 gap 4；页头 gap 8；分段轨道 32；表格正文高度由 chrome 常量推导（不再用 337 魔法数）；选中行不再依赖 `details_shown`；详情同步按钮仅忙时禁用；横向滚动扣除 10px 滚动条；列缘 `col-resize`；窄表格分段收成图标；详情状态行去掉多余底色；全局 Tooltip 浮层（500ms 延迟、指针右下 13px，按钮已接入）；修正全局 `font-size` 缺少 `px` 导致的字号回退。
+
+仍缺：分段/图标/详情宽度的逐帧动画、Blitz 精确列宽 fit。滚动条滑块拖拽已在位，不属于缺口。

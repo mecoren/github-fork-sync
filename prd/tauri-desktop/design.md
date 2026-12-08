@@ -241,3 +241,9 @@ pub enum Effect {
 - FPS 与点击→画面延迟：本机未安装 PresentMon，未取得可信的呈现帧时间序列；两版均使用系统合成器
   （60 Hz 及以上），滚动/动效均以 rAF/CSS 合成层驱动。建议后续用 PresentMon 对脚本化滚动与 500 行状态
   更新做同口径测量，再把数据补入本节。未测项目不声称优于 GPUI。
+
+## 11. 布局对齐审计（2026-12-08）
+
+- 横向滚动可用宽度在纵向滚动条出现时扣除 10px，最后一列不再被常显滚动条遮挡。
+- 表头列缘命中时给 `.table-header` 加 `.resizing`，`.th-hit` 显示 `col-resize`；与 GPUI 的列缘 resize 行为一致。
+- 已知差异（Snap Layouts、WebView2 内存、字形栅格、1px 吸附）保持不变。

@@ -83,10 +83,12 @@ export function RepoTable({ state }: { state: AppState }) {
   const nameWidth = nameColumn ? widthOf(nameColumn) : 280;
   const fixedWidth = 36 + nameWidth;
   const scrollContentWidth = scrollColumns.reduce((sum, column) => sum + widthOf(column), 0);
-  const available = Math.max(0, bodySize.width - fixedWidth);
-  const maxScrollLeft = Math.max(0, scrollContentWidth - available);
   const contentHeight = state.view.length * ROW_HEIGHT;
   const verticalScrollable = contentHeight > bodySize.height;
+  // 纵向滚动条常显时覆盖在表格右侧 10px，横向可滚动宽度必须扣掉它。
+  const scrollbar = verticalScrollable ? 10 : 0;
+  const available = Math.max(0, bodySize.width - fixedWidth - scrollbar);
+  const maxScrollLeft = Math.max(0, scrollContentWidth - available);
   const horizontalScrollable = maxScrollLeft > 0;
   const maxLeftRef = useRef(0);
   maxLeftRef.current = maxScrollLeft;
@@ -435,7 +437,7 @@ export function RepoTable({ state }: { state: AppState }) {
   return (
     <div className="table-wrap" ref={wrapRef}>
       <div
-        className="table-header"
+        className={`table-header${edge ? " resizing" : ""}`}
         ref={headerRef}
         onMouseMove={onHeaderMove}
         onMouseLeave={() => setEdge(null)}

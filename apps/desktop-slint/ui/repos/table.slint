@@ -28,7 +28,10 @@ component HeaderCell inherits Rectangle {
     border-radius: 4px;
 
     hit := TouchArea {
-        mouse-cursor: pointer;
+        // Rust 命中测试已算出列缘/普通区域；这里把全局状态映射为系统光标。
+        mouse-cursor: Ui.table-cursor == 1 ? col-resize
+            : Ui.table-cursor == 2 ? pointer
+            : default;
         changed has-hover => {
             if root.tip != "" {
                 Ui.tooltip-hover(root.tip, Ui.pointer-x, Ui.pointer-y, self.has-hover);
@@ -49,7 +52,7 @@ component HeaderCell inherits Rectangle {
         width: parent.width - 20px;
         height: parent.height - 10px;
         if root.column.has-summary: Label {
-            y: parent.height - 18.75px - 21.75px;
+            y: 4.45px;
             width: parent.width;
             height: 18.75px;
             text: root.column.summary;

@@ -23,6 +23,8 @@ pub fn StatusBar() -> Element {
     drop(state);
 
     let font = theme.font(12.0);
+    // 与 GPUI 一致：高度由 12px 正文行高与上下内边距推导，随字号缩放。
+    let height = gfs_state::layout::status_bar_height(theme.scale_ratio());
     let muted = palette.muted.css();
     let faint = palette.faint.css();
     let accent = palette.accent.css();
@@ -44,7 +46,7 @@ pub fn StatusBar() -> Element {
 
     rsx! {
         div {
-            style: "height:31px;flex:0 0 31px;display:flex;align-items:center;gap:12px;padding:6px 16px 8px 16px;font-size:{font};color:{faint};min-width:0;",
+            style: "height:{height}px;flex:0 0 {height}px;display:flex;align-items:center;gap:12px;padding:6px 16px 8px 16px;font-size:{font}px;color:{faint};min-width:0;",
             div { style: "width:6px;height:6px;border-radius:50%;background:{dot};flex:0 0 auto;" }
             span { style: "color:{muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{token_name}" }
             span { "·" }

@@ -332,7 +332,7 @@ export component DetailsPane inherits Rectangle {
                 height: 32px;
                 spacing: 8px;
                 Button {
-                    horizontal-stretch: 1;
+                    width: (parent.width - 16px) / 3;
                     label: "打开";
                     icon: Icons.square-arrow-out-up-right;
                     tone: 0;
@@ -341,7 +341,7 @@ export component DetailsPane inherits Rectangle {
                     clicked => { Ui.details-open(); }
                 }
                 Button {
-                    horizontal-stretch: 1;
+                    width: (parent.width - 16px) / 3;
                     label: "检查";
                     icon: Icons.refresh-cw;
                     busy: Ui.checking;
@@ -351,7 +351,7 @@ export component DetailsPane inherits Rectangle {
                     clicked => { Ui.details-check(); }
                 }
                 Button {
-                    horizontal-stretch: 1;
+                    width: (parent.width - 16px) / 3;
                     label: "同步";
                     icon: Icons.git-fork;
                     tone: 1;

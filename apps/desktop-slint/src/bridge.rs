@@ -2164,9 +2164,9 @@ fn status_kind_index(kind: StatusKind) -> i32 {
 
 /// 分段控件的紧凑层级：宽表格完整、稍窄去掉计数、更窄只留图标。
 fn segment_level(table_width: f32, scale: f32) -> i32 {
-    if table_width >= 940. * scale {
+    if table_width >= gfs_state::layout::SEGMENT_FULL_WIDTH * scale {
         2
-    } else if table_width >= 700. * scale {
+    } else if table_width >= gfs_state::layout::SEGMENT_WITHOUT_COUNTS_WIDTH * scale {
         1
     } else {
         0

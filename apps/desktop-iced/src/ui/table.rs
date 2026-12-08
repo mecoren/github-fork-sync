@@ -306,8 +306,9 @@ fn max_scroll_y(rows: usize, bounds: Rectangle) -> f32 {
 }
 
 fn max_scroll_x(columns: &[ColumnSpec], bounds: Rectangle) -> f32 {
-    let content: f32 = columns.iter().map(|column| column.width).sum();
-    (content - bounds.width).max(0.)
+    // `columns` 不含固定的选择列；滚动条常显在右侧 10px，也不能被列内容占用。
+    let content: f32 = SELECT_WIDTH + columns.iter().map(|column| column.width).sum::<f32>();
+    (content - bounds.width + SCROLLBAR).max(0.)
 }
 
 fn column_sig(columns: &[ColumnSpec]) -> Vec<(String, u32)> {
@@ -1376,10 +1377,10 @@ impl<'a> RepoTable<'a> {
                     renderer,
                     crate::ui::clip_rect(
                         Rectangle {
-                            x: rect.x + 4.,
-                            y: rect.y + 4.,
-                            width: (rect.width - 8.).max(0.),
-                            height: rect.height - 8.,
+                            x: rect.x,
+                            y: rect.y,
+                            width: rect.width,
+                            height: rect.height,
                         },
                         header_clip,
                     ),
@@ -1399,6 +1400,12 @@ impl<'a> RepoTable<'a> {
                 "updated" => Some(&self.data.updated_summary),
                 _ => None,
             };
+            // 与 GPUI 的两行表头一致：底部留 6px，标签 12px×1.4，
+            // 汇总 15px×1.25，中间间距 2px。
+            let label_height = theme::font(12.) * 1.4;
+            let summary_height = theme::font(15.) * 1.25;
+            let label_y = (rect.y + rect.height) - 6. - label_height;
+            let summary_y = label_y - 2. - summary_height;
             if let Some(summary) = summary {
                 let max_width = (inner_right - inner_left).max(0.);
                 let text = fit_text(
@@ -1413,9 +1420,9 @@ impl<'a> RepoTable<'a> {
                     &text,
                     Rectangle {
                         x: inner_left,
-                        y: rect.y + 4.,
+                        y: summary_y,
                         width: max_width,
-                        height: 19.,
+                        height: summary_height,
                     },
                     theme::display(),
                     theme::font(15.),
@@ -1442,9 +1449,9 @@ impl<'a> RepoTable<'a> {
             };
             let label_rect = Rectangle {
                 x: label_x,
-                y: (rect.y + rect.height) - 24.,
+                y: label_y,
                 width: group_width.max(0.),
-                height: 18.,
+                height: label_height,
             };
             draw_text(
                 renderer,

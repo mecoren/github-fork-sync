@@ -23,9 +23,21 @@ pub fn render(app: &mut ForkSyncEguiApp, ui: &mut Ui, rect: Rect, palette: &Pale
     );
     super::tokens_page::page_header(app, ui, page, palette, "设置", "外观、字号、并发与关于信息");
     let viewport = Rect::from_min_max(egui::pos2(page.left(), page.top() + 44.), page.max);
-    let card_height = 63.;
     let gap = 12.;
-    let content_height = 4. * card_height + 3. * gap + 12.;
+    let scale = app.scale();
+    let heights = [
+        card_height(ui, scale, "外观", "跟随系统或固定亮/暗主题", 220.),
+        card_height(ui, scale, "字号缩放", "调整整个界面的字号与布局比例", 220.),
+        card_height(ui, scale, "并发数", "检查与同步时同时请求的仓库数量", 220.),
+        card_height(
+            ui,
+            scale,
+            "关于",
+            "Rust + egui · Windows 原生单文件应用",
+            400.,
+        ),
+    ];
+    let content_height = heights.iter().sum::<f32>() + 3. * gap + 12.;
     let state = &mut app.ui_state.scroll_settings;
     let max = (content_height - viewport.height()).max(0.);
     state.offset.y = state.offset.y.clamp(0., max);
@@ -42,13 +54,13 @@ pub fn render(app: &mut ForkSyncEguiApp, ui: &mut Ui, rect: Rect, palette: &Pale
         egui::pos2(viewport.right() - 10., viewport.bottom()),
     ));
     let mut y = viewport.top() - scroll;
-    theme_card(app, ui, viewport, width, y, palette);
-    y += card_height + gap;
-    scale_card(app, ui, viewport, width, y, palette);
-    y += card_height + gap;
-    concurrency_card(app, ui, viewport, width, y, palette);
-    y += card_height + gap;
-    about_card(app, ui, viewport, width, y, palette);
+    theme_card(app, ui, viewport, width, y, heights[0], palette);
+    y += heights[0] + gap;
+    scale_card(app, ui, viewport, width, y, heights[1], palette);
+    y += heights[1] + gap;
+    concurrency_card(app, ui, viewport, width, y, heights[2], palette);
+    y += heights[2] + gap;
+    about_card(app, ui, viewport, width, y, heights[3], palette);
     ui.set_clip_rect(old_clip);
     let track = Rect::from_min_max(
         egui::pos2(viewport.right() - 10., viewport.top()),
@@ -64,8 +76,30 @@ pub fn render(app: &mut ForkSyncEguiApp, ui: &mut Ui, rect: Rect, palette: &Pale
     );
 }
 
-fn card_rect(viewport: Rect, width: f32, y: f32) -> Rect {
-    Rect::from_min_size(egui::pos2(viewport.left(), y), Vec2::new(width, 63.))
+fn card_rect(viewport: Rect, width: f32, y: f32, height: f32) -> Rect {
+    Rect::from_min_size(egui::pos2(viewport.left(), y), Vec2::new(width, height))
+}
+
+/// 设置卡片高度随字号与提示换行增长：24px 上下内边距 + 标题/提示行盒，
+/// 最低容纳 32px 的分段控件。
+fn card_height(ui: &Ui, scale: f32, title: &str, hint: &str, label_width: f32) -> f32 {
+    let title = paint::measure_block(
+        ui.painter(),
+        title,
+        theme::sans_font(scale * 13.),
+        label_width,
+        1.4,
+    )
+    .y;
+    let hint = paint::measure_block(
+        ui.painter(),
+        hint,
+        theme::sans_font(scale * 12.),
+        label_width,
+        1.4,
+    )
+    .y;
+    24. + (title + 4. + hint).max(32.)
 }
 
 fn card_face(ui: &Ui, rect: Rect, palette: &Palette) {
@@ -83,20 +117,28 @@ fn card_title(
 ) -> Rect {
     let x = rect.left() + 16.;
     let width = 220.;
-    let center_y = rect.center().y;
+    let scale = app.scale();
+    let title_font = theme::sans_font(scale * 13.);
+    let hint_font = theme::sans_font(scale * 12.);
+    let title_height = title_font.size * 1.4;
+    let hint_height = paint::measure_block(ui.painter(), hint, hint_font.clone(), width, 1.4).y;
+    let top = rect.center().y - (title_height + 4. + hint_height) / 2.;
     paint::text_left(
         ui.painter(),
-        Rect::from_min_size(egui::pos2(x, center_y - 18.), Vec2::new(width, 18.)),
+        Rect::from_min_size(egui::pos2(x, top), Vec2::new(width, title_height)),
         title,
-        theme::sans_font(app.scale() * 13.),
+        title_font,
         palette.ink,
         1.4,
     );
     paint::text_left(
         ui.painter(),
-        Rect::from_min_size(egui::pos2(x, center_y + 2.), Vec2::new(width, 16.)),
+        Rect::from_min_size(
+            egui::pos2(x, top + title_height + 4.),
+            Vec2::new(width, hint_height),
+        ),
         hint,
-        theme::sans_font(app.scale() * 12.),
+        hint_font,
         palette.muted,
         1.4,
     );
@@ -112,9 +154,10 @@ fn theme_card(
     viewport: Rect,
     width: f32,
     y: f32,
+    height: f32,
     palette: &Palette,
 ) {
-    let rect = card_rect(viewport, width, y);
+    let rect = card_rect(viewport, width, y, height);
     card_face(ui, rect, palette);
     let control = card_title(app, ui, rect, palette, "外观", "跟随系统或固定亮/暗主题");
     let current = app.state.settings.value.theme;
@@ -160,9 +203,10 @@ fn scale_card(
     viewport: Rect,
     width: f32,
     y: f32,
+    height: f32,
     palette: &Palette,
 ) {
-    let rect = card_rect(viewport, width, y);
+    let rect = card_rect(viewport, width, y, height);
     card_face(ui, rect, palette);
     let control = card_title(
         app,
@@ -214,9 +258,10 @@ fn concurrency_card(
     viewport: Rect,
     width: f32,
     y: f32,
+    height: f32,
     palette: &Palette,
 ) {
-    let rect = card_rect(viewport, width, y);
+    let rect = card_rect(viewport, width, y, height);
     card_face(ui, rect, palette);
     let control = card_title(
         app,
@@ -265,9 +310,10 @@ fn about_card(
     viewport: Rect,
     width: f32,
     y: f32,
+    height: f32,
     palette: &Palette,
 ) {
-    let rect = card_rect(viewport, width, y);
+    let rect = card_rect(viewport, width, y, height);
     card_face(ui, rect, palette);
     let x = rect.left() + 16.;
     let icon_rect = Rect::from_min_size(egui::pos2(x, rect.center().y - 10.), Vec2::splat(20.));

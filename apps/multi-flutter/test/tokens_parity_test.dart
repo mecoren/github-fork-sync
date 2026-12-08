@@ -45,6 +45,18 @@ void main() {
     expect(_const(source, 'BASE_FONT'), GfsLayout.baseFont);
   });
 
+  test('分段阈值与 gfs-state/layout.rs 一致', () {
+    final source = layoutRs.readAsStringSync();
+    expect(
+      _const(source, 'SEGMENT_FULL_WIDTH'),
+      GfsDesktop.segmentFullThreshold,
+    );
+    expect(
+      _const(source, 'SEGMENT_WITHOUT_COUNTS_WIDTH'),
+      GfsDesktop.segmentNoCountsThreshold,
+    );
+  });
+
   test('表格列宽常量与 gfs-state/layout.rs 一致', () {
     final source = layoutRs.readAsStringSync();
     expect(_const(source, 'SELECT_WIDTH'), GfsLayout.selectWidth);

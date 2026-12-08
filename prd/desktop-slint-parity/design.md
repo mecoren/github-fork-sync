@@ -229,3 +229,9 @@ gfs-runtime(tokio) ─AppEvent▶ async_channel ▶ spawn_local 事件泵 ▶ Ap
 4. Mica 透出无法用 PrintWindow 截图验证（GPUI 与 Slint 均设置同一 DWM 属性）；为可截图对比，两端均以 `--opaque-window` 采集。
 5. 图标为 Lucide SVG 重绘，个别图标（眼睛/齿轮等）与 GPUI 的笔画在 1px 内差异。
 6. 表格列右缘悬停时会显示 2px 主题色指示线与可拖动行为，但系统光标未切换为 `col-resize`（Slint 光标由命中元素决定，需要为每条列缘额外铺设命中层；已验证的拖动与指示线不受影响）。
+
+## 11. 布局对齐审计（2026-12-08）
+
+- 表头汇总 Label 的 y 由 1.5px 改为 4.45px（父矩形内），与 GPUI 的 8.45px 绝对基线一致。
+- `HeaderCell` 的 TouchArea 绑定 `Ui.table-cursor`：列缘显示 `col-resize`、普通区域 `pointer`；Rust 端已产生的 cursor 状态不再闲置。
+- 其余已知差异（Snap Layouts、Mica 截图、tnum、字形栅格）保持不变。

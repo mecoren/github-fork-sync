@@ -16,6 +16,7 @@ class GfsDetailPanel extends StatefulWidget {
     required this.onCheck,
     required this.onSync,
     required this.onOpenUrl,
+    this.side = false,
   });
 
   final DetailDto detail;
@@ -24,6 +25,9 @@ class GfsDetailPanel extends StatefulWidget {
   final VoidCallback onCheck;
   final VoidCallback onSync;
   final ValueChanged<String> onOpenUrl;
+
+  /// 平板/宽屏使用右侧面板形态：四角圆角、不响应下拉关闭。
+  final bool side;
 
   @override
   State<GfsDetailPanel> createState() => _GfsDetailPanelState();
@@ -54,7 +58,9 @@ class _GfsDetailPanelState extends State<GfsDetailPanel> {
       child: Container(
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: widget.side
+              ? BorderRadius.circular(12)
+              : const BorderRadius.vertical(top: Radius.circular(12)),
           border: Border.all(color: p.stroke),
           boxShadow: p.shadowLg,
         ),
@@ -63,15 +69,20 @@ class _GfsDetailPanelState extends State<GfsDetailPanel> {
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onVerticalDragUpdate: (event) => setState(() {
-                _drag = math.max(0, _drag + event.delta.dy);
-              }),
-              onVerticalDragEnd: (event) {
-                if (_drag > 80 || event.velocity.pixelsPerSecond.dy > 700) {
-                  onClose();
-                }
-                setState(() => _drag = 0);
-              },
+              onVerticalDragUpdate: widget.side
+                  ? null
+                  : (event) => setState(() {
+                      _drag = math.max(0, _drag + event.delta.dy);
+                    }),
+              onVerticalDragEnd: widget.side
+                  ? null
+                  : (event) {
+                      if (_drag > 80 ||
+                          event.velocity.pixelsPerSecond.dy > 700) {
+                        onClose();
+                      }
+                      setState(() => _drag = 0);
+                    },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
                 child: Column(

@@ -3,6 +3,7 @@ import path from 'path';
 import { darkTokens, lightTokens, namedTokens } from '../src/theme/tokens';
 import { iconMotion } from '../src/theme/motion';
 import { metrics } from '../src/theme/mobileMetrics';
+import { COMPACT_MAX_WIDTH, EXPANDED_MIN_WIDTH, layoutClass } from '../src/theme/layout';
 import { BASE_FONT_SIZE, LINE_HEIGHT } from '../src/theme/typography';
 
 const repoRoot = path.resolve(__dirname, '../../..');
@@ -79,6 +80,36 @@ describe('GPUI design token parity', () => {
     expect(metrics.menuRadius).toBe(8);
     expect(metrics.buttonRadius).toBe(4);
     expect(metrics.checkboxRadius).toBe(4);
+  });
+
+  it('matches the mobile shell geometry shared with Flutter/Compose', () => {
+    expect(metrics.topBarHeight).toBe(48);
+    expect(metrics.pagePadding).toBe(12);
+    expect(metrics.metricsCellHeight).toBe(72);
+    expect(metrics.listHeaderHeight).toBe(44);
+    expect(metrics.rowWithDescription).toBe(84);
+    expect(metrics.rowWithoutDescription).toBe(62);
+    expect(metrics.bottomNavHeight).toBe(60);
+    expect(metrics.navRailWidth).toBe(76);
+    expect(metrics.navExpandedWidth).toBe(184);
+    expect(metrics.detailPanelWidth).toBe(348);
+    expect(metrics.detailPanelMinWidth).toBe(300);
+    expect(metrics.detailPanelMaxWidth).toBe(560);
+    expect(metrics.segmentTrackHeight).toBe(32);
+    expect(metrics.segmentItemHeight).toBe(26);
+    expect(metrics.buttonHeight).toBe(32);
+    expect(metrics.buttonHitHeight).toBe(44);
+    expect(metrics.checkboxSize).toBe(16);
+    expect(metrics.checkboxHit).toBe(40);
+  });
+
+  it('maps the three responsive tiers at the documented breakpoints', () => {
+    expect(COMPACT_MAX_WIDTH).toBe(600);
+    expect(EXPANDED_MIN_WIDTH).toBe(980);
+    expect(layoutClass(599)).toBe('compact');
+    expect(layoutClass(600)).toBe('medium');
+    expect(layoutClass(979)).toBe('medium');
+    expect(layoutClass(980)).toBe('expanded');
   });
 
   it('keeps GPUI icon motion durations', () => {

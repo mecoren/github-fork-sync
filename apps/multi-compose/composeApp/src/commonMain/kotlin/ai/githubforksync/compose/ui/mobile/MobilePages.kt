@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,15 +85,20 @@ fun MobileReposPage(
 ) {
     val palette = LocalGfsTheme.current.palette
     val type = LocalGfsType.current
-    var detailOpen by remember { mutableStateOf(false) }
+    // 详情开合以 Rust 快照为单一真相，与 Flutter/RN/GPUI 一致；
+    // 本地状态只负责动画，不再决定可见性。
+    val detailsShown = meta.detailsShown && meta.detail != null
+    var columnsOpen by remember { mutableStateOf(false) }
     val refresh = rememberPullRefreshState(
         refreshing = meta.loading,
         onRefresh = { controller.dispatch(CoreCommand.LoadRepos) },
     )
-    PlatformBackHandler(enabled = detailOpen) { detailOpen = false }
+    PlatformBackHandler(enabled = detailsShown) {
+        controller.dispatch(CoreCommand.ToggleDetails)
+    }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp)) {
             Spacer(Modifier.height(4.dp))
             SaltText(
                 text = "仓库",
@@ -134,6 +140,16 @@ fun MobileReposPage(
                     onClick = { controller.dispatch(CoreCommand.RequestSync) },
                 )
                 Spacer(Modifier.weight(1f))
+                BasicText(
+                    text = "字段",
+                    style = type.style(12f, palette.accent),
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { columnsOpen = true }
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                )
                 BasicText(
                     text = "全选",
                     style = type.style(12f, palette.accent),
@@ -185,12 +201,10 @@ fun MobileReposPage(
                                 row = row,
                                 index = index,
                                 onOpen = {
-                                    val closing = detailOpen && meta.detailId == row.id
-                                    if (closing) {
-                                        detailOpen = false
+                                    if (meta.detailsShown && meta.detailId == row.id) {
+                                        controller.dispatch(CoreCommand.ToggleDetails)
                                     } else {
                                         controller.dispatch(CoreCommand.ShowDetail(row.id))
-                                        detailOpen = true
                                     }
                                 },
                                 onLongPress = {
@@ -214,17 +228,19 @@ fun MobileReposPage(
         }
 
         val detail = meta.detail
-        if (detailOpen && detail != null) {
-            MobileSheet(onDismiss = { detailOpen = false }) {
+        if (detailsShown && detail != null) {
+            MobileSheet(onDismiss = { controller.dispatch(CoreCommand.ToggleDetails) }) {
                 MobileDetail(
                     controller = controller,
                     meta = meta,
                     onClose = {
                         controller.dispatch(CoreCommand.ToggleDetails)
-                        detailOpen = false
                     },
                 )
             }
+        }
+        if (columnsOpen) {
+            MobileColumnsSheet(controller, meta) { columnsOpen = false }
         }
     }
 }
@@ -344,7 +360,7 @@ private fun MobileRepoRow(
     val palette = LocalGfsTheme.current.palette
     val type = LocalGfsType.current
     val syncSelected = row.id in meta.selectedIds
-    val detailSelected = meta.detailId == row.id
+    val detailSelected = meta.detailsShown && meta.detailId == row.id
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -383,6 +399,7 @@ private fun MobileRepoRow(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
+                    enabled = row.fork,
                 ) {
                     controller.dispatch(CoreCommand.SetSyncSelected(row.id, !syncSelected))
                 },
@@ -552,6 +569,7 @@ fun MobileTokensPage(controller: AppController, meta: MetaSnapshot) {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -682,6 +700,7 @@ fun MobileSettingsPage(controller: AppController, meta: MetaSnapshot) {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

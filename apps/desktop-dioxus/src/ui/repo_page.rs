@@ -71,8 +71,8 @@ pub fn RepoPage() -> Element {
     };
     let scale = theme.scale_ratio();
     let compact = table_width < 980.0 * scale;
-    let show_counts = table_width >= 940.0 * scale;
-    let icon_only = table_width < 700.0 * scale;
+    let show_counts = table_width >= crate::theme::SEGMENT_FULL_WIDTH * scale;
+    let icon_only = table_width < crate::theme::SEGMENT_WITHOUT_COUNTS_WIDTH * scale;
 
     let muted = palette.muted.css();
     let faint = palette.faint.css();
@@ -143,6 +143,7 @@ pub fn RepoPage() -> Element {
                     label: "重新加载仓库".to_owned(),
                     icon: Some(Icon::RefreshCw),
                     busy: loading,
+                    tooltip: Some("从 GitHub 重新拉取仓库列表".to_owned()),
                     disabled: loading,
                     onclick: move |_| model_reload.update(|app| app.load_repos()),
                 }
@@ -158,7 +159,7 @@ pub fn RepoPage() -> Element {
                             options: scope_options,
                             selected: scope_selected,
                             show_counts: false,
-                            icon_only: false,
+                            icon_only,
                             onselect: move |index| model_scope.update(|app| app.set_only_forks(index == 0)),
                         }
                         div { style: "width:1px;height:20px;background:{stroke};flex:0 0 1px;" }
@@ -180,6 +181,7 @@ pub fn RepoPage() -> Element {
                                 label: "检查状态".to_owned(),
                                 icon: Some(Icon::RefreshCw),
                                 busy: checking,
+                                tooltip: Some("检查选中 Fork 的上游状态".to_owned()),
                                 disabled: check_disabled,
                                 icon_only: compact,
                                 onclick: move |_| model_check.update(|app| app.check_status()),
@@ -188,6 +190,7 @@ pub fn RepoPage() -> Element {
                                 label: format!("同步选中 ({selected})"),
                                 icon: Some(Icon::GitFork),
                                 tone: Tone::Accent,
+                                tooltip: Some("把选中的 Fork 同步到上游".to_owned()),
                                 busy: syncing,
                                 disabled: sync_disabled,
                                 icon_only: compact,
@@ -244,8 +247,8 @@ fn LoadingState() -> Element {
         div {
             style: "display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;",
             Spinner { size: 40.0, color: palette.accent.css() }
-            div { style: "font-size:{title};color:{ink};", "正在加载仓库…" }
-            div { style: "font-size:{hint};color:{muted};max-width:420px;line-height:1.5;", "正在从 api.github.com 读取仓库列表与默认分支最新提交。" }
+            div { style: "font-size:{title}px;color:{ink};", "正在加载仓库…" }
+            div { style: "font-size:{hint}px;color:{muted};max-width:420px;line-height:1.5;", "正在从 api.github.com 读取仓库列表与默认分支最新提交。" }
         }
     }
 }
@@ -277,7 +280,7 @@ fn Segmented(
     };
     rsx! {
         div {
-            style: "display:flex;align-items:center;gap:2px;padding:2px;height:30px;border:1px solid {stroke};border-radius:6px;background:{layer};flex:0 0 auto;",
+            style: "display:flex;align-items:center;gap:2px;padding:2px;height:32px;border:1px solid {stroke};border-radius:6px;background:{layer};flex:0 0 auto;",
             for (index, option) in options.iter().enumerate() {
                 {
                     let option = option.clone();
@@ -290,7 +293,7 @@ fn Segmented(
                         button {
                             key: "{index}",
                             class: "g-seg-option",
-                            style: "height:26px;padding:{padding};display:flex;align-items:center;gap:6px;border-radius:4px;background:{background};color:{color};font-size:{font};{shadow}",
+                            style: "height:26px;padding:{padding};display:flex;align-items:center;gap:6px;border-radius:4px;background:{background};color:{color};font-size:{font}px;{shadow}",
                             onclick: move |_| onselect.call(index),
                             IconView { icon: option.icon, size: 14.0, color: color.clone() }
                             if !icon_only {
@@ -298,7 +301,7 @@ fn Segmented(
                             }
                             if show_counts && !icon_only {
                                 if let Some(count) = option.count {
-                                    span { style: "font-size:{count_font};color:{count_color};", "{count}" }
+                                    span { style: "font-size:{count_font}px;color:{count_color};", "{count}" }
                                 }
                             }
                         }

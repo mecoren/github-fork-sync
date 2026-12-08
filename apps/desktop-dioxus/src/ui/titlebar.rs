@@ -49,11 +49,11 @@ pub fn TitleBar() -> Element {
                 style: "display:flex;align-items:center;gap:10px;min-width:0;flex:0 0 auto;",
                 IconView { icon: Icon::GitFork, size: 24.0, color: accent.clone() }
                 div {
-                    style: "font-size:{title_font};color:{ink};white-space:nowrap;",
+                    style: "font-size:{title_font}px;color:{ink};white-space:nowrap;",
                     "GitHub Fork 同步"
                 }
                 div {
-                    style: "font-size:{token_font};color:{muted};max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+                    style: "font-size:{token_font}px;color:{muted};max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
                     "{token_name}"
                 }
             }
@@ -160,7 +160,7 @@ fn SearchBox(query: String, focused_hint: bool) -> Element {
                 r#type: "text",
                 value: "{query}",
                 aria_label: "搜索仓库",
-                style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 62px 0 31px;font-size:{font};color:{ink};",
+                style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 62px 0 31px;font-size:{font}px;color:{ink};",
                 onmousedown: stop,
                 onmounted: move |event| {
                     *mounted_mount.borrow_mut() = Some(event.data());
@@ -177,13 +177,13 @@ fn SearchBox(query: String, focused_hint: bool) -> Element {
             }
             if query.is_empty() {
                 div {
-                    style: "position:absolute;left:31px;top:8px;font-size:{font};color:{faint};line-height:16px;pointer-events:none;",
+                    style: "position:absolute;left:31px;top:8px;font-size:{font}px;color:{faint};line-height:16px;pointer-events:none;",
                     "搜索仓库…"
                 }
             }
             if hint_visible {
                 div {
-                    style: "position:absolute;right:7px;top:8px;height:18px;padding:0 5px;display:flex;align-items:center;border:1px solid {stroke_strong};border-radius:3px;font-size:{hint_font};color:{faint};pointer-events:none;",
+                    style: "position:absolute;right:7px;top:8px;height:18px;padding:0 5px;display:flex;align-items:center;border:1px solid {stroke_strong};border-radius:3px;font-size:{hint_font}px;color:{faint};pointer-events:none;",
                     "Ctrl+F"
                 }
             }

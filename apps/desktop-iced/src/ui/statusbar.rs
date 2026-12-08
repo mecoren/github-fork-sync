@@ -88,7 +88,9 @@ pub fn render<'a>(app: &'a App, palette: theme::Palette) -> Element<'a, Message>
 
     iced::widget::container(row)
         .width(Length::Fill)
-        .height(Length::Fixed(theme::STATUS_HEIGHT))
+        .height(Length::Fixed(gfs_state::layout::status_bar_height(
+            theme::font_scale(),
+        )))
         .padding(Padding {
             top: 6.,
             right: 16.,

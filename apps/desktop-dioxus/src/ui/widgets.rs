@@ -25,6 +25,7 @@ pub fn Button(
     #[props(default)] icon_only: bool,
     #[props(default)] busy: bool,
     #[props(default)] stretch: bool,
+    #[props(default)] tooltip: Option<String>,
     onclick: EventHandler<MouseEvent>,
 ) -> Element {
     let model = use_context::<AppModel>();
@@ -88,11 +89,20 @@ pub fn Button(
     } else {
         rsx! { span { style: "white-space:nowrap;", "{label}" } }
     };
+    let hover_model = model.clone();
+    let leave_model = model.clone();
+    let hover_text = tooltip.clone();
     rsx! {
         button {
             r#type: "button",
             class: "{hover_class}",
-            style: "height:32px;{width}padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid {border};border-radius:4px;background:{background};color:{foreground};font-size:{font};font-weight:400;white-space:nowrap;flex:0 0 auto;{border_bottom}{opacity}",
+            style: "height:32px;{width}padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid {border};border-radius:4px;background:{background};color:{foreground};font-size:{font}px;font-weight:400;white-space:nowrap;flex:0 0 auto;{border_bottom}{opacity}",
+            onmouseenter: move |_| {
+                if let Some(text) = &hover_text {
+                    hover_model.set_tooltip(text.clone());
+                }
+            },
+            onmouseleave: move |_| leave_model.clear_tooltip(),
             onclick: move |event| {
                 if !disabled {
                     onclick.call(event);
@@ -173,9 +183,9 @@ pub fn PageHeader(title: String, subtitle: String, children: Element) -> Element
         div {
             style: "height:32px;display:flex;align-items:center;gap:16px;flex:0 0 32px;",
             div {
-                style: "display:flex;align-items:baseline;gap:12px;min-width:0;",
-                div { style: "font-family:{display};font-size:{title_font};color:{ink};white-space:nowrap;", "{title}" }
-                div { style: "font-size:{sub_font};color:{muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{subtitle}" }
+                style: "display:flex;align-items:baseline;gap:8px;min-width:0;",
+                div { style: "font-family:{display};font-size:{title_font}px;color:{ink};white-space:nowrap;", "{title}" }
+                div { style: "font-size:{sub_font}px;color:{muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{subtitle}" }
             }
             div { style: "flex:1;" }
             {children}
@@ -197,8 +207,8 @@ pub fn EmptyState(icon: Icon, title: String, hint: String, children: Element) ->
         div {
             style: "display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;",
             IconView { icon, size: 40.0, color: palette.faint.css() }
-            div { style: "font-size:{title_font};color:{ink};font-weight:400;", "{title}" }
-            div { style: "font-size:{hint_font};color:{muted};max-width:420px;line-height:1.5;", "{hint}" }
+            div { style: "font-size:{title_font}px;color:{ink};font-weight:400;", "{title}" }
+            div { style: "font-size:{hint_font}px;color:{muted};max-width:420px;line-height:1.5;", "{hint}" }
             {children}
         }
     }

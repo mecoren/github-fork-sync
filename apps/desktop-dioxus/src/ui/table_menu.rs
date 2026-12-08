@@ -115,7 +115,7 @@ fn menu_surface(
             rsx! {
             div {
                 class: "g-menu-row",
-                style: "height:30px;padding:0 10px;border-radius:4px;display:flex;align-items:center;gap:10px;color:{color};font-size:{font};",
+                style: "height:30px;padding:0 10px;border-radius:4px;display:flex;align-items:center;gap:10px;color:{color};font-size:{font}px;",
                 onmouseenter: move |_| {
                     let mut m = model_hover.clone();
                     m.update(|app| app.table_menu_hover(index, sub));
@@ -132,7 +132,7 @@ fn menu_surface(
                 }
                 span { style: "flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{item.label}" }
                 if let Some(hint) = &item.hint {
-                    span { style: "font-size:{hint_font};color:{faint};", "{hint}" }
+                    span { style: "font-size:{hint_font}px;color:{faint};", "{hint}" }
                 }
                 if has_children {
                     IconView { icon: Icon::ChevronRight, size: 12.0, color: faint.clone() }

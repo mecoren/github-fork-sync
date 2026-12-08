@@ -17,11 +17,11 @@
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
 
-Flutter / Compose 端一份代码覆盖三档布局：
+Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 - `<600` 手机：底栏 + 单列 + 底部抽屉；
-- `600–979` 平板：左侧导航栏 + 单内容栏；
-- `≥980` 桌面：与 GPUI 一致的三栏布局（导航 / 表格 / 详情）。
+- `600–979` 平板：左侧导航栏（76px rail）+ 单内容栏；
+- `≥980` 桌面：导航 / 表格（RN 为移动列表）/ 详情三栏；Flutter/Compose 桌面表格式布局与 GPUI 一致，RN 保留移动列表与详情侧栏。
   桌面端视觉、交互与数据行为以 GPUI 为基准；移动端保留触摸手势与移动布局。
 
 ## 环境要求

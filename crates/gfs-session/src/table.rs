@@ -11,7 +11,8 @@ use gfs_settings::TableLayout;
 // 布局常量统一由 `gfs-state::layout` 提供，避免 GPUI/Tauri/多端各存一份。
 pub use gfs_state::layout::{
     CELL_PADDING, DEFAULT_NAME_WIDTH, DETAILS_MAX_WIDTH, DETAILS_MIN_WIDTH, DETAILS_WIDTH,
-    NAME_MAX_WIDTH, NAME_MIN_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, SELECT_WIDTH,
+    NAME_MAX_WIDTH, NAME_MIN_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, SEGMENT_FULL_WIDTH,
+    SEGMENT_WITHOUT_COUNTS_WIDTH, SELECT_WIDTH,
 };
 use time::OffsetDateTime;
 
@@ -364,9 +365,9 @@ impl SegmentStyle {
     /// 按表格可用宽度选择紧凑层级；阈值随字号缩放。
     pub fn for_width(table_width: f32, font_scale: f32) -> Self {
         let scale = font_scale.max(0.01);
-        if table_width >= 940. * scale {
+        if table_width >= SEGMENT_FULL_WIDTH * scale {
             Self::Full
-        } else if table_width >= 700. * scale {
+        } else if table_width >= SEGMENT_WITHOUT_COUNTS_WIDTH * scale {
             Self::WithoutCounts
         } else {
             Self::Icons
@@ -400,6 +401,41 @@ pub fn toggled_detail(current: Option<u64>, shown: bool, clicked: u64) -> (Optio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GPUI/Tauri 使用本 crate 的列规格，其它端使用 `gfs-state` 的同名函数；
+    /// 两份规格一旦漂移，表格列宽会静默不一致。
+    #[test]
+    fn column_specs_match_ui_agnostic_crate() {
+        for key in [
+            "name",
+            "status",
+            "updated",
+            "description",
+            "homepage",
+            "unknown",
+        ] {
+            assert_eq!(
+                default_width(key),
+                gfs_state::state_table::default_width(key),
+                "{key}"
+            );
+            assert_eq!(
+                min_width(key),
+                gfs_state::state_table::min_width(key),
+                "{key}"
+            );
+            assert_eq!(
+                max_width(key),
+                gfs_state::state_table::max_width(key),
+                "{key}"
+            );
+            assert_eq!(
+                column_label(key),
+                gfs_state::state_table::column_label(key),
+                "{key}"
+            );
+        }
+    }
 
     fn sample_row() -> RepoRow {
         RepoRow {

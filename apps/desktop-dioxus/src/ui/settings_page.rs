@@ -61,7 +61,7 @@ pub fn SettingsPage() -> Element {
                                     button {
                                         key: "{index}",
                                         class: "g-seg-option",
-                                        style: "height:26px;padding:0 10px;display:flex;align-items:center;gap:6px;border-radius:4px;background:{background};color:{color};font-size:{font};",
+                                        style: "height:26px;padding:0 10px;display:flex;align-items:center;gap:6px;border-radius:4px;background:{background};color:{color};font-size:{font}px;",
                                         onclick: move |_| model.update(|app| app.set_theme(pref)),
                                         IconView { icon: *icon, size: 14.0, color: color.clone() }
                                         span { "{label}" }
@@ -88,7 +88,7 @@ pub fn SettingsPage() -> Element {
                                     button {
                                         key: "{index}",
                                         class: "g-seg-option",
-                                        style: "height:26px;padding:0 12px;border-radius:4px;background:{background};color:{color};font-size:{font};",
+                                        style: "height:26px;padding:0 12px;border-radius:4px;background:{background};color:{color};font-size:{font}px;",
                                         onclick: move |_| model.update(|app| app.set_font_scale(value)),
                                         "{label}"
                                     }
@@ -113,7 +113,7 @@ pub fn SettingsPage() -> Element {
                                     button {
                                         key: "{index}",
                                         class: "g-seg-option",
-                                        style: "height:26px;padding:0 12px;border-radius:4px;background:{background};color:{color};font-size:{font};",
+                                        style: "height:26px;padding:0 12px;border-radius:4px;background:{background};color:{color};font-size:{font}px;",
                                         onclick: move |_| model.update(|app| app.set_concurrency(value)),
                                         "{value}"
                                     }
@@ -123,11 +123,11 @@ pub fn SettingsPage() -> Element {
                     }
                 }
                 div {
-                    style: "padding:16px 12px;border-radius:6px;border:1px solid {stroke};background:{layer};display:flex;align-items:center;gap:12px;",
+                    style: "padding:12px 16px;border-radius:6px;border:1px solid {stroke};background:{layer};display:flex;align-items:center;gap:12px;",
                     IconView { icon: Icon::Info, size: 20.0, color: accent.clone() }
                     div { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;",
-                        div { style: "font-size:{font};color:{ink};", "GitHub Fork 同步 {version}" }
-                        div { style: "font-size:{hint};color:{muted};", "Rust + Dioxus Native / Blitz · Windows 原生单文件应用" }
+                        div { style: "font-size:{font}px;color:{ink};", "GitHub Fork 同步 {version}" }
+                        div { style: "font-size:{hint}px;color:{muted};", "Rust + Dioxus Native / Blitz · Windows 原生单文件应用" }
                     }
                     Button {
                         label: "GitHub API 文档".to_owned(),
@@ -156,11 +156,11 @@ fn SettingCard(title: String, hint: String, children: Element) -> Element {
     let hint_font = theme.font(12.0);
     rsx! {
         div {
-            style: "padding:16px 12px;border-radius:6px;border:1px solid {stroke};background:{layer};display:flex;align-items:center;gap:16px;",
+            style: "padding:12px 16px;border-radius:6px;border:1px solid {stroke};background:{layer};display:flex;align-items:center;gap:16px;",
             div {
-                style: "width:220px;flex:0 0 220px;display:flex;flex-direction:column;gap:3px;",
-                div { style: "font-size:{font};color:{ink};", "{title}" }
-                div { style: "font-size:{hint_font};color:{muted};", "{hint}" }
+                style: "width:220px;flex:0 0 220px;display:flex;flex-direction:column;gap:4px;",
+                div { style: "font-size:{font}px;color:{ink};", "{title}" }
+                div { style: "font-size:{hint_font}px;color:{muted};", "{hint}" }
             }
             div { style: "flex:1;display:flex;justify-content:flex-end;", {children} }
         }

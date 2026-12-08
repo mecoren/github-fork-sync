@@ -338,9 +338,9 @@ impl SegmentStyle {
 }
 
 pub fn segment_style(table_width: f32, scale: f32) -> SegmentStyle {
-    if table_width >= 940. * scale {
+    if table_width >= gfs_state::layout::SEGMENT_FULL_WIDTH * scale {
         SegmentStyle::Full
-    } else if table_width >= 700. * scale {
+    } else if table_width >= gfs_state::layout::SEGMENT_WITHOUT_COUNTS_WIDTH * scale {
         SegmentStyle::WithoutCounts
     } else {
         SegmentStyle::Icons

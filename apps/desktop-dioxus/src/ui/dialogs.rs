@@ -63,9 +63,9 @@ pub fn Dialogs() -> Element {
                 onclick: move |event: MouseEvent| event.stop_propagation(),
                 div { style: "display:flex;align-items:center;gap:8px;",
                     IconView { icon, size: 20.0, color: icon_color.css() }
-                    div { style: "font-size:{title_font};color:{ink};", "{title}" }
+                    div { style: "font-size:{title_font}px;color:{ink};", "{title}" }
                 }
-                div { style: "font-size:{body_font};line-height:1.6;color:{muted};white-space:pre-wrap;", "{body}" }
+                div { style: "font-size:{body_font}px;line-height:1.6;color:{muted};white-space:pre-wrap;", "{body}" }
                 div { style: "display:flex;justify-content:flex-end;gap:8px;",
                     Button {
                         label: "取消".to_owned(),

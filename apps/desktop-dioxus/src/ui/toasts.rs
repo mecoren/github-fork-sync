@@ -32,7 +32,7 @@ pub fn Toasts() -> Element {
         div {
             style: "position:fixed;right:20px;bottom:42px;width:360px;padding:12px;display:flex;align-items:flex-start;gap:8px;border:1px solid {stroke};border-radius:8px;background:{tip};box-shadow:0 12px 24px -4px rgba(0,0,0,0.18);",
             IconView { icon, size: 14.0, color: color.css() }
-            div { style: "font-size:{font};line-height:1.45;color:{ink};white-space:pre-wrap;word-break:break-word;", "{text}" }
+            div { style: "font-size:{font}px;line-height:1.45;color:{ink};white-space:pre-wrap;word-break:break-word;", "{text}" }
         }
     }
 }

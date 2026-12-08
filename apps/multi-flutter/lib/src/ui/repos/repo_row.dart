@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../bridge/dto.dart';
 import '../../theme/gfs_theme.dart';
@@ -92,7 +93,10 @@ class _GfsRepoRowState extends State<GfsRepoRow> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        widget.onLongPress();
+      },
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) => setState(() => _pressed = false),
       onTapCancel: () => setState(() => _pressed = false),
@@ -115,7 +119,12 @@ class _GfsRepoRowState extends State<GfsRepoRow> {
                 padding: const EdgeInsets.only(top: 1),
                 child: GfsCheckbox(
                   checked: widget.selected,
-                  onChanged: row.fork ? widget.onCheck : null,
+                  onChanged: row.fork
+                      ? (checked) {
+                          HapticFeedback.selectionClick();
+                          widget.onCheck(checked);
+                        }
+                      : null,
                 ),
               ),
               const SizedBox(width: 4),

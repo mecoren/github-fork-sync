@@ -175,3 +175,10 @@ prd/desktop-egui-parity/{requirements,design}.md
 - 窗口边框：GPUI 外层有 12px DWM 不可见边框，egui 无边框窗口无此区域；内容几何一致。
 - 关于页按需求显示 `Rust + egui`；最大化按钮的 Windows Snap Layouts 悬浮面板不保证出现。
 - 标题栏 tooltip 的触发时序不同，截图中可能只有一侧显示。
+
+## 9. 布局对齐审计（2026-12-08）
+
+- 设置卡高度不再固定 63px：按标题/提示的缩放行盒与最大 32px 控件计算，110%/125% 字号下不裁切。
+- 令牌添加卡高度按字段行与提示换行计算（约 152px @100%），安全说明高度按文本换行计算，不再固定 152/60px。
+- 状态栏高度改用共享 `status_bar_height(scale)`；分段阈值读取 `gfs-state::layout`。
+- 其余已知差异（字形栅格、Mica、Snap Layouts）保持不变。

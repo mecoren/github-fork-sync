@@ -85,3 +85,9 @@ Windows 11，1180×760 逻辑窗口，`--fixture --opaque-window`，启动计时
 - 窗口最小化/最大化时 winit 会上报占位数据：最小化报告几十像素的占位尺寸和约 -32000 的屏幕外坐标，最大化期间也会报告屏幕外的“还原位置”。此前这些值被写入 `settings.json`，导致下次启动窗口不可见或取消最大化后跑到屏幕外。现在 `Resized` 在 `IsIconic` 为真或尺寸低于最小窗口（980×640）时跳过；位置只在既非最小化也非最大化时记录（`IsIconic`/`IsZoomed`），并保留最后一次正常的窗口位置。已用最小化/最大化启动实测设置文件保持有效。
 - 搜索框曾把输入值写入独立的 `search` 字段，而筛选读取的是 `query`，导致输入不生效；已统一为 `query`，并验证输入 `241` 后列表与指标带正确过滤。
 - 亮色模式曾整窗发黑、卡片发灰、标题栏文字不可读：透明窗口表面被 iced 选为 `Opaque` alpha 模式（日志 `Available alpha modes: [Opaque]`），透明根容器合成到黑色。已移除 iced 端的 Mica/透明窗口路径，始终用主题 `window-bg` 绘制不透明背景，并去掉无效的 `DwmExtendFrameIntoClientArea` 调用；亮色仓库页、设置页与暗色仓库页实测颜色与 GPUI 基准一致，暗色模式像素无回归。
+
+## 布局对齐审计（2026-12-08）
+
+- `max_scroll_x` 补上固定选择列 36px 与常显滚动条 10px，最后一列可完整滚入视口。
+- 详情信息行去掉多余 20px 左缩进；表头汇总改 y≈8.45/h18.75、标签 y≈29.2/h16.8，hover 覆盖整格；分段轨道 32px；状态栏高度改用共享 `status_bar_height(scale)`。
+- `cargo test -p github-fork-sync-iced` 16 项、`cargo clippy` 通过。

@@ -533,7 +533,7 @@ impl eframe::App for ForkSyncEguiApp {
         nav::render(self, ui, nav_rect);
         let content_rect =
             egui::Rect::from_min_max(egui::pos2(nav_rect.right(), body.top()), body.max);
-        let statusbar_height = theme::STATUS_HEIGHT;
+        let statusbar_height = gfs_state::layout::status_bar_height(self.scale());
         let page_rect = egui::Rect::from_min_max(
             content_rect.min,
             egui::pos2(

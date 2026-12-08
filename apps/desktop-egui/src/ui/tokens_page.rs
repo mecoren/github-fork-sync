@@ -27,7 +27,21 @@ pub fn render(app: &mut ForkSyncEguiApp, ui: &mut Ui, rect: Rect, palette: &Pale
         "Token 使用当前 Windows 用户的 DPAPI 加密保存在本机",
     );
     let viewport = Rect::from_min_max(egui::pos2(page.left(), page.top() + 44.), page.max);
-    let card_height = 152.;
+    let scale = app.scale();
+    // 与 GPUI 的自然高度一致：卡片随字号与说明文案换行增长，不再固定 152px。
+    let label_height = 11.5 * scale * 1.4;
+    let field_height = label_height + 4. + 32.;
+    let helper_width = (viewport.width() - 10. - 32. - 240. - 12. - 160.).max(120.);
+    let helper_height = paint::measure_block(
+        ui.painter(),
+        "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。",
+        theme::sans_font(scale * 11.5),
+        helper_width,
+        1.4,
+    )
+    .y
+    .max(32.);
+    let card_height = 24. + 20. + 12. + field_height + 12. + helper_height;
     let token_height = 56.;
     let gap = 12.;
     let section_height = 24.;
@@ -37,7 +51,16 @@ pub fn render(app: &mut ForkSyncEguiApp, ui: &mut Ui, rect: Rect, palette: &Pale
     } else {
         count as f32 * token_height + (count.saturating_sub(1)) as f32 * gap
     };
-    let footer_height = 60.;
+    let note = "Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。";
+    let footer_height = 24.
+        + paint::measure_block(
+            ui.painter(),
+            note,
+            theme::sans_font(scale * 11.5),
+            (viewport.width() - 10. - 24.).max(120.),
+            1.4,
+        )
+        .y;
     let content_height =
         card_height + gap + section_height + list_height + gap + footer_height + 8.;
     let state = &mut app.ui_state.scroll_tokens;
@@ -350,9 +373,13 @@ fn add_card(
     }
     y += 52. + 12.;
     let hint_width = width - 220.;
+    let hint_height = 11.5 * app.scale() * 1.4;
     paint::text_left(
         painter,
-        Rect::from_min_size(egui::pos2(x, y + 8.), Vec2::new(hint_width.max(80.), 16.)),
+        Rect::from_min_size(
+            egui::pos2(x, y + (32. - hint_height) / 2.),
+            Vec2::new(hint_width.max(80.), hint_height),
+        ),
         "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。",
         theme::sans_font(app.scale() * 11.5),
         palette.faint,

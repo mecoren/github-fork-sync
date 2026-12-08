@@ -110,3 +110,10 @@ Flutter 测试包含：
 2. 若必须满足 Private Bytes 容差：改用 Skia（Private 178MB）并接受启动 +180ms 与 Working Set +15MB；或进一步裁掉 Windows 上未使用的插件注册。
 3. 在无其他窗口遮挡的环境补测输入延迟与滚动帧耗时（脚本已提供）。
 4. 用 macOS 完成 iOS 静态库链接与真机构建验证。
+
+## 8. 布局对齐审计（2026-12-08）
+
+- 平板（≥600）详情由底部抽屉改为右侧面板：宽度 clamp 300–560，四角 12px 圆角，禁用下拉关闭；手机仍保持底部抽屉与拖拽关闭。
+- 仓库行长按/复选框加入 `HapticFeedback`；`SafeArea` 默认已覆盖左右横屏安全区。
+- `tokens_parity_test.dart` 增加分段阈值 940/700 与 `gfs-state/layout.rs` 的逐值核对；行高 84/62 已在 widget 测试中守卫。
+- 本机 Flutter 为 3.47.6（Dart 3.13.5），低于仓库要求的 Flutter 3.50.2（Dart 3.14），本次仅完成 `dart format` 与静态代码修改；`flutter analyze/test/build` 需在 3.50.2 环境复跑。

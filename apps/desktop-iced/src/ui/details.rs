@@ -227,7 +227,7 @@ pub fn render<'a>(app: &'a App, palette: Palette, width: f32) -> Element<'a, Mes
             top: 0.,
             right: 0.,
             bottom: 0.,
-            left: 20.,
+            left: 0.,
         }),
     );
     if let Some(homepage) = row.homepage.clone() {

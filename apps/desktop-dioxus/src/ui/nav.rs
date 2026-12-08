@@ -105,7 +105,7 @@ pub fn Nav() -> Element {
                             button {
                                 key: "{index}",
                                 class: "{class}",
-                                style: "height:36px;flex:0 0 36px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:4px;background:{background};color:{item_color};font-size:{font};text-align:left;",
+                                style: "height:36px;flex:0 0 36px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:4px;background:{background};color:{item_color};font-size:{font}px;text-align:left;",
                                 onclick: move |_| model_item.update(|app| app.set_page(item)),
                                 IconView { icon: page_icon(item), size: 16.0, color: item_color.clone() }
                                 if expanded {
@@ -131,7 +131,7 @@ pub fn Nav() -> Element {
                 },
                 div { style: "width:7px;height:7px;border-radius:50%;background:{dot};flex:0 0 auto;" }
                 if expanded {
-                    div { style: "font-size:{footer_font};color:{muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left;", "{token_name}" }
+                    div { style: "font-size:{footer_font}px;color:{muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left;", "{token_name}" }
                     if !tokens.is_empty() {
                         IconView { icon: Icon::ChevronDown, size: 12.0, color: faint.clone() }
                     }
@@ -157,7 +157,7 @@ pub fn Nav() -> Element {
                                 button {
                                     key: "{id}",
                                     class: "g-menu-row",
-                                    style: "width:100%;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:4px;color:{color};font-size:{font};text-align:left;",
+                                    style: "width:100%;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:4px;color:{color};font-size:{font}px;text-align:left;",
                                     onclick: move |_| model_token.update(|app| app.activate_token(&id_for_click)),
                                     if is_active {
                                         div { style: "width:3px;height:16px;border-radius:2px;background:{accent};flex:0 0 auto;" }

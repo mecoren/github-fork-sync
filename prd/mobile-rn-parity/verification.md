@@ -131,3 +131,11 @@ Android 模拟器 + 合成 `input swipe` 连续抛掷，且 `gfxinfo` 会把 Lau
 3. 用真实 Token 走查加载/检查/同步与 GitHub 错误文案。
 4. 重新构建 Flutter `--release` APK 作为同设备公平性能基线。
 5. 如需更低体积，启用 ABI splits 或 Android App Bundle。
+
+## 8. 布局对齐审计（2026-12-08）
+
+- 新增 600/980 三档：<600 底部导航；600–979 76px 左 rail；≥980 184px 导航 + 列表 + 348px 详情侧栏（300–560 约束）。
+- 详情开合仍以 Rust `detailsShown`/`detailId` 为唯一来源；宽屏侧栏与底部 `DetailSheet` 共用同一组字段/操作。
+- Shell 增加左右安全区；`mobileMetrics.ts` 补充 navRail/navExpanded/detailPanel 尺寸。
+- `parity.test.ts` 增加移动 shell 全量几何与三档断点断言；`npm run typecheck`、`npm test`（16 项）通过。
+- 宽屏仍使用移动列表，不复刻桌面表头与列宽拖拽（移动端允许差异）。

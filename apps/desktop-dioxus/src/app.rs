@@ -48,6 +48,12 @@ pub struct ColumnDrag {
 }
 
 #[derive(Clone)]
+pub struct TooltipState {
+    pub text: String,
+    pub since: Instant,
+}
+
+#[derive(Clone)]
 pub struct AppModel {
     pub state: Rc<RefCell<AppState>>,
     pub revision: Signal<u64>,
@@ -67,6 +73,8 @@ pub struct AppModel {
     pub last_page: Signal<Page>,
     pub column_drag: Signal<Option<ColumnDrag>>,
     pub suppress_sort: Signal<bool>,
+    pub tooltip: Signal<Option<TooltipState>>,
+    pub pointer: Signal<(f32, f32)>,
     pub reduce_motion: bool,
     pub platform: Platform,
     pub mica: bool,
@@ -172,6 +180,20 @@ impl AppModel {
             let mut until = self.anim_until;
             until.set(Some(candidate));
         }
+    }
+
+    pub fn set_tooltip(&self, text: String) {
+        let mut tooltip = self.tooltip;
+        tooltip.set(Some(TooltipState {
+            text,
+            since: Instant::now(),
+        }));
+        self.start_animation(500);
+    }
+
+    pub fn clear_tooltip(&self) {
+        let mut tooltip = self.tooltip;
+        tooltip.set(None);
     }
 }
 
@@ -307,6 +329,8 @@ pub fn App() -> Element {
     let last_page = use_signal(|| Page::Repos);
     let column_drag = use_signal(|| None::<ColumnDrag>);
     let suppress_sort = use_signal(|| false);
+    let tooltip = use_signal(|| None::<TooltipState>);
+    let pointer = use_signal(|| (0f32, 0f32));
 
     let raw = use_raw_window_handle();
     let hwnd = match raw {
@@ -340,6 +364,8 @@ pub fn App() -> Element {
         last_page,
         column_drag,
         suppress_sort,
+        tooltip,
+        pointer,
         reduce_motion,
         platform,
         mica,
@@ -537,9 +563,20 @@ pub fn App() -> Element {
                     let scale = window.scale_factor() as f32;
                     let width = size.width as f32 / scale;
                     let height = size.height as f32 / scale;
+                    // 表格正文高度 = 窗口高 - 标题栏/状态栏/页面内边距/页头/指标带/工具栏/表头。
+                    // 状态栏随字号缩放，不能再用固定的 337px 魔法数。
+                    let font_scale = model.theme().scale_ratio();
+                    let chrome = gfs_state::layout::TITLEBAR_HEIGHT
+                        + gfs_state::layout::status_bar_height(font_scale)
+                        + 2. * gfs_state::layout::PAGE_PADDING
+                        + 32.
+                        + gfs_state::layout::METRICS_HEIGHT
+                        + 24.
+                        + gfs_state::layout::TOOLBAR_HEIGHT
+                        + gfs_state::layout::HEADER_HEIGHT;
                     model.viewport_width.set(width);
                     model.viewport_height.set(height);
-                    model.table_height.set((height - 337.0).max(120.0));
+                    model.table_height.set((height - chrome).max(120.0));
                     let maximized = platform.is_maximized();
                     model.maximized.set(maximized);
                     let bounds = platform.window_rect().map(|(x, y, w, h)| SavedWindow {
@@ -641,8 +678,9 @@ pub fn App() -> Element {
                         .filter(|column| !column.fixed_left)
                         .map(|column| column.width as f64)
                         .sum();
-                    let max_h = (non_fixed - (table_width - fixed_width)).max(0.0);
                     let max_v = (rows * 30.0 - table_height).max(0.0);
+                    let scrollbar = if max_v > 0.0 { 10.0 } else { 0.0 };
+                    let max_h = (non_fixed - (table_width - fixed_width - scrollbar)).max(0.0);
                     let (dx, dy) = match delta {
                         MouseScrollDelta::LineDelta(x, y) => {
                             (*x as f64 * (100.0 / 3.0), *y as f64 * (100.0 / 3.0))
@@ -694,12 +732,21 @@ pub fn App() -> Element {
             || state.progress.is_some();
         drop(state);
         let animating = (model_effect.anim_until)().is_some_and(|until| Instant::now() < until);
-        frame_active.store(busy || animating, Ordering::Relaxed);
+        let tooltip_pending = (model_effect.tooltip)()
+            .is_some_and(|tooltip| tooltip.since.elapsed() < Duration::from_millis(500));
+        frame_active.store(busy || animating || tooltip_pending, Ordering::Relaxed);
     });
 
+    let mut pointer_sig = pointer;
     rsx! {
         style { "{css}" }
-        div { class: "root",
+        div {
+            class: "root",
+            onmousemove: move |event| {
+                let point = event.client_coordinates();
+                let mut pointer = pointer_sig;
+                pointer.set((point.x as f32, point.y as f32));
+            },
             TitleBar {}
             div { style: "display:flex;flex:1;min-height:0;min-width:0;",
                 Nav {}
@@ -711,7 +758,41 @@ pub fn App() -> Element {
             Toasts {}
             Dialogs {}
             TableMenu {}
+            TooltipOverlay {}
         }
+    }
+}
+
+#[component]
+fn TooltipOverlay() -> Element {
+    let model = use_context::<AppModel>();
+    let _ = (model.revision)();
+    let theme = model.theme();
+    let Some(tooltip) = (model.tooltip)() else {
+        return rsx! {};
+    };
+    if !model.reduce_motion && tooltip.since.elapsed() < Duration::from_millis(500) {
+        return rsx! {};
+    }
+    let palette = theme.palette;
+    let (px, py) = (model.pointer)();
+    let viewport_w = (model.viewport_width)();
+    let viewport_h = (model.viewport_height)();
+    let max_width = 280.0_f32;
+    let left = (px + 13.0).min((viewport_w - max_width - 8.0).max(8.0));
+    let top = (py + 13.0).min((viewport_h - 40.0).max(8.0));
+    let style = format!(
+        "position:fixed;left:{left:.0}px;top:{top:.0}px;max-width:{max_width}px;padding:4px 8px;\
+         border-radius:6px;border:1px solid {border};background:{flyout};color:{ink};\
+         font-size:{font:.1}px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.18);\
+         pointer-events:none;z-index:200;white-space:normal;",
+        border = palette.stroke.css(),
+        flyout = palette.flyout.css(),
+        ink = palette.ink.css(),
+        font = theme.font(12.0),
+    );
+    rsx! {
+        div { style: "{style}", "{tooltip.text}" }
     }
 }
 

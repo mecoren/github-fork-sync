@@ -699,9 +699,9 @@ impl SegmentStyle {
 
 pub fn segment_style(table_width: f32) -> SegmentStyle {
     let scale = tokens::font(13.) / 13.;
-    if table_width >= 940. * scale {
+    if table_width >= gfs_state::layout::SEGMENT_FULL_WIDTH * scale {
         SegmentStyle::Full
-    } else if table_width >= 700. * scale {
+    } else if table_width >= gfs_state::layout::SEGMENT_WITHOUT_COUNTS_WIDTH * scale {
         SegmentStyle::WithoutCounts
     } else {
         SegmentStyle::Icons
@@ -833,7 +833,7 @@ impl<'a> Segmented<'a> {
             x += width + gap;
         }
         let width = x + 2. - if items.is_empty() { 0. } else { gap };
-        (items, width, 30.)
+        (items, width, 32.)
     }
 
     fn geometry(&self) -> Option<Pill> {

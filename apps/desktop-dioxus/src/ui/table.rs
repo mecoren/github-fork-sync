@@ -142,7 +142,9 @@ pub fn RepoTable() -> Element {
         .filter(|column| !column.fixed_left)
         .map(|column| column.width)
         .sum();
-    let scroll_area_width = (table_width - fixed_width).max(1.0);
+    // 纵向滚动条常显时盖在表格右侧 10px，可用横向宽度必须扣掉它。
+    let scrollbar = if max_scroll > 0.0 { 10.0 } else { 0.0 };
+    let scroll_area_width = (table_width - fixed_width - scrollbar).max(1.0);
     let max_h_scroll = (non_fixed_width - scroll_area_width).max(0.0);
     let h_scroll = (model.table_h_scroll)().clamp(0.0, max_h_scroll);
 
@@ -158,7 +160,6 @@ pub fn RepoTable() -> Element {
                     scroll,
                     state.detail_id == Some(cell.id),
                     state.sync_selected.contains(&cell.id),
-                    state.settings.value.details_shown,
                 ))
             })
             .collect()
@@ -290,17 +291,17 @@ pub fn RepoTable() -> Element {
                                         });
                                     },
                                     if !header.summary.is_empty() {
-                                        div { style: "font-family:{display};font-size:{summary_font};line-height:1.25;color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{header.summary}" }
+                                        div { style: "font-family:{display};font-size:{summary_font}px;line-height:1.25;color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{header.summary}" }
                                     }
                                     div {
-                                        style: "display:flex;align-items:center;gap:4px;font-size:{label_font};color:{label_color};",
+                                        style: "display:flex;align-items:center;gap:4px;font-size:{label_font}px;color:{label_color};",
                                         span { "{header.label}" }
                                         if let Some(arrow) = arrow {
                                             IconView { icon: arrow, size: 12.0, color: label_color.clone() }
                                         }
                                     }
                                     div {
-                                        style: "position:absolute;right:-3px;top:0;bottom:0;width:6px;",
+                                        style: "position:absolute;right:-3px;top:0;bottom:0;width:6px;cursor:col-resize;",
                                         onclick: stop,
                                         onmousedown: move |event| {
                                             event.stop_propagation();
@@ -403,17 +404,17 @@ pub fn RepoTable() -> Element {
                                             });
                                         },
                                         if !header.summary.is_empty() {
-                                            div { style: "font-family:{display};font-size:{summary_font};line-height:1.25;color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:{text_align};", "{header.summary}" }
+                                            div { style: "font-family:{display};font-size:{summary_font}px;line-height:1.25;color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:{text_align};", "{header.summary}" }
                                         }
                                         div {
-                                            style: "display:flex;align-items:center;gap:4px;justify-content:{justify};font-size:{label_font};color:{label_color};",
+                                            style: "display:flex;align-items:center;gap:4px;justify-content:{justify};font-size:{label_font}px;color:{label_color};",
                                             span { "{header.label}" }
                                             if let Some(arrow) = arrow {
                                                 IconView { icon: arrow, size: 12.0, color: label_color.clone() }
                                             }
                                         }
                                         div {
-                                            style: "position:absolute;right:-3px;top:0;bottom:0;width:6px;",
+                                            style: "position:absolute;right:-3px;top:0;bottom:0;width:6px;cursor:col-resize;",
                                             onclick: stop,
                                             onmousedown: move |event| {
                                                 event.stop_propagation();
@@ -508,8 +509,8 @@ pub fn RepoTable() -> Element {
                                     IconView { icon: if row.fork { Icon::GitFork } else { Icon::Book }, size: 16.0, color: if row.fork { accent.clone() } else { faint.clone() } }
                                     div {
                                         style: "display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;",
-                                        span { style: "font-size:{name_font};color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{row.name}" }
-                                        span { style: "font-size:{owner_font};color:{muted};max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{row.owner}" }
+                                        span { style: "font-size:{name_font}px;color:{ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{row.name}" }
+                                        span { style: "font-size:{owner_font}px;color:{muted};max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{row.owner}" }
                                     }
                                 }
                                 div {
@@ -552,7 +553,7 @@ pub fn RepoTable() -> Element {
                                                                 rsx! {
                                                                     button {
                                                                         class: "g-link",
-                                                                        style: "color:{accent};font-size:{cell_font};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;max-width:100%;",
+                                                                        style: "color:{accent};font-size:{cell_font}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;max-width:100%;",
                                                                         onclick: move |event| {
                                                                             event.stop_propagation();
                                                                             let _ = webbrowser::open(&url);
@@ -570,7 +571,7 @@ pub fn RepoTable() -> Element {
                                                 };
                                                 rsx! {
                                                     div {
-                                                        style: "width:{width}px;flex:0 0 {width}px;padding:0 10px;display:flex;align-items:center;justify-content:{justify};font-size:{cell_font};color:{color};min-width:0;overflow:hidden;",
+                                                        style: "width:{width}px;flex:0 0 {width}px;padding:0 10px;display:flex;align-items:center;justify-content:{justify};font-size:{cell_font}px;color:{color};min-width:0;overflow:hidden;",
                                                         {content}
                                                     }
                                                 }
@@ -705,7 +706,6 @@ fn row_view(
     scroll: f32,
     selected: bool,
     sync_selected: bool,
-    details_shown: bool,
 ) -> RowView {
     RowView {
         id: cell.id,
@@ -725,7 +725,7 @@ fn row_view(
             .homepage
             .as_ref()
             .map(|(label, url)| (label.to_string(), url.to_string())),
-        selected: selected && details_shown,
+        selected,
         sync_selected,
         top: index as f32 * 30.0 - scroll,
     }
@@ -756,8 +756,8 @@ fn TableEmpty() -> Element {
         div {
             style: "display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;",
             IconView { icon: Icon::Inbox, size: 40.0, color: palette.faint.css() }
-            div { style: "font-size:{title};color:{ink};", "暂无仓库" }
-            div { style: "font-size:{hint};color:{muted};max-width:420px;line-height:1.5;", "选择一个 Token 后加载仓库，或调整搜索与筛选条件。" }
+            div { style: "font-size:{title}px;color:{ink};", "暂无仓库" }
+            div { style: "font-size:{hint}px;color:{muted};max-width:420px;line-height:1.5;", "选择一个 Token 后加载仓库，或调整搜索与筛选条件。" }
         }
     }
 }

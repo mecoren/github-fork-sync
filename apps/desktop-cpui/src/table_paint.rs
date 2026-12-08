@@ -70,11 +70,7 @@ pub fn paint(
                 continue;
             }
             if table.hover_column == Some(index) {
-                p.rounded(
-                    PRect::new(x + 10.0, 0.0, (w - 20.0).max(0.0), header_h - 1.0),
-                    4.0,
-                    palette.hover,
-                );
+                p.rounded(PRect::new(x, 0.0, w, header_h - 1.0), 4.0, palette.hover);
             }
             let right = matches!(column.key.as_str(), "status" | "updated");
             let summary = match column.key.as_str() {
@@ -83,11 +79,17 @@ pub fn paint(
                 "updated" => state.table.updated_summary.as_ref(),
                 _ => "",
             };
+            // 与 GPUI 的两行表头一致：内容底部留 6px，标签 12px×1.4，
+            // 汇总 15px×1.25，两者间隔 2px。
+            let summary_height = 15.0 * scale * 1.25;
+            let label_height = 12.0 * scale * ui::LINE;
+            let label_top = header_h - 6.0 - label_height;
+            let summary_top = label_top - 2.0 - summary_height;
             if !summary.is_empty() {
                 ui::draw_text(
                     p,
                     summary_font,
-                    PRect::new(x + 10.0, 4.0, (w - 20.0).max(0.0), 22.0),
+                    PRect::new(x + 10.0, summary_top, (w - 20.0).max(0.0), summary_height),
                     summary,
                     palette.ink,
                     if right {
@@ -100,7 +102,7 @@ pub fn paint(
             let sorted =
                 gfs_state::sort_key_for(&column.key).is_some_and(|key| state.sort.key == key);
             let color = if sorted { palette.ink } else { palette.muted };
-            let mut label_rect = PRect::new(x + 10.0, 22.0, (w - 20.0).max(0.0), 26.0);
+            let mut label_rect = PRect::new(x + 10.0, label_top, (w - 20.0).max(0.0), label_height);
             if sorted {
                 label_rect.w = (label_rect.w - 16.0).max(0.0);
             }
@@ -125,7 +127,12 @@ pub fn paint(
                 ui::draw_icon(
                     p,
                     icon,
-                    PRect::new(x + w - 22.0, 30.0, 12.0, 12.0),
+                    PRect::new(
+                        x + w - 22.0,
+                        label_top + (label_height - 12.0) / 2.0,
+                        12.0,
+                        12.0,
+                    ),
                     palette.muted,
                 );
             }
@@ -143,7 +150,7 @@ pub fn paint(
             if y + row_height <= header_h || y >= height {
                 continue;
             }
-            let selected = state.settings.value.details_shown && state.detail_id == Some(cells.id);
+            let selected = state.detail_id == Some(cells.id);
             let sync_selected = state.is_sync_selected(cells.id);
             if selected {
                 p.rounded(

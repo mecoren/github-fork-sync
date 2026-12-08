@@ -110,3 +110,14 @@ SaltUI 实际生效的组件/令牌：
 
 SaltUI 3.1.0 已实际接入并成为桌面/移动端的视觉基准：主题、按钮、卡片、对话框已使用 SaltUI 组件，SaltUI 缺失的表格/标题栏/分段/Toast/菜单/底部面板按 Salt 语言新增。功能仍由 Rust `gfs-state` 驱动，Android 与桌面构建、测试、打包均通过。
 性能仍显著高于 GPUI；iOS 与 Snap Layouts 未完成，不能宣称所有平台与交互已 100% 对等。
+
+## 7. 布局对齐审计（2026-12-08）
+
+依据 `prd/layout-parity/`：
+
+- 详情面板开合改为完全由 Rust `detailsShown`/`detailId` 推导；返回键、遮罩、关闭按钮统一派发 `ToggleDetails`，与 Flutter/RN 一致。
+- 行高亮增加 `detailsShown` 条件；非 Fork 行复选框禁用，与 Flutter/RN 的移动端语义一致。
+- 新增「字段与排序」移动 sheet：升/降序、显隐、上/下移、自动宽度、全宽、恢复默认，复用 `CoreCommand`；入口位于仓库页工具栏「字段」。
+- sheet 关闭阈值由原始 80px 改为 `80.dp` 换算；Shell 增加 safeDrawing 横向安全区，搜索与令牌页加 `imePadding()`。
+- Salt Player/SaltUI 颜色、圆角与排版保持不变，不按 GPUI 像素复刻。
+- 验证：`./gradlew :composeApp:compileKotlinDesktop` 通过（2026-12-08）。

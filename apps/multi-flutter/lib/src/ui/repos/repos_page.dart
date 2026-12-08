@@ -61,6 +61,11 @@ class _GfsReposPageState extends State<GfsReposPage> {
           _controller.syncViewport(_viewport);
         }
         final sheetHeight = math.min(540.0, constraints.maxHeight * 0.66);
+        // 平板（≥600）把详情改成右侧面板；手机仍用底部抽屉。
+        final side = constraints.maxWidth >= 600;
+        final sideWidth = (constraints.maxWidth * 0.42)
+            .clamp(300.0, 560.0)
+            .toDouble();
         return ValueListenableBuilder<MetaSnapshot>(
           valueListenable: _controller.metaN,
           builder: (context, meta, _) {
@@ -135,13 +140,16 @@ class _GfsReposPageState extends State<GfsReposPage> {
                           ? Duration.zero
                           : detailsDuration,
                       curve: easeMove,
-                      left: 8,
-                      right: 8,
-                      bottom: detailOpen ? 8 : -sheetHeight,
-                      height: sheetHeight,
+                      left: side ? null : 8,
+                      right: side ? (detailOpen ? 8 : -sideWidth - 8) : 8,
+                      top: side ? 8 : null,
+                      bottom: side ? 8 : (detailOpen ? 8 : -sheetHeight),
+                      width: side ? sideWidth : null,
+                      height: side ? null : sheetHeight,
                       child: IgnorePointer(
                         ignoring: !detailOpen,
                         child: GfsDetailPanel(
+                          side: side,
                           detail: detail,
                           onClose: _controller.toggleDetails,
                           onOpen: () =>

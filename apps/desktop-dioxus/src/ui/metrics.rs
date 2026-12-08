@@ -33,13 +33,13 @@ pub fn MetricsBand() -> Element {
                 div {
                     style: "display:flex;align-items:center;gap:6px;",
                     div { style: "width:6px;height:6px;border-radius:50%;background:{dot};flex:0 0 auto;" }
-                    div { style: "font-size:{label_font};color:{muted};white-space:nowrap;", "{title}" }
+                    div { style: "font-size:{label_font}px;color:{muted};white-space:nowrap;", "{title}" }
                 }
                 div {
-                    style: "font-family:{display};font-size:{value_font};font-weight:330;line-height:1.05;color:{color};font-variant-numeric:tabular-nums;",
+                    style: "font-family:{display};font-size:{value_font}px;font-weight:330;line-height:1.05;color:{color};font-variant-numeric:tabular-nums;",
                     "{value}"
                 }
-                div { style: "font-size:{hint_font};color:{muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{hint}" }
+                div { style: "font-size:{hint_font}px;color:{muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", "{hint}" }
             }
         }
     };
@@ -52,10 +52,10 @@ pub fn MetricsBand() -> Element {
                 div {
                     style: "display:flex;align-items:center;gap:6px;",
                     div { style: "width:6px;height:6px;border-radius:50%;background:{muted};flex:0 0 auto;" }
-                    div { style: "font-size:{label_font};color:{muted};white-space:nowrap;", "仓库总数" }
+                    div { style: "font-size:{label_font}px;color:{muted};white-space:nowrap;", "仓库总数" }
                 }
-                div { style: "font-family:{display};font-size:{value_font};font-weight:330;line-height:1.05;color:{ink};font-variant-numeric:tabular-nums;", "{total}" }
-                div { style: "font-size:{hint_font};color:{muted};", "已加载到本地的仓库" }
+                div { style: "font-family:{display};font-size:{value_font}px;font-weight:330;line-height:1.05;color:{ink};font-variant-numeric:tabular-nums;", "{total}" }
+                div { style: "font-size:{hint_font}px;color:{muted};", "已加载到本地的仓库" }
             }
             {cell("Fork 数", forks, &accent, "可检查与同步的 Fork", &accent)}
             {cell("落后上游", behind, &warning, "默认分支落后于上游", &warning)}

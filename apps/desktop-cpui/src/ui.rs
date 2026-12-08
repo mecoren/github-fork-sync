@@ -3,15 +3,99 @@
 //! CPUI 内置控件的尺寸/状态色不可逐控件覆盖，而 GPUI 端全部为自绘；这里用
 //! Canvas + Path 复刻同一套几何与状态色。
 
+use std::collections::HashMap;
 use std::time::Instant;
 
 use cpui::{Color, CursorIcon, Font, LineCap, LineJoin, Path, Rect, Response, StrokeStyle, Ui};
+use gfs_state::icon_name::MotionKind;
 
 use crate::icons::{self, Icon};
 use crate::theme::{self, Palette};
 
-pub const LINE: f32 = 1.33;
+pub const LINE: f32 = 1.4;
 pub const BUTTON_HEIGHT: f32 = 32.0;
+
+thread_local! {
+    /// 每个控件的悬浮动效起点；指针离开即移除，下次进入重新播放。
+    static ICON_HOVER: std::cell::RefCell<HashMap<String, (Instant, MotionKind)>> =
+        std::cell::RefCell::new(HashMap::new());
+    static ICON_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static ICON_REDUCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub fn set_icon_motion_reduce(reduce: bool) {
+    ICON_REDUCE.with(|reduce_motion| reduce_motion.set(reduce));
+}
+
+/// 每帧开始清空“仍有动效”标记，绘制过程中再按需置位。
+pub fn begin_icon_motion_frame() {
+    ICON_ACTIVE.with(|active| active.set(false));
+}
+
+/// 本帧是否还有图标动效在播放；应用据此请求下一帧。
+pub fn icon_motion_active() -> bool {
+    ICON_ACTIVE.with(|active| active.get())
+}
+
+fn motion_duration(kind: MotionKind) -> f32 {
+    match kind {
+        MotionKind::Spin(degrees) if degrees.abs() >= 180. => 0.62,
+        MotionKind::Spin(_) => 0.42,
+        MotionKind::Swing(_) => 0.46,
+        MotionKind::Nudge(_, _) => 0.42,
+        MotionKind::Pop | MotionKind::Enter => 0.32,
+        MotionKind::Blink => 0.24,
+    }
+}
+
+fn motion_for(icon: Icon) -> MotionKind {
+    match icon {
+        Icon::RefreshCw | Icon::RotateCcw => MotionKind::Spin(-360.),
+        Icon::Settings => MotionKind::Spin(-60.),
+        Icon::Contrast => MotionKind::Swing(180.),
+        Icon::Eye | Icon::EyeOff => MotionKind::Blink,
+        Icon::SquareArrowOutUpRight => MotionKind::Nudge(1.5, -1.5),
+        Icon::ArrowDown | Icon::ChevronDown => MotionKind::Nudge(0., 2.),
+        Icon::ArrowUp | Icon::ChevronUp => MotionKind::Nudge(0., -2.),
+        Icon::ChevronRight | Icon::Menu | Icon::PanelRight => MotionKind::Nudge(2., 0.),
+        Icon::GitFork => MotionKind::Swing(-12.),
+        Icon::Pencil | Icon::Trash => MotionKind::Swing(-10.),
+        _ => MotionKind::Pop,
+    }
+}
+
+/// 按控件键维护悬浮进度并画图标；与 GPUI 的 icon_motion 语义一致。
+pub fn draw_icon_hover(
+    p: &mut cpui::Painter<'_>,
+    key: &str,
+    icon: Icon,
+    rect: Rect,
+    color: Color,
+    hovered: bool,
+) {
+    if ICON_REDUCE.with(|reduce| reduce.get()) || !hovered {
+        ICON_HOVER.with(|hover| {
+            hover.borrow_mut().remove(key);
+        });
+        icons::draw(p, icon, rect, color);
+        return;
+    }
+    let now = Instant::now();
+    let (started, kind) = ICON_HOVER.with(|hover| {
+        let mut hover = hover.borrow_mut();
+        let entry = hover
+            .entry(key.to_owned())
+            .or_insert((now, motion_for(icon)));
+        entry.1 = motion_for(icon);
+        *entry
+    });
+    let duration = motion_duration(kind);
+    let elapsed = now.duration_since(started).as_secs_f32();
+    if elapsed < duration {
+        ICON_ACTIVE.with(|active| active.set(true));
+    }
+    icons::draw_pose(p, icon, rect, color, kind.pose(elapsed / duration));
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
@@ -189,6 +273,7 @@ pub fn button(ui: &mut Ui<'_>, palette: &Palette, spec: ButtonSpec<'_>) -> Respo
     let (bg, fg, border, hover, active, active_fg) = tone_colors(palette, spec.tone);
     let palette = *palette;
     let label = spec.label.to_owned();
+    let key = format!("btn:{label}:{width:.0}");
     let icon = spec.icon;
     let busy = spec.busy;
     let now = Instant::now();
@@ -221,7 +306,14 @@ pub fn button(ui: &mut Ui<'_>, palette: &Palette, spec: ButtonSpec<'_>) -> Respo
             draw_spinner(p, Rect::new(x, 8.0, 16.0, 16.0), color, now);
             x += 16.0 + gap;
         } else if let Some(icon) = icon {
-            draw_icon(p, icon, Rect::new(x, 8.0, 16.0, 16.0), color);
+            draw_icon_hover(
+                p,
+                &key,
+                icon,
+                Rect::new(x, 8.0, 16.0, 16.0),
+                color,
+                r.hovered(),
+            );
             x += 16.0 + gap;
         }
         p.text(
@@ -486,22 +578,26 @@ pub fn segment_option(
         };
         if icon_only {
             if let Some(icon) = icon {
-                draw_icon(
+                draw_icon_hover(
                     p,
+                    &format!("seg:{icon:?}:{width:.0}"),
                     icon,
                     Rect::new((width - 14.0) / 2.0, 6.0, 14.0, 14.0),
                     if selected { palette.ink } else { palette.muted },
+                    r.hovered() && enabled,
                 );
             }
             return;
         }
         let mut x = 10.0;
         if let Some(icon) = icon {
-            draw_icon(
+            draw_icon_hover(
                 p,
+                &format!("seg:{label}:{icon:?}"),
                 icon,
                 Rect::new(x, 6.0, icon_size, icon_size),
                 if selected { palette.ink } else { palette.muted },
+                r.hovered() && enabled,
             );
             x += icon_size + gap;
         }
