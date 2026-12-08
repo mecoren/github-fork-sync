@@ -91,3 +91,8 @@ Windows 11，1180×760 逻辑窗口，`--fixture --opaque-window`，启动计时
 - `max_scroll_x` 补上固定选择列 36px 与常显滚动条 10px，最后一列可完整滚入视口。
 - 详情信息行去掉多余 20px 左缩进；表头汇总改 y≈8.45/h18.75、标签 y≈29.2/h16.8，hover 覆盖整格；分段轨道 32px；状态栏高度改用共享 `status_bar_height(scale)`。
 - `cargo test -p github-fork-sync-iced` 16 项、`cargo clippy` 通过。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 名称列 owner 原先贴上单元格右缘（100% 与 125% 均可见）；改为「名称 + 6px + owner」，名称放不下时先压缩名称，owner 不再贴右缘。
+- 125% 截图复核通过；详情地址标签仍为单行裁剪（与 egui/Slint 同类，记录在 `prd/layout-parity/design.md`）。

@@ -3,6 +3,7 @@ mod icons;
 mod layout;
 mod platform;
 mod stats;
+mod text_measure;
 mod theme;
 mod ui;
 

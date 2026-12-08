@@ -247,3 +247,9 @@ pub enum Effect {
 - 横向滚动可用宽度在纵向滚动条出现时扣除 10px，最后一列不再被常显滚动条遮挡。
 - 表头列缘命中时给 `.table-header` 加 `.resizing`，`.th-hit` 显示 `col-resize`；与 GPUI 的列缘 resize 行为一致。
 - 已知差异（Snap Layouts、WebView2 内存、字形栅格、1px 吸附）保持不变。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 逐项核对标题栏 48、导航 184/48、页面 12、指标 78、工具栏 48、表头 52、行 30、详情 348（300–560）、选择列 36、名称 280（180–900）、单元格 10，均与 GPUI 一致；本轮无代码改动。
+- `tokens.css` 的 `--status-height: 30px` 未被引用且与共享 30.8 不一致，仅记录、不删除（既有死变量）。
+- `tsc --noEmit` 通过；`vite build` 仍因本机缺少 rolldown 原生 binding 无法执行。

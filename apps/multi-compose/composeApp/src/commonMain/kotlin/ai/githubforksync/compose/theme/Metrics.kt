@@ -1,5 +1,8 @@
 package ai.githubforksync.compose.theme
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
 /** 与 `apps/desktop-gpui/src/theme.rs`、`crates/gfs-state/src/layout.rs` 同源的尺寸。 */
 object GfsMetrics {
     const val TITLEBAR_HEIGHT = 48f
@@ -11,7 +14,9 @@ object GfsMetrics {
     const val DETAILS_WIDTH = 348f
     const val DETAILS_MIN = 300f
     const val DETAILS_MAX = 560f
-    const val STATUS_HEIGHT = 30.8f
+    /** 与 gfs-state 的 `status_bar_height` 同一公式：14 + 12×1.4×scale。 */
+    fun statusBarHeight(fontScale: Float): Dp =
+        (14f + 12f * 1.4f * fontScale.coerceAtLeast(0.01f)).dp
     const val PAGE_PADDING = 24f
     const val CARD_RADIUS = 8f
     const val ROW_HEIGHT = 36f

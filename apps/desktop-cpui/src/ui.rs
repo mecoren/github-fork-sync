@@ -4,7 +4,7 @@
 //! Canvas + Path 复刻同一套几何与状态色。
 
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use cpui::{Color, CursorIcon, Font, LineCap, LineJoin, Path, Rect, Response, StrokeStyle, Ui};
 use gfs_state::icon_name::MotionKind;
@@ -524,98 +524,308 @@ pub fn draw_scrollbar(
     }
 }
 
-/// 段控件的单个选项（自绘；选中态直接着色，后续再补 250ms 滑动胶囊）。
-pub struct SegmentSpec<'a> {
+/// 分段控件的一项。宽度与文字位置由组级绘制统一计算，避免每项各自留白。
+pub struct SegmentItem<'a> {
     pub label: &'a str,
     pub count: Option<usize>,
     pub icon: Option<Icon>,
-    pub selected: bool,
     pub enabled: bool,
 }
 
-pub fn segment_option(
+pub struct SegmentGroupSpec<'a> {
+    pub key: &'a str,
+    pub items: &'a [SegmentItem<'a>],
+    pub selected: usize,
+    pub show_label: bool,
+    pub show_count: bool,
+    pub size: f32,
+    pub reduce_motion: bool,
+}
+
+pub struct SegmentGroupResponse {
+    pub response: Response,
+    pub hovered: Option<usize>,
+    pub clicked: Option<usize>,
+}
+
+/// 选中胶囊的上一帧/目标几何，用于 250ms 滑动。
+#[derive(Default)]
+struct SegmentAnim {
+    selected: Option<usize>,
+    from_x: f32,
+    from_w: f32,
+    to_x: f32,
+    to_w: f32,
+    started: Option<Instant>,
+}
+
+impl SegmentAnim {
+    fn capsule_at(&self, now: Instant) -> (f32, f32) {
+        match self.started {
+            Some(started) => {
+                let t = (now.saturating_duration_since(started).as_secs_f32() / 0.25).min(1.0);
+                if t >= 1.0 {
+                    (self.to_x, self.to_w)
+                } else {
+                    let eased = gfs_state::motion::ease_move(t);
+                    (
+                        self.from_x + (self.to_x - self.from_x) * eased,
+                        self.from_w + (self.to_w - self.from_w) * eased,
+                    )
+                }
+            }
+            None => (self.to_x, self.to_w),
+        }
+    }
+}
+
+struct DrawnSegment {
+    label: String,
+    count: Option<String>,
+    icon: Option<Icon>,
+    enabled: bool,
+    selected: bool,
+    x: f32,
+    width: f32,
+    icon_x: f32,
+    label_x: f32,
+    count_x: f32,
+    key: String,
+}
+
+/// GPUI 分段项宽度：有标签时左右 10px，仅图标时 8px（14px 图标 → 30px 宽）；
+/// 图标与文字、标签与计数之间各留 6px，计数与标签同字号。
+fn segment_width(
+    has_icon: bool,
+    show_label: bool,
+    label_width: f32,
+    count_width: f32,
+) -> (f32, f32, f32) {
+    let padding = if show_label { 10.0 } else { 8.0 };
+    let icon_width = if has_icon { 14.0 } else { 0.0 };
+    let icon_gap = if has_icon && (label_width > 0.0 || count_width > 0.0) {
+        6.0
+    } else {
+        0.0
+    };
+    let label_gap = if label_width > 0.0 && count_width > 0.0 {
+        6.0
+    } else {
+        0.0
+    };
+    (
+        padding * 2.0 + icon_width + icon_gap + label_width + label_gap + count_width,
+        icon_gap,
+        label_gap,
+    )
+}
+
+fn segment_hit(
+    pointer: Option<(f32, f32)>,
+    rect: Rect,
+    hit_boxes: &[(f32, f32, bool)],
+) -> Option<usize> {
+    let (px, py) = pointer?;
+    if px < rect.x || px >= rect.x + rect.w || py < rect.y || py >= rect.y + rect.h {
+        return None;
+    }
+    let local = px - rect.x;
+    hit_boxes
+        .iter()
+        .position(|(x, width, enabled)| *enabled && local >= *x && local < *x + *width)
+}
+
+/// 组级分段控件：轨道、胶囊、图标/标签/计数一次排版，并自行做子项命中。
+///
+/// GPUI 的轨道为 32px（1px 边框 + 2px 内边距 + 26px 选项），胶囊从选项左缘
+/// 外扩 1px、高 30px；这里保持同一几何，选中变化时按 `ease_move` 滑动 250ms。
+pub fn segment_group(
     ui: &mut Ui<'_>,
     palette: &Palette,
-    spec: SegmentSpec<'_>,
-    size: f32,
-) -> Response {
-    let font = font(size);
-    let icon_size = if spec.icon.is_some() { 14.0 } else { 0.0 };
-    let gap = if spec.icon.is_some() { 6.0 } else { 0.0 };
-    let count = spec
-        .count
-        .map(|count| format!(" {count}"))
-        .unwrap_or_default();
-    let text = format!("{}{}", spec.label, count);
-    let text_width = ui.font_system().measure(font, &text);
-    let icon_only = spec.label.is_empty() && spec.icon.is_some();
-    let width = if icon_only {
-        26.0
-    } else {
-        10.0 * 2.0 + icon_size + gap + text_width
-    };
-    let palette = *palette;
-    let selected = spec.selected;
-    let enabled = spec.enabled;
-    let label = spec.label.to_owned();
-    let count = spec.count;
-    let icon = spec.icon;
-    let response = ui.canvas(width, 26).paint(move |p| {
-        let r = p.response();
-        let rect = Rect::new(0.0, 0.0, width, 26.0);
-        if selected {
-            p.rounded(rect, 4.0, palette.control_checked);
-            stroke_rounded(p, rect, 4.0, 1.0, palette.stroke);
-        } else if r.hovered() && enabled {
-            p.rounded(rect, 4.0, palette.hover);
-        }
-        let color = if !enabled {
-            palette.faint
-        } else if selected {
-            palette.ink
+    spec: SegmentGroupSpec<'_>,
+) -> SegmentGroupResponse {
+    let font = font(spec.size);
+    let show_label = spec.show_label;
+    let mut x = 3.0;
+    let mut drawn = Vec::with_capacity(spec.items.len());
+    for (index, item) in spec.items.iter().enumerate() {
+        let label = if show_label {
+            item.label.to_owned()
         } else {
-            palette.muted
+            String::new()
         };
-        if icon_only {
-            if let Some(icon) = icon {
+        let count = if spec.show_count {
+            item.count.map(|count| count.to_string())
+        } else {
+            None
+        };
+        let label_width = if label.is_empty() {
+            0.0
+        } else {
+            ui.font_system().measure(font, &label)
+        };
+        let count_width = count
+            .as_ref()
+            .map(|count| ui.font_system().measure(font, count))
+            .unwrap_or(0.0);
+        let icon_width = if item.icon.is_some() { 14.0 } else { 0.0 };
+        let padding = if show_label { 10.0 } else { 8.0 };
+        let (width, icon_gap, label_gap) =
+            segment_width(item.icon.is_some(), show_label, label_width, count_width);
+        let icon_x = x + padding;
+        let label_x = icon_x + icon_width + icon_gap;
+        let count_x = label_x + label_width + label_gap;
+        drawn.push(DrawnSegment {
+            label,
+            count,
+            icon: item.icon,
+            enabled: item.enabled,
+            selected: index == spec.selected,
+            x,
+            width,
+            icon_x,
+            label_x,
+            count_x,
+            key: format!("seg:{}:{index}", spec.key),
+        });
+        x += width + 2.0;
+    }
+    let track_width = if drawn.is_empty() { 6.0 } else { x - 2.0 + 3.0 };
+    let hit_boxes: Vec<(f32, f32, bool)> = drawn
+        .iter()
+        .map(|item| (item.x, item.width, item.enabled))
+        .collect();
+
+    let selected = spec.selected.min(drawn.len().saturating_sub(1));
+    let (capsule, animating) = if drawn.is_empty() {
+        ((0.0, 0.0), false)
+    } else {
+        let target_x = drawn[selected].x - 1.0;
+        let target_w = drawn[selected].width + 2.0;
+        let now = Instant::now();
+        ui.local_mut(("segment-anim", spec.key), SegmentAnim::default, |anim| {
+            match anim.selected {
+                None => {
+                    anim.from_x = target_x;
+                    anim.from_w = target_w;
+                    anim.to_x = target_x;
+                    anim.to_w = target_w;
+                    anim.started = None;
+                }
+                Some(previous) if previous != selected => {
+                    let current = anim.capsule_at(now);
+                    anim.from_x = current.0;
+                    anim.from_w = current.1;
+                    anim.to_x = target_x;
+                    anim.to_w = target_w;
+                    anim.started = if spec.reduce_motion {
+                        anim.from_x = target_x;
+                        anim.from_w = target_w;
+                        None
+                    } else {
+                        Some(now)
+                    };
+                }
+                Some(_) => {
+                    anim.to_x = target_x;
+                    anim.to_w = target_w;
+                    if anim.started.is_none() {
+                        anim.from_x = target_x;
+                        anim.from_w = target_w;
+                    }
+                }
+            }
+            anim.selected = Some(selected);
+            let (x, width) = anim.capsule_at(now);
+            let running = anim
+                .started
+                .is_some_and(|started| now.saturating_duration_since(started).as_secs_f32() < 0.25);
+            if !running {
+                anim.started = None;
+                anim.from_x = anim.to_x;
+                anim.from_w = anim.to_w;
+            }
+            ((x, width), running)
+        })
+    };
+    if animating {
+        ui.request_repaint_after(Duration::from_millis(16));
+    }
+
+    let palette = *palette;
+    let pointer = ui.input().pointer;
+    let hit_boxes_paint = hit_boxes.clone();
+    let response = ui.canvas(track_width, 32.0).paint(move |p| {
+        let r = p.response();
+        let hover = if r.hovered() {
+            segment_hit(pointer, r.rect(), &hit_boxes_paint)
+        } else {
+            None
+        };
+        let track = Rect::new(0.0, 0.0, track_width, 32.0);
+        p.rounded(track, 6.0, palette.layer);
+        stroke_rounded(p, track, 6.0, 1.0, palette.stroke);
+        let (capsule_x, capsule_w) = capsule;
+        let pill = Rect::new(capsule_x, 1.0, capsule_w, 30.0);
+        // CPU 位图没有高斯模糊，用 1px 偏移的半透明圆角近似 GPUI 的胶囊阴影。
+        if palette.control_checked.a >= 1.0 {
+            p.rounded(
+                Rect::new(capsule_x, 2.0, capsule_w, 30.0),
+                5.0,
+                Color::hex(0).alpha(0.08),
+            );
+        }
+        p.rounded(pill, 5.0, palette.control_checked);
+        stroke_rounded(p, pill, 5.0, 1.0, palette.stroke);
+        let text_y = 3.0 + (26.0 - spec.size * LINE) / 2.0;
+        for (index, item) in drawn.iter().enumerate() {
+            let hovered = hover == Some(index);
+            if hovered && !item.selected {
+                p.rounded(Rect::new(item.x, 3.0, item.width, 26.0), 4.0, palette.hover);
+            }
+            let color = if !item.enabled {
+                palette.faint
+            } else if item.selected || hovered {
+                palette.ink
+            } else {
+                palette.muted
+            };
+            if let Some(icon) = item.icon {
                 draw_icon_hover(
                     p,
-                    &format!("seg:{icon:?}:{width:.0}"),
+                    &item.key,
                     icon,
-                    Rect::new((width - 14.0) / 2.0, 6.0, 14.0, 14.0),
-                    if selected { palette.ink } else { palette.muted },
-                    r.hovered() && enabled,
+                    Rect::new(item.icon_x, 9.0, 14.0, 14.0),
+                    color,
+                    hovered && !item.selected && item.enabled,
                 );
             }
-            return;
-        }
-        let mut x = 10.0;
-        if let Some(icon) = icon {
-            draw_icon_hover(
-                p,
-                &format!("seg:{label}:{icon:?}"),
-                icon,
-                Rect::new(x, 6.0, icon_size, icon_size),
-                if selected { palette.ink } else { palette.muted },
-                r.hovered() && enabled,
-            );
-            x += icon_size + gap;
-        }
-        p.text(font, (x, (26.0 - size * LINE) / 2.0), label, color);
-        if let Some(count) = count {
-            let x = x + p.measure(font, spec.label);
-            p.text(
-                font,
-                (x, (26.0 - size * LINE) / 2.0),
-                format!(" {count}"),
-                palette.faint,
-            );
+            if !item.label.is_empty() {
+                p.text(font, (item.label_x, text_y), item.label.clone(), color);
+            }
+            if let Some(count) = &item.count {
+                p.text(font, (item.count_x, text_y), count.clone(), palette.faint);
+            }
         }
     });
-    if enabled && response.hovered() {
+    let hovered = if response.hovered() {
+        segment_hit(pointer, response.rect(), &hit_boxes)
+    } else {
+        None
+    };
+    let clicked = if response.clicked() {
+        segment_hit(pointer, response.rect(), &hit_boxes)
+    } else {
+        None
+    };
+    if hovered.is_some() {
         ui.set_cursor(CursorIcon::Pointer);
     }
-    response
+    SegmentGroupResponse {
+        response,
+        hovered,
+        clicked,
+    }
 }
 
 /// 填充一个简单圆点。
@@ -740,5 +950,40 @@ pub fn input(
         changed: input_response.changed(),
         submitted: input_response.submitted(),
         focused: input_response.focused(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icon_only_segment_keeps_gpui_width() {
+        assert_eq!(segment_width(true, false, 0.0, 0.0).0, 30.0);
+    }
+
+    #[test]
+    fn segment_widths_add_icon_and_count_gaps() {
+        assert_eq!(segment_width(true, true, 50.0, 0.0).0, 90.0);
+        assert_eq!(segment_width(false, true, 50.0, 20.0).0, 96.0);
+        assert_eq!(segment_width(true, true, 50.0, 20.0).0, 116.0);
+    }
+
+    #[test]
+    fn capsule_eases_and_finishes_on_target() {
+        let start = Instant::now();
+        let anim = SegmentAnim {
+            selected: Some(0),
+            from_x: 3.0,
+            from_w: 32.0,
+            to_x: 103.0,
+            to_w: 48.0,
+            started: Some(start),
+        };
+        let (mid_x, mid_w) = anim.capsule_at(start + Duration::from_millis(125));
+        assert!(mid_x > 3.0 && mid_x < 103.0);
+        assert!(mid_w > 32.0 && mid_w < 48.0);
+        let (end_x, end_w) = anim.capsule_at(start + Duration::from_millis(260));
+        assert_eq!((end_x, end_w), (103.0, 48.0));
     }
 }

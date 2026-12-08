@@ -73,6 +73,8 @@ slint = { version = "=1.19.1", default-features = false, features = [
 slint-build = "=1.19.1"
 # 文本测量：与 Slint 的排版共用 parley/fontique 字体栈（列宽自适应、详情高度）。
 parley = "=0.12.0"
+# Dioxus/Blitz 0.3 内置 parley 0.13；列宽 fit 必须用同一版本的字体栈。
+parley_013 = { package = "parley", version = "=0.13.0" }
 raw-window-handle = "0.6"
 # CPUI 前端依赖：0.1.4 是 2026-12-06 发布的最新版，CPU 渲染、无 GPU/WebView。
 cpui = "=0.1.4"

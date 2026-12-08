@@ -235,3 +235,8 @@ gfs-runtime(tokio) ─AppEvent▶ async_channel ▶ spawn_local 事件泵 ▶ Ap
 - 表头汇总 Label 的 y 由 1.5px 改为 4.45px（父矩形内），与 GPUI 的 8.45px 绝对基线一致。
 - `HeaderCell` 的 TouchArea 绑定 `Ui.table-cursor`：列缘显示 `col-resize`、普通区域 `pointer`；Rust 端已产生的 cursor 状态不再闲置。
 - 其余已知差异（Snap Layouts、Mica 截图、tnum、字形栅格）保持不变。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 125% 下详情描述按 12px 测高、实际以 15px 渲染，第二行被裁；`details_heights()` 改为乘 `font_scale`，并把 scale 纳入测量缓存键。重拍 125% 截图确认描述两行完整。
+- 状态栏文字与 125% 基线差约 3px，属字体度量/垂直居中差异，记录在 `prd/layout-parity/design.md`。

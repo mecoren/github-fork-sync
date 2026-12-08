@@ -117,3 +117,9 @@ Flutter 测试包含：
 - 仓库行长按/复选框加入 `HapticFeedback`；`SafeArea` 默认已覆盖左右横屏安全区。
 - `tokens_parity_test.dart` 增加分段阈值 940/700 与 `gfs-state/layout.rs` 的逐值核对；行高 84/62 已在 widget 测试中守卫。
 - 本机 Flutter 为 3.47.6（Dart 3.13.5），低于仓库要求的 Flutter 3.50.2（Dart 3.14），本次仅完成 `dart format` 与静态代码修改；`flutter analyze/test/build` 需在 3.50.2 环境复跑。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 桌面分段阈值 940/700/980 改用 `GfsDesktop.segmentFullThreshold` / `segmentNoCountsThreshold` / `compactActionsThreshold`，不再保留字面量。
+- `TabletShell` 注释更新：平板已是 76px rail + 仓库页右侧详情面板，不再是“后续替换”。
+- 本机仍受 Flutter 3.47.6 < 3.50.2 限制，未执行 analyze/test。

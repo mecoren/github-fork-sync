@@ -860,12 +860,13 @@ class _Toolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final scale = context.type.size(13) / 13;
-    final style = tableWidth >= 940 * scale
+    final style = tableWidth >= GfsDesktop.segmentFullThreshold * scale
         ? DesktopSegmentStyle.full
-        : tableWidth >= 700 * scale
+        : tableWidth >= GfsDesktop.segmentNoCountsThreshold * scale
         ? DesktopSegmentStyle.withoutCounts
         : DesktopSegmentStyle.icons;
-    final compactActions = tableWidth < 980 * scale;
+    final compactActions =
+        tableWidth < GfsDesktop.compactActionsThreshold * scale;
     final busy = meta.loading || meta.checking || meta.syncing;
     return Container(
       height: GfsDesktop.toolbarHeight,

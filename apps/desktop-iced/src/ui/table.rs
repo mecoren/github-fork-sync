@@ -1748,8 +1748,13 @@ fn draw_name_cell(
         clip,
     );
     let text_x = icon_x + 16. + 8.;
-    let owner_w = measure_text(&cells.owner, theme::sans(), theme::font(12.)).min(180.);
-    let name_w = ((cell.x + cell.width) - CELL_PADDING - 6. - owner_w - text_x).max(0.);
+    // GPUI 的名称列是「名称 + 6px + owner」，owner 不贴右缘；名称放不下时
+    // 先压缩名称（省略号），owner 保持自然宽度。
+    let available = ((cell.x + cell.width) - CELL_PADDING - text_x).max(0.);
+    let owner_natural = measure_text(&cells.owner, theme::sans(), theme::font(12.)).min(180.);
+    let name_max = (available - owner_natural - 6.).max(0.);
+    let name_w = measure_text(&cells.name, theme::sans(), theme::font(13.)).min(name_max);
+    let owner_w = owner_natural.min((available - name_w - 6.).max(0.));
     let name = fit_text(state, &cells.name, theme::sans(), theme::font(13.), name_w);
     draw_text(
         renderer,

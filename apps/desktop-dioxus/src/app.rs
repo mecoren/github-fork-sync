@@ -197,12 +197,16 @@ impl AppModel {
     }
 }
 
-/// 列宽自适应的近似文本度量。GPUI 使用 text_system 精确测量；这里按
-/// ASCII/全角字符估算，误差由 20px 内边距和 min/max 限制收敛。
+/// 字体栈不可用时的启发式回退（ASCII 0.56em / 全角 1em）。
 fn approx_text_width(text: &str, size: f32) -> f32 {
     text.chars()
         .map(|ch| if ch.is_ascii() { size * 0.56 } else { size })
         .sum()
+}
+
+/// 优先用与 Blitz 同源的 parley 字体栈测量，失败时退回启发式。
+fn measured_text_width(text: &str, size: f32) -> f32 {
+    crate::text_measure::text_width(text, size).unwrap_or_else(|| approx_text_width(text, size))
 }
 
 pub(crate) fn fit_column_width(state: &AppState, key: &str) -> f32 {
@@ -210,16 +214,19 @@ pub(crate) fn fit_column_width(state: &AppState, key: &str) -> f32 {
     let Some(column) = columns.iter().find(|column| column.key == key) else {
         return 100.0;
     };
-    let mut width = approx_text_width(column.label, 12.0) + 14.0;
+    let mut width = measured_text_width(column.label, 12.0) + 14.0;
     match key {
         "name" => {
-            width = width.max(approx_text_width(state.table.name_summary.as_ref(), 15.0));
+            width = width.max(measured_text_width(state.table.name_summary.as_ref(), 15.0));
         }
         "status" => {
-            width = width.max(approx_text_width(state.table.behind_summary.as_ref(), 15.0));
+            width = width.max(measured_text_width(
+                state.table.behind_summary.as_ref(),
+                15.0,
+            ));
         }
         "updated" => {
-            width = width.max(approx_text_width(
+            width = width.max(measured_text_width(
                 state.table.updated_summary.as_ref(),
                 15.0,
             ));
@@ -230,14 +237,14 @@ pub(crate) fn fit_column_width(state: &AppState, key: &str) -> f32 {
         let content = match key {
             "name" => {
                 16.0 + 8.0
-                    + approx_text_width(cell.name.as_ref(), 13.0)
+                    + measured_text_width(cell.name.as_ref(), 13.0)
                     + 6.0
-                    + approx_text_width(cell.owner.as_ref(), 12.0)
+                    + measured_text_width(cell.owner.as_ref(), 12.0)
             }
-            "status" => 7.0 + 7.0 + approx_text_width(cell.status_text.as_ref(), 12.0),
-            "updated" => approx_text_width(cell.updated.as_ref(), 12.0),
-            "description" => approx_text_width(cell.description.as_deref().unwrap_or("—"), 12.0),
-            "homepage" => approx_text_width(
+            "status" => 7.0 + 7.0 + measured_text_width(cell.status_text.as_ref(), 12.0),
+            "updated" => measured_text_width(cell.updated.as_ref(), 12.0),
+            "description" => measured_text_width(cell.description.as_deref().unwrap_or("—"), 12.0),
+            "homepage" => measured_text_width(
                 cell.homepage
                     .as_ref()
                     .map(|(label, _)| label.as_ref())

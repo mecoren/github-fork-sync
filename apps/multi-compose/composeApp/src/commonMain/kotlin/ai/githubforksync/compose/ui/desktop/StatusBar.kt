@@ -2,6 +2,7 @@ package ai.githubforksync.compose.ui.desktop
 
 import ai.githubforksync.compose.core.MetaSnapshot
 import ai.githubforksync.compose.theme.GfsMetrics
+import ai.githubforksync.compose.theme.LocalGfsFontScale
 import ai.githubforksync.compose.theme.LocalGfsTheme
 import ai.githubforksync.compose.theme.LocalGfsType
 import ai.githubforksync.compose.ui.components.GfsDot
@@ -35,7 +36,7 @@ fun StatusBar(meta: MetaSnapshot) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(GfsMetrics.STATUS_HEIGHT.dp)
+            .height(GfsMetrics.statusBarHeight(LocalGfsFontScale.current))
             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

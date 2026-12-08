@@ -121,3 +121,9 @@ SaltUI 3.1.0 已实际接入并成为桌面/移动端的视觉基准：主题、
 - sheet 关闭阈值由原始 80px 改为 `80.dp` 换算；Shell 增加 safeDrawing 横向安全区，搜索与令牌页加 `imePadding()`。
 - Salt Player/SaltUI 颜色、圆角与排版保持不变，不按 GPUI 像素复刻。
 - 验证：`./gradlew :composeApp:compileKotlinDesktop` 通过（2026-12-08）。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 状态栏高度由固定 30.8 改为 `GfsMetrics.statusBarHeight(fontScale)`（14 + 12×1.4×scale），110%/125% 不再裁切。
+- 分段阈值 940/700 改用 `GfsMetrics`，紧凑操作阈值继续用 `COMPACT_ACTIONS_WIDTH`。
+- SaltUI 的 24/36/56/112 视觉尺寸保持不变（允许差异）；`compileKotlinDesktop`、`desktopTest` 通过（本机 JDK 21）。

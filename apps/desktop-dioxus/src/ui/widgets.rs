@@ -80,7 +80,7 @@ pub fn Button(
     let icon_el = if busy {
         rsx! { Spinner { size: 16.0, color: icon_color.clone() } }
     } else if let Some(icon) = icon {
-        rsx! { IconView { icon, size: 16.0, color: icon_color.clone() } }
+        rsx! { IconView { icon, size: 16.0, color: icon_color.clone(), motion: true } }
     } else {
         rsx! {}
     };

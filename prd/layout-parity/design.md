@@ -68,3 +68,40 @@
 | 差异 | 令牌/设置 5.4–5.5%；仓库页 13.0–15.5%，热力图集中在字形边缘，卡片/表头/行列/详情边界重合 |
 
 环境限制：Tauri Vite 构建缺少 `@rolldown/binding-win32-x64-msvc` 的本机二进制；Flutter SDK 低于仓库要求。两者均需在对应工具链环境复跑，不记为布局缺口。
+
+## 7. 第二轮审计（2026-12-08 晚）
+
+首轮验收后逐文件复核全部端，发现并关闭以下新增偏差：
+
+| 端 | 第二轮发现 | 处理 |
+|---|---|---|
+| CPUI | 仅图标分段项宽 26px，GPUI 为 30px（5 项累计偏窄 20px）；未选中项 hover 文字不变 `ink`；Full 层级仍显示 tooltip；250ms 滑动胶囊缺失 | 新增组级 `segment_group`：统一 GPUI 的 padding/icon/gap/计数几何，子项命中、hover、tooltip 层级；250ms `ease_move` 胶囊；单测覆盖宽度与插值 |
+| Dioxus | 分段计数用 11px + 选中 `accent`，GPUI 为 13px + `faint`（宽表才显形）；窄表层无 tooltip；详情/分段/图标无动画；列宽 fit 为 ASCII/全角启发式 | 计数 13/faint；窄表 tooltip；详情 200ms、分段 250ms、图标 `Pose` 逐帧动效；新增 `parley 0.13`（Blitz 同版本）精确测量；设置页复用同一分段组件 |
+| iced | 名称列把 owner 预留到单元格右缘，owner 不紧跟名称（100% 即存在） | 改为名称 + 6px + owner；名称放不下时先压缩名称，owner 不贴右缘 |
+| Slint | 125% 详情描述按 12px 测高、实际 15px 渲染，第二行被裁 | 测高乘 `font_scale`，并把 scale 纳入测量缓存键 |
+| Compose | 状态栏固定 30.8，不随 fontScale；分段阈值本地字面量 | 增加 `statusBarHeight(scale)`；940/700 改用 `GfsMetrics` |
+| Flutter | 桌面阈值 940/700/980 为字面量；`TabletShell` 注释过期 | 改用 `GfsDesktop` 常量；注释更新为已实现 rail + 右侧详情 |
+| Tauri / egui / RN | 复核无新增几何偏差 | 仅验证 |
+
+保留既有口径：Compose SaltUI 的 24/36/56/112 视觉例外、RN expanded 移动列表、Snap Layouts / 真实 Mica / `tnum` / 字形栅格差异；移动端继续按平台适配。
+
+### 验证记录（第二轮）
+
+| 检查 | 结果 |
+|---|---|
+| `cargo fmt --all -- --check` | 通过 |
+| `cargo test --workspace` | 退出码 0 |
+| 改动端 clippy / 单测 | CPUI 16、Dioxus 8、iced 16、Slint 13 项通过；无新增 error |
+| `cargo build --profile quick` | CPUI / Dioxus / iced / Slint 通过 |
+| Compose `compileKotlinDesktop desktopTest` | 通过（本机 JDK 21） |
+| RN `typecheck` / `npm test` | 16 项通过 |
+| Tauri `tsc --noEmit` | 通过；`vite build` 仍缺 rolldown 原生 binding |
+| Flutter | 本机 3.47.6 < 3.50.2，依赖解析失败，未执行 analyze/test |
+| 截图 | A/B/C、暗色、110%/125%：GPUI + CPUI/Dioxus/iced/egui/Slint；B 场景 diff 14.9%（CPUI）/15.2%（Dioxus），125% 16.2–18.3%，热力图集中在字形边缘，卡片/表头/行/详情边界重合 |
+| 动画 | CPUI 点击后胶囊落到目标项的最终帧已验证；中间帧因 `PrintWindow` 启动耗时未能稳定截取，插值由单测覆盖。Dioxus 当前会话无前台窗口（`GetForegroundWindow()=0`），鼠标/键盘注入未生效，交互动画仅经编译与单测验证 |
+
+### 第二轮遗留
+
+- 125% 下 egui / iced / Slint 的详情地址标签仍按单行裁剪，GPUI 会换行；属固定 56px 标签宽度与字体度量差异，未在本次改动范围内统一。
+- Dioxus 的交互自动化需在有前台桌面会话的环境复跑；本机只验证了静态布局与单测。
+- `apps/multi-nsh` 在本轮进行中由并行任务加入工作区，未纳入本轮 GPUI 对齐审计。

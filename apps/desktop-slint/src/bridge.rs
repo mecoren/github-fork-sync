@@ -90,7 +90,7 @@ pub struct Shared {
     /// 详情正文内容高度（Rust 用 parley 测量换行后的文本）。
     pub details_content_height: f32,
     /// 详情测量缓存：仓库 id + 详情栏宽度（1/10 px 精度）。
-    pub details_measured: Option<(u64, i32)>,
+    pub details_measured: Option<(u64, i32, i32)>,
     pub details_heights_cached: (f32, f32),
     pub tokens_scroll: ScrollState,
     /// 令牌页滚动视口（窗口逻辑坐标）。
@@ -244,13 +244,14 @@ impl Shared {
             return (0., 0.);
         };
         let width = (self.details_pane().w - 32.).max(0.);
-        let key = (row.id, (width * 10.) as i32);
+        let scale = self.state.settings.value.font_scale;
+        let key = (row.id, (width * 10.) as i32, (scale * 1000.) as i32);
         if self.details_measured == Some(key) {
             return self.details_heights_cached;
         }
         let (description, detail) = self.details_texts();
         let description_height = if width > 0. {
-            measure::block_height(&description, theme::FAMILY_SANS, 12., 400., width)
+            measure::block_height(&description, theme::FAMILY_SANS, 12. * scale, 400., width)
         } else {
             0.
         };
@@ -258,7 +259,7 @@ impl Shared {
             Some(detail) if width > 0. => measure::block_height(
                 detail,
                 theme::FAMILY_SANS,
-                11.5,
+                11.5 * scale,
                 400.,
                 (width - 30.).max(1.),
             ),

@@ -1,6 +1,7 @@
 package ai.githubforksync.compose.ui.components
 
 import ai.githubforksync.compose.theme.GfsIcon
+import ai.githubforksync.compose.theme.GfsMetrics
 import ai.githubforksync.compose.theme.GfsMotion
 import ai.githubforksync.compose.theme.LocalGfsTheme
 import ai.githubforksync.compose.theme.LocalGfsType
@@ -52,8 +53,8 @@ enum class GfsSegmentStyle {
 }
 
 fun segmentStyle(tableWidth: Float, fontScale: Float): GfsSegmentStyle = when {
-    tableWidth >= 940f * fontScale -> GfsSegmentStyle.Full
-    tableWidth >= 700f * fontScale -> GfsSegmentStyle.WithoutCounts
+    tableWidth >= GfsMetrics.SEGMENT_FULL_WIDTH * fontScale -> GfsSegmentStyle.Full
+    tableWidth >= GfsMetrics.SEGMENT_WITHOUT_COUNTS_WIDTH * fontScale -> GfsSegmentStyle.WithoutCounts
     else -> GfsSegmentStyle.Icons
 }
 

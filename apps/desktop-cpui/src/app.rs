@@ -16,7 +16,7 @@ use crate::icons::{self, Icon, WindowGlyph};
 use crate::scroll::PIXELS_PER_LINE;
 use crate::table::{Metrics, TableView};
 use crate::theme::{self, Palette};
-use crate::ui::{self, ButtonSpec, InputSpec, SegmentSpec, Tone};
+use crate::ui::{self, ButtonSpec, InputSpec, Tone};
 
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 const ENTER_DURATION: Duration = Duration::from_millis(160);
@@ -803,90 +803,95 @@ impl ForkSyncApp {
             .gap(12.0)
             .items_center()
             .children(|ui| {
-                // Fork / 全部
-                ui.row()
-                    .h(32.0)
-                    .rounded(6.0)
-                    .border(1.0, palette.stroke)
-                    .bg(palette.layer)
-                    .p(2.0)
-                    .gap(2.0)
-                    .children(|ui| {
-                        for (only_forks, label, icon) in [
-                            (true, "仅显示 Fork", Icon::GitFork),
-                            (false, "全部仓库", Icon::List),
-                        ] {
-                            let selected = self.state.only_forks == only_forks;
-                            let response = ui::segment_option(
-                                ui,
-                                &palette,
-                                SegmentSpec {
-                                    label: "",
-                                    count: None,
-                                    icon: Some(icon),
-                                    selected,
-                                    enabled: true,
-                                },
-                                13.0 * scale,
-                            );
-                            if response.hovered() {
-                                self.hover_tooltip(&response, label);
-                            }
-                            if response.clicked() {
-                                self.state.set_only_forks(only_forks);
-                            }
-                        }
-                    });
+                // Fork / 全部（标签按分段层级显示，图标项保持 GPUI 的 30px 宽）。
+                let scope_items = [
+                    ui::SegmentItem {
+                        label: "Fork",
+                        count: None,
+                        icon: Some(Icon::GitFork),
+                        enabled: true,
+                    },
+                    ui::SegmentItem {
+                        label: "全部",
+                        count: None,
+                        icon: Some(Icon::List),
+                        enabled: true,
+                    },
+                ];
+                let scope = ui::segment_group(
+                    ui,
+                    &palette,
+                    ui::SegmentGroupSpec {
+                        key: "repo-scope",
+                        items: &scope_items,
+                        selected: usize::from(!self.state.only_forks),
+                        show_label: style != Segment::Icons,
+                        show_count: false,
+                        size: 13.0 * scale,
+                        reduce_motion: self.reduce_motion,
+                    },
+                );
+                if let Some(index) = scope.hovered {
+                    if style != Segment::Full {
+                        self.hover_tooltip(&scope.response, scope_items[index].label);
+                    }
+                }
+                if let Some(index) = scope.clicked {
+                    self.state.set_only_forks(index == 0);
+                }
                 ui.canvas(1, 20).paint(move |p| {
                     p.rect(Rect::new(0.0, 0.0, 1.0, 20.0), palette.stroke);
                 });
                 // 状态筛选
-                ui.row()
-                    .h(32.0)
-                    .rounded(6.0)
-                    .border(1.0, palette.stroke)
-                    .bg(palette.layer)
-                    .p(2.0)
-                    .gap(2.0)
-                    .children(|ui| {
-                        let filters = [
-                            (StatusFilter::All, "全部", Icon::List),
-                            (StatusFilter::Behind, "落后", Icon::ArrowDown),
-                            (StatusFilter::Ahead, "领先", Icon::ArrowUp),
-                            (StatusFilter::Latest, "最新", Icon::Check),
-                            (StatusFilter::Problem, "异常", Icon::CircleAlert),
-                        ];
-                        for (filter, label, icon) in filters {
-                            let selected = self.state.filter == filter;
-                            let count = match style {
-                                Segment::Full => Some(self.state.counts.get(filter)),
-                                _ => None,
-                            };
-                            let label = if style == Segment::Icons { "" } else { label };
-                            let full_label = format!(
-                                "{label}{}",
-                                count.map(|count| format!(" {count}")).unwrap_or_default()
-                            );
-                            let response = ui::segment_option(
-                                ui,
-                                &palette,
-                                SegmentSpec {
-                                    label,
-                                    count,
-                                    icon: Some(icon),
-                                    selected,
-                                    enabled: true,
-                                },
-                                13.0 * scale,
-                            );
-                            if response.hovered() {
-                                self.hover_tooltip(&response, &full_label);
-                            }
-                            if response.clicked() {
-                                self.state.set_filter(filter);
-                            }
-                        }
-                    });
+                let filters = [
+                    (StatusFilter::All, "全部", Icon::List),
+                    (StatusFilter::Behind, "落后", Icon::ArrowDown),
+                    (StatusFilter::Ahead, "领先", Icon::ArrowUp),
+                    (StatusFilter::Latest, "最新", Icon::Check),
+                    (StatusFilter::Problem, "异常", Icon::CircleAlert),
+                ];
+                let filter_items: Vec<ui::SegmentItem<'_>> = filters
+                    .iter()
+                    .map(|&(filter, label, icon)| ui::SegmentItem {
+                        label,
+                        count: match style {
+                            Segment::Full => Some(self.state.counts.get(filter)),
+                            _ => None,
+                        },
+                        icon: Some(icon),
+                        enabled: true,
+                    })
+                    .collect();
+                let selected = filters
+                    .iter()
+                    .position(|(filter, _, _)| *filter == self.state.filter)
+                    .unwrap_or(0);
+                let filter_group = ui::segment_group(
+                    ui,
+                    &palette,
+                    ui::SegmentGroupSpec {
+                        key: "repo-filter",
+                        items: &filter_items,
+                        selected,
+                        show_label: style != Segment::Icons,
+                        show_count: style == Segment::Full,
+                        size: 13.0 * scale,
+                        reduce_motion: self.reduce_motion,
+                    },
+                );
+                if let Some(index) = filter_group.hovered {
+                    if style != Segment::Full {
+                        let (_, label, _) = filters[index];
+                        let count = filter_items[index]
+                            .count
+                            .map(|count| format!(" {count}"))
+                            .unwrap_or_default();
+                        self.hover_tooltip(&filter_group.response, &format!("{label}{count}"));
+                    }
+                }
+                if let Some(index) = filter_group.clicked {
+                    self.state.set_filter(filters[index].0);
+                }
                 ui.spacer();
                 if compact {
                     let check = ui::icon_button(ui, &palette, Icon::RefreshCw, Tone::Plain, false);
@@ -1706,30 +1711,42 @@ impl ForkSyncApp {
                     "外观",
                     "跟随系统或固定亮/暗主题",
                     |ui| {
-                        for (pref, label, icon) in [
+                        let prefs = [
                             (ThemePref::System, "系统", Icon::Monitor),
                             (ThemePref::Light, "亮色", Icon::Sun),
                             (ThemePref::Dark, "暗色", Icon::Moon),
-                        ] {
-                            let selected = self.state.settings.value.theme == pref;
-                            let response = ui::segment_option(
-                                ui,
-                                &palette,
-                                SegmentSpec {
-                                    label,
-                                    count: None,
-                                    icon: Some(icon),
-                                    selected,
-                                    enabled: true,
-                                },
-                                13.0 * scale,
-                            );
-                            if response.clicked() {
-                                self.state.set_theme(pref);
-                                self.sync_palette();
-                                let (light, dark) = self.theme_pair();
-                                ui.set_themes(light, dark);
-                            }
+                        ];
+                        let items: Vec<ui::SegmentItem<'_>> = prefs
+                            .iter()
+                            .map(|&(_, label, icon)| ui::SegmentItem {
+                                label,
+                                count: None,
+                                icon: Some(icon),
+                                enabled: true,
+                            })
+                            .collect();
+                        let selected = prefs
+                            .iter()
+                            .position(|(pref, _, _)| *pref == self.state.settings.value.theme)
+                            .unwrap_or(0);
+                        let group = ui::segment_group(
+                            ui,
+                            &palette,
+                            ui::SegmentGroupSpec {
+                                key: "settings-theme",
+                                items: &items,
+                                selected,
+                                show_label: true,
+                                show_count: false,
+                                size: 13.0 * scale,
+                                reduce_motion: self.reduce_motion,
+                            },
+                        );
+                        if let Some(index) = group.clicked {
+                            self.state.set_theme(prefs[index].0);
+                            self.sync_palette();
+                            let (light, dark) = self.theme_pair();
+                            ui.set_themes(light, dark);
                         }
                     },
                 );
@@ -1740,27 +1757,40 @@ impl ForkSyncApp {
                     "字号缩放",
                     "调整整个界面的字号与布局比例",
                     |ui| {
-                        for (value, label) in [(1.0, "100%"), (1.1, "110%"), (1.25, "125%")] {
-                            let selected =
-                                (self.state.settings.value.font_scale - value).abs() < 0.01;
-                            let response = ui::segment_option(
-                                ui,
-                                &palette,
-                                SegmentSpec {
-                                    label,
-                                    count: None,
-                                    icon: None,
-                                    selected,
-                                    enabled: true,
-                                },
-                                13.0 * scale,
-                            );
-                            if response.clicked() {
-                                self.state.set_font_scale(value);
-                                self.sync_palette();
-                                let (light, dark) = self.theme_pair();
-                                ui.set_themes(light, dark);
-                            }
+                        let values = [(1.0, "100%"), (1.1, "110%"), (1.25, "125%")];
+                        let items: Vec<ui::SegmentItem<'_>> = values
+                            .iter()
+                            .map(|&(_, label)| ui::SegmentItem {
+                                label,
+                                count: None,
+                                icon: None,
+                                enabled: true,
+                            })
+                            .collect();
+                        let selected = values
+                            .iter()
+                            .position(|(value, _)| {
+                                (self.state.settings.value.font_scale - *value).abs() < 0.01
+                            })
+                            .unwrap_or(0);
+                        let group = ui::segment_group(
+                            ui,
+                            &palette,
+                            ui::SegmentGroupSpec {
+                                key: "settings-scale",
+                                items: &items,
+                                selected,
+                                show_label: true,
+                                show_count: false,
+                                size: 13.0 * scale,
+                                reduce_motion: self.reduce_motion,
+                            },
+                        );
+                        if let Some(index) = group.clicked {
+                            self.state.set_font_scale(values[index].0);
+                            self.sync_palette();
+                            let (light, dark) = self.theme_pair();
+                            ui.set_themes(light, dark);
                         }
                     },
                 );
@@ -1771,23 +1801,36 @@ impl ForkSyncApp {
                     "并发数",
                     "检查与同步时同时请求的仓库数量",
                     |ui| {
-                        for value in [2usize, 4, 8] {
-                            let selected = self.state.settings.value.concurrency == value;
-                            let response = ui::segment_option(
-                                ui,
-                                &palette,
-                                SegmentSpec {
-                                    label: &value.to_string(),
-                                    count: None,
-                                    icon: None,
-                                    selected,
-                                    enabled: true,
-                                },
-                                13.0 * scale,
-                            );
-                            if response.clicked() {
-                                self.state.set_concurrency(value);
-                            }
+                        let values = [2usize, 4, 8];
+                        let labels = ["2", "4", "8"];
+                        let items: Vec<ui::SegmentItem<'_>> = labels
+                            .iter()
+                            .map(|label| ui::SegmentItem {
+                                label,
+                                count: None,
+                                icon: None,
+                                enabled: true,
+                            })
+                            .collect();
+                        let selected = values
+                            .iter()
+                            .position(|value| self.state.settings.value.concurrency == *value)
+                            .unwrap_or(0);
+                        let group = ui::segment_group(
+                            ui,
+                            &palette,
+                            ui::SegmentGroupSpec {
+                                key: "settings-concurrency",
+                                items: &items,
+                                selected,
+                                show_label: true,
+                                show_count: false,
+                                size: 13.0 * scale,
+                                reduce_motion: self.reduce_motion,
+                            },
+                        );
+                        if let Some(index) = group.clicked {
+                            self.state.set_concurrency(values[index]);
                         }
                     },
                 );
@@ -1858,14 +1901,7 @@ impl ForkSyncApp {
                         .text_color(palette.muted);
                 });
                 ui.spacer();
-                ui.row()
-                    .h(32.0)
-                    .rounded(6.0)
-                    .border(1.0, palette.stroke)
-                    .bg(palette.layer)
-                    .p(2.0)
-                    .gap(2.0)
-                    .children(controls);
+                controls(ui);
             });
     }
 

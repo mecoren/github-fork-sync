@@ -84,7 +84,7 @@ pub fn Nav() -> Element {
                 class: "g-hover",
                 style: "height:36px;flex:0 0 36px;display:flex;align-items:center;padding:0 12px;border-radius:4px;color:{muted};",
                 onclick: move |_| nav_model.update(|app| app.toggle_nav()),
-                IconView { icon: Icon::Menu, size: 16.0, color: muted.clone() }
+                IconView { icon: Icon::Menu, size: 16.0, color: muted.clone(), motion: true }
             }
             div {
                 style: "position:relative;display:flex;flex-direction:column;gap:4px;",
@@ -107,7 +107,7 @@ pub fn Nav() -> Element {
                                 class: "{class}",
                                 style: "height:36px;flex:0 0 36px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:4px;background:{background};color:{item_color};font-size:{font}px;text-align:left;",
                                 onclick: move |_| model_item.update(|app| app.set_page(item)),
-                                IconView { icon: page_icon(item), size: 16.0, color: item_color.clone() }
+                                IconView { icon: page_icon(item), size: 16.0, color: item_color.clone(), motion: true }
                                 if expanded {
                                     span { style: "white-space:nowrap;", "{page_label(item)}" }
                                 }

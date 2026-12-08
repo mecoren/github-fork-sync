@@ -28,6 +28,8 @@ async-channel.workspace = true
 log.workspace = true
 serde_json.workspace = true
 time.workspace = true
+# 与 Blitz 0.3 内部一致的文本测量版本（列宽 fit 与分段胶囊宽度）。
+parley_013.workspace = true
 
 # Dioxus / Blitz 前端专属依赖：只在本应用声明。
 # 0.8 alpha 的 native 渲染器不是默认 desktop WebView 路径，必须直接依赖 dioxus-native。

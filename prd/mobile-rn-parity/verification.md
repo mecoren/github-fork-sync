@@ -139,3 +139,8 @@ Android 模拟器 + 合成 `input swipe` 连续抛掷，且 `gfxinfo` 会把 Lau
 - Shell 增加左右安全区；`mobileMetrics.ts` 补充 navRail/navExpanded/detailPanel 尺寸。
 - `parity.test.ts` 增加移动 shell 全量几何与三档断点断言；`npm run typecheck`、`npm test`（16 项）通过。
 - 宽屏仍使用移动列表，不复刻桌面表头与列宽拖拽（移动端允许差异）。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 复核 600/980 断点、76 rail、184 导航、348 详情侧栏、300–560 约束、44 触控热区与安全区；本轮无代码改动。
+- `npm run typecheck`、`npm test`（16 项）通过；移动端继续按平台适配，不参与桌面三栏像素对齐。

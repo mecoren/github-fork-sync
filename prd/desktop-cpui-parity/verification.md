@@ -139,5 +139,10 @@ GPUI 本机冷启动 9161ms 明显偏慢（首次运行/着色器初始化），
 - 详情头部改 `px16 py12`，状态行高度随 12.5px 字号行高计算；全局行高由 1.33 改 1.4。
 - 表头汇总/标签改为 GPUI 的两行基线（底部 6px、间隔 2px、15/1.25 与 12/1.4），hover 覆盖整格；选中行不再依赖 `details_shown`。
 - 状态栏高度改用共享 `status_bar_height(scale)`；页面入场补 6px 上移；分段阈值修正为 940/700。
-- 图标悬浮动效已接入按钮、分段与导航（`gfs_state::motion` + `draw_icon_pose`）；分段胶囊滑动仍为后续项。
-- 验证：`cargo test -p github-fork-sync-cpui` 13 项、`cargo clippy` 通过。
+- 图标悬浮动效已接入按钮、分段与导航（`gfs_state::motion` + `draw_icon_pose`）。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 分段改为组级 `segment_group`：仅图标项 26→30px（padding 8 + icon 14），有标签项 padding 10，计数与标签同 13px；未选中 hover 文字变 `ink`，tooltip 仅在非 Full 层级显示。
+- 补 250ms `ease_move` 滑动胶囊：首帧直接落位，拖动/减少动态不受影响；CPU 位图无模糊，用 1px 偏移半透明层近似 GPUI 亮色阴影。
+- 验证：16 项单测（含宽度与插值）、clippy 通过；点击“领先”后胶囊落到第三项，工具提示同步显示。

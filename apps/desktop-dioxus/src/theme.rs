@@ -447,6 +447,9 @@ a:hover {{ color: {ink}; }}
 .g-icon-btn:active {{ background:{press}; }}
 .g-nav-item:hover {{ background:{hover}; color:{ink}; }}
 .g-nav-item.selected:hover {{ background:{hover_strong}; }}
+/* 分段选项的底色/文字色必须由 CSS 控制：内联 background/color 会压过 :hover。 */
+.g-seg-option {{ background:transparent; color:{muted}; }}
+.g-seg-option.selected {{ background:transparent; color:{ink}; }}
 .g-seg-option:hover {{ background:{hover}; color:{ink}; }}
 .g-seg-option.selected:hover {{ background:transparent; }}
 .g-menu-row:hover {{ background:{hover}; }}

@@ -182,3 +182,8 @@ prd/desktop-egui-parity/{requirements,design}.md
 - 令牌添加卡高度按字段行与提示换行计算（约 152px @100%），安全说明高度按文本换行计算，不再固定 152/60px。
 - 状态栏高度改用共享 `status_bar_height(scale)`；分段阈值读取 `gfs-state::layout`。
 - 其余已知差异（字形栅格、Mica、Snap Layouts）保持不变。
+
+### 第二轮复核（2026-12-08 晚）
+
+- 复核标题栏、导航、指标带、工具栏、表头、行高、详情栏与状态栏，均与 GPUI 一致；本轮无代码改动。
+- 暗色截图重新采集成功（此前“暗色未生效”为本机会话现象，非代码缺陷）；125% 下详情地址标签仍单行裁剪，记录在 `prd/layout-parity/design.md`。

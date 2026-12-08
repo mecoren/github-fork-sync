@@ -8,28 +8,23 @@ use crate::{
 };
 
 #[component]
-pub fn Details() -> Element {
+pub fn Details(width: f32) -> Element {
     let model = use_context::<AppModel>();
     let _ = (model.revision)();
     let theme = model.theme();
     let palette = theme.palette;
-    let (repo, status, busy, shown, width, dragging) = {
+    let (repo, status, busy, dragging) = {
         let state = model.state.borrow();
         (
             state.detail_repo().cloned(),
             state.detail_id.and_then(|id| state.status_of(id).cloned()),
             state.checking || state.syncing,
-            state.settings.value.details_shown,
-            state.clamp_details_width(state.settings.value.details_width),
             state.details_drag.is_some(),
         )
     };
     let Some(repo) = repo else {
         return rsx! { DetailsEmpty {} };
     };
-    if !shown {
-        return rsx! { DetailsEmpty {} };
-    }
 
     let border = palette.stroke.css();
     let layer = palette.layer.css();

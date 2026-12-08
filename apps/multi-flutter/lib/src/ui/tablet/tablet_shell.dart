@@ -3,8 +3,9 @@ import 'package:flutter/widgets.dart';
 import '../../state/app_controller.dart';
 import '../shell/app_shell.dart';
 
-/// 平板（600–979）：第一阶段复用手机壳的导航与内容，后续把底栏替换为
-/// 导航栏并让详情以侧滑抽屉呈现。保持功能与手机/桌面一致。
+/// 平板（600–979）：复用手机壳但把底栏换成 76px 导航栏；仓库页在 ≥600 时
+/// 以右侧详情面板呈现（见 `repos/repos_page.dart`），不再使用底部抽屉。
+/// 保持功能与手机/桌面一致。
 class TabletShell extends StatelessWidget {
   const TabletShell({super.key, required this.controller});
 

@@ -1,5 +1,9 @@
+use std::time::Instant;
+
 use dioxus_native::prelude::*;
 use gfs_state::icon_name::Icon;
+
+use crate::app::AppModel;
 
 pub fn svg(icon: Icon) -> &'static str {
     match icon {
@@ -57,11 +61,60 @@ pub fn markup(icon: Icon, size: f32, color: &str) -> String {
 }
 
 #[component]
-pub fn IconView(icon: Icon, size: f32, color: String) -> Element {
+pub fn IconView(
+    icon: Icon,
+    size: f32,
+    color: String,
+    /// 仅按钮/导航/分段等交互图标启用；普通装饰图标保持零帧开销。
+    #[props(default = false)]
+    motion: bool,
+) -> Element {
     let markup = markup(icon, size, &color);
+    if motion {
+        rsx! {
+            MotionIcon { icon, size, markup }
+        }
+    } else {
+        rsx! {
+            div {
+                style: "width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;",
+                dangerous_inner_html: "{markup}",
+            }
+        }
+    }
+}
+
+/// 图标悬浮动效：按 `gfs-state` 的 MotionKind 逐帧写入 transform/opacity。
+/// 单独成组件，避免所有静态图标都订阅帧时钟。
+#[component]
+fn MotionIcon(icon: Icon, size: f32, markup: String) -> Element {
+    let model = use_context::<AppModel>();
+    let mut hover_since = use_signal(|| None::<Instant>);
+    let _ = (model.frame)();
+    let now = Instant::now();
+    let mut transform = String::new();
+    if !model.reduce_motion
+        && let Some(started) = hover_since()
+    {
+        let duration = icon.motion().duration_ms().max(1) as f32 / 1000.0;
+        let t = now.saturating_duration_since(started).as_secs_f32() / duration;
+        let pose = icon.motion().pose(t);
+        transform = format!(
+            "transform:translate({:.2}px,{:.2}px) rotate({:.4}rad) scale({:.4},{:.4});opacity:{:.3};transform-origin:center;",
+            pose.shift.0, pose.shift.1, pose.turn, pose.scale.0, pose.scale.1, pose.alpha
+        );
+    }
+    let enter_model = model.clone();
     rsx! {
         div {
-            style: "width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;",
+            style: "width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;{transform}",
+            onmouseenter: move |_| {
+                hover_since.set(Some(Instant::now()));
+                if !enter_model.reduce_motion {
+                    enter_model.start_animation(icon.motion().duration_ms() + 16);
+                }
+            },
+            onmouseleave: move |_| hover_since.set(None),
             dangerous_inner_html: "{markup}",
         }
     }

@@ -4361,6 +4361,7 @@ dependencies = [
  "gfs-state",
  "gfs-vault",
  "log",
+ "parley 0.13.0",
  "serde_json",
  "time",
  "webbrowser",
