@@ -1,6 +1,6 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机，egui / Dioxus Native / iced / Slint / CPUI / Flutter / Compose / React Native 端复用 `crates/gfs-*` 后端与 `gfs-state` 状态机；桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机；egui / Dioxus Native / iced / Slint / CPUI / Flutter 直接使用 `gfs-state`，Compose / React Native 经 `gfs-bridge` / `gfs-ffi` 复用同一状态机；桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
 
 ## 应用一览
 
@@ -16,6 +16,7 @@
 | GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
+| GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.8.1（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `multi-nsh.exe`（Windows）/ `.nsh/out/multi-nsh.apk`（Android）/ iOS App |
 
 Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
@@ -23,6 +24,24 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - `600–979` 平板：左侧导航栏（76px rail）+ 单内容栏；
 - `≥980` 桌面：导航 / 表格（RN 为移动列表）/ 详情三栏；Flutter/Compose 桌面表格式布局与 GPUI 一致，RN 保留移动列表与详情侧栏。
   桌面端视觉、交互与数据行为以 GPUI 为基准；移动端保留触摸手势与移动布局。
+
+## 框架说明
+
+同一套 `crates/gfs-*` 后端接入了多种 UI 框架，用于对比原生 GPU、WebView、CPU 软件渲染与移动跨端方案的复用成本。各框架的渲染方式与差异如下（目录、包名与产物见上表）：
+
+| 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
+|---|---|---|---|
+| GPUI（GPUI Kit 0.11） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局 |
+| Tauri 2 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime |
+| iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
+| egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
+| Dioxus Native 0.8 alpha + Blitz 0.3 beta | vello-cpu-softbuffer | `gfs-state` | 原生渲染，不用 WebView；默认低内存 CPU 后端 |
+| Slint 1.19.1 | femtovg / 软件渲染 | `gfs-state` | 声明式 UI；按 GPL-3.0 使用；无 OpenGL 时可用 `SLINT_BACKEND=winit-software` 兜底 |
+| CPUI 0.1.4 | CPU 软件渲染 | `gfs-state` | 立即模式，不依赖 GPU / WebView；vendor 补丁公开 `TextInput::bare` |
+| Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
+| Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
+| React Native 0.88.1 | 平台原生控件 | `gfs-ffi`（TurboModule + C ABI） | JS 只保存快照并渲染，业务状态全部在 Rust |
+| nsh 0.8.1（Native Shell） | 平台原生视图（Win32 + Direct2D/DirectWrite；Android View + StaticLayout；iOS UIKit） | `gfs-state`（纯 Rust，无桥接） | 一份 Rust 代码覆盖 Windows / Android / iOS；Taffy 布局、TSX 可选但本端纯 Rust；原生标题栏与 46×32 caption |
 
 ## 环境要求
 
@@ -36,6 +55,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - CPUI 端：无额外运行时依赖；CPU 软件渲染，不需要 GPU、WebView2 或 Node.js
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
+- nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要 `nsh` CLI 0.8.1、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -72,7 +92,7 @@ cd apps/desktop-cpui
 cargo run -- --fixture
 ```
 
-参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。CPUI 端与 GPUI 共用设置、Token 与 `gfs-state` 状态机；输入法、窗口与无障碍走系统接口，不依赖 WebView。
+参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`；`--opaque-window` 可共用启动脚本，但 CPUI 始终使用不透明窗口。CPUI 端与 GPUI 共用设置、Token 与 `gfs-state` 状态机；输入法、窗口与无障碍走系统接口，不依赖 WebView。
 
 ### Tauri
 
@@ -129,8 +149,13 @@ iced 端使用 iced 0.14 + wgpu 渲染；筛选/排序、表格布局、检查/�
 ### egui
 
 ```powershell
+# 仓库根目录
 cargo run -p github-fork-sync-egui
 cargo run -p github-fork-sync-egui -- --fixture --opaque-window
+
+# 应用目录
+cd apps/desktop-egui
+cargo run
 ```
 
 参数同上，另支持 `--wgpu`、`--stats`。
@@ -178,6 +203,31 @@ cargo run -p github-fork-sync-slint -- --fixture --opaque-window
 ```
 
 Slint 许可：Slint 库以 `GPL-3.0-only / Royalty-free-2.0 / Software-3.0` 三选一发布，本端按 **GPL-3.0** 使用；应用自身源码仍为 MIT，二进制整体按所选 Slint 许可分发。
+
+### nsh（Windows / Android / iOS / macOS / Linux）
+
+Windows 开发不需要 nsh CLI，直接按 Cargo 启动：
+
+```powershell
+# 仓库根目录
+cargo run -p multi-nsh -- --fixture --theme dark --page repos
+
+# 应用目录
+cd apps/multi-nsh
+cargo run -- --fixture
+```
+
+参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
+
+Android / iOS / macOS / Linux 由 nsh CLI 构建与打包（在 `apps/multi-nsh` 目录执行）：
+
+```powershell
+nsh run --target android          # 模拟器或已连接设备
+nsh package --target android --run
+nsh package --target ios          # 需要 macOS + Xcode
+nsh package --target macos        # 需要 macOS
+nsh package --target linux        # 需要 GTK 4 开发依赖
+```
 
 ### Flutter（Windows / Android / iOS）
 
@@ -279,12 +329,17 @@ Android 使用应用沙盒 + Android Keystore AES-GCM 密钥；iOS 使用 Keycha
 # Rust
 cargo fmt --check
 cargo clippy --workspace --all-targets
+cargo clippy -p multi-nsh --all-targets
 cargo test --workspace
+cargo test -p multi-nsh
 cargo build
 cargo build -p github-fork-sync-dioxus
 cargo build -p github-fork-sync-cpui
 cargo build -p github-fork-sync-iced
+cargo build -p github-fork-sync-egui
+cargo build -p github-fork-sync-slint
 cargo build -p github-fork-sync-tauri
+cargo build -p multi-nsh
 
 # Tauri 前端
 cd apps/desktop-tauri
@@ -326,6 +381,15 @@ cargo build --release
 # CPUI
 cargo build -p github-fork-sync-cpui --release
 # 产物：target/release/github-fork-sync-cpui.exe
+
+# nsh（Windows）
+cargo build -p multi-nsh --release
+# 产物：target/release/multi-nsh.exe
+
+# nsh（Android）
+cd apps/multi-nsh
+nsh package --target android
+# 产物：apps/multi-nsh/.nsh/out/multi-nsh.apk
 
 # iced
 cargo build -p github-fork-sync-iced --release
@@ -391,12 +455,28 @@ $env:JAVA_HOME = "C:\path\to\jdk-17"
 - Token：DPAPI 加密后保存为同目录下的 `tokens.dat`（Windows）；移动端为沙盒内 AES-GCM 文件
 - React Native：Android `filesDir/github-fork-sync/{settings.json,tokens.dat,logs}`；iOS Application Support 同结构。
   数据密钥由 Android Keystore / iOS Keychain 保护，不进入 JS。
+- nsh：Windows 与 GPUI 共用以上路径；Android 使用沙盒内 `files/nsh/com.githubforksync.nsh/`
+  （`settings.json`、`tokens.dat`、`tokens.key`、`logs`），32 字节 AES 数据密钥由 Android Keystore
+  主密钥加密后写入 `tokens.key`，主密钥本身不出 Keystore。
 - 支持 `GFS_CONFIG_DIR` / `GFS_LOG_DIR` 覆盖目录
 - Compose Windows 与 GPUI 共用以上设置/Token/日志；Compose Android 使用沙盒目录与 Android Keystore 密钥
 
+## 已知差异与边界
+
+各端功能集合与 GPUI 基准一致，以下差异来自框架或平台限制：
+
+- 窗口能力：GPUI 使用原生命中测试，支持 Windows 11 贴靠布局；Tauri / CPUI 使用自绘标题栏，无法复现贴靠布局浮出。
+- Mica：iced 的 wgpu Win32 surface 仅支持 Opaque，始终不透明；Compose 通过 Win32/DWM 实现 Mica 与圆角，Windows 11 Snap Layouts 尚未复现；CPUI 与 nsh 使用不透明 `window-bg`（与 GPUI 实际渲染一致）。
+- 字体：CPUI 无 `tnum` 特性；iced 使用裁剪版 `iced_graphics`，只加载界面用到的系统字体。
+- 输入法：Dioxus Native 的 IME 组合输入链路尚未在实机验收，异常时以 GPUI 为准；CPUI 走系统输入法接口。
+- 移动端：RN 不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥；Compose iOS 本轮未完成运行验证；RN iOS 需 macOS + Xcode + CocoaPods。
+- 平台依赖：`gfs-vault` / `gfs-platform` 直接调用 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
+- 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵。
+- nsh：Windows 端使用 Win32 + Direct2D/DirectWrite 与 nsh 自绘标题栏，原生 46×32 caption 提供 Windows 11 贴靠布局；窗口始终使用不透明 `window-bg`（GPUI 的 Mica 被主题背景覆盖，两端亮/暗背景逐像素一致），`--opaque-window` 可共用启动脚本但对 nsh 无额外效果。表格列宽拖拽与列顺序拖拽均已实现，图标悬停动效与 GPUI 一致。Android 使用移动端布局（安全区顶栏、底部导航、单列仓库列表、全屏详情）与 Android Keystore 保护的 Token 存储；iOS 需 macOS + Xcode，本轮未构建验证。
+
 ## 验证脚本
 
-位于 `apps/multi-flutter/scripts/`：
+Flutter 端脚本位于 `apps/multi-flutter/scripts/`：
 
 ```powershell
 # 离屏截图（固定逻辑尺寸，自动隔离 APPDATA/LOCALAPPDATA）
@@ -434,6 +514,14 @@ powershell -File apps/multi-compose/scripts/build-android-jni.ps1
 
 Dioxus 端脚本位于 `apps/desktop-dioxus/scripts/`，可用 `capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1` 与 `ui-drive.ps1` 做同样的截图/性能/交互验证。CPUI 端脚本位于 `apps/desktop-cpui/scripts/`（`capture-window.ps1`、`measure-performance.ps1`、`click-relative.ps1`）。
 
+其余桌面端同样带有 `scripts/` 验证脚本：
+
+- `apps/desktop-gpui/scripts/`：`capture-window.ps1`、`make-icon.ps1`
+- `apps/desktop-iced/scripts/`：`capture-window.ps1`、`make-icon.ps1`
+- `apps/desktop-egui/scripts/`：`capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1`、`ui-drive.ps1`
+- `apps/desktop-slint/scripts/`：`capture-matrix.ps1`、`capture-window.ps1`、`compare-screenshots.ps1`、`measure-frames.ps1`、`measure-performance.ps1`、`ui-drive.ps1`
+- `apps/desktop-tauri/scripts/`：`capture-window.ps1`、`visual-diff.ps1`、`bench.ps1`、`ui-click.py`、`send-keys.py`、`gen-icons.mjs`
+
 React Native 端脚本位于 `apps/mobile-rn/scripts/`：
 
 ```powershell
@@ -456,15 +544,15 @@ crates/             后端逻辑（gfs- 前缀 crate）
   gfs-platform      Windows 平台能力探测
   gfs-fixture       演示数据（--fixture 模式）
   gfs-session       跨端状态机、菜单模型与表格视图数据（GPUI / Tauri 共用）
-  gfs-state         与 UI 无关的应用状态机（egui / Dioxus / iced / Slint / Flutter 共用）
-  gfs-ffi           flutter_rust_bridge 桥接层
+  gfs-state         与 UI 无关的应用状态机（egui / Dioxus / iced / Slint / CPUI / Flutter，
+                    Compose 与 RN 分别经 gfs-bridge / gfs-ffi 复用）
+  gfs-ffi           Flutter / React Native 桥接层（flutter_rust_bridge + C ABI）
   gfs-bridge        Compose 多端的 JSON 快照/命令桥（复用 gfs-state）
   gfs-jni           gfs-bridge 的 JNI 导出（Desktop JVM / Android）
-
-  gfs-ffi           移动端桥接层（flutter_rust_bridge + React Native C ABI）
 apps/               前端 UI 应用
   desktop-gpui/       GPUI 桌面端（功能/视觉基准）
   desktop-iced/       iced 桌面端（iced 0.14 + wgpu，复用 gfs-* 后端）
+    vendor/iced_graphics/  字体系统裁剪补丁（通过 [patch.crates-io] 接入）
   desktop-tauri/      Tauri 桌面端（React 前端 + src-tauri 壳）
   desktop-egui/       egui 桌面端
   desktop-dioxus/     Dioxus Native 桌面端
@@ -487,16 +575,20 @@ apps/               前端 UI 应用
     src/                应用外壳、仓库/令牌/设置页、主题、store/controller
     android/ ios/       原生 TurboModule 与 Rust 静态库构建
     specs/ scripts/     codegen 规格、交叉编译/截图/性能脚本
+vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4）
 prd/                需求与设计文档
-  desktop-slint-parity/  Slint 桌面端的需求、设计与验收记录
+  architecture-refactor/ 架构优化与结构梳理的需求与设计
+  layout-parity/         非 GPUI 端布局对齐与框架特性补齐的需求与设计
+  github-fork-sync-desktop/ 早期需求与设计（冻结档案，不回改）
+  desktop-slint-parity/  Slint 桌面端的需求与设计
   desktop-iced/          iced 桌面端的需求、设计与验证记录
+  desktop-egui-parity/   egui 桌面端的需求与设计
+  desktop-dioxus-parity/ Dioxus 桌面端的需求与设计
+  desktop-cpui-parity/   CPUI 桌面端的需求、设计与验证记录
   tauri-desktop/         Tauri 桌面端的需求与设计
-  desktop-dioxus-parity/ Dioxus 桌面端的需求、设计与验收记录
-  desktop-cpui-parity/   CPUI 桌面端的需求、设计与验收记录
-  multi-flutter-parity/  Flutter 多端的需求、设计与验收记录
-  multi-compose/         Compose 多端的需求、设计、验收记录
-
-  mobile-rn-parity/      React Native 移动端的需求、设计与验收记录
+  multi-flutter-parity/  Flutter 多端的需求、设计与验证记录
+  multi-compose/         Compose 多端的需求、设计与验证记录
+  mobile-rn-parity/      React Native 移动端的需求、设计与验证记录
 ```
 
 结构约定见 [`AGENTS.md`](AGENTS.md)：后端逻辑一律放 `crates/`（`gfs-` 前缀），前端应用一律放 `apps/<app-name>/`，新增端复用 `crates/`，不要复制后端代码。
