@@ -1,0 +1,8 @@
+{
+  "name": "multi-nsh",
+  "id": "com.githubforksync.nsh",
+  "icon": "resources/app.png",
+  "appearance": "system",
+  "rust": ".",
+  "root": "App"
+}

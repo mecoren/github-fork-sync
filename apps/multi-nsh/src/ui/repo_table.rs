@@ -1,0 +1,956 @@
+//! The repository table: a two-line summary header, fixed select/name
+//! columns, 30px rows, column resize and the row/header context menus.
+
+use std::rc::Rc;
+
+use nsh_core::prelude::*;
+
+use crate::icons;
+use crate::store::{Store, column_reorder_target};
+use crate::theme::{self, Palette};
+use crate::ui::widgets;
+
+const ROW_HEIGHT: f32 = theme::ROW_HEIGHT;
+const HEADER_HEIGHT: f32 = theme::HEADER_HEIGHT;
+
+pub fn render(store: Store, palette: Palette) -> View {
+    let (columns, total) = {
+        let state = store.state.borrow();
+        let columns = state.columns();
+        let total: f32 = columns.iter().map(|column| column.width).sum();
+        (columns, total)
+    };
+    let columns = Rc::new(columns);
+    let header_store = store.clone();
+    let header_columns = columns.clone();
+    let header = dynamic(move || {
+        header_store.revision.get();
+        header_view(header_store.clone(), palette, header_columns.clone(), total)
+    });
+    let list_store = store.clone();
+    let list_columns = columns.clone();
+    let count_store = store.clone();
+    let key_store = store.clone();
+    let empty_store = store.clone();
+    let list = virtual_list(
+        move || {
+            count_store.revision.get();
+            count_store.state.borrow().table.len()
+        },
+        move |at| row(list_store.clone(), palette, list_columns.clone(), at, total),
+    )
+    .flex_1()
+    .min_h(px(0.))
+    .estimated_item_size(px(ROW_HEIGHT))
+    .scrollbar(true)
+    .smooth_wheel(true)
+    .element_ref(&store.table_ref)
+    .keys(move || {
+        key_store.revision.get();
+        key_store
+            .state
+            .borrow()
+            .table
+            .cells
+            .iter()
+            .map(|cells| cells.id)
+            .collect::<Vec<_>>()
+    })
+    .empty({
+        let _ = empty_store.revision.get();
+        widgets::empty_state(
+            &palette,
+            icons::inbox(),
+            "暂无仓库",
+            "选择一个 Token 后加载仓库，或调整搜索与筛选条件。",
+            None,
+        )
+    });
+    let scroll_store = store.clone();
+    let bar_store = store.clone();
+    let hbar = dynamic(move || {
+        bar_store.revision.get();
+        let (total, width) = {
+            let state = bar_store.state.borrow();
+            (
+                state
+                    .columns()
+                    .iter()
+                    .map(|column| column.width)
+                    .sum::<f32>(),
+                state.table_width.max(1.),
+            )
+        };
+        if total <= width + 1. {
+            return view().absolute().inset(px(0.)).h(px(0.));
+        }
+        let sole_store = bar_store.clone();
+        let thumb_store = bar_store.clone();
+        let thumb_width = move || {
+            let thumb = (width / total * width).max(17.);
+            Length::from(px(thumb))
+        };
+        let thumb_left = move || {
+            let thumb = (width / total * width).max(17.);
+            let max = (total - width).max(1.);
+            let offset = thumb_store.table_offset.get().clamp(0., max);
+            Length::from(px(offset / max * (width - thumb)))
+        };
+        view()
+            .absolute()
+            .left(px(0.))
+            .right(px(0.))
+            .bottom(px(0.))
+            .h(px(10.))
+            .on_press(move |event: &PressEvent| {
+                let thumb = (width / total * width).max(17.);
+                let max = (total - width).max(1.);
+                let x = event.position.x.0.clamp(thumb / 2., width - thumb / 2.);
+                let offset = ((x - thumb / 2.) / (width - thumb).max(1.)) * max;
+                sole_store.set_table_offset(offset);
+            })
+            .child(
+                view()
+                    .absolute()
+                    .bottom(px(3.))
+                    .w(thumb_width)
+                    .h(px(4.))
+                    .rounded(px(2.))
+                    .bg(palette.scroll_thumb)
+                    .hover(move |s| s.bg(palette.scroll_thumb_hover))
+                    .left(thumb_left),
+            )
+    });
+    view()
+        .relative()
+        .w_full()
+        .h_full()
+        .min_h(px(0.))
+        .flex()
+        .flex_col()
+        .child(view().child(header).on_wheel(move |event: &WheelEvent| {
+            let (dx, dy) = match event.delta {
+                nsh_core::WheelDelta::Points(point) => (point.x.0, point.y.0),
+                nsh_core::WheelDelta::Lines(point) => (point.x * 40., point.y * 40.),
+            };
+            if event.modifiers.shift {
+                scroll_store.scroll_table_x(dy);
+            } else if dx.abs() > 0.01 {
+                scroll_store.scroll_table_x(dx);
+            }
+        }))
+        .child(list)
+        .child(hbar)
+        .child({
+            let drag_store = store.clone();
+            let move_store = store.clone();
+            let up_store = store.clone();
+            when(
+                move || drag_store.column_drag.get().is_some(),
+                move || {
+                    let move_store = move_store.clone();
+                    let up_store = up_store.clone();
+                    view()
+                        .absolute()
+                        .inset(px(0.))
+                        .bg(Hsla::from(nsh_core::color::rgba(0x00000000)))
+                        .cursor(Cursor::ColResize)
+                        .on_mouse_move(move |event: &MouseEvent| {
+                            move_store.drag_column_resize(event.page_position.x.0)
+                        })
+                        .on_mouse_up(move |_: &MouseEvent| up_store.end_column_resize())
+                },
+            )
+        })
+        .child({
+            let cond_store = store.clone();
+            let move_store = store.clone();
+            let up_store = store.clone();
+            let indicator_store = store.clone();
+            let columns = columns.clone();
+            when(
+                move || cond_store.column_reorder.get().is_some(),
+                move || {
+                    let move_store = move_store.clone();
+                    let up_store = up_store.clone();
+                    let opacity_store = indicator_store.clone();
+                    let left_store = indicator_store.clone();
+                    let columns = columns.clone();
+                    view()
+                        .absolute()
+                        .inset(px(0.))
+                        .bg(Hsla::from(nsh_core::color::rgba(0x00000000)))
+                        .cursor(Cursor::Grabbing)
+                        .on_mouse_move(move |event: &MouseEvent| {
+                            move_store.drag_column_reorder(
+                                event.position.x.0,
+                                event.page_position.x.0,
+                                event.page_position.y.0,
+                            )
+                        })
+                        .on_mouse_up(move |_: &MouseEvent| up_store.end_column_reorder())
+                        .child(
+                            view()
+                                .absolute()
+                                .top(px(4.))
+                                .bottom(px(4.))
+                                .w(px(2.))
+                                .rounded(px(1.))
+                                .bg(palette.accent)
+                                .opacity(move || {
+                                    let Some(drag) = opacity_store.column_reorder.get() else {
+                                        return 0.0_f32;
+                                    };
+                                    if drag.active
+                                        && column_reorder_target(drag.from - 2, drag.gap).is_some()
+                                    {
+                                        1.0
+                                    } else {
+                                        0.0
+                                    }
+                                })
+                                .left(move || {
+                                    let Some(drag) = left_store.column_reorder.get() else {
+                                        return DefiniteLength::from(px(0.));
+                                    };
+                                    let edge: f32 = columns
+                                        .iter()
+                                        .take(drag.gap + 2)
+                                        .map(|column| column.width)
+                                        .sum();
+                                    let left = edge - left_store.table_offset.get() - 1.;
+                                    DefiniteLength::from(px(left.clamp(0., (total - 2.).max(0.))))
+                                }),
+                        )
+                },
+            )
+        })
+}
+
+fn header_view(
+    store: Store,
+    palette: Palette,
+    columns: Rc<Vec<gfs_state::ColumnSpec>>,
+    total: f32,
+) -> View {
+    let (sort, all, some) = {
+        let state = store.state.borrow();
+        (
+            state.sort,
+            state.all_visible_selected(),
+            state.selected_visible_count() > 0,
+        )
+    };
+    let offset_store = store.clone();
+    let mut inner = view()
+        .flex()
+        .h_full()
+        .w(px(total))
+        .flex_shrink_0()
+        .translate_x(move || DefiniteLength::from(px(-offset_store.table_offset.get())));
+    for (index, column) in columns.iter().enumerate() {
+        inner = inner.child(header_cell(
+            store.clone(),
+            &palette,
+            column,
+            index,
+            sort,
+            all,
+            some,
+        ));
+    }
+    let mut offset = 0.;
+    for column in columns.iter() {
+        offset += column.width;
+        if column.is_select() {
+            continue;
+        }
+        let resize_store = store.clone();
+        let fit_store = store.clone();
+        let key = column.key.clone();
+        let base = column.width;
+        inner = inner.child(
+            view()
+                .absolute()
+                .left(px(offset - 2.5))
+                .top(px(0.))
+                .bottom(px(0.))
+                .w(px(5.))
+                .cursor(Cursor::ColResize)
+                .on_press(move |event: &PressEvent| {
+                    if event.clicks >= 2 {
+                        fit_store.fit_column(&key);
+                    } else {
+                        resize_store.begin_column_resize(&key, base, event.page_position.x.0);
+                    }
+                }),
+        );
+    }
+    view()
+        .relative()
+        .h(px(HEADER_HEIGHT))
+        .w_full()
+        .flex_shrink_0()
+        .overflow_hidden()
+        .child(inner)
+        .child(
+            view()
+                .absolute()
+                .left(px(0.))
+                .right(px(0.))
+                .bottom(px(0.))
+                .h(px(1.))
+                .bg(palette.stroke),
+        )
+}
+
+fn header_cell(
+    store: Store,
+    palette: &Palette,
+    column: &gfs_state::ColumnSpec,
+    index: usize,
+    sort: gfs_model::SortOrder,
+    all: bool,
+    some: bool,
+) -> View {
+    let palette = *palette;
+    let key = column.key.clone();
+    let base = column.width;
+    let min = column.min_width;
+    let max = column.max_width;
+    let width = width_closure(store.clone(), key.clone(), base, min, max);
+    if column.is_select() {
+        let select_store = store.clone();
+        return view()
+            .w(px(theme::SELECT_WIDTH))
+            .h_full()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(checkbox(&palette, all, !all && some, move || {
+                select_store.select_all_visible(!all)
+            }));
+    }
+    let right = matches!(key.as_str(), "status" | "updated");
+    let sort_key = gfs_state::sort_key_for(&key);
+    let active = sort_key.is_some_and(|key| sort.key == key);
+    let summary = match key.as_str() {
+        "name" => Some(store.state.borrow().table.name_summary.to_string()),
+        "status" => Some(store.state.borrow().table.behind_summary.to_string()),
+        "updated" => Some(store.state.borrow().table.updated_summary.to_string()),
+        _ => None,
+    };
+    let label = column.label;
+    let description = gfs_state::column_description(&key);
+    let _ = description;
+    let header_test_id = format!("header:{key}");
+    let reorder_store = store.clone();
+    let menu_store = store.clone();
+    let menu_key = key.clone();
+    let mut cell = view()
+        .relative()
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .justify_end()
+        .gap(px(2.))
+        .pt(px(4.))
+        .pb(px(6.))
+        .px(px(theme::CELL_PADDING))
+        .w(width)
+        .rounded(px(4.))
+        .when(right, |this| this.items_end());
+    if let Some(summary) = summary {
+        cell = cell.child(
+            text(summary)
+                .whitespace_nowrap()
+                .font_family(theme::DISPLAY)
+                .text_size(palette.font(15.))
+                .line_height(px(palette.font(15.).0 * 1.25))
+                .text_color(palette.ink),
+        );
+    }
+    let mut label_row = view()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .whitespace_nowrap()
+        .text_size(palette.font(12.))
+        .text_color(if active { palette.ink } else { palette.muted })
+        .font_weight(FontWeight::NORMAL)
+        .child(text(label));
+    if active {
+        label_row = label_row.child(icons::icon(
+            if sort.descending {
+                icons::chevron_down()
+            } else {
+                icons::chevron_up()
+            },
+            12.,
+            palette.ink,
+        ));
+    }
+    cell = cell.child(label_row);
+    cell = cell.child(
+        view()
+            .absolute()
+            .inset(px(0.))
+            .test_id(&header_test_id)
+            .rounded(px(4.))
+            .cursor_pointer()
+            .hover(move |s| s.bg(palette.hover))
+            .active(move |s| s.bg(palette.press))
+            .on_press_down(move |event: &PressEvent| {
+                reorder_store.begin_column_reorder(
+                    index,
+                    sort_key,
+                    event.clicks,
+                    event.page_position.x.0,
+                    event.page_position.y.0,
+                );
+            })
+            .on_context_menu(move |event: &ContextMenuEvent| {
+                menu_store.open_repo_header_menu(
+                    &menu_key,
+                    event.page_position.x.0,
+                    event.page_position.y.0,
+                );
+            }),
+    );
+    cell
+}
+
+fn width_closure(
+    store: Store,
+    key: String,
+    base: f32,
+    min: f32,
+    max: f32,
+) -> impl Fn() -> Length + 'static {
+    move || {
+        if let Some((drag_key, width)) = store.column_drag.get()
+            && drag_key == key
+        {
+            return Length::from(px(width.clamp(min, max)));
+        }
+        Length::from(px(base))
+    }
+}
+
+fn row(
+    store: Store,
+    palette: Palette,
+    columns: Rc<Vec<gfs_state::ColumnSpec>>,
+    at: Position,
+    total: f32,
+) -> View {
+    let row_store = store.clone();
+    let menu_store = store.clone();
+    let bg_store = store.clone();
+    let mut row = view()
+        .relative()
+        .h(px(ROW_HEIGHT))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .overflow_hidden()
+        .rounded(px(4.))
+        .bg(move || {
+            let index = at.index();
+            bg_store.revision.get();
+            let state = bg_store.state.borrow();
+            let Some(cells) = state.table.cells.get(index) else {
+                return Hsla::from(nsh_core::color::rgba(0x00000000));
+            };
+            if state.detail_id == Some(cells.id) {
+                palette.accent.opacity(0.15)
+            } else if state.is_sync_selected(cells.id) {
+                palette.hover
+            } else {
+                Hsla::from(nsh_core::color::rgba(0x00000000))
+            }
+        })
+        .hover(move |s| s.bg(palette.hover))
+        .on_press(move |_: &PressEvent| {
+            if row_store.take_row_click_suppressed() {
+                return;
+            }
+            let index = at.index();
+            let id = {
+                let state = row_store.state.borrow();
+                state.table.cells.get(index).map(|cells| cells.id)
+            };
+            if let Some(id) = id {
+                row_store.mutate(|state| state.select_detail(id));
+            }
+        })
+        .on_context_menu(move |event: &ContextMenuEvent| {
+            menu_store.open_repo_row_menu(
+                at.index(),
+                None,
+                event.page_position.x.0,
+                event.page_position.y.0,
+            );
+        });
+    let indicator_store = store.clone();
+    row = row.child(
+        view()
+            .absolute()
+            .left(px(0.))
+            .top(px(8.))
+            .bottom(px(8.))
+            .w(px(3.))
+            .rounded(px(2.))
+            .bg(palette.accent)
+            .opacity(move || {
+                indicator_store.revision.get();
+                let index = at.index();
+                let state = indicator_store.state.borrow();
+                if state
+                    .table
+                    .cells
+                    .get(index)
+                    .is_some_and(|cells| state.detail_id == Some(cells.id))
+                {
+                    1.0_f32
+                } else {
+                    0.0_f32
+                }
+            }),
+    );
+    let offset_store = store.clone();
+    let mut inner = view()
+        .flex()
+        .items_center()
+        .h_full()
+        .w(px(total))
+        .flex_shrink_0()
+        .translate_x(move || DefiniteLength::from(px(-offset_store.table_offset.get())));
+    for column in columns.iter() {
+        inner = inner.child(row_cell(store.clone(), &palette, column, at));
+    }
+    row.child(inner)
+}
+
+fn row_cell(store: Store, palette: &Palette, column: &gfs_state::ColumnSpec, at: Position) -> View {
+    let palette = *palette;
+    let key = column.key.clone();
+    let width = width_closure(
+        store.clone(),
+        key.clone(),
+        column.width,
+        column.min_width,
+        column.max_width,
+    );
+    if column.is_select() {
+        let select_store = store.clone();
+        let cell = view()
+            .w(px(theme::SELECT_WIDTH))
+            .h_full()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(checkbox_for_row(store.clone(), palette, at, move || {
+                select_store.suppress_row_click.set(true);
+                let index = at.index();
+                let (id, checked) = {
+                    let state = select_store.state.borrow();
+                    let Some(cells) = state.table.cells.get(index) else {
+                        return;
+                    };
+                    (cells.id, state.is_sync_selected(cells.id))
+                };
+                select_store.mutate(|state| state.set_sync_selected(id, !checked));
+            }));
+        return cell;
+    }
+    let content = match key.as_str() {
+        "name" => name_cell(store.clone(), &palette, at),
+        "status" => status_cell(store.clone(), palette, at),
+        "updated" => updated_cell(store.clone(), &palette, at),
+        "description" => description_cell(store.clone(), palette, at),
+        "homepage" => homepage_cell(store.clone(), palette, at),
+        _ => view(),
+    };
+    view()
+        .w(width)
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .px(px(theme::CELL_PADDING))
+        .min_w(px(0.))
+        .on_context_menu(move |event: &ContextMenuEvent| {
+            let index = at.index();
+            store.open_repo_row_menu(
+                index,
+                Some(key.clone()),
+                event.page_position.x.0,
+                event.page_position.y.0,
+            );
+        })
+        .child(content)
+}
+
+fn checkbox(
+    palette: &Palette,
+    checked: bool,
+    indeterminate: bool,
+    on_click: impl Fn() + 'static,
+) -> View {
+    checkbox_face(palette, checked, indeterminate).on_press(move |_: &PressEvent| on_click())
+}
+
+fn checkbox_for_row(
+    store: Store,
+    palette: Palette,
+    at: Position,
+    on_click: impl Fn() + 'static,
+) -> View {
+    let checked_store = store.clone();
+    let checked = move || {
+        checked_store.revision.get();
+        let index = at.index();
+        let state = checked_store.state.borrow();
+        state
+            .table
+            .cells
+            .get(index)
+            .is_some_and(|cells| state.is_sync_selected(cells.id))
+    };
+    let border = {
+        let checked = checked.clone();
+        move || {
+            if checked() {
+                palette.accent
+            } else {
+                palette.stroke_strong
+            }
+        }
+    };
+    let fill = {
+        let checked = checked.clone();
+        move || {
+            if checked() {
+                palette.accent
+            } else {
+                palette.background
+            }
+        }
+    };
+    let mark = move || if checked() { 1.0_f32 } else { 0.0_f32 };
+    view()
+        .w(px(16.))
+        .h(px(16.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(border)
+        .bg(fill)
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .on_press(move |_: &PressEvent| on_click())
+        .child(icons::icon(icons::check(), 11., palette.on_accent).opacity(mark))
+}
+
+fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> View {
+    let active = checked || indeterminate;
+    let palette = *palette;
+    view()
+        .w(px(16.))
+        .h(px(16.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(if active {
+            palette.accent
+        } else {
+            palette.stroke_strong
+        })
+        .bg(if active {
+            palette.accent
+        } else {
+            palette.background
+        })
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .when(checked, |this| {
+            this.child(icons::icon(icons::check(), 11., palette.on_accent))
+        })
+        .when(!checked && indeterminate, |this| {
+            this.child(view().w(px(8.)).h(px(1.5)).bg(palette.on_accent))
+        })
+}
+
+fn name_cell(store: Store, palette: &Palette, at: Position) -> View {
+    let icon_store = store.clone();
+    let fork = move || {
+        icon_store.revision.get();
+        let index = at.index();
+        icon_store
+            .state
+            .borrow()
+            .table
+            .cells
+            .get(index)
+            .is_some_and(|cells| cells.fork)
+    };
+    let name_store = store.clone();
+    let owner_store = store.clone();
+    let fork_icon = fork.clone();
+    let fork_icon_2 = fork.clone();
+    view()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(
+            view()
+                .relative()
+                .w(px(16.))
+                .h(px(16.))
+                .flex_shrink_0()
+                .child(
+                    icons::icon(icons::git_fork(), 16., palette.accent)
+                        .absolute()
+                        .inset(px(0.))
+                        .opacity(move || if fork_icon() { 1.0_f32 } else { 0.0_f32 }),
+                )
+                .child(
+                    icons::icon(icons::book(), 16., palette.faint)
+                        .absolute()
+                        .inset(px(0.))
+                        .opacity(move || if fork_icon_2() { 0.0_f32 } else { 1.0_f32 }),
+                ),
+        )
+        .child(
+            view()
+                .min_w(px(0.))
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(
+                    text(move || {
+                        name_store.revision.get();
+                        let index = at.index();
+                        name_store
+                            .state
+                            .borrow()
+                            .table
+                            .cells
+                            .get(index)
+                            .map(|cells| cells.name.to_string())
+                            .unwrap_or_default()
+                    })
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .truncate()
+                    .text_size(palette.font(13.))
+                    .text_color(palette.ink),
+                )
+                .child(
+                    text(move || {
+                        owner_store.revision.get();
+                        let index = at.index();
+                        owner_store
+                            .state
+                            .borrow()
+                            .table
+                            .cells
+                            .get(index)
+                            .map(|cells| cells.owner.to_string())
+                            .unwrap_or_default()
+                    })
+                    .flex_shrink_0()
+                    .max_w(px(180.))
+                    .overflow_hidden()
+                    .truncate()
+                    .text_size(palette.font(12.))
+                    .text_color(palette.muted),
+                ),
+        )
+}
+
+fn status_cell(store: Store, palette: Palette, at: Position) -> View {
+    let dot_store = store.clone();
+    let text_store = store.clone();
+    view()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(px(7.))
+        .text_size(palette.font(12.))
+        .text_color(palette.ink)
+        .child(
+            view()
+                .w(px(7.))
+                .h(px(7.))
+                .rounded(px(3.5))
+                .flex_shrink_0()
+                .bg(move || {
+                    dot_store.revision.get();
+                    let index = at.index();
+                    let state = dot_store.state.borrow();
+                    let kind = state
+                        .table
+                        .cells
+                        .get(index)
+                        .map(|cells| cells.status_kind)
+                        .unwrap_or(gfs_model::StatusKind::Unknown);
+                    palette.status(kind)
+                }),
+        )
+        .child(
+            text(move || {
+                text_store.revision.get();
+                let index = at.index();
+                text_store
+                    .state
+                    .borrow()
+                    .table
+                    .cells
+                    .get(index)
+                    .map(|cells| cells.status_text.to_string())
+                    .unwrap_or_default()
+            })
+            .min_w(px(0.))
+            .overflow_hidden()
+            .truncate(),
+        )
+}
+
+fn updated_cell(store: Store, palette: &Palette, at: Position) -> View {
+    let updated_store = store.clone();
+    view()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_end()
+        .text_size(palette.font(12.))
+        .text_color(palette.muted)
+        .child(
+            text(move || {
+                updated_store.revision.get();
+                let index = at.index();
+                updated_store
+                    .state
+                    .borrow()
+                    .table
+                    .cells
+                    .get(index)
+                    .map(|cells| cells.updated.to_string())
+                    .unwrap_or_default()
+            })
+            .overflow_hidden()
+            .truncate(),
+        )
+}
+
+fn description_cell(store: Store, palette: Palette, at: Position) -> View {
+    let text_store = store.clone();
+    let color_store = store.clone();
+    view()
+        .w_full()
+        .min_w(px(0.))
+        .overflow_hidden()
+        .truncate()
+        .text_size(palette.font(12.))
+        .text_color(move || {
+            color_store.revision.get();
+            let index = at.index();
+            let state = color_store.state.borrow();
+            match state.table.cells.get(index) {
+                Some(cells) if cells.description.is_some() => palette.muted,
+                _ => palette.faint,
+            }
+        })
+        .child(
+            text(move || {
+                text_store.revision.get();
+                let index = at.index();
+                text_store
+                    .state
+                    .borrow()
+                    .table
+                    .cells
+                    .get(index)
+                    .map(|cells| {
+                        cells
+                            .description
+                            .as_ref()
+                            .map(|description| description.to_string())
+                            .unwrap_or_else(|| "—".to_owned())
+                    })
+                    .unwrap_or_default()
+            })
+            .w_full()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .truncate(),
+        )
+}
+
+fn homepage_cell(store: Store, palette: Palette, at: Position) -> View {
+    let text_store = store.clone();
+    let color_store = store.clone();
+    let click_store = store.clone();
+    view()
+        .w_full()
+        .min_w(px(0.))
+        .overflow_hidden()
+        .truncate()
+        .text_size(palette.font(12.))
+        .cursor_pointer()
+        .text_color(move || {
+            color_store.revision.get();
+            let index = at.index();
+            let state = color_store.state.borrow();
+            match state.table.cells.get(index) {
+                Some(cells) if cells.homepage.is_some() => palette.accent,
+                _ => palette.faint,
+            }
+        })
+        .hover(move |s| s.text_color(palette.ink))
+        .on_press(move |_: &PressEvent| {
+            let index = at.index();
+            let state = click_store.state.borrow();
+            if let Some((_, url)) = state
+                .table
+                .cells
+                .get(index)
+                .and_then(|cells| cells.homepage.as_ref())
+            {
+                std::mem::drop(open_url(url.to_string()));
+            }
+        })
+        .child(
+            text(move || {
+                text_store.revision.get();
+                let index = at.index();
+                text_store
+                    .state
+                    .borrow()
+                    .table
+                    .cells
+                    .get(index)
+                    .map(|cells| {
+                        cells
+                            .homepage
+                            .as_ref()
+                            .map(|(label, _)| label.to_string())
+                            .unwrap_or_else(|| "—".to_owned())
+                    })
+                    .unwrap_or_default()
+            })
+            .w_full()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .truncate(),
+        )
+}

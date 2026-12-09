@@ -2,6 +2,8 @@
 /target
 
 # 本地私有配置
+# nsh 生成的构建产物与平台运行时
+apps/multi-nsh/.nsh/
 *.local/
 
 # 截图与代理工作区（设计稿、临时文档）
