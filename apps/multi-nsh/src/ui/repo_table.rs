@@ -44,6 +44,9 @@ pub fn render(store: Store, palette: Palette) -> View {
     .estimated_item_size(px(ROW_HEIGHT))
     .scrollbar(true)
     .smooth_wheel(true)
+    // 与 GPUI 基准一致：每滚轮行 100/3px，Windows 默认一档 3 行即 100px；
+    // 不设置时系统按 16px 行高只滚 48px，滚动明显偏慢。
+    .wheel_line_height(px(100. / 3.))
     .element_ref(&store.table_ref)
     .keys(move || {
         key_store.revision.get();
@@ -361,6 +364,28 @@ fn header_cell(
         .px(px(theme::CELL_PADDING))
         .w(width)
         .rounded(px(4.))
+        .test_id(&header_test_id)
+        .cursor_pointer()
+        // 悬浮底色画在单元格自己身上：若用一个铺满整格的命中层盖在
+        // 文字上方，悬浮时标题与汇总数字会被整块底色遮住。
+        .hover(move |s| s.bg(palette.hover))
+        .active(move |s| s.bg(palette.press))
+        .on_press_down(move |event: &PressEvent| {
+            reorder_store.begin_column_reorder(
+                index,
+                sort_key,
+                event.clicks,
+                event.page_position.x.0,
+                event.page_position.y.0,
+            );
+        })
+        .on_context_menu(move |event: &ContextMenuEvent| {
+            menu_store.open_repo_header_menu(
+                &menu_key,
+                event.page_position.x.0,
+                event.page_position.y.0,
+            );
+        })
         .when(right, |this| this.items_end());
     if let Some(summary) = summary {
         cell = cell.child(
@@ -393,32 +418,6 @@ fn header_cell(
         ));
     }
     cell = cell.child(label_row);
-    cell = cell.child(
-        view()
-            .absolute()
-            .inset(px(0.))
-            .test_id(&header_test_id)
-            .rounded(px(4.))
-            .cursor_pointer()
-            .hover(move |s| s.bg(palette.hover))
-            .active(move |s| s.bg(palette.press))
-            .on_press_down(move |event: &PressEvent| {
-                reorder_store.begin_column_reorder(
-                    index,
-                    sort_key,
-                    event.clicks,
-                    event.page_position.x.0,
-                    event.page_position.y.0,
-                );
-            })
-            .on_context_menu(move |event: &ContextMenuEvent| {
-                menu_store.open_repo_header_menu(
-                    &menu_key,
-                    event.page_position.x.0,
-                    event.page_position.y.0,
-                );
-            }),
-    );
     cell
 }
 

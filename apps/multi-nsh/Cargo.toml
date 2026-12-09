@@ -12,7 +12,7 @@ name = "multi_nsh"
 path = "src/lib.rs"
 
 [[bin]]
-name = "multi-nsh"
+name = "github-fork-sync-nsh"
 path = "src/main.rs"
 
 [dependencies]

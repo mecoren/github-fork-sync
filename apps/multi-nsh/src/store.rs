@@ -531,6 +531,10 @@ impl Store {
         self.mutate(|state| state.clear_search());
     }
 
+    pub fn focus_search(&self) {
+        self.mutate(|state| state.focus_search());
+    }
+
     pub fn set_search_focused(&self, focused: bool) {
         self.search_focused.set(focused);
     }

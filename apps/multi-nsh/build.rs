@@ -24,5 +24,5 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("out dir"));
     let rc = out.join("app.rc");
     fs::write(&rc, resource).expect("write app.rc");
-    let _ = embed_resource::compile_for(&rc, ["multi-nsh"], embed_resource::NONE);
+    let _ = embed_resource::compile_for(&rc, ["github-fork-sync-nsh"], embed_resource::NONE);
 }

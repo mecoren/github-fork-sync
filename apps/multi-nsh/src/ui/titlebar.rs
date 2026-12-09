@@ -115,6 +115,9 @@ pub(crate) fn search_box(store: Store, palette: Palette, mobile: bool) -> View {
         .on_change(move |text: &str| change_store.set_query(text.to_owned()))
         .on_focus(move |_: &()| focus_store.set_search_focused(true))
         .on_blur(move |_: &()| blur_store.set_search_focused(false))
+        // Ctrl+F 的 `Effect::FocusSearch` 通过这个 ref 聚焦输入框；缺了它
+        // 焦点命令没有目标，快捷键看起来就像没响应。
+        .element_ref(&store.search_ref)
         .h_full()
         .flex_1()
         .pl(px(0.))

@@ -16,7 +16,7 @@
 | GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
-| GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.8.1（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `multi-nsh.exe`（Windows）/ `.nsh/out/multi-nsh.apk`（Android）/ iOS App |
+| GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.8.1（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/multi-nsh.apk`（Android）/ iOS App |
 
 Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
@@ -384,7 +384,7 @@ cargo build -p github-fork-sync-cpui --release
 
 # nsh（Windows）
 cargo build -p multi-nsh --release
-# 产物：target/release/multi-nsh.exe
+# 产物：target/release/github-fork-sync-nsh.exe
 
 # nsh（Android）
 cd apps/multi-nsh

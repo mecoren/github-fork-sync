@@ -21,6 +21,10 @@ fn native(registry: &mut Registry) {
 pub fn App() -> impl IntoElement {
     let store = Store::new();
     provide_context(store.clone());
+    // nsh 无焦点时把按键交给窗口根视图而不是页面根视图，`on_key_down`
+    // 收不到全局快捷键；Ctrl+F 改用 nsh 的全局按键绑定。
+    let search_key_store = store.clone();
+    on_key("ctrl+f", move |_| search_key_store.focus_search());
     // Android's back gesture leaves a repository's details before the
     // system handles it (and closes the app on the list page).
     let back_store = store.clone();

@@ -4,7 +4,7 @@
 
 ```
 apps/multi-nsh/
-  Cargo.toml        package `multi-nsh`，bin `multi-nsh`
+  Cargo.toml        package `multi-nsh`，bin `github-fork-sync-nsh`
   nsh.json          nsh CLI 的 root / app id
   resources/theme.json   与 GPUI 端逐字节一致
   resources/icons/*.svg  GPUI Kit 0.11 的 Lucide 图标
