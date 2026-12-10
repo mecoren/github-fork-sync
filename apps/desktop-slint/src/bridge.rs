@@ -16,7 +16,7 @@ use gfs_settings::{Page, SavedWindow, ThemePref};
 use gfs_state::motion::Pose;
 use gfs_state::{AppState, Effect, Icon, KeyMods};
 use slint::winit_030::WinitWindowAccessor;
-use slint::{ComponentHandle, Timer};
+use slint::{ComponentHandle, Model as _, Timer};
 
 use crate::icon_motion::Registry;
 use crate::measure;
@@ -85,6 +85,13 @@ pub struct Shared {
     pub pointer: (f32, f32),
     pub layout: Metrics,
     pub table: TableView,
+    /// 表格列/行模型：复用同一个模型实例，只对变化的行调用 set_row_data，
+    /// 避免每次悬停或选中都重建整张表（重建会销毁并重建所有单元格）。
+    pub columns_view: Vec<ColumnView>,
+    pub rows_model: Option<Rc<slint::VecModel<RowView>>>,
+    /// 已写入的令牌卡片与设置卡片高度；值未变时不重写模型。
+    pub token_cards_view: Vec<TokenCardView>,
+    pub card_heights: [f32; 4],
     pub details_scroll: ScrollState,
     pub details_body: Rect,
     /// 详情正文内容高度（Rust 用 parley 测量换行后的文本）。
@@ -98,6 +105,8 @@ pub struct Shared {
     pub tokens_content_height: f32,
     /// 令牌页安全说明卡片高度（文字换行高度 + 24 内边距 + 2 描边）。
     pub tokens_note_height: f32,
+    /// 令牌页说明高度的测量缓存：(字号缩放, 可用宽度, 高度)。
+    pub tokens_note_cache: Option<(f32, f32, f32)>,
     /// 指针是否停在令牌页的滚动条上。
     pub tokens_hover: bool,
     /// 令牌输入框当前是否掩码显示（仅界面状态）。
@@ -157,7 +166,20 @@ impl Shared {
             count * 58. + (count - 1.) * 12.
         };
         let note_width = (self.tokens_body.w - 26.).max(1.);
-        let note_height = wrapped_height(TOKEN_NOTE, 11.5 * scale, 1.4, note_width) + 26.;
+        // parley 换行测量比较贵；宽度/缩放不变时复用上次结果。
+        let note_height = match self.tokens_note_cache {
+            Some((cached_scale, cached_width, height))
+                if (cached_scale - scale).abs() < 0.001
+                    && (cached_width - note_width).abs() < 0.5 =>
+            {
+                height
+            }
+            _ => {
+                let height = wrapped_height(TOKEN_NOTE, 11.5 * scale, 1.4, note_width) + 26.;
+                self.tokens_note_cache = Some((scale, note_width, height));
+                height
+            }
+        };
         self.tokens_note_height = note_height;
         self.tokens_content_height = list_top + list + 20. + note_height;
         let max = (self.tokens_content_height - self.tokens_body.h).max(0.);
@@ -354,8 +376,11 @@ impl Shared {
                 heights
             }
         };
-        let height_model: Vec<f32> = heights.to_vec();
-        g.set_settings_card_heights(slint::ModelRc::new(slint::VecModel::from(height_model)));
+        if heights != self.card_heights {
+            self.card_heights = heights;
+            let height_model: Vec<f32> = heights.to_vec();
+            g.set_settings_card_heights(slint::ModelRc::new(slint::VecModel::from(height_model)));
+        }
         let state = &self.state;
         let active = state.vault.active_id.as_deref();
         let revealed = state.revealed_token.as_deref();
@@ -375,7 +400,16 @@ impl Shared {
                 revealed: revealed == Some(token.id.as_str()),
             })
             .collect();
-        g.set_token_cards(slint::ModelRc::new(slint::VecModel::from(cards)));
+        // 令牌卡片同样复用模型：重写会让卡片整体重建（悬停/滚动时抖动）。
+        let cards_changed = cards.len() != self.token_cards_view.len()
+            || cards
+                .iter()
+                .zip(&self.token_cards_view)
+                .any(|(new, old)| !token_card_eq(new, old));
+        if cards_changed {
+            self.token_cards_view = cards.clone();
+            g.set_token_cards(slint::ModelRc::new(slint::VecModel::from(cards)));
+        }
         g.set_editing_token(state.editing_token.is_some());
         g.set_token_masked(self.token_masked);
         let scale = state.settings.value.font_scale;
@@ -750,7 +784,17 @@ impl Shared {
                 descending: active && state.sort.descending,
             });
         }
-        g.set_columns(slint::ModelRc::new(slint::VecModel::from(columns)));
+        // 列只在宽度/排序/汇总变化时重写模型；每次同步都重置会重建表头并按
+        // 新模型重新绑定，悬停或选中时白做一轮。
+        let changed = columns.len() != self.columns_view.len()
+            || columns
+                .iter()
+                .zip(&self.columns_view)
+                .any(|(new, old)| !column_eq(new, old));
+        if changed {
+            self.columns_view = columns.clone();
+            g.set_columns(slint::ModelRc::new(slint::VecModel::from(columns)));
+        }
     }
 
     fn sync_rows(&mut self, g: &Ui) {
@@ -794,7 +838,23 @@ impl Shared {
                 has_homepage: cells.homepage.is_some(),
             });
         }
-        g.set_rows(slint::ModelRc::new(slint::VecModel::from(rows)));
+        // 复用同一个模型：只对变化的行调用 set_row_data。整模型重建会销毁并
+        // 重建所有已实例化的行与单元格，是点击行打开详情栏时卡顿的主因。
+        match &self.rows_model {
+            Some(model) if model.row_count() == rows.len() => {
+                for (index, row) in rows.into_iter().enumerate() {
+                    let changed = !model.row_data(index).is_some_and(|old| row_eq(&old, &row));
+                    if changed {
+                        model.set_row_data(index, row);
+                    }
+                }
+            }
+            _ => {
+                let model = Rc::new(slint::VecModel::from(rows));
+                self.rows_model = Some(model.clone());
+                g.set_rows(slint::ModelRc::from(model));
+            }
+        }
     }
 
     fn sync_scrollbars(&mut self, g: &Ui) {
@@ -2141,6 +2201,46 @@ fn item_top(items: &[gfs_state::TableMenuItem], index: usize) -> f32 {
             .take(index)
             .map(|item| if item.separator { 1. + INSET * 2. } else { ROW })
             .sum::<f32>()
+}
+
+/// 表格行内容比较：只有字段真正变化才写回模型。
+fn row_eq(a: &RowView, b: &RowView) -> bool {
+    a.index == b.index
+        && a.y == b.y
+        && a.detail == b.detail
+        && a.checked == b.checked
+        && a.name == b.name
+        && a.owner == b.owner
+        && a.fork == b.fork
+        && a.status == b.status
+        && a.kind == b.kind
+        && a.updated == b.updated
+        && a.description == b.description
+        && a.homepage_label == b.homepage_label
+        && a.has_homepage == b.has_homepage
+}
+
+/// 表格列内容比较（宽度拖动时会变，其余字段只在排序/筛选后变）。
+fn column_eq(a: &ColumnView, b: &ColumnView) -> bool {
+    a.index == b.index
+        && a.key == b.key
+        && a.label == b.label
+        && a.x == b.x
+        && a.width == b.width
+        && a.fixed == b.fixed
+        && a.summary == b.summary
+        && a.has_summary == b.has_summary
+        && a.right == b.right
+        && a.active == b.active
+        && a.descending == b.descending
+}
+
+fn token_card_eq(a: &TokenCardView, b: &TokenCardView) -> bool {
+    a.id == b.id
+        && a.name == b.name
+        && a.value == b.value
+        && a.active == b.active
+        && a.revealed == b.revealed
 }
 
 fn filter_index(filter: StatusFilter) -> i32 {

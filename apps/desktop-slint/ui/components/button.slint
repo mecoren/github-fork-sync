@@ -41,11 +41,16 @@ export component Button inherits Rectangle {
             : root.tone == 2 ? Theme.danger.with-alpha(0.9) : Theme.press)
         : state.has-hover ? (root.tone == 0 ? Theme.control-hover
             : root.tone == 3 ? Theme.hover
-            : root.tone == 1 ? Theme.accent.mix(white, 0.08)
-            : Theme.danger.mix(white, 0.08))
+            // 主色/危险按钮的悬停必须明显可辨：8% 的白色混合在亮蓝上几乎
+            // 看不出来（用户反馈「保存按钮悬浮显示不了」），这里提到 18%。
+            : root.tone == 1 ? Theme.accent.mix(white, 0.18)
+            : Theme.danger.mix(white, 0.18))
         : root.face;
 
     state := TouchArea {
+        // 悬停时切到手型，与 GPUI 的 cursor_pointer 一致；否则指针停在按钮上
+        // 没有任何反馈，容易被当成「悬浮不显示」。
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
         changed has-hover => {
             if root.control != "" {
@@ -60,6 +65,9 @@ export component Button inherits Rectangle {
         padding-left: root.icon-only ? 8px : 12px;
         padding-right: root.icon-only ? 8px : 12px;
         spacing: 6px;
+        // 内容在按钮内水平居中：布局单元格会把按钮拉宽（例如详情栏三个等宽
+        // 按钮），左对齐会让图标与文字挤在左边。
+        alignment: center;
         cross-axis-alignment: center;
         if root.has-icon && root.busy: Rectangle {
             horizontal-stretch: 0;
