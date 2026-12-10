@@ -84,7 +84,7 @@ apps/multi-nsh/
 | 启动（设置页 / 令牌页） | nsh 316ms / 406ms；GPUI 432ms / 436ms |
 | 内存（3 轮中位数，fixture） | Working Set nsh 84.45MB / GPUI 83.75MB；Private nsh 68.86MB / GPUI 64.24MB |
 | 空载 CPU | nsh 0%；GPUI 1.56–1.88% |
-| Android（2026-12-09） | `.nsh/out/multi-nsh.apk`（39.2MB / 39,219,808 字节，arm64-v8a + armeabi-v7a）构建成功；Pixel_9_Pro_XL 安装启动，移动端底栏/单列/详情/设置页截图通过 |
+| Android（2026-12-09） | `.nsh/out/multi-nsh.apk`（39.2MB / 39,219,808 字节，arm64-v8a + armeabi-v7a）构建成功；Pixel_9_Pro_XL 安装启动，移动端底栏/单列/详情/设置页截图通过。此后 `nsh.json` 的 `name` 改为 `github-fork-sync-nsh`，构建产物随之为 `github-fork-sync-nsh.apk` |
 | 导航折叠 | headless `platform: windows` 测试：`id:nav-toggle` 点击后宽度 184 → 48；悬停四个导航图标无异常 |
 | 底栏布局 | Token 选择器固定在侧栏底部、状态栏回到页面列内；展开/折叠两种宽度与 GPUI 截图对齐 |
 | 输入框 | 占位文字与输入文字同为左 10px；空态不显示清除按钮，Token 空态仅在右侧显示眼睛图标 |
@@ -92,9 +92,10 @@ apps/multi-nsh/
 | 列顺序拖拽 | 用户补充实现：表头按下 6px 阈值后拖动，accent 指示线预览落点；3 个单元测试通过 |
 | Windows dark 重测 | `final-repos-clean.png`（--opaque-window）vs GPUI 8.403%，低于 8.445% 基线 |
 | Android Token | 新增 Token 保存成功（Keystore 生成 `tokens.key`）；强制停止并重启后 Token 列表仍为 1，证明 Keystore + AES 持久化可用 |
+| 快捷键与滚动（2026-12-10） | Ctrl+F 改绑在窗口内容内（`KeyScope::App` + `When::Always` + `OverFocused::Always`）：App 根上的绑属于宿主窗口，按键到不了 `app_window()` 的可见窗口；实测按下后搜索框聚焦、可输入。行悬浮高亮移除（GPUI 基准的行没有悬浮底色）。表头转发竖向滚轮给列表（列表 `on_scroll` 记录偏移，表头 `on_wheel` 按 `wheel_line_height` 折算后 `scroll_to_offset`）：实测指针停在表头上列表每档滚动 100px，与正文一致 |
 
 ## 7. 待办
 
-- Windows 快捷键的合成输入自动化验证（真实键盘路径与 gfs-state 共用）。
+- Windows 快捷键的合成输入自动化验证：Ctrl+F 已用键盘事件注入实测通过；Ctrl+B / Ctrl+1/2/3 等其余快捷键仍走根视图 `on_key_down`，与 GPUI 的全局行为对齐待后续处理。
 - iOS 构建与运行验证（需 macOS + Xcode）。
 - Android 移动端交互仍建议在解锁的模拟器/真机上复测返回手势、软键盘遮挡与长列表滚动。

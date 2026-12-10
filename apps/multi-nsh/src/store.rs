@@ -65,6 +65,9 @@ pub struct Store {
     /// The `details_shown` last written, so a row click's toggle is saved too.
     last_details_shown: Rc<Cell<bool>>,
     pub table_offset: Signal<f32>,
+    /// The list's current vertical offset, reported by its `on_scroll`.
+    /// The header forwards wheel notches to the list with it.
+    pub list_offset: Signal<f32>,
     /// A column being resized: its key and the width under the pointer.
     pub column_drag: Signal<Option<(String, f32)>>,
     /// A header press that may become a column reorder. The capture overlay
@@ -152,6 +155,7 @@ impl Store {
             details_anim: Rc::new(Cell::new(None)),
             last_details_shown: Rc::new(Cell::new(last_details_shown)),
             table_offset: signal(0.),
+            list_offset: signal(0.),
             column_drag: signal(None),
             column_reorder: signal(None),
             table_epoch: signal(0_u64),

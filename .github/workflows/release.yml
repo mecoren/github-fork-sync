@@ -614,7 +614,7 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $apk = 'apps/multi-nsh/.nsh/out/multi-nsh.apk'
+          $apk = 'apps/multi-nsh/.nsh/out/github-fork-sync-nsh.apk'
           if (-not (Test-Path $apk)) {
             $found = Get-ChildItem 'apps/multi-nsh/.nsh' -Recurse -Filter *.apk |
               Select-Object -First 1 -ExpandProperty FullName

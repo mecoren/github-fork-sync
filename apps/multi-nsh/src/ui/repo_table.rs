@@ -32,6 +32,7 @@ pub fn render(store: Store, palette: Palette) -> View {
     let count_store = store.clone();
     let key_store = store.clone();
     let empty_store = store.clone();
+    let offset_store = store.clone();
     let list = virtual_list(
         move || {
             count_store.revision.get();
@@ -48,6 +49,9 @@ pub fn render(store: Store, palette: Palette) -> View {
     // 不设置时系统按 16px 行高只滚 48px，滚动明显偏慢。
     .wheel_line_height(px(100. / 3.))
     .element_ref(&store.table_ref)
+    // 记录列表当前纵向偏移：表头不是滚动容器，滚轮在表头上时由
+    // 表头把档位转发给列表（GPUI 的表格在表头上也能滚）。
+    .on_scroll(move |event: &ScrollEvent| offset_store.list_offset.set(event.offset.y.0))
     .keys(move || {
         key_store.revision.get();
         key_store
@@ -70,6 +74,7 @@ pub fn render(store: Store, palette: Palette) -> View {
         )
     });
     let scroll_store = store.clone();
+    let wheel_store = store.clone();
     let bar_store = store.clone();
     let hbar = dynamic(move || {
         bar_store.revision.get();
@@ -132,14 +137,25 @@ pub fn render(store: Store, palette: Palette) -> View {
         .flex()
         .flex_col()
         .child(view().child(header).on_wheel(move |event: &WheelEvent| {
-            let (dx, dy) = match event.delta {
-                nsh_core::WheelDelta::Points(point) => (point.x.0, point.y.0),
-                nsh_core::WheelDelta::Lines(point) => (point.x * 40., point.y * 40.),
+            // 行事件保留原始行数，像素事件保留原始点数：横向沿用原有的
+            // 每行 40px 折算，竖向按列表的 wheel_line_height（每行 100/3px）
+            // 折算，转发给列表后与正文一档滚过的距离一致。
+            let (dx, dy, lines_y) = match event.delta {
+                nsh_core::WheelDelta::Points(point) => (point.x.0, point.y.0, None),
+                nsh_core::WheelDelta::Lines(point) => (point.x * 40., point.y * 40., Some(point.y)),
             };
             if event.modifiers.shift {
                 scroll_store.scroll_table_x(dy);
             } else if dx.abs() > 0.01 {
                 scroll_store.scroll_table_x(dx);
+            } else if dy.abs() > 0.01 {
+                // 竖向滚轮转发给列表：表头不是滚动容器，不转发时指针停在
+                // 表头上列表就不动（GPUI 的表格在表头上也能滚）。
+                let notch = lines_y.map_or(dy, |lines| lines * (100. / 3.));
+                let offset = wheel_store.list_offset.get_untracked() + notch;
+                wheel_store
+                    .table_ref
+                    .scroll_to_offset(nsh_core::geometry::Points(offset), false);
             }
         }))
         .child(list)
@@ -472,7 +488,8 @@ fn row(
                 Hsla::from(nsh_core::color::rgba(0x00000000))
             }
         })
-        .hover(move |s| s.bg(palette.hover))
+        // GPUI 基准的行没有悬浮底色：nsh 的悬停高亮会在 30px 行内盖住
+        // 仓库标题，视觉上像文字被吞掉；行状态只用选中/同步选中两种底色。
         .on_press(move |_: &PressEvent| {
             if row_store.take_row_click_suppressed() {
                 return;

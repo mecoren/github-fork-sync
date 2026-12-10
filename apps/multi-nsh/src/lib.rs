@@ -7,6 +7,7 @@ mod theme;
 mod ui;
 
 use nsh_core::element::desktop::{current_window, window as app_window};
+use nsh_core::keymap::{OverFocused, When};
 use nsh_core::prelude::*;
 use store::Store;
 
@@ -21,10 +22,6 @@ fn native(registry: &mut Registry) {
 pub fn App() -> impl IntoElement {
     let store = Store::new();
     provide_context(store.clone());
-    // nsh 无焦点时把按键交给窗口根视图而不是页面根视图，`on_key_down`
-    // 收不到全局快捷键；Ctrl+F 改用 nsh 的全局按键绑定。
-    let search_key_store = store.clone();
-    on_key("ctrl+f", move |_| search_key_store.focus_search());
     // Android's back gesture leaves a repository's details before the
     // system handles it (and closes the app on the list page).
     let back_store = store.clone();
@@ -50,6 +47,21 @@ pub fn App() -> impl IntoElement {
 
 fn root(store: Store) -> impl IntoElement {
     let window = current_window();
+    // 快捷键必须绑在窗口内容里：绑在 App 根上时它属于平台宿主窗口，
+    // 而界面在 `app_window()` 创建的窗口里，按键不会到达。`App` 作用域
+    // 让同一个绑定在所有窗口生效；`Always` 让输入框聚焦时也优先于编辑器
+    // 自己的 Ctrl+F（向右移光标）。
+    let search_key_store = store.clone();
+    on_key_with(
+        "ctrl+f",
+        KeyOptions {
+            scope: KeyScope::App,
+            when: When::Always,
+            over_focused: OverFocused::Always,
+            ..KeyOptions::default()
+        },
+        move |_| search_key_store.focus_search(),
+    );
     let save_store = store.clone();
     effect(move || {
         if let Some(state) = window.state() {
