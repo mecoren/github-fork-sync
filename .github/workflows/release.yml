@@ -256,7 +256,7 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: 安装 Android SDK
         shell: pwsh
@@ -322,7 +322,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: 安装 Android SDK / NDK / CMake
         shell: pwsh
@@ -404,7 +404,7 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: 安装 Android SDK / NDK / CMake
         shell: pwsh
@@ -492,7 +492,7 @@ jobs:
         working-directory: apps/mobile-rn
         run: npm ci
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: 安装 Android SDK / NDK / CMake
         shell: pwsh
@@ -552,7 +552,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: 安装 Android SDK / NDK / CMake
         shell: pwsh

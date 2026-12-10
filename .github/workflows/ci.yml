@@ -151,7 +151,7 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: 安装 Android SDK（Compose compileSdk 37.1）
         shell: pwsh
