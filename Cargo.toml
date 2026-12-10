@@ -10,6 +10,7 @@ members = [
   "apps/desktop-slint",
   "apps/desktop-cpui",
   "apps/desktop-iced",
+  "apps/desktop-rune",
   "apps/desktop-tauri/src-tauri",
   "apps/multi-nsh",
 ]
@@ -82,6 +83,9 @@ parley_013 = { package = "parley", version = "=0.13.0" }
 raw-window-handle = "0.6"
 # CPUI 前端依赖：0.1.4 是 2026-12-06 发布的最新版，CPU 渲染、无 GPU/WebView。
 cpui = "=0.1.4"
+# Rune 前端依赖：预发布框架，只支持按 dev 提交固定（dev 分支永不改写）。
+# 升级时必须同时同步下方 [patch.crates-io] 的所有 rev。
+rune = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
 
 [profile.release]
 codegen-units = 1
@@ -132,6 +136,9 @@ opt-level = 2
 [profile.dev.package.github-fork-sync-cpui]
 opt-level = 2
 
+[profile.dev.package.github-fork-sync-rune]
+opt-level = 2
+
 # Tsinghua 镜像的 index 尚未收录 egui_glow 0.38，但 crates.io 已有该版本。
 # 为了让 eframe 0.38 可以使用低内存的 OpenGL 渲染器，这里 vendor 一份源码。
 # iced 字体系统定向裁剪：只加载界面实际使用的系统字体，避免 fontdb 全量加载。
@@ -142,3 +149,21 @@ iced_graphics = { path = "apps/desktop-iced/vendor/iced_graphics" }
 # 32px 面、2px 聚焦底边），这里只把该 API 公开并保留输入框的整高可点击区域，
 # 不改变框架行为；升级 CPUI 时需重新应用此补丁。
 cpui = { path = "vendor/cpui" }
+
+# Rune 的渲染/窗口/文本栈基于自家 fork（DX12 适配器选择、Windows 窗口启动优化、
+# parley 断行修正、UIA 补丁）。Cargo 不会继承依赖的 [patch.crates-io]，因此必须
+# 在工作区根逐项登记；所有条目必须与上方 rune 依赖使用同一 URL 与 rev。
+# 这些 fork 与被替换版本同源兼容，egui/Slint/iced/CPUI 仍可正常构建。
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+# gpu-allocator 0.28 允许 windows 0.53–0.62，Cargo 会复用图里已有的 0.57；
+# 但 Rune 的 wgpu-hal fork 会把 wgpu 的 ID3D12Device 直接交给 gpu-allocator，
+# 两边必须使用同一个 windows 0.62。这里只收紧该 crate 的版本范围。
+gpu-allocator = { path = "vendor/gpu-allocator" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }

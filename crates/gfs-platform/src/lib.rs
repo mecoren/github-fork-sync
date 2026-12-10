@@ -16,6 +16,11 @@ pub fn supports_mica() -> bool {
     os_build().is_some_and(|build| build >= 22_621)
 }
 
+/// Windows 11 起支持 Snap Layouts 浮出；Windows 10 无此交互。
+pub fn supports_snap_layouts() -> bool {
+    os_build().is_some_and(|build| build >= 22_000)
+}
+
 fn os_build() -> Option<u32> {
     #[link(name = "ntdll")]
     unsafe extern "system" {

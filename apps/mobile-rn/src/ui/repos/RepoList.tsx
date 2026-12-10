@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
   StyleSheet,
@@ -41,7 +41,7 @@ export function RepoList({
   const rows = useAppStore(state => state.rows);
   const columns = useAppStore(state => state.columns);
   const layout = useAppStore(state => state.layout);
-  const order = layout?.order ?? [];
+  const order = useMemo(() => layout?.order ?? [], [layout]);
   const selectedSet = useAppStore(state => state.selectedSet);
   const selectionVersion = useAppStore(state => state.selectionVersion);
   const detailId = useAppStore(state => state.meta?.detailId ?? null);

@@ -80,13 +80,12 @@ val buildRustLibs = tasks.register<Exec>("buildRustLibs") {
         commandLine(
             listOf(
                 "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                "-File", "scripts/build-android-rust.ps1", "-Abis",
-            ) + requestedAbis.split(","),
+                "-File", "scripts/build-android-rust.ps1", "-Abis", requestedAbis,
+            ),
         )
     } else {
         commandLine(
-            listOf("bash", "scripts/build-android-rust.sh", "-a") +
-                requestedAbis.split(","),
+            listOf("bash", "scripts/build-android-rust.sh", "-a", requestedAbis),
         )
     }
     onlyIf { !skipRustBuild }

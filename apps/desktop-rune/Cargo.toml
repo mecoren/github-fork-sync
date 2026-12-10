@@ -1,0 +1,42 @@
+[package]
+name = "github-fork-sync-rune"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, native Rune desktop app"
+
+[lib]
+name = "github_fork_sync_rune"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-rune"
+path = "src/main.rs"
+
+[features]
+# 仅验证构建使用：release/quick 也带 --snap/--script/--tree。生产默认不带。
+rune-tooling = ["rune/tooling"]
+
+[dependencies]
+gfs-fixture.workspace = true
+gfs-model.workspace = true
+gfs-platform.workspace = true
+gfs-runtime.workspace = true
+gfs-settings.workspace = true
+gfs-state.workspace = true
+gfs-vault.workspace = true
+anyhow.workspace = true
+async-channel.workspace = true
+log.workspace = true
+# 只用渲染/窗口/文本/无障碍；音频、视频、图片编解码、拼写检查等默认特性不需要。
+rune = { workspace = true, default-features = false, features = [
+  "accessibility",
+  "embedded-fonts",
+] }
+serde_json.workspace = true
+time.workspace = true
+
+[build-dependencies]
+embed-resource = "3"

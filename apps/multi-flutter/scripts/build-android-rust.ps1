@@ -13,6 +13,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Gradle 以单个逗号字符串传入 ABI 列表；同时兼容直接传数组或单个值。
+$Abis = $Abis | ForEach-Object { $_ -split "," } | Where-Object { $_ }
+
 $appDir = Split-Path -Parent $PSScriptRoot
 $repoRoot = Split-Path -Parent (Split-Path -Parent $appDir)
 

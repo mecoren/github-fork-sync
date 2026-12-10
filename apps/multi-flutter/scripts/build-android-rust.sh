@@ -10,7 +10,10 @@ PROFILE="${GFS_RUST_PROFILE:-mobile}"
 ABIS=()
 while getopts "a:" opt; do
   case "$opt" in
-    a) ABIS+=("$OPTARG") ;;
+    a)
+      IFS=',' read -r -a abis <<< "$OPTARG"
+      ABIS+=("${abis[@]}")
+      ;;
     *) echo "未知参数" >&2; exit 1 ;;
   esac
 done

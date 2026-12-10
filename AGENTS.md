@@ -87,10 +87,12 @@ cargo build --release   # 或 --profile quick
 
 - `gfs-vault` / `gfs-platform` 直接依赖 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
 - `gfs-fixture` 仅提供演示数据（`--fixture`），生产链路不得依赖它。
-- `gfs-session` 是 GPUI / Tauri 两个桌面端共用的状态机与视图数据；只做桌面单端时复用它。含移动端/新端的应用复用 `gfs-state`（egui / Dioxus / Slint / CPUI / Flutter / Compose / React Native）。两者都封装筛选/排序/菜单/表格布局逻辑，UI 端不得重写。
+- `gfs-session` 是 GPUI / Tauri 两个桌面端共用的状态机与视图数据；只做桌面单端时复用它。含移动端/新端的应用复用 `gfs-state`（egui / Dioxus / Slint / CPUI / Rune / Flutter / Compose / React Native）。两者都封装筛选/排序/菜单/表格布局逻辑，UI 端不得重写。
 - `apps/desktop-tauri` 依赖系统 WebView2 运行时与 Node.js/pnpm 构建前端；生产构建前必须先执行 `pnpm build`。
 - `apps/multi-compose` 通过 `crates/gfs-bridge` + `crates/gfs-jni` 复用 `gfs-state`；视觉基准为 Salt Player（Windows/Android）界面语言，组件库 SaltUI 3.1.0（用户确认覆盖 GPUI 1:1），桌面端必须 JDK 25。Windows 与 GPUI 共用设置/DPAPI Token，Android 使用 Android Keystore 包裹的 32 字节 AES 密钥。iOS 目标本轮未完成运行验证。
 - Compose 桌面端使用 Win32/DWM 实现 Mica、圆角与暗色外观；Windows 11 Snap Layouts 浮出尚未复现，属已知差异。
 - GPUI 端使用原生窗口命中测试（含 Windows 11 贴靠布局）；Tauri / CPUI 等自绘标题栏无法复现该浮出，属已知差异。
 - `apps/desktop-cpui` 使用 CPUI 0.1.4 CPU 渲染；`vendor/cpui` 仅公开 `TextInput::bare`（自绘输入框外壳），升级 CPUI 时必须重新应用补丁并重跑视觉矩阵。自绘标题栏无法提供 Snap Layouts/系统标题栏菜单，Mica 以不透明 `window-bg` 近似，`tnum` 特性不可用。
+- `apps/desktop-rune` 使用 Rune pre-release，固定到 `dev` 提交 `3510090ceca50458afdf2a1166d36712862a558e`；Rune 的渲染/窗口/文本栈依赖其自家 fork，根 `Cargo.toml` 的 `[patch.crates-io]`（`winit`/`wgpu-hal`/`naga`/`parley_engine`/`accesskit_*`/`sctk-adwaita`）必须与 rune 依赖使用同一 URL 与 rev。`vendor/gpu-allocator` 仅把 `windows` 依赖收紧到 0.62，以匹配 Rune 的 `wgpu-hal` fork。升级 Rune 时同步全部 rev/补丁，并重跑 `cargo check --workspace` 确认其他端未受影响。
+- Rune 端自绘标题栏使用 `Titlebar::new(48).controls(false)`：保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；`gfs-platform::window::Platform::install_snap_layouts` 通过 Win32 子类化把最大化按钮映射为 `HTMAXBUTTON` 并接管点击，Windows 11 Snap Layouts 可用。滚轮显式配置 `wheel_line(100.0)` + `WheelCurve::Chromium` 对齐 GPUI（175% DPI 下单格约少 1 帧，属量化差异）；滚动条轨道空白单击翻页，列换位有插入线。文本 `FontSmoothing::DirectWrite` 的字形亚像素仍与 GPUI 存在不可消除差异。
 - `apps/mobile-rn` 通过 `crates/gfs-ffi` 的新 C ABI（camelCase JSON）复用 `gfs-state`；构建需要 JDK 17、Android SDK/NDK 27.1、CMake 3.22.1 与 Android Rust targets，iOS 需 macOS/Xcode/CocoaPods。RN 端不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥。

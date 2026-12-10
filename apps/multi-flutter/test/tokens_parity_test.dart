@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:github_fork_sync/src/theme/desktop_metrics.dart';
 import 'package:github_fork_sync/src/theme/motion.dart';
 import 'package:github_fork_sync/src/theme/palette.dart';
 import 'package:github_fork_sync/src/theme/tokens.dart';
@@ -12,7 +13,6 @@ import 'package:github_fork_sync/src/theme/typography.dart';
 /// 逐值核对 Dart 令牌。任何一边改动而未同步另一边，测试都会失败。
 void main() {
   final designFile = File('../../apps/desktop-gpui/resources/theme.json');
-  final themeRs = File('../../apps/desktop-gpui/src/theme.rs');
   final layoutRs = File('../../crates/gfs-state/src/layout.rs');
 
   test('主题色令牌与 GPUI theme.json 完全一致', () {
@@ -30,8 +30,8 @@ void main() {
     );
   });
 
-  test('布局常量与 GPUI theme.rs 一致', () {
-    final source = themeRs.readAsStringSync();
+  test('布局常量与 gfs-state/layout.rs 一致', () {
+    final source = layoutRs.readAsStringSync();
     expect(_const(source, 'TITLEBAR_HEIGHT'), GfsLayout.titlebarHeight);
     expect(_const(source, 'NAV_WIDTH'), GfsLayout.navWidth);
     expect(_const(source, 'NAV_RAIL'), GfsLayout.navRail);

@@ -1,0 +1,718 @@
+# 全 UI 端发布流水线：
+#   1. push tag v*       —— 正式发布（tag 版本必须等于根 Cargo.toml 的 [workspace.package].version）
+#   2. workflow_dispatch —— 预演；dry_run 默认 true，只构建并上传 workflow artifact，不创建 Release
+#
+# 产物覆盖 12 个 UI 端：
+#   - Windows：gpui / cpui / rune / nsh / iced / egui / dioxus / slint / tauri /
+#              Flutter / Compose
+#   - Android：Flutter / Compose / RN / nsh
+#   - iOS 需 macOS + Xcode，本轮未纳入（见 README「CI 与发布」）。
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只构建并上传 workflow artifact，不创建 GitHub Release"
+        required: false
+        default: true
+        type: boolean
+
+# 发布不可并发取消：半套资产比排队更糟。
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # 廉价前置：版本一致性校验；所有构建作业都消费这里的 version。
+  prepare:
+    name: 版本与 tag 校验
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        name: 读取版本并校验 tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+          if [ -z "${VERSION}" ]; then
+            echo "::error::无法从 Cargo.toml 读取 [workspace.package].version"
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "${TAG_VERSION}" != "${VERSION}" ]; then
+              echo "::error::tag ${GITHUB_REF_NAME} 与 Cargo.toml 版本 v${VERSION} 不一致：先改 [workspace.package].version 再打 tag"
+              exit 1
+            fi
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "发布版本：${VERSION}"
+
+  # 复用 ci.yml，保证发版提交先通过全量检查。
+  ci:
+    name: CI 门禁
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  # 9 个 Rust 桌面端。矩阵并行，单端失败不影响其余端的日志采集；
+  # 发布作业 needs 整个矩阵，任一失败都不会产生 Release。
+  desktop:
+    name: desktop-${{ matrix.app }}
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: gpui
+            package: github-fork-sync-gpui
+            binary: github-fork-sync.exe
+            asset: github-fork-sync
+            features: ""
+          - app: cpui
+            package: github-fork-sync-cpui
+            binary: github-fork-sync-cpui.exe
+            asset: github-fork-sync-cpui
+            features: ""
+          - app: rune
+            package: github-fork-sync-rune
+            binary: github-fork-sync-rune.exe
+            asset: github-fork-sync-rune
+            features: ""
+          - app: nsh
+            package: multi-nsh
+            binary: github-fork-sync-nsh.exe
+            asset: github-fork-sync-nsh
+            features: ""
+          - app: iced
+            package: github-fork-sync-iced
+            binary: github-fork-sync-iced.exe
+            asset: github-fork-sync-iced
+            features: ""
+          - app: egui
+            package: github-fork-sync-egui
+            binary: github-fork-sync-egui.exe
+            asset: github-fork-sync-egui
+            features: ""
+          - app: dioxus
+            package: github-fork-sync-dioxus
+            binary: github-fork-sync-dioxus.exe
+            asset: github-fork-sync-dioxus
+            features: ""
+          - app: slint
+            package: github-fork-sync-slint
+            binary: github-fork-sync-slint.exe
+            asset: github-fork-sync-slint
+            features: ""
+          - app: tauri
+            package: github-fork-sync-tauri
+            binary: github-fork-sync-tauri.exe
+            asset: github-fork-sync-tauri
+            # custom-protocol 才会把 dist 静态嵌入 exe；未启用时运行期需要 Vite devUrl。
+            features: "--features custom-protocol"
+    steps:
+      - uses: actions/checkout@v4
+
+      # Tauri 的 custom-protocol 构建要求 dist/index.html 已存在，先构建前端。
+      - if: matrix.app == 'tauri'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - if: matrix.app == 'tauri'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop-tauri/pnpm-lock.yaml
+
+      - name: 构建 Tauri 前端
+        if: matrix.app == 'tauri'
+        working-directory: apps/desktop-tauri
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+
+      # release 矩阵各端依赖树差异很大；只缓存 Cargo 源与 git 依赖，
+      # 避免 9 份 target 缓存互相挤占 GitHub 的仓库缓存额度。
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-${{ matrix.app }}
+          cache-targets: false
+
+      - name: 构建 ${{ matrix.app }}
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build -p ${{ matrix.package }} --release --locked ${{ matrix.features }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $src = "target/release/${{ matrix.binary }}"
+          if (-not (Test-Path $src)) { throw "缺少构建产物：$src" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $src "dist/${{ matrix.asset }}-$env:VERSION-windows-x64.exe" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.app }}
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # Flutter Windows：POST_BUILD 会自动构建并复制 gfs_ffi.dll，最终打包整个 Release 目录。
+  windows-flutter:
+    name: windows-flutter
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-windows-flutter
+          cache-targets: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      - name: 拉取 Dart 依赖
+        working-directory: apps/multi-flutter
+        run: flutter pub get
+
+      - name: 构建 Windows Release
+        working-directory: apps/multi-flutter
+        run: flutter build windows --release
+
+      - name: 打包
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'apps/multi-flutter/build/windows/x64/runner/Release'
+          if (-not (Test-Path "$dir/github-fork-sync-flutter.exe")) {
+            throw "缺少 Flutter Windows 产物：$dir"
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "$dir/*" `
+            -DestinationPath "dist/github-fork-sync-flutter-$env:VERSION-windows-x64.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-flutter
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # Compose Windows：先构建 gfs_jni.dll，再生成 jpackage 可分发目录。
+  windows-compose:
+    name: windows-compose
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装 Android SDK
+        shell: pwsh
+        run: |
+          sdkmanager --install "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-windows-compose
+          cache-targets: false
+
+      - name: 构建桌面 JNI
+        shell: pwsh
+        working-directory: apps/multi-compose
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop-jni.ps1
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 生成 Windows 可分发目录
+        shell: pwsh
+        working-directory: apps/multi-compose
+        run: ./gradlew.bat :composeApp:createDistributable
+
+      - name: 打包
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'apps/multi-compose/composeApp/build/compose/binaries/main/app/GitHubForkSync'
+          if (-not (Test-Path "$dir/GitHubForkSync.exe")) {
+            throw "缺少 Compose Windows 产物：$dir"
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "$dir/*" `
+            -DestinationPath "dist/github-fork-sync-compose-$env:VERSION-windows-x64.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-compose
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # Flutter Android：Gradle 会根据 target-platform 交叉编译对应 ABI 的 gfs-ffi.so。
+  android-flutter:
+    name: android-flutter
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装 Android SDK / NDK / CMake
+        shell: pwsh
+        run: |
+          sdkmanager --install "platforms;android-36" "platforms;android-37.0" `
+            "build-tools;36.0.0" "build-tools;36.1.0" "build-tools;37.0.0" `
+            "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-android-flutter
+          cache-targets: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      - name: 拉取 Dart 依赖
+        working-directory: apps/multi-flutter
+        run: flutter pub get
+
+      - name: 构建 Release APK
+        working-directory: apps/multi-flutter
+        run: flutter build apk --release --target-platform android-arm64,android-x64
+
+      - name: 对齐、统一签名并重命名 APK
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $apk = 'apps/multi-flutter/build/app/outputs/flutter-apk/app-release.apk'
+          if (-not (Test-Path $apk)) { throw "缺少 Flutter APK：$apk" }
+          $buildTools = Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory |
+            Sort-Object Name | Select-Object -Last 1
+          $zipalign = Join-Path $buildTools.FullName 'zipalign.exe'
+          $apksigner = Join-Path $buildTools.FullName 'apksigner.bat'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & $zipalign -f -P 16 4 $apk dist/aligned.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $apksigner sign `
+            --ks apps/mobile-rn/android/app/debug.keystore `
+            --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android `
+            --out "dist/github-fork-sync-flutter-$env:VERSION-android.apk" dist/aligned.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $apksigner verify --print-certs "dist/github-fork-sync-flutter-$env:VERSION-android.apk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item dist/aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-flutter
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # Compose Android：assembleRelease 产出 unsigned APK，这里用仓库内 debug keystore
+  # 签名，保证四个 Android 端产物一致、可跨版本覆盖安装（公开调试键，非生产签名）。
+  android-compose:
+    name: android-compose
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装 Android SDK / NDK / CMake
+        shell: pwsh
+        run: |
+          sdkmanager --install "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0" `
+            "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-android-compose
+          cache-targets: false
+
+      - name: 构建 Android JNI
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android-jni.ps1
+        working-directory: apps/multi-compose
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 构建 Release APK
+        shell: pwsh
+        working-directory: apps/multi-compose
+        run: ./gradlew.bat :composeApp:assembleRelease
+
+      - name: 对齐并签名 APK
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $unsigned = 'apps/multi-compose/composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk'
+          if (-not (Test-Path $unsigned)) { throw "缺少 Compose unsigned APK：$unsigned" }
+          $buildTools = Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory |
+            Sort-Object Name | Select-Object -Last 1
+          $zipalign = Join-Path $buildTools.FullName 'zipalign.exe'
+          $apksigner = Join-Path $buildTools.FullName 'apksigner.bat'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & $zipalign -f -P 16 4 $unsigned dist/aligned.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $apksigner sign `
+            --ks apps/mobile-rn/android/app/debug.keystore `
+            --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android `
+            --out "dist/github-fork-sync-compose-$env:VERSION-android.apk" dist/aligned.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $apksigner verify --print-certs "dist/github-fork-sync-compose-$env:VERSION-android.apk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item dist/aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-compose
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # React Native Android：Gradle 的 preBuild 会调用 build-android-rust.ps1。
+  android-rn:
+    name: android-rn
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile-rn/package-lock.json
+
+      - name: 安装 JS 依赖
+        working-directory: apps/mobile-rn
+        run: npm ci
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装 Android SDK / NDK / CMake
+        shell: pwsh
+        run: |
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" `
+            "ndk;27.1.12297006" "cmake;3.22.1" "platform-tools"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-android-rn
+          cache-targets: false
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 构建 Release APK
+        shell: pwsh
+        working-directory: apps/mobile-rn/android
+        run: ./gradlew.bat assembleRelease
+
+      - name: 重命名 APK
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $apk = 'apps/mobile-rn/android/app/build/outputs/apk/release/app-release.apk'
+          if (-not (Test-Path $apk)) { throw "缺少 RN APK：$apk" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $apk "dist/github-fork-sync-rn-$env:VERSION-android.apk" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-rn
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # nsh Android：nsh CLI 自己完成 Rust runner 的交叉编译与 APK 打包。
+  android-nsh:
+    name: android-nsh
+    needs: [prepare, ci]
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装 Android SDK / NDK / CMake
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          sdkmanager --install "platforms;android-36" "platforms;android-37.0" "platforms;android-37.1" `
+            "build-tools;36.0.0" "build-tools;36.1.0" "build-tools;37.0.0" `
+            "ndk;27.1.12297006" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $env:ANDROID_HOME) { throw "android-actions/setup-android 未设置 ANDROID_HOME" }
+          "ANDROID_NDK_HOME=$env:ANDROID_HOME\ndk\28.2.13676358" |
+            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-android-nsh
+          cache-targets: false
+
+      # nsh 的 Android 打包依赖发布包内的预编译运行时（nsh/android/bin），
+      # crates.io 的 nsh-cli 只有 CLI、不含运行时，因此这里用官方 release 包。
+      - name: 安装 nsh CLI 与预编译运行时
+        shell: pwsh
+        env:
+          NSH_VERSION: v0.8.1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'nsh-windows-x86_64.zip'
+          $url = "https://github.com/longbridge/nsh/releases/download/$env:NSH_VERSION/nsh-windows-x86_64.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+          $sum = (Invoke-WebRequest -UseBasicParsing -Uri "$url.sha256").Content
+          if ($sum -is [byte[]]) { $sum = [Text.Encoding]::ASCII.GetString($sum) }
+          $expected = ($sum.Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash
+          if ($actual -ne $expected) {
+            throw "nsh: 发布包校验失败（$actual != $expected）"
+          }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+          $home = Join-Path $env:RUNNER_TEMP 'nsh'
+          if (-not (Test-Path (Join-Path $home 'bin\nsh.exe'))) {
+            throw "nsh: 发布包内缺少 bin\nsh.exe"
+          }
+          "NSH_HOME=$home" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Join-Path $home 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: 打包 Android APK
+        shell: pwsh
+        working-directory: apps/multi-nsh
+        run: nsh package --target android
+
+      - name: 对齐、统一签名并重命名 APK
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $apk = 'apps/multi-nsh/.nsh/out/multi-nsh.apk'
+          if (-not (Test-Path $apk)) {
+            $found = Get-ChildItem 'apps/multi-nsh/.nsh' -Recurse -Filter *.apk |
+              Select-Object -First 1 -ExpandProperty FullName
+            if (-not $found) { throw "缺少 nsh APK" }
+            $apk = $found
+          }
+          $buildTools = Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory |
+            Sort-Object Name | Select-Object -Last 1
+          $zipalign = Join-Path $buildTools.FullName 'zipalign.exe'
+          $apksigner = Join-Path $buildTools.FullName 'apksigner.bat'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & $zipalign -f -P 16 4 $apk dist/aligned.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $apksigner sign `
+            --ks apps/mobile-rn/android/app/debug.keystore `
+            --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android `
+            --out "dist/github-fork-sync-nsh-$env:VERSION-android.apk" dist/aligned.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $apksigner verify --print-certs "dist/github-fork-sync-nsh-$env:VERSION-android.apk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item dist/aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-nsh
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # 汇总全部 artifact → SHA256SUMS → GitHub Release。
+  # 仅 tag 推送且非 dry_run 时执行；重跑用 upload --clobber 保持幂等。
+  publish:
+    name: 发布 GitHub Release
+    needs:
+      - prepare
+      - desktop
+      - windows-flutter
+      - windows-compose
+      - android-flutter
+      - android-compose
+      - android-rn
+      - android-nsh
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 生成 SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          COUNT=$(find dist -maxdepth 1 -type f | wc -l)
+          if [ "${COUNT}" -eq 0 ]; then
+            echo "::error::没有可发布的产物"
+            exit 1
+          fi
+          ( cd dist && sha256sum ./* > ../SHA256SUMS )
+          mv SHA256SUMS dist/SHA256SUMS
+          cat dist/SHA256SUMS
+
+      - name: 创建或更新 Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          cat > NOTES.md <<'EOF'
+          ## GitHub Fork Sync
+
+          本次发布包含全部 12 个 UI 端的 Windows / Android 产物（iOS 未纳入本轮流水线）。
+
+          ### 完整性校验
+
+          下载 `SHA256SUMS` 后：
+
+          - Windows（PowerShell）：`Get-FileHash <文件> -Algorithm SHA256`
+          - Linux / macOS：`sha256sum -c SHA256SUMS`
+
+          ### 签名状态
+
+          - Windows exe 未做代码签名，SmartScreen 可能提示「未知发布者」。
+          - Android APK 使用仓库内公开 debug keystore 签名，仅用于安装/升级验证；
+            正式分发请替换为自己的 release keystore。
+          EOF
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* \
+              --title "GitHub Fork Sync ${TAG}" \
+              --notes-file NOTES.md
+          fi

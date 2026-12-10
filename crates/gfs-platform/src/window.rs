@@ -1,21 +1,25 @@
 use windows::{
     Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
-        Graphics::Dwm::{
-            DWMSBT_MAINWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+        Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+        Graphics::{
+            Dwm::{
+                DWMSBT_MAINWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+            },
+            Gdi::ScreenToClient,
         },
         System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
         UI::{
+            HiDpi::GetDpiForWindow,
             Input::KeyboardAndMouse::ReleaseCapture,
             Shell::{DefSubclassProc, SetCurrentProcessExplicitAppUserModelID, SetWindowSubclass},
             WindowsAndMessaging::{
                 GetClientRect, GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCLIENT,
-                HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, IsZoomed, PostMessageW,
+                HTLEFT, HTMAXBUTTON, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, IsZoomed, PostMessageW,
                 SPI_GETCLIENTAREAANIMATION, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE,
                 SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, ShowWindow,
-                SystemParametersInfoW, WM_CLOSE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
-                WM_NCLBUTTONDOWN,
+                SystemParametersInfoW, WM_CLOSE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
+                WM_NCLBUTTONDOWN, WM_NCLBUTTONUP,
             },
         },
     },
@@ -26,6 +30,15 @@ use windows::{
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Platform {
     pub hwnd: isize,
+}
+
+/// 右上角最大化按钮的逻辑几何；`right_inset` 是按钮右边缘到客户区右边缘的距离。
+#[derive(Clone, Copy, Debug)]
+pub struct SnapButton {
+    pub right_inset: f32,
+    pub width: f32,
+    pub top: f32,
+    pub height: f32,
 }
 
 impl Platform {
@@ -186,6 +199,76 @@ impl Platform {
         unsafe {
             let _ = SetWindowSubclass(hwnd, Some(resize_proc), 1, 0);
         }
+    }
+
+    /// 让系统把自绘标题栏的最大化按钮当作非客户区按钮：命中返回 HTMAXBUTTON 后，
+    /// Windows 11 才会在悬停时浮出 Snap Layouts，并接管最大化/还原点击。
+    pub fn install_snap_layouts(self, button: SnapButton) {
+        let Some(hwnd) = self.hwnd() else {
+            return;
+        };
+        let data = Box::into_raw(Box::new(button)) as usize;
+        if !unsafe { SetWindowSubclass(hwnd, Some(snap_proc), 2, data) }.as_bool() {
+            drop(unsafe { Box::from_raw(data as *mut SnapButton) });
+        }
+    }
+}
+
+unsafe extern "system" fn snap_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    data: usize,
+) -> LRESULT {
+    // 系统只负责 Snap Layouts 浮出，不会替自绘窗口处理最大化按钮的点击；
+    // 在非客户区按下/抬起都截住，直接切换窗口状态，避免 Rune 再收到一次。
+    if matches!(message, WM_NCLBUTTONDOWN | WM_NCLBUTTONUP) && wparam.0 as u32 == HTMAXBUTTON {
+        if message == WM_NCLBUTTONDOWN {
+            let command = if unsafe { IsZoomed(hwnd) }.as_bool() {
+                SW_RESTORE
+            } else {
+                SW_MAXIMIZE
+            };
+            let _ = unsafe { ShowWindow(hwnd, command) };
+        }
+        return LRESULT(0);
+    }
+    let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+    if message == WM_NCDESTROY {
+        if data != 0 {
+            drop(unsafe { Box::from_raw(data as *mut SnapButton) });
+        }
+        return result;
+    }
+    if message != WM_NCHITTEST || result.0 != HTCLIENT as isize || data == 0 {
+        return result;
+    }
+    let packed = lparam.0 as u32;
+    let mut point = POINT {
+        x: (packed & 0xffff) as i16 as i32,
+        y: (packed >> 16) as i16 as i32,
+    };
+    if !unsafe { ScreenToClient(hwnd, &mut point) }.as_bool() {
+        return result;
+    }
+    let mut rect = RECT::default();
+    if unsafe { GetClientRect(hwnd, &mut rect) }.is_err() {
+        return result;
+    }
+    let button = unsafe { &*(data as *const SnapButton) };
+    let dpi = unsafe { GetDpiForWindow(hwnd) };
+    let scale = if dpi > 0 { dpi as f32 / 96. } else { 1. };
+    let right = rect.right as f32 - button.right_inset * scale;
+    let left = right - button.width * scale;
+    let top = button.top * scale;
+    let bottom = top + button.height * scale;
+    let (x, y) = (point.x as f32, point.y as f32);
+    if x >= left && x < right && y >= top && y < bottom {
+        LRESULT(HTMAXBUTTON as isize)
+    } else {
+        result
     }
 }
 

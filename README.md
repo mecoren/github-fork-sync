@@ -1,6 +1,6 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机；egui / Dioxus Native / iced / Slint / CPUI / Flutter 直接使用 `gfs-state`，Compose / React Native 经 `gfs-bridge` / `gfs-ffi` 复用同一状态机；桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机；egui / Dioxus Native / iced / Slint / CPUI / Rune / Flutter 直接使用 `gfs-state`，Compose / React Native 经 `gfs-bridge` / `gfs-ffi` 复用同一状态机；桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
 
 ## 应用一览
 
@@ -14,6 +14,7 @@
 | GitHub Fork Sync 多端 | Flutter 3.50.2 / Dart 3.14.2 | `apps/multi-flutter` | `github_fork_sync` | `github-fork-sync-flutter.exe`（Windows）/ `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync Slint 桌面端 | Rust + Slint 1.19.1 | `apps/desktop-slint` | `github-fork-sync-slint` | `github-fork-sync-slint.exe` |
 | GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
+| GitHub Fork Sync Rune 桌面端 | Rust + Rune（dev `3510090c`，GPU 自绘） | `apps/desktop-rune` | `github-fork-sync-rune` | `github-fork-sync-rune.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.8.1（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/multi-nsh.apk`（Android）/ iOS App |
@@ -38,6 +39,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Dioxus Native 0.8 alpha + Blitz 0.3 beta | vello-cpu-softbuffer | `gfs-state` | 原生渲染，不用 WebView；默认低内存 CPU 后端 |
 | Slint 1.19.1 | femtovg / 软件渲染 | `gfs-state` | 声明式 UI；按 GPL-3.0 使用；无 OpenGL 时可用 `SLINT_BACKEND=winit-software` 兜底 |
 | CPUI 0.1.4 | CPU 软件渲染 | `gfs-state` | 立即模式，不依赖 GPU / WebView；vendor 补丁公开 `TextInput::bare` |
+| Rune（dev 3510090c） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；自绘标题栏保留 Aero Snap / Alt+Space，但不触发 Windows 11 贴靠布局浮出；DWM Mica 可用 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | React Native 0.88.1 | 平台原生控件 | `gfs-ffi`（TurboModule + C ABI） | JS 只保存快照并渲染，业务状态全部在 Rust |
@@ -53,9 +55,10 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - iOS 构建需要 macOS + Xcode（本仓库只在 Windows 上验证了工程配置）
 - Tauri 端：Node.js ≥ 20.19 + pnpm（本仓库使用 pnpm 11），以及 WebView2 Runtime（Windows 11 自带；Windows 10 需安装 Evergreen Runtime）
 - CPUI 端：无额外运行时依赖；CPU 软件渲染，不需要 GPU、WebView2 或 Node.js
+- Rune 端：Rust 1.100 + MSVC；需要支持 D3D12 的 GPU（无 GPU 时 Rune 会回退 CPU 绘制）；不需要 WebView2、Node.js；首次构建需联网拉取 Rune 的 git 依赖与工作区补丁
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
-- nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要 `nsh` CLI 0.8.1、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
+- nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` 0.8.1 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -93,6 +96,32 @@ cargo run -- --fixture
 ```
 
 参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`；`--opaque-window` 可共用启动脚本，但 CPUI 始终使用不透明窗口。CPUI 端与 GPUI 共用设置、Token 与 `gfs-state` 状态机；输入法、窗口与无障碍走系统接口，不依赖 WebView。
+
+### Rune
+
+```powershell
+# 仓库根目录
+cargo run -p github-fork-sync-rune
+
+# 演示模式（无需 Token，500 行模拟仓库）
+cargo run -p github-fork-sync-rune -- --fixture --opaque-window
+
+# 指定页面与主题
+cargo run -p github-fork-sync-rune -- --page tokens --theme dark
+
+# 应用目录
+cd apps/desktop-rune
+cargo run
+```
+
+参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
+Rune 端使用 Rune 自绘 GPU 渲染与原生 IME；自定义标题栏保留系统缩放边缘、Aero Snap、
+Alt+Space 与右键系统菜单。Windows 11 支持时使用 DWM Mica，`--opaque-window` 可关闭。
+与 GPUI 共用 `%APPDATA%\github-fork-sync\settings.json` 与 `tokens.dat`。
+
+Rune 为 pre-release，依赖固定到 `dev` 提交 `3510090c`；根 `Cargo.toml` 的
+`[patch.crates-io]` 必须与它使用同一 rev（`winit`/`wgpu-hal`/`naga`/`parley_engine`/
+`accesskit_*` 等）。升级 Rune 时需同步全部补丁并重跑 `cargo check --workspace`。
 
 ### Tauri
 
@@ -335,6 +364,7 @@ cargo test -p multi-nsh
 cargo build
 cargo build -p github-fork-sync-dioxus
 cargo build -p github-fork-sync-cpui
+cargo build -p github-fork-sync-rune
 cargo build -p github-fork-sync-iced
 cargo build -p github-fork-sync-egui
 cargo build -p github-fork-sync-slint
@@ -381,6 +411,10 @@ cargo build --release
 # CPUI
 cargo build -p github-fork-sync-cpui --release
 # 产物：target/release/github-fork-sync-cpui.exe
+
+# Rune
+cargo build -p github-fork-sync-rune --release
+# 产物：target/release/github-fork-sync-rune.exe
 
 # nsh（Windows）
 cargo build -p multi-nsh --release
@@ -448,6 +482,79 @@ $env:JAVA_HOME = "C:\path\to\jdk-17"
 
 快速验证 Rust 发布行为可用 `cargo build --profile quick`（未 strip）。
 
+## CI 与发布
+
+GitHub Actions 工作流位于 `.github/workflows/`：
+
+- `ci.yml`：`push` / `pull_request` 到 `main`、`master` 时运行；同一 ref 的新推送会取消上一轮。
+- `release.yml`：推送 `v*` tag 时发布；也支持在 Actions 页手动运行，`dry_run` 默认 `true`（只构建并上传 workflow artifact，不创建 GitHub Release）。
+
+### CI 检查项
+
+| Job | Runner | 内容 |
+|---|---|---|
+| `fmt` | ubuntu | `cargo fmt --all --check` |
+| `tauri-frontend` | ubuntu | `pnpm install --frozen-lockfile` / `typecheck` / `build` |
+| `rust` | windows | `cargo clippy --workspace --all-targets --locked`、`cargo test --workspace --locked`、`cargo build --workspace --locked`（覆盖 9 个 Rust 桌面端） |
+| `flutter` | windows | 构建 `gfs-ffi`、`flutter analyze --no-fatal-infos --no-fatal-warnings`（error 阻断）、`dart format --set-exit-if-changed`、`flutter test` |
+| `compose` | windows | JDK 25 + Android SDK 37.1，`desktopTest`、`assembleDebug` |
+| `rn` | ubuntu | `npm ci`、`typecheck`、`lint`、`test` |
+
+`release.yml` 会先复用 `ci.yml` 全量检查，CI 不绿不会进入构建和发布。
+
+### 发布流程
+
+发布版本以根 `Cargo.toml` 的 `[workspace.package].version` 为准；tag 名必须等于 `v<version>`：
+
+```powershell
+# 例如版本为 0.1.0
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+推送 tag 后，工作流并行构建全部 UI 端，最后由 `publish` 作业生成 `SHA256SUMS` 并创建 GitHub Release。重复推送同一 tag 时通过 `gh release upload --clobber` 幂等更新。
+
+注意：tag 指向的提交必须已包含 `.github/workflows/`；首次发布前先把工作流提交推送到远端，再打 tag。当前工作区中 Rune 相关改动（`apps/desktop-rune/`、`vendor/gpu-allocator/`、`crates/gfs-platform`、`Cargo.toml` / `Cargo.lock`）也必须一并提交，否则 release 矩阵中的 Rune 端无法构建。
+
+### Release 产物（12 个 UI 端）
+
+版本号取 tag（如 `0.1.0`）：
+
+| UI 端 | Release 资产 |
+|---|---|
+| GPUI（默认） | `github-fork-sync-<version>-windows-x64.exe` |
+| CPUI | `github-fork-sync-cpui-<version>-windows-x64.exe` |
+| Rune | `github-fork-sync-rune-<version>-windows-x64.exe` |
+| nsh | `github-fork-sync-nsh-<version>-windows-x64.exe`、`github-fork-sync-nsh-<version>-android.apk` |
+| iced | `github-fork-sync-iced-<version>-windows-x64.exe` |
+| egui | `github-fork-sync-egui-<version>-windows-x64.exe` |
+| Dioxus | `github-fork-sync-dioxus-<version>-windows-x64.exe` |
+| Slint | `github-fork-sync-slint-<version>-windows-x64.exe` |
+| Tauri | `github-fork-sync-tauri-<version>-windows-x64.exe` |
+| Flutter | `github-fork-sync-flutter-<version>-windows-x64.zip`、`github-fork-sync-flutter-<version>-android.apk` |
+| Compose | `github-fork-sync-compose-<version>-windows-x64.zip`、`github-fork-sync-compose-<version>-android.apk` |
+| React Native | `github-fork-sync-rn-<version>-android.apk` |
+
+Windows 的 Flutter / Compose 产物是目录压缩包：解压后分别运行 `github-fork-sync-flutter.exe` / `GitHubForkSync.exe`；Flutter 包内已带 `gfs_ffi.dll`，Compose 包内已带 `gfs_jni.dll`。
+
+### 签名与校验
+
+- Windows exe 未做代码签名，首次运行可能出现 SmartScreen「未知发布者」提示。
+- Android APK 统一使用仓库内公开的 `apps/mobile-rn/android/app/debug.keystore`：Flutter / Compose / nsh 在 CI 中先 zipalign 再 apksigner 重签，RN 构建本身即使用该 keystore。四个 APK 可跨版本覆盖安装，但该密钥公开，仅用于安装验证；正式分发需替换为自己的 release keystore。
+- 下载 `SHA256SUMS` 后可校验完整性：
+
+```powershell
+# Windows
+Get-FileHash .\github-fork-sync-0.1.0-windows-x64.exe -Algorithm SHA256
+```
+
+```bash
+# Linux / macOS
+sha256sum -c SHA256SUMS
+```
+
+iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Release；Compose iOS 配置存在但同样未验证。
+
 ## 数据位置
 
 - 设置：`%APPDATA%\github-fork-sync\settings.json`
@@ -473,6 +580,9 @@ $env:JAVA_HOME = "C:\path\to\jdk-17"
 - 平台依赖：`gfs-vault` / `gfs-platform` 直接调用 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
 - 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵。
 - nsh：Windows 端使用 Win32 + Direct2D/DirectWrite 与 nsh 自绘标题栏，原生 46×32 caption 提供 Windows 11 贴靠布局；窗口始终使用不透明 `window-bg`（GPUI 的 Mica 被主题背景覆盖，两端亮/暗背景逐像素一致），`--opaque-window` 可共用启动脚本但对 nsh 无额外效果。表格列宽拖拽与列顺序拖拽均已实现，图标悬停动效与 GPUI 一致。Android 使用移动端布局（安全区顶栏、底部导航、单列仓库列表、全屏详情）与 Android Keystore 保护的 Token 存储；iOS 需 macOS + Xcode，本轮未构建验证。
+- Rune：自绘标题栏使用 `Titlebar::new(48).controls(false)`，保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；通过 Win32 子类化把最大化按钮命中为 `HTMAXBUTTON`，Windows 11 Snap Layouts 浮出与最大化/还原点击均可用。滚轮显式对齐 GPUI 的 100px/格、Chromium 曲线与 6–12 帧（175% DPI 下单格约少 1 帧）；滚动条轨道空白单击翻页，列换位显示插入线。文本使用 DirectWrite 模式，字形亚像素仍与 GPUI 存在不可消除差异。
+- CI / Release：当前只构建 Windows 桌面与 Android APK；iOS 需 macOS + Xcode，未纳入本轮流水线，手动构建方式见各端 README。
+- 签名：Windows 产物未做代码签名；Android APK 使用仓库内公开 debug keystore 签名，仅用于安装验证，正式分发需替换 release keystore。
 
 ## 验证脚本
 
@@ -521,6 +631,30 @@ Dioxus 端脚本位于 `apps/desktop-dioxus/scripts/`，可用 `capture-window.p
 - `apps/desktop-egui/scripts/`：`capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1`、`ui-drive.ps1`
 - `apps/desktop-slint/scripts/`：`capture-matrix.ps1`、`capture-window.ps1`、`compare-screenshots.ps1`、`measure-frames.ps1`、`measure-performance.ps1`、`ui-drive.ps1`
 - `apps/desktop-tauri/scripts/`：`capture-window.ps1`、`visual-diff.ps1`、`bench.ps1`、`ui-click.py`、`send-keys.py`、`gen-icons.mjs`
+- `apps/desktop-rune/scripts/`：`capture-window.ps1`、`compare-screenshots.ps1`、`measure-performance.ps1`（另有 `--snap`/`--tree` 无头截图与元素树）
+
+Rune 端脚本位于 `apps/desktop-rune/scripts/`，并提供无头截图/元素树与脚本输入：
+
+```powershell
+# 真实窗口（DPI-aware PrintWindow）
+Start-Process target\quick\github-fork-sync-rune.exe -ArgumentList '--fixture','--opaque-window','--theme','dark'
+powershell -File apps/desktop-rune/scripts/capture-window.ps1 -ProcessName github-fork-sync-rune -Out .screenshots/rune-dark.png
+
+# 无头截图 + 元素树（debug 构建；可配合 --script/--tree 驱动交互）
+target\debug\github-fork-sync-rune.exe --fixture --opaque-window --theme light `
+  --snap .screenshots/rune-repos.png --tree .screenshots/rune-repos.json `
+  --size 1180x760 --scale 1.75 --at 0.8
+
+# 启动/内存
+powershell -File apps/desktop-rune/scripts/measure-performance.ps1 `
+  -ProcessPath (Resolve-Path target\quick\github-fork-sync-rune.exe) `
+  -AppName rune-quick `
+  -OutFile .screenshots/perf-rune-quick.json
+
+# 两张截图的差异百分比
+powershell -File apps/desktop-rune/scripts/compare-screenshots.ps1 `
+  -Reference .screenshots/gpui.png -Candidate .screenshots/rune.png -OutFile .screenshots/diff.png
+```
 
 React Native 端脚本位于 `apps/mobile-rn/scripts/`：
 
@@ -535,6 +669,7 @@ powershell -File scripts/measure-performance.ps1
 ## 目录结构
 
 ```
+.github/workflows/   GitHub Actions：ci.yml（推送/PR 检查）、release.yml（tag 全端发布）
 crates/             后端逻辑（gfs- 前缀 crate）
   gfs-model         领域模型与展示格式化
   gfs-github        GitHub REST API 客户端
@@ -544,7 +679,7 @@ crates/             后端逻辑（gfs- 前缀 crate）
   gfs-platform      Windows 平台能力探测
   gfs-fixture       演示数据（--fixture 模式）
   gfs-session       跨端状态机、菜单模型与表格视图数据（GPUI / Tauri 共用）
-  gfs-state         与 UI 无关的应用状态机（egui / Dioxus / iced / Slint / CPUI / Flutter，
+  gfs-state         与 UI 无关的应用状态机（egui / Dioxus / iced / Slint / CPUI / Rune / Flutter，
                     Compose 与 RN 分别经 gfs-bridge / gfs-ffi 复用）
   gfs-ffi           Flutter / React Native 桥接层（flutter_rust_bridge + C ABI）
   gfs-bridge        Compose 多端的 JSON 快照/命令桥（复用 gfs-state）
@@ -558,6 +693,7 @@ apps/               前端 UI 应用
   desktop-dioxus/     Dioxus Native 桌面端
   desktop-slint/      Slint 桌面端
   desktop-cpui/       CPUI 桌面端（CPU 立即模式，自绘 GPUI 等价控件）
+  desktop-rune/       Rune 桌面端（Rune dev 提交，自绘 GPU/IME/标题栏）
   multi-flutter/      Flutter 多端（Windows / Android / iOS）
     lib/src/ui/desktop/   桌面三栏：标题栏、导航、表格、详情、页面
     lib/src/ui/tablet/    平板双栏
@@ -575,7 +711,7 @@ apps/               前端 UI 应用
     src/                应用外壳、仓库/令牌/设置页、主题、store/controller
     android/ ios/       原生 TurboModule 与 Rust 静态库构建
     specs/ scripts/     codegen 规格、交叉编译/截图/性能脚本
-vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4）
+vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4、gpu-allocator 0.28）
 prd/                需求与设计文档
   architecture-refactor/ 架构优化与结构梳理的需求与设计
   layout-parity/         非 GPUI 端布局对齐与框架特性补齐的需求与设计
@@ -585,6 +721,7 @@ prd/                需求与设计文档
   desktop-egui-parity/   egui 桌面端的需求与设计
   desktop-dioxus-parity/ Dioxus 桌面端的需求与设计
   desktop-cpui-parity/   CPUI 桌面端的需求、设计与验证记录
+  desktop-rune-parity/   Rune 桌面端的需求、设计与验收记录
   tauri-desktop/         Tauri 桌面端的需求与设计
   multi-flutter-parity/  Flutter 多端的需求、设计与验证记录
   multi-compose/         Compose 多端的需求、设计与验证记录
