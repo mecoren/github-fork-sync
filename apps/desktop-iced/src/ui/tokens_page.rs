@@ -143,7 +143,7 @@ fn add_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
         false,
         false,
         palette,
-        app.hovered_control == Some("save-token"),
+        app.hovered_control.as_deref() == Some("save-token"),
         Message::SaveToken,
     ),]
     .spacing(8.)
@@ -157,7 +157,7 @@ fn add_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
             false,
             false,
             palette,
-            app.hovered_control == Some("cancel-token-edit"),
+            app.hovered_control.as_deref() == Some("cancel-token-edit"),
             Message::CancelEditToken,
         ))
     } else {
@@ -466,32 +466,39 @@ fn token_card<'a>(
             Message::ActivateToken(token.id.clone()),
         ));
     }
+    // 每行 Token 的图标控件名必须唯一，否则同一图标的悬浮动效会在所有行一起播放。
+    let reveal_control = format!("reveal-token-{}", token.id);
+    let edit_control = format!("edit-token-{}", token.id);
+    let delete_control = format!("delete-token-{}", token.id);
+    let reveal_hovered = app.hovered_control.as_deref() == Some(reveal_control.as_str());
+    let edit_hovered = app.hovered_control.as_deref() == Some(edit_control.as_str());
+    let delete_hovered = app.hovered_control.as_deref() == Some(delete_control.as_str());
     row = row
         .push(widgets::icon_button(
-            "reveal-token",
+            reveal_control,
             if revealed { Icon::EyeOff } else { Icon::Eye },
             Tone::Ghost,
             false,
             palette,
-            app.hovered_control == Some("reveal-token"),
+            reveal_hovered,
             Message::RevealToken(token.id.clone()),
         ))
         .push(widgets::icon_button(
-            "edit-token",
+            edit_control,
             Icon::Pencil,
             Tone::Ghost,
             false,
             palette,
-            app.hovered_control == Some("edit-token"),
+            edit_hovered,
             Message::EditToken(token.id.clone()),
         ))
         .push(widgets::icon_button(
-            "delete-token",
+            delete_control,
             Icon::Trash,
             Tone::Ghost,
             false,
             palette,
-            app.hovered_control == Some("delete-token"),
+            delete_hovered,
             Message::DeleteTokenDialog(token.id.clone()),
         ));
 

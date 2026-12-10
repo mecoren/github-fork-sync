@@ -103,7 +103,7 @@ fn nav_toggle<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
         Icon::Menu,
         16.,
         palette.muted,
-        app.hovered_control == Some("nav-toggle"),
+        app.hovered_control.as_deref() == Some("nav-toggle"),
         app.reduce_motion
     ),]
     .spacing(12.)
@@ -158,7 +158,7 @@ fn nav_item<'a>(app: &'a App, palette: Palette, page: Page) -> Element<'a, Messa
         page_icon(page),
         16.,
         color,
-        app.hovered_control == Some(control),
+        app.hovered_control.as_deref() == Some(control),
         app.reduce_motion
     ),]
     .spacing(12.)
@@ -387,7 +387,7 @@ fn current_indicator(state: &IndicatorState, still: bool) -> f32 {
         .as_secs_f32()
         / 0.22)
         .min(1.);
-    let t = theme::ease_move(t);
+    let t = theme::ease_out_cubic(t);
     state.from + (state.to - state.from) * t
 }
 

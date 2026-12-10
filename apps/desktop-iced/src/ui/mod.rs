@@ -33,8 +33,10 @@ pub fn clip_rect(a: Rectangle, b: Rectangle) -> Rectangle {
 pub fn view(app: &App) -> Element<'_, Message> {
     let palette = app.palette();
     let enter = app.page_enter();
+    // 与 GPUI 的 0.4 → 1 不透明度一致：faded 的入参是保留比例，
+    // 因此 1 - 0.6 * (1 - enter) 才是颜色混合量。
     let page_palette = if enter < 1. {
-        palette.faded(1. - enter)
+        palette.faded(0.6 * (1. - enter))
     } else {
         palette
     };

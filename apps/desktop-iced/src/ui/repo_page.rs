@@ -24,7 +24,7 @@ pub fn render<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
             app.state.loading,
             app.state.loading,
             palette,
-            app.hovered_control == Some("reload-repos"),
+            app.hovered_control.as_deref() == Some("reload-repos"),
             Message::LoadRepos,
         ),
         "重新加载仓库",
@@ -190,7 +190,7 @@ fn table_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
                 app.state.settings.value.details_shown,
                 false,
                 palette,
-                app.hovered_control == Some("toggle-details"),
+                app.hovered_control.as_deref() == Some("toggle-details"),
                 Message::ToggleDetails,
             ),
             "显示或隐藏详情栏",
@@ -277,7 +277,7 @@ fn list_actions<'a>(app: &'a App, palette: Palette, compact: bool) -> Element<'a
                 false,
                 check_disabled,
                 palette,
-                app.hovered_control == Some("check-status"),
+                app.hovered_control.as_deref() == Some("check-status"),
                 Message::CheckStatus,
             ),
             "检查状态",
@@ -292,7 +292,7 @@ fn list_actions<'a>(app: &'a App, palette: Palette, compact: bool) -> Element<'a
             app.state.checking,
             check_disabled,
             palette,
-            app.hovered_control == Some("check-status"),
+            app.hovered_control.as_deref() == Some("check-status"),
             Message::CheckStatus,
         )
     };
@@ -307,7 +307,7 @@ fn list_actions<'a>(app: &'a App, palette: Palette, compact: bool) -> Element<'a
                 false,
                 sync_disabled,
                 palette,
-                app.hovered_control == Some("sync-selected"),
+                app.hovered_control.as_deref() == Some("sync-selected"),
                 Message::RequestSync,
             ),
             // 动态文本无法作为 'static 传入 tooltip，紧凑模式使用固定说明。
@@ -323,7 +323,7 @@ fn list_actions<'a>(app: &'a App, palette: Palette, compact: bool) -> Element<'a
             app.state.syncing,
             sync_disabled,
             palette,
-            app.hovered_control == Some("sync-selected"),
+            app.hovered_control.as_deref() == Some("sync-selected"),
             Message::RequestSync,
         )
     };

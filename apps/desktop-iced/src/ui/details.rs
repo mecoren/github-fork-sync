@@ -264,7 +264,7 @@ pub fn render<'a>(app: &'a App, palette: Palette, width: f32) -> Element<'a, Mes
             false,
             false,
             palette,
-            app.hovered_control == Some("details-open"),
+            app.hovered_control.as_deref() == Some("details-open"),
             Message::OpenUrl(html_url.clone()),
         ))
         .width(Length::Fill),
@@ -276,7 +276,7 @@ pub fn render<'a>(app: &'a App, palette: Palette, width: f32) -> Element<'a, Mes
             busy_check,
             actions_disabled,
             palette,
-            app.hovered_control == Some("details-check"),
+            app.hovered_control.as_deref() == Some("details-check"),
             Message::CheckSingle(id),
         ))
         .width(Length::Fill),
@@ -288,7 +288,7 @@ pub fn render<'a>(app: &'a App, palette: Palette, width: f32) -> Element<'a, Mes
             busy_sync,
             actions_disabled,
             palette,
-            app.hovered_control == Some("details-sync"),
+            app.hovered_control.as_deref() == Some("details-sync"),
             Message::SyncSingle(id),
         ))
         .width(Length::Fill),

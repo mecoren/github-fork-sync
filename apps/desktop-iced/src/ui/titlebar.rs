@@ -223,7 +223,7 @@ fn caption_cluster<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
             Icon::Contrast,
             16.,
             palette.ink,
-            app.hovered_control == Some("theme-toggle"),
+            app.hovered_control.as_deref() == Some("theme-toggle"),
             app.reduce_motion,
         ))
         .width(Length::Fill)

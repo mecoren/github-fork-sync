@@ -88,7 +88,7 @@ pub enum Message {
     UiTick,
     OpenUrl(String),
     Copy(String),
-    HoverControl(&'static str, bool),
+    HoverControl(String, bool),
     TooltipRequest(Option<TableTooltip>),
 
     SearchChanged(String),
@@ -157,7 +157,7 @@ pub struct App {
     pub details_anim: Option<DetailsAnim>,
     pub now: Instant,
     pub shift_down: bool,
-    pub hovered_control: Option<&'static str>,
+    pub hovered_control: Option<String>,
     pub token_name: String,
     pub token_value: String,
     pub token_value_visible: bool,
@@ -282,7 +282,7 @@ impl App {
             let progress =
                 (self.now.saturating_duration_since(anim.start).as_secs_f32() / 0.2).min(1.);
             if progress < 1. {
-                let t = theme::ease_out(progress);
+                let t = theme::ease_out_cubic(progress);
                 return anim.from + (anim.to - anim.from) * t;
             }
             return anim.to;
@@ -844,7 +844,7 @@ impl App {
             Message::HoverControl(control, hovered) => {
                 if hovered {
                     self.hovered_control = Some(control);
-                } else if self.hovered_control == Some(control) {
+                } else if self.hovered_control.as_deref() == Some(control.as_str()) {
                     self.hovered_control = None;
                 }
                 Task::none()

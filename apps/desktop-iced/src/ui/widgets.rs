@@ -181,7 +181,7 @@ fn button_edge<'a>(palette: Palette, tone: Tone) -> Element<'a, Message> {
 
 #[allow(clippy::too_many_arguments)]
 pub fn icon_text_button<'a>(
-    control: &'static str,
+    control: impl Into<String>,
     glyph: Icon,
     label: impl Into<String>,
     tone: Tone,
@@ -227,7 +227,7 @@ pub fn icon_text_button<'a>(
 
 #[allow(clippy::too_many_arguments)]
 pub fn icon_button<'a>(
-    control: &'static str,
+    control: impl Into<String>,
     glyph: Icon,
     tone: Tone,
     disabled: bool,
@@ -261,7 +261,7 @@ pub fn icon_button<'a>(
 
 /// Argus 的纯文字按钮（无图标），用于对话框与简单操作。
 pub fn text_button<'a>(
-    control: &'static str,
+    control: impl Into<String>,
     label: impl Into<String>,
     tone: Tone,
     disabled: bool,
@@ -298,7 +298,7 @@ pub fn text_button<'a>(
 
 #[allow(clippy::too_many_arguments)]
 pub fn tool_button<'a>(
-    control: &'static str,
+    control: impl Into<String>,
     glyph: Icon,
     loading: bool,
     toggled: bool,
@@ -334,10 +334,12 @@ pub fn tool_button<'a>(
 
 pub fn hover_probe<'a>(
     content: Element<'a, Message>,
-    control: &'static str,
+    control: impl Into<String>,
 ) -> Element<'a, Message> {
+    let control: String = control.into();
+    let enter = control.clone();
     iced::widget::mouse_area(content)
-        .on_enter(Message::HoverControl(control, true))
+        .on_enter(Message::HoverControl(enter, true))
         .on_exit(Message::HoverControl(control, false))
         .into()
 }
@@ -452,7 +454,7 @@ pub fn text_input_style(
 
 #[allow(clippy::too_many_arguments)]
 pub fn wide_icon_text_button<'a>(
-    control: &'static str,
+    control: impl Into<String>,
     glyph: Icon,
     label: impl Into<String>,
     tone: Tone,
@@ -742,7 +744,8 @@ impl SegmentOption {
 struct SegmentedState {
     slide: Slide,
     hover: Option<usize>,
-    hover_started: Option<Instant>,
+    /// 每个选项各自播放一次悬浮动效；离开或移到相邻项不会打断未完成的播放。
+    plays: Vec<Option<Instant>>,
     tooltip: Option<usize>,
 }
 
@@ -765,7 +768,7 @@ impl Default for SegmentedState {
                 started: None,
             },
             hover: None,
-            hover_started: None,
+            plays: Vec::new(),
             tooltip: None,
         }
     }
@@ -833,7 +836,8 @@ impl<'a> Segmented<'a> {
             x += width + gap;
         }
         let width = x + 2. - if items.is_empty() { 0. } else { gap };
-        (items, width, 32.)
+        // 与 GPUI 一致：轨道 = 2px 内边距 + 26px 选项 + 2px 内边距。
+        (items, width, 30.)
     }
 
     fn geometry(&self) -> Option<Pill> {
@@ -876,6 +880,10 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for Segmented<'a> {
 
     fn diff(&self, tree: &mut Tree) {
         let state = tree.state.downcast_mut::<SegmentedState>();
+        state.plays.resize(self.options.len(), None);
+        if self.still {
+            state.plays.fill(None);
+        }
         let selected = self
             .options
             .iter()
@@ -915,7 +923,17 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for Segmented<'a> {
                 };
                 if hover != state.hover {
                     state.hover = hover;
-                    state.hover_started = hover.map(|_| Instant::now());
+                    // 只记录新进入选项的播放起点；未完成的旧播放继续走完。
+                    if let Some(index) = hover
+                        && !self.still
+                        && self
+                            .options
+                            .get(index)
+                            .is_some_and(|option| !option.selected && option.icon.is_some())
+                    {
+                        state.plays.resize(self.options.len(), None);
+                        state.plays[index] = Some(Instant::now());
+                    }
                     shell.request_redraw();
                     if self.style != SegmentStyle::Full {
                         let tooltip = hover.and_then(|index| {
@@ -969,11 +987,19 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for Segmented<'a> {
                         state.slide.from = None;
                     }
                 }
-                if let Some(started) = state.hover_started {
-                    if now.saturating_duration_since(started) < Duration::from_millis(620) {
+                for (index, play) in state.plays.iter_mut().enumerate() {
+                    let Some(started) = *play else {
+                        continue;
+                    };
+                    let duration = self
+                        .options
+                        .get(index)
+                        .and_then(|option| option.icon)
+                        .map_or(Duration::ZERO, |glyph| Motion::of(glyph).duration());
+                    if now.saturating_duration_since(started) < duration {
                         animating = true;
                     } else {
-                        state.hover_started = None;
+                        *play = None;
                     }
                 }
                 if animating {
@@ -1116,11 +1142,13 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for Segmented<'a> {
                         palette.hover,
                     );
                 }
-                let color = if selected || hovered {
+                // 与 GPUI 一致：悬浮只把文字提亮，图标保持未选中项的颜色。
+                let label_color = if selected || hovered {
                     palette.ink
                 } else {
                     palette.muted
                 };
+                let icon_color = if selected { palette.ink } else { palette.muted };
                 let mut x = rect.x + if self.style.shows_label() { 10. } else { 8. };
                 if let Some(glyph) = option.icon {
                     let icon_rect = Rectangle {
@@ -1129,19 +1157,20 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for Segmented<'a> {
                         width: 16.,
                         height: 16.,
                     };
-                    let pose = if hovered && !selected && !self.still {
-                        state
-                            .hover_started
-                            .map_or(crate::ui::widgets::Pose::REST, |started| {
-                                let motion = crate::ui::widgets::Motion::of(glyph);
-                                let t = now.saturating_duration_since(started).as_secs_f32()
-                                    / motion.duration().as_secs_f32().max(0.001);
-                                motion.pose(t)
-                            })
-                    } else {
-                        crate::ui::widgets::Pose::REST
-                    };
-                    draw_icon_pose(renderer, glyph, icon_rect, color, pose, clip);
+                    // 播放一旦开始就完整走完，选中状态变化不打断（与 GPUI 的播放注册表一致）。
+                    let pose = state
+                        .plays
+                        .get(index)
+                        .copied()
+                        .flatten()
+                        .filter(|_| !self.still)
+                        .map_or(Pose::REST, |started| {
+                            let motion = Motion::of(glyph);
+                            let t = now.saturating_duration_since(started).as_secs_f32()
+                                / motion.duration().as_secs_f32().max(0.001);
+                            motion.pose(t)
+                        });
+                    draw_icon_pose(renderer, glyph, icon_rect, icon_color, pose, clip);
                     x += 16.;
                     if self.style.shows_label() {
                         x += 6.;
@@ -1162,7 +1191,7 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for Segmented<'a> {
                             height: rect.height,
                         },
                         tokens::font(13.),
-                        color,
+                        label_color,
                         clip,
                     );
                     x += crate::table_model::measure_text(
@@ -1318,7 +1347,7 @@ impl Motion {
                 }
             }
             Self::Blink => {
-                let scale = 1. - 0.24 * (std::f32::consts::PI * t).sin();
+                let scale = 1. - 0.82 * (std::f32::consts::PI * t).sin();
                 Pose {
                     scale: (1., scale),
                     ..Pose::REST
@@ -1360,11 +1389,10 @@ fn draw_icon_pose(
     renderer.draw_svg(
         svg::Svg {
             handle: glyph.handle(),
-            color: Some(Color {
-                a: color.a * pose.alpha,
-                ..color
-            }),
+            color: Some(color),
             rotation: iced::Radians(pose.turn),
+            // 透明度只走 instance opacity：颜色 alpha 会改变光栅缓存键，
+            // 每帧生成一张新纹理，也会与 opacity 相乘造成双重淡出。
             opacity: pose.alpha,
         },
         rect,
@@ -1430,6 +1458,9 @@ impl Widget<Message, iced::Theme, iced::Renderer> for MotionIcon {
 
     fn diff(&self, tree: &mut Tree) {
         let state = tree.state.downcast_mut::<MotionState>();
+        if self.still {
+            state.started = None;
+        }
         if state.icon != self.icon {
             state.icon = self.icon;
             if !self.still {
@@ -1443,9 +1474,8 @@ impl Widget<Message, iced::Theme, iced::Renderer> for MotionIcon {
             state.started = Some(Instant::now());
             state.duration = motion.duration();
             state.entered = false;
-        } else if !self.active {
-            state.started = None;
         }
+        // 指针离开不打断已开始的播放：与 GPUI 一样每次悬浮完整播放一次。
         state.active = self.active;
     }
 
@@ -1504,7 +1534,8 @@ impl Widget<Message, iced::Theme, iced::Renderer> for MotionIcon {
             layout.bounds(),
             self.color,
             pose,
-            crate::ui::clip_rect(layout.bounds(), *viewport),
+            // 缩放/旋转会超出图标自身的 16×16 区域；只按窗口裁剪，父级裁剪交给层。
+            *viewport,
         );
     }
 }
@@ -1711,5 +1742,27 @@ mod tests {
         assert_eq!(segment_style(1000.), SegmentStyle::Full);
         assert_eq!(segment_style(800.), SegmentStyle::WithoutCounts);
         assert_eq!(segment_style(520.), SegmentStyle::Icons);
+    }
+
+    #[test]
+    fn segmented_track_height_matches_the_gpui_baseline() {
+        use super::{SegmentOption, Segmented};
+        let segmented = Segmented::new(
+            "test",
+            SegmentStyle::Full,
+            vec![SegmentOption::new("全部", true, crate::app::Message::None)],
+            crate::theme::Palette::build(false),
+            false,
+        );
+        let (items, _, height) = segmented.metrics();
+        // 26px 选项 + 上下各 2px：文字与悬浮底的中心都落在轨道中心。
+        assert_eq!(height, 30.);
+        assert_eq!(items[0].0, 2.);
+    }
+
+    #[test]
+    fn blink_compresses_as_much_as_the_gpui_baseline() {
+        let pose = Motion::Blink.pose(0.5);
+        assert!((pose.scale.1 - 0.18).abs() < 1e-5);
     }
 }

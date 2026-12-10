@@ -113,6 +113,12 @@ pub fn ease_move(t: f32) -> f32 {
     bezier(0.33, 0., 0.1, 1., t)
 }
 
+/// gpui_kit `Transition` 的默认曲线（cubic ease-out），用于详情栏宽度与导航指示条。
+pub fn ease_out_cubic(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    1. - (1. - t).powi(3)
+}
+
 /// 按比例混合两个颜色（与 GPUI 端相同，按 alpha 加权）。
 pub fn mix(from: Color, to: Color, t: f32) -> Color {
     let t = t.clamp(0., 1.);
@@ -468,6 +474,13 @@ mod tests {
         assert!((bezier(0.33, 1., 0.68, 1., 1.) - 1.).abs() < 1e-5);
         let mid = bezier(0.33, 1., 0.68, 1., 0.5);
         assert!(mid > 0.5 && mid < 1.);
+    }
+
+    #[test]
+    fn ease_out_cubic_matches_the_transition_curve() {
+        assert!(super::ease_out_cubic(0.).abs() < 1e-6);
+        assert!((super::ease_out_cubic(1.) - 1.).abs() < 1e-6);
+        assert!((super::ease_out_cubic(0.5) - 0.875).abs() < 1e-6);
     }
 
     #[test]

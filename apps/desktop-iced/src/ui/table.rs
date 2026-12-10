@@ -743,60 +743,54 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for RepoTable<'a> {
                 if !bounds.contains(position) {
                     return;
                 }
-                // 滚动条优先。
-                if v_scrollbar(bounds, rows, state.scroll_y).is_some_and(|(track, thumb)| {
-                    position.x >= track.x
-                        && position.y >= track.y
-                        && position.y <= track.y + track.height
-                        && (position.y < thumb.y
-                            || position.y > thumb.y + thumb.height
-                            || position.x > thumb.x + thumb.width)
-                }) {
-                    let (track, thumb) = v_scrollbar(bounds, rows, state.scroll_y).unwrap();
-                    let grabbed = if position.y >= thumb.y && position.y <= thumb.y + thumb.height {
+                // 滚动条优先：按住滑块可拖动；点击轨道则先跳到指针位置再拖动。
+                if let Some((track, thumb)) = v_scrollbar(bounds, rows, state.scroll_y)
+                    && position.x >= track.x
+                    && position.x <= track.x + track.width
+                    && position.y >= track.y
+                    && position.y <= track.y + track.height
+                {
+                    let on_thumb = position.y >= thumb.y && position.y <= thumb.y + thumb.height;
+                    let grabbed = if on_thumb {
                         position.y - thumb.y
                     } else {
-                        thumb.height / 2.
+                        let grabbed = thumb.height / 2.;
+                        let max = max_scroll_y(rows, bounds);
+                        let ratio = (position.y - track.y - grabbed)
+                            / (body_height(bounds) - thumb.height).max(1.);
+                        state.scroll_y = clamp_scroll(ratio * max, max);
+                        grabbed
                     };
                     state.scroll_drag = Some(ScrollDrag {
                         axis: Axis::Vertical,
                         grab: grabbed,
                     });
-                    let _ = track;
-                    let max = max_scroll_y(rows, bounds);
-                    let ratio = (position.y - (bounds.y + HEADER_HEIGHT) - grabbed)
-                        / (body_height(bounds) - thumb.height).max(1.);
-                    state.scroll_y = clamp_scroll(ratio * max, max);
                     state.glide_y = None;
                     shell.request_redraw();
                     shell.capture_event();
                     return;
                 }
-                if h_scrollbar(bounds, &self.columns, state.scroll_x).is_some_and(
-                    |(track, thumb)| {
-                        position.y >= track.y
-                            && position.x >= track.x
-                            && position.x <= track.x + track.width
-                            && (position.x < thumb.x
-                                || position.x > thumb.x + thumb.width
-                                || position.y > thumb.y + thumb.height)
-                    },
-                ) {
-                    let (track, thumb) =
-                        h_scrollbar(bounds, &self.columns, state.scroll_x).unwrap();
-                    let grabbed = if position.x >= thumb.x && position.x <= thumb.x + thumb.width {
+                if let Some((track, thumb)) = h_scrollbar(bounds, &self.columns, state.scroll_x)
+                    && position.y >= track.y
+                    && position.y <= track.y + track.height
+                    && position.x >= track.x
+                    && position.x <= track.x + track.width
+                {
+                    let on_thumb = position.x >= thumb.x && position.x <= thumb.x + thumb.width;
+                    let grabbed = if on_thumb {
                         position.x - thumb.x
                     } else {
-                        thumb.width / 2.
+                        let grabbed = thumb.width / 2.;
+                        let max = max_scroll_x(&self.columns, bounds);
+                        let ratio =
+                            (position.x - track.x - grabbed) / (bounds.width - thumb.width).max(1.);
+                        state.scroll_x = clamp_scroll(ratio * max, max);
+                        grabbed
                     };
                     state.scroll_drag = Some(ScrollDrag {
                         axis: Axis::Horizontal,
                         grab: grabbed,
                     });
-                    let max = max_scroll_x(&self.columns, bounds);
-                    let ratio =
-                        (position.x - track.x - grabbed) / (bounds.width - thumb.width).max(1.);
-                    state.scroll_x = clamp_scroll(ratio * max, max);
                     state.glide_x = None;
                     shell.request_redraw();
                     shell.capture_event();
@@ -1117,16 +1111,11 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for RepoTable<'a> {
         if nearest_edge(position, bounds, &self.columns, state.scroll_x).is_some() {
             return mouse::Interaction::ResizingHorizontally;
         }
-        if v_scrollbar(bounds, rows, state.scroll_y).is_some_and(|(track, thumb)| {
-            position.x >= track.x
-                && position.y >= track.y
-                && position.y <= track.y + track.height
-                && (position.x < thumb.x + THUMB_HOVER || position.y < thumb.y)
-        }) || h_scrollbar(bounds, &self.columns, state.scroll_x).is_some_and(|(track, thumb)| {
-            position.y >= track.y
-                && position.x >= track.x
-                && (position.y < thumb.y + THUMB_HOVER || position.x < thumb.x)
-        }) {
+        if v_scrollbar(bounds, rows, state.scroll_y)
+            .is_some_and(|(track, _)| track.contains(position))
+            || h_scrollbar(bounds, &self.columns, state.scroll_x)
+                .is_some_and(|(track, _)| track.contains(position))
+        {
             return mouse::Interaction::Grab;
         }
         if position.y <= bounds.y + HEADER_HEIGHT
@@ -1178,9 +1167,24 @@ impl<'a> Widget<Message, iced::Theme, iced::Renderer> for RepoTable<'a> {
             self.draw_header(
                 renderer, state, bounds, &columns, &rects, scroll_x, fixed, hover, clip,
             );
-            self.draw_rows(
-                renderer, state, bounds, &columns, &rects, scroll_x, scroll_y, fixed, hover, clip,
+            // 行必须裁剪在表头下方的正文区内：滚动时半行不能盖到表头上。
+            let body_clip = crate::ui::clip_rect(
+                clip,
+                Rectangle {
+                    x: bounds.x,
+                    y: bounds.y + HEADER_HEIGHT,
+                    width: bounds.width,
+                    height: body_height(bounds),
+                },
             );
+            if body_clip.width > 0. && body_clip.height > 0. {
+                renderer.with_layer(body_clip, |renderer| {
+                    self.draw_rows(
+                        renderer, state, bounds, &columns, &rects, scroll_x, scroll_y, fixed,
+                        hover, clip,
+                    );
+                });
+            }
             // 表头带底部分隔线，行本身没有分隔线。
             fill_quad(
                 renderer,

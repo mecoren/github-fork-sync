@@ -206,7 +206,7 @@ fn about_card<'a>(app: &'a App, palette: Palette) -> Element<'a, Message> {
                 false,
                 false,
                 palette,
-                app.hovered_control == Some("open-docs"),
+                app.hovered_control.as_deref() == Some("open-docs"),
                 Message::OpenUrl(
                     "https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository".into()
                 ),
