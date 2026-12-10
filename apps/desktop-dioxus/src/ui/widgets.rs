@@ -4,7 +4,7 @@ use gfs_state::icon_name::Icon;
 use crate::{
     app::AppModel,
     icons::IconView,
-    theme::{self, ThemeState},
+    theme::{self, Palette, ThemeState},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -77,10 +77,11 @@ pub fn Button(
     } else {
         palette.ink.css()
     };
+    let mut hover_play = use_signal(|| 0u64);
     let icon_el = if busy {
         rsx! { Spinner { size: 16.0, color: icon_color.clone() } }
     } else if let Some(icon) = icon {
-        rsx! { IconView { icon, size: 16.0, color: icon_color.clone(), motion: true } }
+        rsx! { IconView { icon, size: 16.0, color: icon_color.clone(), motion: true, trigger: Some(hover_play()) } }
     } else {
         rsx! {}
     };
@@ -98,6 +99,7 @@ pub fn Button(
             class: "{hover_class}",
             style: "height:32px;{width}padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid {border};border-radius:4px;background:{background};color:{foreground};font-size:{font}px;font-weight:400;white-space:nowrap;flex:0 0 auto;{border_bottom}{opacity}",
             onmouseenter: move |_| {
+                hover_play.set(hover_play() + 1);
                 if let Some(text) = &hover_text {
                     hover_model.set_tooltip(text.clone());
                 }
@@ -211,6 +213,53 @@ pub fn EmptyState(icon: Icon, title: String, hint: String, children: Element) ->
             div { style: "font-size:{hint_font}px;color:{muted};max-width:420px;line-height:1.5;", "{hint}" }
             {children}
         }
+    }
+}
+
+/// Argus 输入框面：空闲 `stroke` 描边 + 悬停淡 accent 提亮；聚焦
+/// `layer_strong` 面 + 2px accent 底边；有内容 accent 55% 描边 + 淡 accent 面
+/// + 1px accent 底边。返回（输入框边框/底色片段, 附加 class）。
+pub fn input_face(palette: &Palette, focused: bool, filled: bool) -> (String, &'static str) {
+    if filled {
+        (
+            format!(
+                "border:1px solid {};background:{};",
+                palette.accent.with_alpha(0.55).css(),
+                theme::mix(palette.control, palette.accent, 0.09).css()
+            ),
+            "",
+        )
+    } else if focused {
+        (
+            format!(
+                "border:1px solid {};background:{};",
+                palette.stroke.css(),
+                palette.layer_strong.css()
+            ),
+            "",
+        )
+    } else {
+        (
+            format!("border:1px solid {};", palette.stroke.css()),
+            "g-input-idle",
+        )
+    }
+}
+
+/// 输入框底边覆盖层：聚焦 2px accent、有内容 1px accent、空闲 `control_edge`
+/// 叠在 1px 描边下方形成更强底边；与 [`input_face`] 成对使用。
+pub fn input_edge_style(palette: &Palette, focused: bool, filled: bool) -> String {
+    if focused || filled {
+        let height = if focused { 2.0 } else { 1.0 };
+        format!(
+            "position:absolute;left:3px;right:3px;bottom:0;height:{height}px;background:{};pointer-events:none;",
+            palette.accent.css()
+        )
+    } else {
+        format!(
+            "position:absolute;left:3px;right:3px;bottom:-1px;height:1px;background:{};pointer-events:none;",
+            palette.control_edge.css()
+        )
     }
 }
 

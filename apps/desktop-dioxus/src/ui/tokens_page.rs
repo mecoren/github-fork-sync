@@ -5,7 +5,7 @@ use gfs_state::icon_name::Icon;
 use crate::{
     app::AppModel,
     icons::IconView,
-    ui::widgets::{Button, PageHeader, Tone},
+    ui::widgets::{Button, PageHeader, Tone, input_edge_style, input_face},
 };
 
 #[component]
@@ -23,8 +23,14 @@ pub fn TokensPage() -> Element {
 
     let mut name = use_signal(String::new);
     let mut value = use_signal(String::new);
+    let mut name_focused = use_signal(|| false);
+    let mut token_focused = use_signal(|| false);
     let name_value = name();
     let value_value = value();
+    let (name_face, name_class) = input_face(&palette, name_focused(), !name_value.is_empty());
+    let name_edge = input_edge_style(&palette, name_focused(), !name_value.is_empty());
+    let (token_face, token_class) = input_face(&palette, token_focused(), !value_value.is_empty());
+    let token_edge = input_edge_style(&palette, token_focused(), !value_value.is_empty());
 
     let ink = palette.ink.css();
     let muted = palette.muted.css();
@@ -32,7 +38,6 @@ pub fn TokensPage() -> Element {
     let accent = palette.accent.css();
     let stroke = palette.stroke.css();
     let layer = palette.layer.css();
-    let background = palette.layer_strong.css();
     let hover = palette.hover.css();
     let success = palette.success.css();
     let accent_bg = palette.accent.with_alpha(0.14).css();
@@ -78,12 +83,20 @@ pub fn TokensPage() -> Element {
                                 input {
                                     r#type: "text",
                                     value: "{name_value}",
+                                    class: "{name_class}",
                                     aria_label: "名称",
-                                    style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 8px;font-size:{body_font}px;color:{ink};",
+                                    style: "width:100%;height:32px;{name_face}border-radius:4px;padding:0 8px;font-size:{body_font}px;color:{ink};",
                                     oninput: move |event| name.set(event.value()),
-                                    onfocus: move |_| model_name_focus.typing.set(true),
-                                    onblur: move |_| model_name_blur.typing.set(false),
+                                    onfocus: move |_| {
+                                        name_focused.set(true);
+                                        model_name_focus.typing.set(true);
+                                    },
+                                    onblur: move |_| {
+                                        name_focused.set(false);
+                                        model_name_blur.typing.set(false);
+                                    },
                                 }
+                                div { style: "{name_edge}" }
                                 if name_value.is_empty() {
                                     div { style: "position:absolute;left:8px;top:8px;font-size:{body_font}px;color:{faint};pointer-events:none;", "名称" }
                                 }
@@ -97,12 +110,20 @@ pub fn TokensPage() -> Element {
                                 input {
                                     r#type: "text",
                                     value: "{value_value}",
+                                    class: "{token_class}",
                                     aria_label: "Token",
-                                    style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 8px;font-size:{body_font}px;color:{ink};font-family:{mono};",
+                                    style: "width:100%;height:32px;{token_face}border-radius:4px;padding:0 8px;font-size:{body_font}px;color:{ink};font-family:{mono};",
                                     oninput: move |event| value.set(event.value()),
-                                    onfocus: move |_| model_value_focus.typing.set(true),
-                                    onblur: move |_| model_value_blur.typing.set(false),
+                                    onfocus: move |_| {
+                                        token_focused.set(true);
+                                        model_value_focus.typing.set(true);
+                                    },
+                                    onblur: move |_| {
+                                        token_focused.set(false);
+                                        model_value_blur.typing.set(false);
+                                    },
                                 }
+                                div { style: "{token_edge}" }
                                 if value_value.is_empty() {
                                     div { style: "position:absolute;left:8px;top:8px;font-size:{body_font}px;color:{faint};pointer-events:none;font-family:{mono};", "Token（ghp_…）" }
                                 }

@@ -42,7 +42,7 @@ pub fn Nav() -> Element {
     let mut nav_from = use_signal(|| selected_index);
     let mut nav_to = use_signal(|| selected_index);
     let mut nav_start = use_signal(Instant::now);
-    let _ = (model.frame)();
+    let mut item_hover = use_signal(|| (usize::MAX, 0u64));
     let nav_model_effect = model.clone();
     use_effect(move || {
         let _ = (nav_model_effect.revision)();
@@ -59,6 +59,10 @@ pub fn Nav() -> Element {
         }
     });
     let nav_t = ((nav_start)().elapsed().as_secs_f32() / 0.220).min(1.0);
+    if !model.reduce_motion && nav_t < 1.0 {
+        // 仅在指示器位移的 220ms 内订阅帧时钟。
+        let _ = (model.frame)();
+    }
     let nav_eased = if model.reduce_motion {
         1.0
     } else {
@@ -101,13 +105,22 @@ pub fn Nav() -> Element {
                         let item_color = if selected { ink.clone() } else { muted.clone() };
                         let background = if selected { hover_strong.clone() } else { "transparent".to_owned() };
                         let class = if selected { "g-nav-item selected" } else { "g-nav-item" };
+                        let hover_tick = if (item_hover)().0 == index {
+                            Some((item_hover)().1)
+                        } else {
+                            None
+                        };
                         rsx! {
                             button {
                                 key: "{index}",
                                 class: "{class}",
                                 style: "height:36px;flex:0 0 36px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:4px;background:{background};color:{item_color};font-size:{font}px;text-align:left;",
                                 onclick: move |_| model_item.update(|app| app.set_page(item)),
-                                IconView { icon: page_icon(item), size: 16.0, color: item_color.clone(), motion: true }
+                                onmouseenter: move |_| {
+                                    let (_, tick) = item_hover();
+                                    item_hover.set((index, tick + 1));
+                                },
+                                IconView { icon: page_icon(item), size: 16.0, color: item_color.clone(), motion: true, trigger: hover_tick }
                                 if expanded {
                                     span { style: "white-space:nowrap;", "{page_label(item)}" }
                                 }

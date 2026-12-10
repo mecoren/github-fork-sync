@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use dioxus_native::prelude::*;
 use gfs_model::StatusFilter;
@@ -77,70 +77,6 @@ pub fn RepoPage() -> Element {
     let full = table_width >= crate::theme::SEGMENT_FULL_WIDTH * scale;
     let show_counts = full;
     let icon_only = table_width < crate::theme::SEGMENT_WITHOUT_COUNTS_WIDTH * scale;
-
-    // 详情栏宽度：显示时 0→目标、隐藏时目标→0，均 200ms；拖动与减少动态时直接落位。
-    let initial_pane = {
-        let state = model.state.borrow();
-        if state.settings.value.details_shown {
-            state.clamp_details_width(state.settings.value.details_width)
-        } else {
-            0.0
-        }
-    };
-    let pane_from = use_signal(|| initial_pane);
-    let pane_to = use_signal(|| initial_pane);
-    let pane_started = use_signal(Instant::now);
-    let pane_model = model.clone();
-    use_effect(move || {
-        let _ = (pane_model.revision)();
-        let now = Instant::now();
-        let target = {
-            let state = pane_model.state.borrow();
-            if state.settings.value.details_shown {
-                state.clamp_details_width(state.settings.value.details_width)
-            } else {
-                0.0
-            }
-        };
-        let mut to = pane_to;
-        if (to)() != target {
-            let elapsed = now
-                .saturating_duration_since((pane_started)())
-                .as_secs_f32()
-                / 0.2;
-            let current = if elapsed >= 1.0 {
-                (to)()
-            } else {
-                let eased = crate::theme::ease_move(elapsed);
-                (pane_from)() + ((to)() - (pane_from)()) * eased
-            };
-            let mut from = pane_from;
-            from.set(current);
-            to.set(target);
-            let mut started = pane_started;
-            started.set(now);
-            let (dragging, reduce_motion) = {
-                let state = pane_model.state.borrow();
-                (state.details_drag.is_some(), pane_model.reduce_motion)
-            };
-            if !dragging && !reduce_motion {
-                // 多留一帧，保证最后落到精确目标宽度。
-                pane_model.start_animation(216);
-            }
-        }
-    });
-    let _ = (model.frame)();
-    let pane_elapsed = Instant::now()
-        .saturating_duration_since((pane_started)())
-        .as_secs_f32()
-        / 0.2;
-    let pane_dragging = model.state.borrow().details_drag.is_some();
-    let pane_width = if model.reduce_motion || pane_dragging || pane_elapsed >= 1.0 {
-        (pane_to)()
-    } else {
-        let eased = crate::theme::ease_move(pane_elapsed);
-        (pane_from)() + ((pane_to)() - (pane_from)()) * eased
-    };
 
     let muted = palette.muted.css();
     let faint = palette.faint.css();
@@ -295,11 +231,87 @@ pub fn RepoPage() -> Element {
                         }
                     }
                 }
-                if pane_width > 0.5 {
-                    Details { width: pane_width }
-                }
+                DetailsPane {}
             }
         }
+    }
+}
+
+/// 详情栏宽度动画：显示时 0→目标、隐藏时目标→0，均 200ms；拖动与减少动态
+/// 时直接落位。独立成组件，只在动画期间订阅帧时钟，表格不随每帧重绘。
+#[component]
+fn DetailsPane() -> Element {
+    let model = use_context::<AppModel>();
+    let initial_pane = {
+        let state = model.state.borrow();
+        if state.settings.value.details_shown {
+            state.clamp_details_width(state.settings.value.details_width)
+        } else {
+            0.0
+        }
+    };
+    let pane_from = use_signal(|| initial_pane);
+    let pane_to = use_signal(|| initial_pane);
+    let pane_started = use_signal(|| Instant::now() - Duration::from_secs(1));
+    let pane_model = model.clone();
+    let _ = (model.revision)();
+    use_effect(move || {
+        let _ = (pane_model.revision)();
+        let now = Instant::now();
+        let target = {
+            let state = pane_model.state.borrow();
+            if state.settings.value.details_shown {
+                state.clamp_details_width(state.settings.value.details_width)
+            } else {
+                0.0
+            }
+        };
+        let mut to = pane_to;
+        if (to)() != target {
+            let elapsed = now
+                .saturating_duration_since((pane_started)())
+                .as_secs_f32()
+                / 0.2;
+            let current = if elapsed >= 1.0 {
+                (to)()
+            } else {
+                let eased = crate::theme::ease_move(elapsed);
+                (pane_from)() + ((to)() - (pane_from)()) * eased
+            };
+            let mut from = pane_from;
+            from.set(current);
+            to.set(target);
+            let mut started = pane_started;
+            started.set(now);
+            let (dragging, reduce_motion) = {
+                let state = pane_model.state.borrow();
+                (state.details_drag.is_some(), pane_model.reduce_motion)
+            };
+            if !dragging && !reduce_motion {
+                // 多留一帧，保证最后落到精确目标宽度。
+                pane_model.start_animation(216);
+            }
+        }
+    });
+    let pane_elapsed = Instant::now()
+        .saturating_duration_since((pane_started)())
+        .as_secs_f32()
+        / 0.2;
+    let pane_dragging = model.state.borrow().details_drag.is_some();
+    if !model.reduce_motion && !pane_dragging && pane_elapsed < 1.0 {
+        let _ = (model.frame)();
+    }
+    let width = if model.reduce_motion || pane_dragging || pane_elapsed >= 1.0 {
+        (pane_to)()
+    } else {
+        let eased = crate::theme::ease_move(pane_elapsed);
+        (pane_from)() + ((pane_to)() - (pane_from)()) * eased
+    };
+    if width <= 0.5 {
+        return rsx! {};
+    }
+    rsx! {
+        Details { width }
     }
 }
 
@@ -400,7 +412,7 @@ pub fn Segmented(
     let mut to_width = use_signal(|| target_width);
     let mut pill_started = use_signal(|| None::<Instant>);
     let mut pill_selected = use_signal(|| selected);
-    let _ = (model.frame)();
+    let mut hover_play = use_signal(|| (usize::MAX, 0u64));
 
     let now = Instant::now();
     if !options.is_empty() {
@@ -447,6 +459,10 @@ pub fn Segmented(
         .map(|started| now.saturating_duration_since(started).as_secs_f32() / 0.25)
         .unwrap_or(1.0)
         .min(1.0);
+    if !reduce_motion && elapsed < 1.0 {
+        // 只在胶囊位移的 250ms 内订阅帧时钟，静止后不再逐帧重绘。
+        let _ = (model.frame)();
+    }
     let (pill_left, pill_width) = if reduce_motion || elapsed >= 1.0 {
         (target_left, target_width)
     } else {
@@ -485,12 +501,19 @@ pub fn Segmented(
                     };
                     let hover_model = model.clone();
                     let leave_model = model.clone();
+                    let hover_tick = if (hover_play)().0 == index {
+                        Some((hover_play)().1)
+                    } else {
+                        None
+                    };
                     rsx! {
                         button {
                             key: "{index}",
                             class: if is_selected { "g-seg-option selected" } else { "g-seg-option" },
                             style: "position:relative;z-index:1;width:{width}px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:4px;font-size:{font}px;flex:0 0 {width}px;white-space:nowrap;",
                             onmouseenter: move |_| {
+                                let (_, tick) = hover_play();
+                                hover_play.set((index, tick + 1));
                                 if let Some(text) = &tooltip {
                                     hover_model.set_tooltip(text.clone());
                                 }
@@ -498,7 +521,7 @@ pub fn Segmented(
                             onmouseleave: move |_| leave_model.clear_tooltip(),
                             onclick: move |_| onselect.call(index),
                             if let Some(icon) = option.icon {
-                                IconView { icon, size: 14.0, color: color.clone(), motion: true }
+                                IconView { icon, size: 14.0, color: color.clone(), motion: true, trigger: hover_tick }
                             }
                             if !icon_only {
                                 span { style: "white-space:nowrap;", "{option.label}" }

@@ -39,6 +39,7 @@ pub fn TitleBar() -> Element {
     let mut model_minimize = model.clone();
     let mut model_maximize = model.clone();
     let mut model_close = model.clone();
+    let mut theme_hover = use_signal(|| 0u64);
 
     rsx! {
         div {
@@ -68,39 +69,40 @@ pub fn TitleBar() -> Element {
                 style: "display:flex;align-items:center;height:32px;flex:0 0 auto;",
                 button {
                     class: "g-caption",
-                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{muted};",
+                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{ink};",
                     onmousedown: stop,
+                    onmouseenter: move |_| theme_hover.set(theme_hover() + 1),
                     onclick: move |_| {
                         model_theme.update(|app| {
                             let current = theme::resolve_dark(app.settings.value.theme, model_theme.system_dark);
                             app.set_theme(if current { ThemePref::Light } else { ThemePref::Dark });
                         });
                     },
-                    IconView { icon: theme_icon, size: 16.0, color: muted.clone() }
+                    IconView { icon: theme_icon, size: 16.0, color: ink.clone(), motion: true, trigger: Some(theme_hover()) }
                 }
                 button {
                     class: "g-caption",
-                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{muted};",
+                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{ink};",
                     onmousedown: stop,
                     onclick: move |_| model_minimize.platform.minimize(),
-                    IconView { icon: Icon::WindowMinimize, size: 16.0, color: muted.clone() }
+                    IconView { icon: Icon::WindowMinimize, size: 16.0, color: ink.clone() }
                 }
                 button {
                     class: "g-caption",
-                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{muted};",
+                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{ink};",
                     onmousedown: stop,
                     onclick: move |_| {
                         model_maximize.platform.toggle_maximize();
                         model_maximize.maximized.set(model_maximize.platform.is_maximized());
                     },
-                    IconView { icon: maximize_icon, size: 16.0, color: muted.clone() }
+                    IconView { icon: maximize_icon, size: 16.0, color: ink.clone() }
                 }
                 button {
                     class: "g-caption-close",
-                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{muted};",
+                    style: "width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:{ink};",
                     onmousedown: stop,
                     onclick: move |_| model_close.platform.close(),
-                    IconView { icon: Icon::WindowClose, size: 16.0, color: muted.clone() }
+                    IconView { icon: Icon::WindowClose, size: 16.0, color: ink.clone() }
                 }
             }
         }
@@ -120,9 +122,10 @@ fn SearchBox(query: String, focused_hint: bool) -> Element {
     let faint = palette.faint.css();
     let muted = palette.muted.css();
     let accent = palette.accent.css();
-    let stroke = palette.stroke.css();
     let stroke_strong = palette.stroke_strong.css();
-    let background = palette.layer_strong.css();
+    let filled = !query.is_empty();
+    let (face, face_class) = crate::ui::widgets::input_face(&palette, focused_hint, filled);
+    let edge = crate::ui::widgets::input_edge_style(&palette, focused_hint, filled);
     let icon_color = if query.is_empty() {
         muted.clone()
     } else {
@@ -159,8 +162,9 @@ fn SearchBox(query: String, focused_hint: bool) -> Element {
             input {
                 r#type: "text",
                 value: "{query}",
+                class: "{face_class}",
                 aria_label: "搜索仓库",
-                style: "width:100%;height:32px;border:1px solid {stroke};border-radius:4px;background:{background};padding:0 62px 0 31px;font-size:{font}px;color:{ink};",
+                style: "width:100%;height:32px;{face}border-radius:4px;padding:0 62px 0 31px;font-size:{font}px;color:{ink};",
                 onmousedown: stop,
                 onmounted: move |event| {
                     *mounted_mount.borrow_mut() = Some(event.data());
@@ -175,6 +179,7 @@ fn SearchBox(query: String, focused_hint: bool) -> Element {
                     });
                 },
             }
+            div { style: "{edge}" }
             if query.is_empty() {
                 div {
                     style: "position:absolute;left:31px;top:8px;font-size:{font}px;color:{faint};line-height:16px;pointer-events:none;",

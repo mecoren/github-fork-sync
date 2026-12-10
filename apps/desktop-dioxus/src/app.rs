@@ -1,10 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -188,7 +185,8 @@ impl AppModel {
             text,
             since: Instant::now(),
         }));
-        self.start_animation(500);
+        // 多留一帧：500ms 时门在整帧边界上，确保到点后还有一帧能显示浮层。
+        self.start_animation(532);
     }
 
     pub fn clear_tooltip(&self) {
@@ -438,15 +436,12 @@ pub fn App() -> Element {
     }
 
     let window: Arc<dyn Window> = use_window();
-    let frame_active = use_hook(|| Arc::new(AtomicBool::new(true)));
     {
-        // 16ms 帧时钟：仅在忙碌/动画窗口内 bump frame 并请求重绘；
-        // 空闲时只做一次轻量检查，不产生重绘。
+        // 16ms 帧时钟：只在忙碌/动画窗口内 bump frame。信号写入会让 Dioxus
+        // 文档脏化并自行请求重绘，因此无需额外的重绘线程；空闲时不产生重绘。
         let model_anim = model.clone();
-        let active = frame_active.clone();
         use_future(move || {
             let model = model_anim.clone();
-            let active = active.clone();
             async move {
                 let mut frame_signal = frame;
                 let mut toast_tick = Instant::now();
@@ -465,7 +460,6 @@ pub fn App() -> Element {
                     let animating =
                         (model.anim_until)().is_some_and(|until| Instant::now() < until);
                     if busy || animating {
-                        active.store(true, Ordering::Relaxed);
                         // 滚轮滑行：按 0.3 系数逼近目标，约 6–12 帧收敛。
                         let v_target = (model.scroll_target)();
                         let v_current = (model.table_scroll)();
@@ -487,7 +481,6 @@ pub fn App() -> Element {
                         }
                         frame_signal.set((frame_signal)().wrapping_add(1));
                     } else if toast {
-                        active.store(true, Ordering::Relaxed);
                         // Toast 静态展示，不需要 60fps 整页重绘；4fps 足够
                         // 驱动 5s 到期与剩余时间渲染。
                         if toast_tick.elapsed() >= Duration::from_millis(250) {
@@ -495,7 +488,6 @@ pub fn App() -> Element {
                             frame_signal.set((frame_signal)().wrapping_add(1));
                         }
                     } else {
-                        active.store(false, Ordering::Relaxed);
                         let v_target = (model.scroll_target)();
                         if ((model.table_scroll)() - v_target).abs() > f32::EPSILON {
                             let mut value = model.table_scroll;
@@ -513,25 +505,6 @@ pub fn App() -> Element {
                     }
                 }
             }
-        });
-    }
-    {
-        // Dioxus Native 的异步任务依赖事件循环轮询；空闲时没有窗口事件就不会
-        // 推进 toast 定时器/网络事件泵。这里用按需 request_redraw 驱动：
-        // 仅在 Toast、加载、检查、同步、动画期间活跃，空闲时停止。
-        let window = window.clone();
-        let active = frame_active.clone();
-        use_hook(move || {
-            std::thread::spawn(move || {
-                loop {
-                    if active.load(Ordering::Relaxed) {
-                        window.request_redraw();
-                        std::thread::sleep(Duration::from_millis(8));
-                    } else {
-                        std::thread::sleep(Duration::from_millis(50));
-                    }
-                }
-            });
         });
     }
     let modifiers = use_hook(|| Rc::new(Cell::new(ModifiersState::empty())));
@@ -731,17 +704,6 @@ pub fn App() -> Element {
         let _ = (model_effect.revision)();
         let theme = model_effect.theme();
         let _ = model_effect.platform.configure(theme.dark, mica_for_effect);
-        let state = model_effect.state.borrow();
-        let busy = state.toast.is_some()
-            || state.loading
-            || state.checking
-            || state.syncing
-            || state.progress.is_some();
-        drop(state);
-        let animating = (model_effect.anim_until)().is_some_and(|until| Instant::now() < until);
-        let tooltip_pending = (model_effect.tooltip)()
-            .is_some_and(|tooltip| tooltip.since.elapsed() < Duration::from_millis(500));
-        frame_active.store(busy || animating || tooltip_pending, Ordering::Relaxed);
     });
 
     let mut pointer_sig = pointer;
@@ -779,6 +741,8 @@ fn TooltipOverlay() -> Element {
         return rsx! {};
     };
     if !model.reduce_motion && tooltip.since.elapsed() < Duration::from_millis(500) {
+        // 延迟 500ms 显示：订阅帧时钟，到点后重绘一次。
+        let _ = (model.frame)();
         return rsx! {};
     }
     let palette = theme.palette;
@@ -807,25 +771,21 @@ fn TooltipOverlay() -> Element {
 fn PageHost() -> Element {
     crate::stats::frame();
     let model = use_context::<AppModel>();
+    // 组件按 props 记忆化，这里必须订阅 revision 才能在页面切换时重绘。
     let _ = (model.revision)();
-    let _ = (model.frame)();
     let page = model.state.borrow().page;
-    let page_model = model.clone();
-    use_effect(move || {
-        let _ = (page_model.revision)();
-        let current = page_model.state.borrow().page;
-        let mut last = page_model.last_page;
-        if last() != current {
-            last.set(current);
-            // 输入框随页面卸载时不会触发 blur，若不清零 typing，之后所有
-            // 快捷键都会被当成“正在输入”而失效。
-            let mut typing = page_model.typing;
-            typing.set(false);
-            let mut start = page_model.page_start;
-            start.set(Instant::now());
-            page_model.start_animation(160);
-        }
-    });
+    // 页面切换在渲染期判定，避免先整页显示一帧再回到入场起点。
+    let mut last_page = model.last_page;
+    if last_page() != page {
+        last_page.set(page);
+        // 输入框随页面卸载时不会触发 blur，若不清零 typing，之后所有
+        // 快捷键都会被当成“正在输入”而失效。
+        let mut typing = model.typing;
+        typing.set(false);
+        let mut start = model.page_start;
+        start.set(Instant::now());
+        model.start_animation(160);
+    }
     let elapsed = (model.page_start)().elapsed().as_secs_f32();
     let t = (elapsed / 0.160).min(1.0);
     let eased = if model.reduce_motion {
@@ -833,6 +793,10 @@ fn PageHost() -> Element {
     } else {
         theme::ease_out_cubic(t)
     };
+    if !model.reduce_motion && t < 1.0 {
+        // 只在 160ms 入场期间订阅帧时钟，静止后不再逐帧重建整页。
+        let _ = (model.frame)();
+    }
     let opacity = 0.4 + 0.6 * eased;
     let ty = 6.0 * (1.0 - eased);
     rsx! {

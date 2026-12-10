@@ -413,6 +413,8 @@ pub fn global_css(theme: &ThemeState) -> String {
     let muted = p.muted.css();
     let faint = p.faint.css();
     let background = p.background.css();
+    let layer_strong = p.layer_strong.css();
+    let input_hover = mix(p.layer_strong, p.accent, 0.05).css();
     let scroll_thumb = p.scroll_thumb.css();
     let scroll_thumb_hover = p.scroll_thumb_hover.css();
 
@@ -464,6 +466,9 @@ a:hover {{ color: {ink}; }}
 .g-details:hover .g-details-grip {{ opacity:1; }}
 .g-checkbox {{ border:1px solid {stroke_strong}; background:{background}; border-radius:4px; }}
 .g-checkbox.checked {{ border-color:{accent}; background:{accent}; color:{on_accent}; }}
+/* 输入框空闲面：底色由 CSS 控制，悬停只淡淡提亮一层 accent（与 GPUI 一致）。 */
+.g-input-idle {{ background:{layer_strong}; }}
+.g-input-idle:hover {{ background:{input_hover}; }}
 .g-scrollbar {{ position:absolute; background:transparent; }}
 .g-scroll-thumb {{ background:{scroll_thumb}; border-radius:2px; }}
 .g-scroll-thumb:hover {{ background:{scroll_thumb_hover}; }}
