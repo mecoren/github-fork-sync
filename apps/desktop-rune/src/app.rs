@@ -773,7 +773,11 @@ impl ForkSyncApp {
         let Some(placement) = handle.placement() else {
             return;
         };
-        let bounds = saved_window_bounds(&placement);
+        // 隐藏/最小化或窗口被移出桌面时，系统可能给出 0 尺寸或 -32000 附近的
+        // 位置；写回设置会让下次启动直接落在屏幕外。
+        let Some(bounds) = saved_window_bounds(&placement) else {
+            return;
+        };
         if self.last_saved.is_none() {
             // 首帧只记录当前摆放，不把默认位置写回设置；最大化状态仍要用于标题栏按钮。
             self.maximized = bounds.maximized;
@@ -852,9 +856,23 @@ pub fn on_key(app: &mut ForkSyncApp, event: &KeyEvent, tx: &mut Tx) -> bool {
     app.handle_key(event, tx)
 }
 
+/// 是否值得写回设置：宽高必须为正，位置不能是 Windows 隐藏窗口的屏幕外哨兵。
+pub(crate) fn valid_window_bounds(bounds: &SavedWindow) -> bool {
+    const OFFSCREEN: f32 = -10_000.;
+    bounds.x.is_finite()
+        && bounds.y.is_finite()
+        && bounds.width.is_finite()
+        && bounds.height.is_finite()
+        && bounds.width >= 200.
+        && bounds.height >= 200.
+        && bounds.x > OFFSCREEN
+        && bounds.y > OFFSCREEN
+}
+
 /// 保存给设置文件的窗口摆放。最大化时用 `placement.restore` 的还原框，避免把
-/// 铺满工作区的当前尺寸写回，导致下次还原时窗口变成全屏大小。
-fn saved_window_bounds(placement: &rune::WindowPlacement) -> SavedWindow {
+/// 铺满工作区的当前尺寸写回，导致下次还原时窗口变成全屏大小。无效摆放返回
+/// `None`，调用方保持上一次的有效值。
+fn saved_window_bounds(placement: &rune::WindowPlacement) -> Option<SavedWindow> {
     let scale = if placement.scale > 0. {
         placement.scale as f32
     } else {
@@ -874,20 +892,22 @@ fn saved_window_bounds(placement: &rune::WindowPlacement) -> SavedWindow {
             placement.content_size.1 as f32 / scale,
         ),
     };
-    SavedWindow {
+    let bounds = SavedWindow {
         x,
         y,
         width,
         height,
         maximized: placement.maximized,
-    }
+    };
+    valid_window_bounds(&bounds).then_some(bounds)
 }
 
 pub fn on_close(app: &mut ForkSyncApp, _tx: &mut Tx) {
     if let Some(handle) = app.window.borrow().clone()
         && let Some(placement) = handle.placement()
+        && let Some(bounds) = saved_window_bounds(&placement)
     {
-        app.state.set_window_bounds(saved_window_bounds(&placement));
+        app.state.set_window_bounds(bounds);
     }
     app.save_settings();
 }
@@ -968,7 +988,7 @@ mod tests {
             display: None,
             work_area: None,
         };
-        let saved = saved_window_bounds(&placement);
+        let saved = saved_window_bounds(&placement).expect("valid restore frame");
         assert_eq!((saved.x, saved.y), (0., 0.));
         assert!((saved.width - 1180.).abs() < 0.01, "width {}", saved.width);
         assert!(
@@ -977,5 +997,25 @@ mod tests {
             saved.height
         );
         assert!(saved.maximized);
+    }
+
+    #[test]
+    fn hidden_window_placement_is_not_saved() {
+        let placement = rune::WindowPlacement {
+            position: (-32_000, -32_000),
+            content_position: (-32_000, -32_000),
+            content_size: (0, 0),
+            scale: 1.75,
+            maximized: false,
+            minimized: false,
+            full_screen: false,
+            restore: None,
+            display: None,
+            work_area: None,
+        };
+        assert!(
+            saved_window_bounds(&placement).is_none(),
+            "0x0 offscreen placement must not overwrite settings"
+        );
     }
 }

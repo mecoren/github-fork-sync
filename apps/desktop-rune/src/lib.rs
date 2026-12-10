@@ -17,7 +17,9 @@ pub fn run() -> anyhow::Result<()> {
     let (settings, settings_warning) = gfs_settings::SettingsStore::load();
     let (vault, vault_warning) = gfs_vault::VaultStore::new().load();
     let (runtime, rx) = gfs_runtime::AppRuntime::new()?;
-    let saved = settings.value.window;
+    // 历史版本可能在窗口隐藏/最小化时把 0 尺寸或屏幕外坐标写进设置；
+    // 启动时直接丢弃这类摆放，回到默认尺寸并让系统居中。
+    let saved = settings.value.window.filter(app::valid_window_bounds);
     let start_page = cli.page.unwrap_or(settings.value.start_page);
     let mica = gfs_platform::supports_mica() && !cli.opaque_window;
     let theme_override: Option<ThemePref> = cli.theme;
