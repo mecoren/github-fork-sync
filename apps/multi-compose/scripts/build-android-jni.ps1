@@ -1,4 +1,4 @@
-# 构建 Compose 端 Android JNI 动态库并复制到 jniLibs。
+﻿# 构建 Compose 端 Android JNI 动态库并复制到 jniLibs。
 # 用法：powershell -File scripts/build-android-jni.ps1 [-Ndk <ndk 目录>] [-Abis "arm64-v8a,x86_64"]
 
 param(

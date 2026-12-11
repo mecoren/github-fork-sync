@@ -1,4 +1,4 @@
-# 构建 Windows JNI 并复制到 Compose 可分发资源目录。
+﻿# 构建 Windows JNI 并复制到 Compose 可分发资源目录。
 $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Resolve-Path (Join-Path $scriptDir "../../..")

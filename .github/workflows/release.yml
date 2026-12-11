@@ -596,12 +596,13 @@ jobs:
             throw "nsh: 发布包校验失败（$actual != $expected）"
           }
           Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
-          $home = Join-Path $env:RUNNER_TEMP 'nsh'
-          if (-not (Test-Path (Join-Path $home 'bin\nsh.exe'))) {
+          # 不能用 $home：PowerShell 变量不区分大小写，会撞上只读的 $HOME。
+          $nshHome = Join-Path $env:RUNNER_TEMP 'nsh'
+          if (-not (Test-Path (Join-Path $nshHome 'bin\nsh.exe'))) {
             throw "nsh: 发布包内缺少 bin\nsh.exe"
           }
-          "NSH_HOME=$home" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          (Join-Path $home 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "NSH_HOME=$nshHome" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Join-Path $nshHome 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: 打包 Android APK
         shell: pwsh
