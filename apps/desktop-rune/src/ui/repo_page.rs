@@ -23,7 +23,8 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     } else {
         theme::NAV_RAIL
     };
-    let pane = clamp_details(viewport, app.state.nav_expanded, app.details_width(now));
+    // 动画中的宽度不能再次收口：收起时目标为 0，再 clamp 会让详情栏停在 300px。
+    let pane = app.details_width(now);
     let table_width = (viewport - nav - 2. * theme::PAGE_PADDING - pane).max(0.);
     let compact_actions = table_width < 980. * (styles.state.font(13.) / 13.);
 
@@ -264,7 +265,7 @@ fn table_card(app: &ForkSyncApp, styles: &TextStyles, table_width: f32, compact:
             "正在从 api.github.com 读取仓库列表与默认分支最新提交。",
         )
     } else {
-        repo_table::render(app, styles)
+        repo_table::render(app, styles, table_width)
     };
 
     col()

@@ -104,9 +104,10 @@ fn text_field(
     let mut input = rune::text_input(edit, styles.plain(13.))
         .key(control)
         .single_line()
-        .h_full()
         .grow(1.)
         .min_w(0.)
+        // 不设 h_full：拉伸高度会让文字贴顶；由外层 row 的 center_y 垂直居中。
+        .color(p.ink)
         .caret(p.ink, p.accent.alpha(0.25));
     input = match focus_kind {
         0 => input
@@ -341,7 +342,7 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
             widgets::icon_button(
                 app,
                 format!("reveal-{id_reveal}"),
-                "reveal",
+                &format!("reveal-{id_reveal}"),
                 if revealed {
                     &icons::EYE_OFF
                 } else {
@@ -357,7 +358,7 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
             widgets::icon_button(
                 app,
                 format!("edit-{id_edit}"),
-                "edit-token",
+                &format!("edit-{id_edit}"),
                 &icons::PENCIL,
                 &p,
                 widgets::Tone::Ghost,
@@ -375,7 +376,7 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
             widgets::icon_button(
                 app,
                 format!("delete-{id_delete}"),
-                "delete-token",
+                &format!("delete-{id_delete}"),
                 &icons::TRASH,
                 &p,
                 widgets::Tone::Ghost,

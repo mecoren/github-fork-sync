@@ -114,6 +114,8 @@ pub struct IconPlay {
     pub since: Option<Instant>,
     pub inner: IconPose,
     pub entered: bool,
+    /// 上一次渲染的图标名：与当前图标不同时说明图标被替换，改播入场。
+    pub icon: &'static str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,10 +141,10 @@ impl IconPose {
         }
     }
 
-    pub fn pose(self, t: f32) -> (f32, f32, f32, f32, f32) {
-        // (scale_x, scale_y, turn_radians, shift_x, shift_y)
+    pub fn pose(self, t: f32) -> (f32, f32, f32, f32, f32, f32) {
+        // (scale_x, scale_y, turn_radians, shift_x, shift_y, alpha)
         if t >= 1. {
-            return (1., 1., 0., 0., 0.);
+            return (1., 1., 0., 0., 0., 1.);
         }
         let t = t.max(0.);
         let there_and_back = |t: f32| (std::f32::consts::PI * theme::ease_enter(t)).sin();
@@ -153,20 +155,29 @@ impl IconPose {
                 degrees.to_radians() * (1. - theme::ease_move(t)),
                 0.,
                 0.,
+                1.,
             ),
-            Self::Swing(degrees) => (1., 1., degrees.to_radians() * there_and_back(t), 0., 0.),
+            Self::Swing(degrees) => (1., 1., degrees.to_radians() * there_and_back(t), 0., 0., 1.),
             Self::Nudge(x, y) => {
                 let far = there_and_back(t);
-                (1., 1., 0., x * far, y * far)
+                (1., 1., 0., x * far, y * far, 1.)
             }
             Self::Pop => {
                 let scale = 1. + 0.14 * there_and_back(t);
-                (scale, scale, 0., 0., 0.)
+                (scale, scale, 0., 0., 0., 1.)
             }
-            Self::Blink => (1., 1. - 0.82 * (std::f32::consts::PI * t).sin(), 0., 0., 0.),
+            Self::Blink => (
+                1.,
+                1. - 0.82 * (std::f32::consts::PI * t).sin(),
+                0.,
+                0.,
+                0.,
+                1.,
+            ),
             Self::Enter => {
+                // 与 GPUI 一致：由小放大并淡入。
                 let scale = 0.6 + 0.4 * theme::bezier(0.34, 1.56, 0.64, 1., t);
-                (scale, scale, 0., 0., 0.)
+                (scale, scale, 0., 0., 0., theme::ease_out((t / 0.5).min(1.)))
             }
         }
     }
@@ -299,8 +310,10 @@ pub struct ForkSyncApp {
     pub details_anim: Option<Anim>,
     pub segment_rects: std::cell::RefCell<HashMap<String, [f32; 4]>>,
     pub segment_slides: std::cell::RefCell<HashMap<String, SegSlide>>,
-    pub icon_plays: HashMap<String, IconPlay>,
+    pub icon_plays: std::cell::RefCell<HashMap<String, IconPlay>>,
     pub icon_still: std::cell::Cell<bool>,
+    /// 已经应用过的窗口明暗外观；主题变化时才重新下发。
+    pub applied_scheme: std::cell::Cell<Option<bool>>,
     pub hover_row: Option<u64>,
     pub scroll_cells: std::rc::Rc<ScrollCells>,
     pub column_drag: Option<ColumnDrag>,
@@ -344,8 +357,9 @@ impl ForkSyncApp {
             details_anim: None,
             segment_rects: std::cell::RefCell::new(HashMap::new()),
             segment_slides: std::cell::RefCell::new(HashMap::new()),
-            icon_plays: HashMap::new(),
+            icon_plays: std::cell::RefCell::new(HashMap::new()),
             icon_still: std::cell::Cell::new(false),
+            applied_scheme: std::cell::Cell::new(None),
             hover_row: None,
             scroll_cells: std::rc::Rc::new(ScrollCells::default()),
             column_drag: None,
@@ -451,7 +465,7 @@ impl ForkSyncApp {
         let segments = self.segment_slides.borrow().values().any(|slide| {
             slide.from.is_some() && now.saturating_duration_since(slide.start).as_secs_f32() < 0.25
         });
-        let icons = self.icon_plays.values().any(|play| {
+        let icons = self.icon_plays.borrow().values().any(|play| {
             play.since.is_some_and(|since| {
                 now.saturating_duration_since(since).as_secs_f32() < play.inner.duration()
             })
@@ -540,6 +554,22 @@ impl ForkSyncApp {
     pub fn set_theme(&mut self, theme: ThemePref) {
         self.theme_override = None;
         self.state.set_theme(theme);
+    }
+
+    /// 把窗口的原生明暗外观同步为应用主题：Mica 背景与系统标题栏菜单跟随应用
+    /// 主题而不是系统主题（对应 GPUI 的 `Theme::change`）。
+    pub fn sync_color_scheme(&self, dark: bool) {
+        if self.applied_scheme.get() == Some(dark) {
+            return;
+        }
+        if let Some(handle) = self.window.borrow().as_ref() {
+            handle.set_color_scheme(if dark {
+                rune::ColorScheme::Dark
+            } else {
+                rune::ColorScheme::Light
+            });
+            self.applied_scheme.set(Some(dark));
+        }
     }
 
     pub fn toggle_theme(&mut self) {
@@ -696,26 +726,37 @@ impl ForkSyncApp {
             return;
         }
         let now = Instant::now();
-        let play = self
-            .icon_plays
-            .entry(control.to_owned())
-            .or_insert_with(|| IconPlay {
-                plays: 0,
-                since: None,
-                inner: IconPose::Pop,
-                entered: false,
-            });
-        play.plays = play.plays.wrapping_add(1);
-        play.since = Some(now);
-        play.entered = entered;
+        // 与 GPUI 的探针一致：只推进已经渲染过的控件，不为未出现的控件新建条目。
+        if let Some(play) = self.icon_plays.borrow_mut().get_mut(control) {
+            play.plays = play.plays.wrapping_add(1);
+            play.since = Some(now);
+            play.entered = entered;
+        }
     }
 
     pub fn icon_pose(
         &self,
         control: &str,
         icon: &'static rune::Icon,
-    ) -> Option<(f32, f32, f32, f32, f32)> {
-        let play = self.icon_plays.get(control)?;
+    ) -> Option<(f32, f32, f32, f32, f32, f32)> {
+        let still = self.icon_still.get();
+        let mut plays = self.icon_plays.borrow_mut();
+        let play = plays.entry(control.to_owned()).or_insert_with(|| IconPlay {
+            plays: 0,
+            since: None,
+            inner: IconPose::Pop,
+            entered: false,
+            icon: icon.name,
+        });
+        // 图标被替换（如显隐切换、最大化按钮换图标）时播放入场，而不是悬浮动效。
+        if play.icon != icon.name {
+            play.icon = icon.name;
+            if !still {
+                play.plays = play.plays.wrapping_add(1);
+                play.since = Some(Instant::now());
+                play.entered = true;
+            }
+        }
         let since = play.since?;
         let pose = if play.entered {
             IconPose::Enter
@@ -733,6 +774,8 @@ impl ForkSyncApp {
     pub fn poll(&mut self, tx: &mut Tx) -> bool {
         let now = Instant::now();
         let mut dirty = false;
+        // 与 GPUI 端一致：把窗口宽度交给 gfs-state，名称列才能吸收表格剩余宽度。
+        self.state.set_viewport_width(self.window_size.get()[0]);
         if self.state.pump_events() {
             dirty = true;
         }
@@ -918,6 +961,7 @@ pub fn view(app: &ForkSyncApp, cx: &mut Cx<ForkSyncApp>) -> El {
     let dark = app.dark(system_dark);
     let t = app.theme_state(dark);
     app.icon_still.set(cx.is_reduced_motion());
+    app.sync_color_scheme(dark);
     app.window_size
         .set([cx.window_size().0, cx.window_size().1]);
     crate::ui::root(app, cx, &t, dark)

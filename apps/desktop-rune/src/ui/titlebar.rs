@@ -84,9 +84,10 @@ fn search_box(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .on_focus_change(|app: &mut ForkSyncApp, focused, _tx| {
             app.search_focused = focused;
         })
-        .h_full()
         .grow(1.)
         .min_w(0.)
+        // 不设 h_full：拉伸高度会让文字贴顶；由外层 row 的 center_y 垂直居中。
+        .color(p.ink)
         .caret(p.ink, p.accent.alpha(0.25));
 
     let mut face = row()

@@ -11,6 +11,30 @@ use app::{Boot, Cli, ForkSyncApp};
 use gfs_settings::{Page, ThemePref};
 use gfs_state::AppOptions;
 
+/// 任务栏与标题栏图标：Rune 不会自己加载 exe 的图标资源，而 `set_app_icon_resource`
+/// 只取 ≤128px 的位图（资源里只有一张 256px PNG，取不到），所以这里把 `app.ico`
+/// 里最大的那一张交给 `set_app_icon`，由 Rune 缩放成 32px 与 256px 两个尺寸。
+#[cfg(target_os = "windows")]
+fn app_icon_bytes() -> Option<&'static [u8]> {
+    const ICO: &[u8] = include_bytes!("../resources/app.ico");
+    let count = u16::from_le_bytes([*ICO.get(4)?, *ICO.get(5)?]) as usize;
+    (0..count)
+        .filter_map(|index| {
+            let entry = 6 + index * 16;
+            let size =
+                u32::from_le_bytes(ICO.get(entry + 8..entry + 12)?.try_into().ok()?) as usize;
+            let offset =
+                u32::from_le_bytes(ICO.get(entry + 12..entry + 16)?.try_into().ok()?) as usize;
+            let width = match *ICO.get(entry)? {
+                0 => 256,
+                width => width as usize,
+            };
+            Some((width, ICO.get(offset..offset + size)?))
+        })
+        .max_by_key(|(width, _)| *width)
+        .map(|(_, data)| data)
+}
+
 pub fn run() -> anyhow::Result<()> {
     let _ = gfs_settings::logger::init();
     let cli = Cli::parse();
@@ -107,6 +131,13 @@ pub fn run() -> anyhow::Result<()> {
         app = app.maximized(true);
     }
     rune::set_app_id("github-fork-sync");
+    // 必须在 run() 之前设置：之后打开的窗口才会带上标题栏/任务栏图标。
+    #[cfg(target_os = "windows")]
+    if let Some(bytes) = app_icon_bytes()
+        && let Err(error) = rune::set_app_icon(bytes.to_vec())
+    {
+        log::warn!("set app icon failed: {error}");
+    }
     app.run();
     Ok(())
 }

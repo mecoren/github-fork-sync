@@ -20,7 +20,7 @@ const SELECT_WIDTH: f32 = 36.;
 /// 轨道空白处单击翻一页；保留约一成上下文，避免翻页后失去定位参照。
 const PAGE_FRACTION: f32 = 0.9;
 
-pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
+pub fn render(app: &ForkSyncApp, styles: &TextStyles, available: f32) -> El {
     let p = styles.state.palette;
     if app.state.table.cells.is_empty() {
         return widgets::empty_state(
@@ -35,11 +35,15 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let styles = *styles;
     let columns = app.state.columns();
     let total: f32 = columns.iter().map(|column| column.width).sum();
+    // scroll_xy 的内容按自然宽度布局（没有 scroll_x 的 min-width:100%）：
+    // 列宽之和小于卡片可用宽度时显式铺满，更大时保留总宽横向滚动。
+    // 减去卡片自身的左右 1px 描边，避免 2px 溢出引出横向滚动条。
+    let width = total.max(available - 2.);
     let header_fill = theme::blend(p.background, p.layer);
 
     let mut header = row()
         .key("table-header")
-        .w(total)
+        .w(width)
         .h(theme::HEADER_HEIGHT)
         .border_sides([0., 0., 1., 0.], p.stroke)
         .sticky_top(0.)
@@ -53,9 +57,9 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
 
     let row_count = app.state.table.cells.len();
     let version = rows_version(app);
-    let body = col().w(total).child(header).child(
+    let body = col().w(width).child(header).child(
         col()
-            .w(total)
+            .w(width)
             .growth(GrowthSpec::default())
             .virtual_rows_version(version)
             .virtual_rows(

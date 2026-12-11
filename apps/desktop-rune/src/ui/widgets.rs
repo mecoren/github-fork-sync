@@ -125,6 +125,7 @@ pub fn button(key: impl Into<String>, palette: &Palette, tone: Tone, enabled: bo
         .px(12.)
         .gap(6.)
         .center_y()
+        .justify_center()
         .radius(4.)
         .border(1., border)
         .fill(bg)
@@ -669,7 +670,7 @@ pub fn moving_icon_drawn(
     color: Color,
     side: f32,
 ) -> El {
-    let Some((sx, sy, turn, dx, dy)) = app.icon_pose(control, glyph) else {
+    let Some((sx, sy, turn, dx, dy, alpha)) = app.icon_pose(control, glyph) else {
         return icon(glyph, side).color(color);
     };
     icon(glyph, side)
@@ -677,6 +678,7 @@ pub fn moving_icon_drawn(
         .scale_xy(sx, sy)
         .rotate(turn)
         .offset(dx, dy)
+        .opacity(alpha)
 }
 
 /// 复选框：16×16、4px 圆角、1px 描边；选中为 accent 面 + 11px 对勾。
