@@ -22,7 +22,7 @@ use gfs_vault::VaultStore;
 
 use crate::{
     theme::{self, Palette},
-    ui::repo_table::RepoDelegate,
+    ui::{repo_table::RepoDelegate, table_menu::LinkMenu},
 };
 
 pub struct ForkSyncApp {
@@ -37,6 +37,10 @@ pub struct ForkSyncApp {
     pub repo_edge_hover: Option<usize>,
     /// 正在拖拽的列右缘；拖动期间指示线保持并跟随列宽。
     pub repo_edge_drag: Option<usize>,
+    /// 本机注册表登记的浏览器，启动时读一次，供链接的“打开方式”菜单使用。
+    pub browsers: Vec<gfs_platform::browser::Browser>,
+    /// 链接“打开方式”菜单；与表格右键菜单互斥。
+    pub link_menu: Option<LinkMenu>,
     pub mica: bool,
     pub window_save_generation: u64,
     pub runtime: AppRuntime,
@@ -102,6 +106,8 @@ impl ForkSyncApp {
             repo_header_bounds: Rc::new(RefCell::new(HashMap::new())),
             repo_edge_hover: None,
             repo_edge_drag: None,
+            browsers: gfs_platform::browser::installed().to_vec(),
+            link_menu: None,
             mica: gfs_platform::supports_mica(),
             window_save_generation: 0,
             runtime,
@@ -307,7 +313,7 @@ impl ForkSyncApp {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                 }
                 Effect::OpenUrl(url) => {
-                    cx.open_url(&url);
+                    self.open_url(&url, cx);
                 }
                 Effect::FocusSearch => {
                     if let Some(window) = window.as_deref_mut() {
@@ -565,6 +571,7 @@ impl ForkSyncApp {
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
+        self.link_menu = None;
         let effects =
             self.session
                 .open_repo_header_menu(key, f32::from(position.x), f32::from(position.y));
@@ -579,6 +586,7 @@ impl ForkSyncApp {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        self.link_menu = None;
         self.sync_viewport(window);
         let effects = self.session.open_repo_row_menu(
             row_ix,
@@ -586,11 +594,6 @@ impl ForkSyncApp {
             f32::from(position.x),
             f32::from(position.y),
         );
-        self.after(effects, cx);
-    }
-
-    pub fn close_table_menu(&mut self, cx: &mut Context<Self>) {
-        let effects = self.session.close_table_menu();
         self.after(effects, cx);
     }
 
@@ -609,6 +612,70 @@ impl ForkSyncApp {
         self.sync_viewport(window);
         let effects = self.session.table_menu_click(index, sub);
         self.after_with_window(effects, Some(window), cx);
+    }
+
+    // ---- 外部链接 ----
+
+    /// 按设置打开外部链接；配置的浏览器已被卸载时退回系统默认浏览器。
+    pub fn open_url(&mut self, url: &str, cx: &mut Context<Self>) {
+        let browser = self
+            .session
+            .settings
+            .value
+            .open_browser
+            .clone()
+            .filter(|exe| std::path::Path::new(exe).is_file());
+        self.open_url_with(browser.as_deref(), url, cx);
+    }
+
+    fn open_url_with(&self, browser: Option<&str>, url: &str, cx: &mut Context<Self>) {
+        match browser {
+            Some(exe) => gfs_platform::browser::open_url_in(exe, url),
+            None => cx.open_url(url),
+        }
+    }
+
+    /// 在指针位置打开“打开方式”菜单；`url` 为 `None` 时表示在设置页选择默认浏览器。
+    pub fn open_link_menu(
+        &mut self,
+        url: Option<String>,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let effects = self.session.close_table_menu();
+        self.link_menu = Some(LinkMenu {
+            url,
+            position: (f32::from(position.x), f32::from(position.y)),
+        });
+        self.after(effects, cx);
+    }
+
+    /// 关闭全部浮层菜单：点击菜单外或按 Esc 时调用。
+    pub fn close_menus(&mut self, cx: &mut Context<Self>) {
+        let effects = self.session.close_table_menu();
+        self.link_menu = None;
+        self.after(effects, cx);
+    }
+
+    /// 浏览器菜单第一项是系统默认，其余项与 `browsers` 同序。
+    pub fn browser_menu_click(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(menu) = self.link_menu.take() else {
+            return;
+        };
+        let browser = index
+            .checked_sub(1)
+            .and_then(|browser| self.browsers.get(browser))
+            .map(|browser| browser.exe.clone());
+        match menu.url {
+            Some(url) => {
+                self.open_url_with(browser.as_deref(), &url, cx);
+                cx.notify();
+            }
+            None => {
+                let effects = self.session.set_open_browser(browser);
+                self.after(effects, cx);
+            }
+        }
     }
 
     // ---- Token 快速切换 ----
@@ -788,8 +855,8 @@ impl ForkSyncApp {
             cx.stop_propagation();
             return;
         }
-        if key == "escape" && self.table_menu.is_some() {
-            self.close_table_menu(cx);
+        if key == "escape" && (self.table_menu.is_some() || self.link_menu.is_some()) {
+            self.close_menus(cx);
             cx.stop_propagation();
             return;
         }

@@ -986,6 +986,14 @@ impl Session {
         Vec::new()
     }
 
+    /// 记录打开外部链接使用的浏览器；`None` 表示跟随系统默认浏览器。
+    pub fn set_open_browser(&mut self, browser: Option<String>) -> Vec<Effect> {
+        self.settings.value.open_browser = browser;
+        let _ = self.settings.save();
+        self.mark(DirtyArea::Settings);
+        Vec::new()
+    }
+
     pub fn clear_search(&mut self) -> Vec<Effect> {
         self.query.clear();
         self.rebuild_view();

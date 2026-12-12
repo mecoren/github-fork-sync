@@ -136,6 +136,8 @@ pub struct Settings {
     pub window: Option<SavedWindow>,
     pub start_page: Page,
     pub repo_table: TableLayout,
+    /// 打开外部链接使用的浏览器可执行文件；`None` 表示跟随系统默认浏览器。
+    pub open_browser: Option<String>,
 }
 
 impl Default for Settings {
@@ -150,6 +152,7 @@ impl Default for Settings {
             window: None,
             start_page: Page::Repos,
             repo_table: TableLayout::default(),
+            open_browser: None,
         }
     }
 }
@@ -160,6 +163,13 @@ impl Settings {
         self.concurrency = self.concurrency.clamp(2, 8);
         self.details_width = self.details_width.clamp(300., 560.);
         self.repo_table.sanitize();
+        if self
+            .open_browser
+            .as_deref()
+            .is_some_and(|exe| exe.trim().is_empty())
+        {
+            self.open_browser = None;
+        }
     }
 }
 
@@ -293,6 +303,16 @@ mod tests {
         assert_eq!(settings.concurrency, 8);
         assert_eq!(settings.font_scale, 1.5);
         assert_eq!(settings.details_width, 300.);
+    }
+
+    #[test]
+    fn blank_browser_falls_back_to_system_default() {
+        let mut settings = Settings {
+            open_browser: Some("  ".into()),
+            ..Settings::default()
+        };
+        settings.clamp();
+        assert!(settings.open_browser.is_none());
     }
 
     #[test]

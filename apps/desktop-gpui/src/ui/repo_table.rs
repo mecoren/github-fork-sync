@@ -587,7 +587,7 @@ impl TableDelegate for RepoDelegate {
                     .child(text)
                     .into_any_element()
             }
-            "homepage" => homepage_cell(cells, &palette),
+            "homepage" => homepage_cell(cells, &palette, &self.owner),
             _ => div().into_any_element(),
         };
         // 记住右键按下的列：行菜单据此提供“复制当前列”。
@@ -776,7 +776,11 @@ fn status_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
         .into_any_element()
 }
 
-fn homepage_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
+fn homepage_cell(
+    cells: &RowCells,
+    palette: &Palette,
+    owner: &WeakEntity<ForkSyncApp>,
+) -> AnyElement {
     let Some((label, url)) = &cells.homepage else {
         return div()
             .text_size(theme::font(12.))
@@ -784,7 +788,11 @@ fn homepage_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
             .child("—")
             .into_any_element();
     };
-    let url = url.clone();
+    let open = url.clone();
+    let menu = url.clone();
+    // 左键与右键两个回调各持一份实体句柄。
+    let click_owner = owner.clone();
+    let menu_owner = owner.clone();
     div()
         .id(SharedString::from(
             cells.homepage_id.clone().unwrap_or_default(),
@@ -798,10 +806,27 @@ fn homepage_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
         .cursor_pointer()
         .hover(|style| style.text_color(palette.ink))
         .child(SharedString::from(label.clone()))
-        .on_click(move |event, _, cx| {
-            if event.standard_click() {
-                cx.open_url(&url);
+        .on_click(move |event, window, cx| {
+            if !event.standard_click() {
+                return;
             }
+            let owner = click_owner.clone();
+            let url = open.clone();
+            window.defer(cx, move |_, cx| {
+                let _ = owner.update(cx, |app, cx| app.open_url(&url, cx));
+            });
+        })
+        .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+            // 右键主页链接时给链接的“打开方式”菜单，而不是行菜单。
+            cx.stop_propagation();
+            let owner = menu_owner.clone();
+            let url = menu.clone();
+            let position = event.position;
+            window.defer(cx, move |_, cx| {
+                let _ = owner.update(cx, |app, cx| {
+                    app.open_link_menu(Some(url.to_string()), position, cx)
+                });
+            });
         })
         .into_any_element()
 }

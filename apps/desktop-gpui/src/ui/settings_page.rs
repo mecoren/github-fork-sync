@@ -11,6 +11,9 @@ use crate::{
     ui::widgets,
 };
 
+const DOCS_URL: &str =
+    "https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository";
+
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
     div()
@@ -52,6 +55,12 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                     "检查与同步时同时请求的仓库数量",
                     concurrency_choices(app, &palette, cx),
                 ))
+                .child(setting_card(
+                    &palette,
+                    "外部链接",
+                    "仓库地址、主页与文档用哪个浏览器打开",
+                    browser_choice(app, &palette, cx),
+                ))
                 .child(
                     div()
                         .px(px(16.))
@@ -63,7 +72,11 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                         .flex()
                         .items_center()
                         .gap_3()
-                        .child(Icon::new(IconName::Info).size(px(20.)).text_color(palette.accent))
+                        .child(
+                            Icon::new(IconName::Info)
+                                .size(px(20.))
+                                .text_color(palette.accent),
+                        )
                         .child(
                             div()
                                 .flex()
@@ -96,9 +109,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                                 widgets::Tone::Plain,
                                 false,
                             )
-                            .on_click(|_, _, cx| {
-                                cx.open_url("https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository");
-                            }),
+                            .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
                             "open-docs",
                         )),
                 ),
@@ -219,4 +230,49 @@ fn concurrency_choices(
         widgets::SegmentStyle::Full,
         segments,
     )
+}
+
+/// 默认浏览器：按钮显示当前选择，点击后在按钮位置弹出浏览器列表。
+fn browser_choice(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let configured = app.settings.value.open_browser.as_deref();
+    let label = configured
+        .and_then(|exe| {
+            app.browsers
+                .iter()
+                .find(|browser| browser.exe == exe)
+                .map(|browser| browser.name.clone())
+        })
+        .unwrap_or_else(|| "系统默认浏览器".into());
+    div()
+        .id("browser-choice")
+        .flex()
+        .items_center()
+        .gap_2()
+        .h(px(30.))
+        .px(px(10.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(palette.stroke)
+        .bg(palette.layer)
+        .text_size(theme::font(12.5))
+        .cursor_pointer()
+        .hover(move |style| style.bg(palette.hover))
+        .child(label)
+        .child(
+            Icon::new(IconName::ChevronDown)
+                .size(px(12.))
+                .text_color(palette.faint),
+        )
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.open_link_menu(None, event.position, cx);
+            }),
+        )
+        .into_any_element()
 }

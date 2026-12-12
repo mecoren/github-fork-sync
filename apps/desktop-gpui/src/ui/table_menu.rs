@@ -21,6 +21,19 @@ const INSET: f32 = 4.;
 const WIDTH: f32 = 250.;
 const SUB_GAP: f32 = 4.;
 
+/// 链接“打开方式”菜单：位置与要打开的链接；`url` 为 `None` 表示在设置页选默认浏览器。
+pub struct LinkMenu {
+    pub url: Option<String>,
+    pub position: (f32, f32),
+}
+
+/// 同一个面板样式承担两种菜单：表格右键菜单与链接“打开方式”菜单。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Table,
+    Link,
+}
+
 /// 打开状态的菜单层与子菜单；Argus 的 .menu 外观：4px 内边距、1px 描边、
 /// 8px 圆角、不透明面板、13px 文字、30px 行高、10px 内边距与间距。
 pub fn render(
@@ -28,54 +41,68 @@ pub fn render(
     window: &mut Window,
     cx: &mut Context<ForkSyncApp>,
 ) -> Option<AnyElement> {
-    let menu = app.table_menu.as_ref()?;
     let palette = Palette::current(cx);
-    let viewport = window.viewport_size();
-    let height = menu_height(&menu.items);
-    let x = menu
-        .position
-        .0
-        .clamp(4., (f32::from(viewport.width) - WIDTH - 4.).max(4.));
-    let y = menu
-        .position
-        .1
-        .clamp(4., (f32::from(viewport.height) - height - 4.).max(4.));
-
-    let mut surfaces = vec![surface(&menu.items, x, y, false, &palette, cx)];
-    if let Some(index) = menu.open_sub
-        && let Some(parent) = menu.items.get(index)
-        && !parent.children.is_empty()
-    {
-        let sub_height = menu_height(&parent.children);
-        let sub_x = if x + WIDTH + SUB_GAP + WIDTH <= f32::from(viewport.width) {
-            x + WIDTH + SUB_GAP
-        } else {
-            (x - WIDTH - SUB_GAP).max(4.)
-        };
-        let sub_y = (y + item_top(&menu.items, index))
-            .clamp(4., (f32::from(viewport.height) - sub_height - 4.).max(4.));
-        surfaces.push(surface(&parent.children, sub_x, sub_y, true, &palette, cx));
-    }
+    let size = window.viewport_size();
+    let viewport = (f32::from(size.width), f32::from(size.height));
+    // 两个菜单互斥：同时存在时链接菜单优先，它总是最后打开的那个。
+    let (surfaces, layer_id) = match (app.link_menu.as_ref(), app.table_menu.as_ref()) {
+        (Some(menu), _) => {
+            let items = browser_items(app);
+            let (x, y) = place(menu.position, menu_height(&items), viewport);
+            (
+                vec![surface(&items, x, y, false, Kind::Link, &palette, cx)],
+                "link-menu-layer",
+            )
+        }
+        (None, Some(menu)) => {
+            let (x, y) = place(menu.position, menu_height(&menu.items), viewport);
+            let mut surfaces = vec![surface(&menu.items, x, y, false, Kind::Table, &palette, cx)];
+            if let Some(index) = menu.open_sub
+                && let Some(parent) = menu.items.get(index)
+                && !parent.children.is_empty()
+            {
+                let sub_height = menu_height(&parent.children);
+                let sub_x = if x + WIDTH + SUB_GAP + WIDTH <= viewport.0 {
+                    x + WIDTH + SUB_GAP
+                } else {
+                    (x - WIDTH - SUB_GAP).max(4.)
+                };
+                let sub_y = (y + item_top(&menu.items, index))
+                    .clamp(4., (viewport.1 - sub_height - 4.).max(4.));
+                surfaces.push(surface(
+                    &parent.children,
+                    sub_x,
+                    sub_y,
+                    true,
+                    Kind::Table,
+                    &palette,
+                    cx,
+                ));
+            }
+            (surfaces, "table-menu-layer")
+        }
+        (None, None) => return None,
+    };
 
     let layer = div()
-        .id("table-menu-layer")
+        .id(layer_id)
         .absolute()
         .left_0()
         .top_0()
-        .w(viewport.width)
-        .h(viewport.height)
+        .w(px(viewport.0))
+        .h(px(viewport.1))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
-                this.close_table_menu(cx);
+                this.close_menus(cx);
             }),
         )
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
-                this.close_table_menu(cx);
+                this.close_menus(cx);
             }),
         )
         .children(surfaces);
@@ -87,16 +114,59 @@ pub fn render(
     )
 }
 
+/// 菜单面板贴边：默认在指针右侧展开，放不下时向上/向左收。
+fn place(position: (f32, f32), height: f32, viewport: (f32, f32)) -> (f32, f32) {
+    let x = position.0.clamp(4., (viewport.0 - WIDTH - 4.).max(4.));
+    let y = position.1.clamp(4., (viewport.1 - height - 4.).max(4.));
+    (x, y)
+}
+
+/// 浏览器菜单：第一项是系统默认，其后按探测顺序列出已安装浏览器。
+fn browser_items(app: &ForkSyncApp) -> Vec<TableMenuItem> {
+    let configured = app.settings.value.open_browser.as_deref();
+    let mut items = vec![browser_item(
+        "系统默认浏览器".to_owned(),
+        configured.is_none(),
+    )];
+    items.extend(app.browsers.iter().map(|browser| {
+        browser_item(
+            browser.name.clone(),
+            configured == Some(browser.exe.as_str()),
+        )
+    }));
+    items
+}
+
+/// 浏览器菜单的纯展示行：点击后由 `ForkSyncApp::browser_menu_click` 按索引处理。
+fn browser_item(label: String, checked: bool) -> TableMenuItem {
+    TableMenuItem {
+        label,
+        icon: None,
+        checked,
+        disabled: false,
+        separator: false,
+        hint: None,
+        children: Vec::new(),
+        action: None,
+    }
+}
+
 fn surface(
     items: &[TableMenuItem],
     x: f32,
     y: f32,
     sub: bool,
+    kind: Kind,
     palette: &Palette,
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
+    let id = match (sub, kind) {
+        (true, _) => "table-submenu",
+        (false, Kind::Table) => "table-menu",
+        (false, Kind::Link) => "link-menu",
+    };
     div()
-        .id(if sub { "table-submenu" } else { "table-menu" })
+        .id(id)
         .absolute()
         .left(px(x))
         .top(px(y))
@@ -121,7 +191,7 @@ fn surface(
             items
                 .iter()
                 .enumerate()
-                .map(|(index, item)| row(index, item, sub, palette, cx)),
+                .map(|(index, item)| row(index, item, sub, kind, palette, cx)),
         )
         .into_any_element()
 }
@@ -130,6 +200,7 @@ fn row(
     index: usize,
     item: &TableMenuItem,
     sub: bool,
+    kind: Kind,
     palette: &Palette,
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
@@ -153,8 +224,13 @@ fn row(
         item.icon.map(icon_name)
     };
     let has_children = !item.children.is_empty();
+    let row_id = if kind == Kind::Link {
+        "link-menu-row"
+    } else {
+        "table-menu-row"
+    };
     let mut row = div()
-        .id(("table-menu-row", if sub { 1000 + index } else { index }))
+        .id((row_id, if sub { 1000 + index } else { index }))
         .flex()
         .flex_shrink_0()
         .items_center()
@@ -196,15 +272,18 @@ fn row(
             )
         });
     if !item.disabled {
-        row = row
-            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+        // 链接菜单是平铺列表，没有子菜单，不需要悬停展开。
+        if kind == Kind::Table {
+            row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if *hovered {
                     this.table_menu_hover(index, sub, cx);
                 }
-            }))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.table_menu_click(index, sub, window, cx);
             }));
+        }
+        row = row.on_click(cx.listener(move |this, _, window, cx| match kind {
+            Kind::Table => this.table_menu_click(index, sub, window, cx),
+            Kind::Link => this.browser_menu_click(index, cx),
+        }));
     }
     row.into_any_element()
 }

@@ -49,6 +49,8 @@ pub fn render(
     let busy_sync = app.syncing && app.sync_selected.contains(&id);
     let actions_disabled = app.checking || app.syncing;
     let html_url = row.html_url.to_string();
+    // 打开按钮同时承担左键默认打开与右键选择浏览器，两个回调各持一份地址。
+    let menu_url = html_url.clone();
     // 上游仓库地址由完整名称拼出：GitHub 的仓库主页固定为 https://github.com/{owner}/{repo}。
     let upstream_url = row
         .parent_full_name
@@ -132,6 +134,7 @@ pub fn render(
                             upstream_url.clone().unwrap_or_else(|| "—".into()),
                             upstream_url,
                             format!("details-upstream-url-{id}"),
+                            cx,
                         ))
                         .child(address_row(
                             &palette,
@@ -139,6 +142,7 @@ pub fn render(
                             html_url.clone(),
                             Some(html_url.clone()),
                             format!("details-repo-url-{id}"),
+                            cx,
                         )),
                 ),
         )
@@ -212,17 +216,24 @@ pub fn render(
                 )
                 .when_some(row.homepage.clone(), |this, homepage| {
                     let url = homepage.to_string();
+                    let label =
+                        format::homepage_label(&homepage).unwrap_or_else(|| homepage.to_string());
+                    let menu_url = url.clone();
                     this.child(
                         div()
                             .id(SharedString::from(format!("details-homepage-{id}")))
                             .text_size(theme::font(12.))
                             .text_color(palette.accent)
                             .cursor_pointer()
-                            .child(
-                                format::homepage_label(&homepage)
-                                    .unwrap_or_else(|| homepage.to_string()),
-                            )
-                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                            .child(label)
+                            .on_click(cx.listener(move |this, _, _, cx| this.open_url(&url, cx)))
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                                }),
+                            ),
                     )
                 }),
         )
@@ -246,8 +257,17 @@ pub fn render(
                             false,
                         )
                         .w_full()
-                        .tooltip(widgets::text_tooltip("在浏览器中打开仓库"))
-                        .on_click(move |_, _, cx| cx.open_url(&html_url)),
+                        .tooltip(widgets::text_tooltip(
+                            "在浏览器中打开仓库，右键可选择浏览器",
+                        ))
+                        .on_click(cx.listener(move |this, _, _, cx| this.open_url(&html_url, cx)))
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                            }),
+                        ),
                         "details-open",
                     )),
                 )
@@ -299,6 +319,7 @@ fn address_row(
     text: String,
     url: Option<String>,
     element_id: String,
+    cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let value = div()
         .id(SharedString::from(element_id))
@@ -309,12 +330,23 @@ fn address_row(
         .text_ellipsis()
         .text_size(theme::font(11.5));
     let value = match url {
-        Some(url) => value
-            .text_color(palette.accent)
-            .cursor_pointer()
-            .tooltip(widgets::text_tooltip(url.clone()))
-            .on_click(move |_, _, cx| cx.open_url(&url))
-            .child(text),
+        Some(url) => {
+            let open = url.clone();
+            let menu = url.clone();
+            value
+                .text_color(palette.accent)
+                .cursor_pointer()
+                .tooltip(widgets::text_tooltip(url))
+                .on_click(cx.listener(move |this, _, _, cx| this.open_url(&open, cx)))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_link_menu(Some(menu.clone()), event.position, cx);
+                    }),
+                )
+                .child(text)
+        }
         None => value.text_color(palette.muted).child(text),
     };
     div()

@@ -1,8 +1,9 @@
-//! 跨应用复用的 Windows 平台能力：Mica 探测与原生窗口操作。
+//! 跨应用复用的 Windows 平台能力：Mica 探测、原生窗口操作与浏览器探测。
 //!
 //! 窗口句柄相关能力（无边框缩放、DWM 外观、标题栏拖动）从 Dioxus 端下沉
 //! 到这里，避免平台代码散落在 `apps/` 中。
 
+pub mod browser;
 pub mod window;
 
 use windows::Win32::{Foundation::NTSTATUS, System::SystemInformation::OSVERSIONINFOW};
