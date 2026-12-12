@@ -1,23 +1,18 @@
-//! The repositories page: page header, vitals, the filter toolbar and the
+//! The repositories page: vitals, the miuix filter/segment toolbar and the
 //! table/details workspace card.
 
 use nsh_core::prelude::*;
+use nsh_miuix::theme::semantic::{DIVIDER_LINE, OUTLINE, SURFACE_VARIANT};
+use nsh_miuix::*;
 
 use gfs_model::StatusFilter;
 use gfs_settings::Page;
 
-use crate::icons;
 use crate::store::Store;
 use crate::theme::{self, Palette};
-use crate::ui::icon_motion::Motion;
-use crate::ui::{details, metrics, repo_table, widgets};
+use crate::ui::{details, metrics, repo_table};
 
-pub fn render(store: Store, palette: Palette) -> View {
-    let header_store = store.clone();
-    let header = dynamic(move || {
-        header_store.revision.get();
-        page_header(header_store.clone(), palette)
-    });
+pub fn render(store: Store, palette: Palette) -> impl IntoElement {
     let metrics_store = store.clone();
     let metrics_view = dynamic(move || {
         metrics_store.revision.get();
@@ -26,30 +21,35 @@ pub fn render(store: Store, palette: Palette) -> View {
     let toolbar_store = store.clone();
     let toolbar = dynamic(move || {
         toolbar_store.revision.get();
-        toolbar(toolbar_store.clone(), palette)
+        toolbar(toolbar_store.clone())
     });
     let body_store = store.clone();
-    let body = body(body_store, palette);
-    let content = view()
-        .flex_1()
-        .min_h(px(0.))
-        .flex()
-        .overflow_hidden()
-        .rounded(px(theme::CARD_RADIUS))
-        .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
-        .child(
-            view()
-                .flex_1()
-                .min_w(px(0.))
-                .min_h(px(0.))
-                .flex()
-                .flex_col()
-                .overflow_hidden()
-                .child(toolbar)
-                .child(body),
-        );
+    let body = body(body_store);
+    let content = view().flex_1().min_w(px(0.)).min_h(px(0.)).flex().child(
+        view()
+            .relative()
+            .flex_1()
+            .min_w(px(0.))
+            .min_h(px(0.))
+            .rounded(px(16.))
+            .overflow_hidden()
+            .bg(theme().color(SURFACE_VARIANT))
+            .child(
+                view()
+                    .size_full()
+                    .min_h(px(0.))
+                    .flex()
+                    .flex_col()
+                    .child(toolbar)
+                    .child(
+                        view()
+                            .h(px(1.))
+                            .flex_shrink_0()
+                            .bg(theme().color(DIVIDER_LINE)),
+                    )
+                    .child(body),
+            ),
+    );
     let detail_store = store.clone();
     let details_view = when(
         move || store.details_width.get() > 0.5,
@@ -77,7 +77,6 @@ pub fn render(store: Store, palette: Palette) -> View {
             view()
                 .absolute()
                 .inset(px(0.))
-                .bg(Hsla::from(nsh_core::color::rgba(0x00000000)))
                 .cursor(Cursor::ColResize)
                 .on_mouse_move(move |event: &MouseEvent| {
                     store.drag_details(event.page_position.x.0)
@@ -116,7 +115,7 @@ pub fn render(store: Store, palette: Palette) -> View {
                         .w(px(2.))
                         .h(px(32.))
                         .rounded(px(1.))
-                        .bg(palette.stroke_strong)
+                        .bg(theme().color(OUTLINE))
                         .opacity(0.)
                         .group_hover(move |s| s.opacity(1.)),
                 )
@@ -133,254 +132,165 @@ pub fn render(store: Store, palette: Palette) -> View {
         .flex()
         .flex_col()
         .p(px(theme::PAGE_PADDING))
-        .child(header)
         .child(metrics_view)
         .child(content)
 }
 
-fn page_header(store: Store, palette: Palette) -> View {
-    let loading = store.state.borrow().loading;
-    widgets::page_header(
-        &palette,
-        "仓库",
-        "批量同步 Fork 到上游默认分支",
-        widgets::icon_text_button(
-            &palette,
-            widgets::Tone::Plain,
-            ("reload-repos", Motion::Spin(-360.)),
-            icons::refresh_cw(),
-            "重新加载仓库",
-            loading,
-            !loading,
-        )
-        .on_press(move |_: &PressEvent| {
-            store.mutate(|state| state.load_repos());
-        }),
-    )
-}
-
-fn toolbar(store: Store, palette: Palette) -> View {
-    let (
-        state_width,
-        scale,
-        only_forks,
-        filter,
-        counts,
-        checking,
-        syncing,
-        loading,
-        repos_empty,
-        selected,
-        details_shown,
-        nav_expanded,
-    ) = {
+fn toolbar(store: Store) -> impl IntoElement {
+    let (only_forks, filter, counts, checking, syncing, selected, table_width) = {
         let state = store.state.borrow();
         (
-            state.table_width,
-            state.settings.value.font_scale,
             state.only_forks,
             state.filter,
             state.counts,
             state.checking,
             state.syncing,
-            state.loading,
-            state.repos.is_empty(),
             state.sync_selected.len(),
-            state.settings.value.details_shown,
-            state.nav_expanded,
+            state.table_width,
         )
     };
-    // The state's table width comes from the saved toggle, while the pane
-    // animates: measure from what is on screen (viewport, nav and the pane's
-    // current width) so the filters make room for the actions as it moves.
-    let measured = {
-        let nav = if nav_expanded {
-            theme::NAV_WIDTH
-        } else {
-            theme::NAV_RAIL
-        };
-        (store.viewport.get().0 - nav - 2. * theme::PAGE_PADDING - store.details_width.get())
-            .max(0.)
-    };
-    let table_width = if measured > 1. { measured } else { state_width };
-    let style = widgets::SegmentStyle::for_width(table_width, scale);
-    let compact_actions = table_width < 980. * scale;
+    // 表格窄于 940 时把筛选页签放到第二行：一行塞不下 5 个筛选页签
+    // 和一排操作按钮，会被裁成只剩半项。桌面最小窗口同样走这条分支。
+    let compact = table_width < 940.;
     let scope_store = store.clone();
-    let scope = widgets::segmented(
-        &palette,
-        style,
-        vec![
-            widgets::Segment::new(
-                if style == widgets::SegmentStyle::Icons {
-                    ""
-                } else {
-                    "Fork"
-                },
-                only_forks,
-            )
-            .icon(icons::git_fork())
-            .on_click(move || scope_store.mutate(|state| state.set_only_forks(true))),
-            widgets::Segment::new(
-                if style == widgets::SegmentStyle::Icons {
-                    ""
-                } else {
-                    "全部"
-                },
-                !only_forks,
-            )
-            .icon(icons::list())
-            .on_click({
-                let store = store.clone();
-                move || store.mutate(|state| state.set_only_forks(false))
-            }),
-        ],
-    );
-    let filters = [
-        (StatusFilter::All, "全部", icons::list()),
-        (StatusFilter::Behind, "落后", icons::arrow_down()),
-        (StatusFilter::Ahead, "领先", icons::arrow_up()),
-        (StatusFilter::Latest, "最新", icons::check()),
-        (StatusFilter::Problem, "异常", icons::circle_alert()),
-    ]
-    .into_iter()
-    .map(|(filter_value, label, icon)| {
-        let filter_store = store.clone();
-        widgets::Segment::new(
-            if style == widgets::SegmentStyle::Icons {
-                ""
-            } else {
-                label
-            },
-            filter == filter_value,
-        )
-        .icon(icon)
-        .count(counts.get(filter_value))
-        .on_click(move || filter_store.mutate(|state| state.set_filter(filter_value)))
-    })
-    .collect::<Vec<_>>();
-    let filter_view = widgets::segmented(&palette, style, filters);
-    let check_disabled = loading || checking || syncing || repos_empty;
-    let sync_label = format!("同步选中 ({selected})");
-    let check = if compact_actions {
-        let check_store = store.clone();
-        widgets::tool_button(
-            &palette,
-            "check-status",
-            Motion::Spin(-360.),
-            icons::refresh_cw(),
-            checking,
-            false,
-        )
-        .opacity(if check_disabled { 0.5 } else { 1. })
-        .on_press(move |_: &PressEvent| {
-            if !check_disabled {
-                check_store.mutate(|state| state.check_status());
-            }
+    let scope = tab_row()
+        .value(if only_forks { "fork" } else { "all" })
+        .variant(TabRowVariant::GlassSegmented)
+        .on_change(move |value: &SharedString| {
+            scope_store.mutate(|state| state.set_only_forks(value.as_str() == "fork"));
         })
-    } else {
-        let check_store = store.clone();
-        widgets::icon_text_button(
-            &palette,
-            widgets::Tone::Plain,
-            ("check-status", Motion::Spin(-360.)),
-            icons::refresh_cw(),
-            "检查状态",
-            checking,
-            !check_disabled,
-        )
-        .on_press(move |_: &PressEvent| {
-            if !check_disabled {
-                check_store.mutate(|state| state.check_status());
-            }
+        .child(tab().value("fork").child("Fork"))
+        .child(tab().value("all").child("全部"));
+    let filters_store = store.clone();
+    let filters = tab_row()
+        .value(SharedString::from(filter_key(filter)))
+        .variant(TabRowVariant::GlassSegmented)
+        .scrollable(true)
+        .on_change(move |value: &SharedString| {
+            let filter = match value.as_str() {
+                "behind" => StatusFilter::Behind,
+                "ahead" => StatusFilter::Ahead,
+                "latest" => StatusFilter::Latest,
+                "problem" => StatusFilter::Problem,
+                _ => StatusFilter::All,
+            };
+            filters_store.mutate(|state| state.set_filter(filter));
         })
-    };
+        .child(
+            tab()
+                .value("all")
+                .child(format!("全部 {}", counts.get(StatusFilter::All))),
+        )
+        .child(
+            tab()
+                .value("behind")
+                .child(format!("落后 {}", counts.get(StatusFilter::Behind))),
+        )
+        .child(
+            tab()
+                .value("ahead")
+                .child(format!("领先 {}", counts.get(StatusFilter::Ahead))),
+        )
+        .child(
+            tab()
+                .value("latest")
+                .child(format!("最新 {}", counts.get(StatusFilter::Latest))),
+        )
+        .child(
+            tab()
+                .value("problem")
+                .child(format!("异常 {}", counts.get(StatusFilter::Problem))),
+        );
+    let check_disabled = checking || syncing;
     let sync_disabled = checking || syncing || selected == 0;
-    let sync = if compact_actions {
-        let sync_store = store.clone();
-        widgets::tool_button(
-            &palette,
-            "sync-selected",
-            Motion::Swing(-12.),
-            icons::git_fork(),
-            syncing,
-            false,
-        )
-        .opacity(if sync_disabled { 0.5 } else { 1. })
-        .on_press(move |_: &PressEvent| {
-            if !sync_disabled {
-                sync_store.request_confirm_sync();
-            }
-        })
+    let check_store = store.clone();
+    let sync_store = store.clone();
+    let details_store = store.clone();
+    let size = if compact {
+        nsh_miuix::Size::Sm
     } else {
-        let sync_store = store.clone();
-        widgets::icon_text_button(
-            &palette,
-            widgets::Tone::Accent,
-            ("sync-selected", Motion::Swing(-12.)),
-            icons::git_fork(),
-            sync_label,
-            syncing,
-            !sync_disabled,
-        )
-        .on_press(move |_: &PressEvent| {
-            if !sync_disabled {
-                sync_store.request_confirm_sync();
-            }
-        })
+        nsh_miuix::Size::Md
     };
-    let toggle_store = store.clone();
-    view()
-        .h(px(theme::TOOLBAR_HEIGHT))
-        .flex_shrink_0()
+    let check = button()
+        .variant(ButtonVariant::Default)
+        .size(size)
+        .disabled(check_disabled)
+        .loading(checking)
+        .on_press(move || check_store.mutate(|state| state.check_status()))
+        .child("检查状态");
+    let sync = button()
+        .variant(ButtonVariant::Primary)
+        .size(size)
+        .disabled(sync_disabled)
+        .loading(syncing)
+        .on_press(move || sync_store.request_confirm_sync())
+        .child(format!("同步选中 ({selected})"));
+    let details = icon_button()
+        .icon(IconName::Sidebar)
+        .on_press(move || details_store.toggle_details());
+    let actions = view()
         .flex()
         .items_center()
-        .gap(px(12.))
-        .px(px(12.))
-        // The filters take whatever room is left and clip: the actions stay
-        // pinned at the card's right edge, so checking, syncing and the
-        // details toggle never move out from under the pointer or get cut
-        // off when the details pane or a narrow window leaves little room.
-        .child(
-            view()
-                .flex_1()
-                .min_w(px(0.))
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .overflow_hidden()
-                .child(scope)
-                .child(
-                    view()
-                        .w(px(1.))
-                        .h(px(20.))
-                        .flex_shrink_0()
-                        .bg(palette.stroke),
-                )
-                .child(filter_view),
-        )
-        .child(
-            view()
-                .flex_shrink_0()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(check)
-                .child(sync),
-        )
-        .child(
-            widgets::tool_button(
-                &palette,
-                "toggle-details",
-                Motion::Nudge(2., 0.),
-                icons::panel_right(),
-                false,
-                details_shown,
+        .gap(px(8.))
+        .child(check)
+        .child(sync)
+        .child(details);
+    if compact {
+        view()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .px(px(10.))
+            .py(px(6.))
+            .child(
+                view()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(view().w(px(168.)).flex_shrink_0().child(scope))
+                    .child(view().flex_1())
+                    .child(actions),
             )
-            .on_press(move |_: &PressEvent| toggle_store.toggle_details()),
-        )
+            .child(view().w_full().min_w(px(0.)).child(filters))
+    } else {
+        view()
+            .h(px(theme::TOOLBAR_HEIGHT))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(10.))
+            .child(view().w(px(200.)).flex_shrink_0().child(scope))
+            .child(
+                view()
+                    .w(px(1.))
+                    .h(px(20.))
+                    .flex_shrink_0()
+                    .bg(theme().color(DIVIDER_LINE)),
+            )
+            .child(
+                view()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .child(filters),
+            )
+            .child(actions)
+    }
 }
 
-fn body(store: Store, palette: Palette) -> View {
+fn filter_key(filter: StatusFilter) -> &'static str {
+    match filter {
+        StatusFilter::All => "all",
+        StatusFilter::Behind => "behind",
+        StatusFilter::Ahead => "ahead",
+        StatusFilter::Latest => "latest",
+        StatusFilter::Problem => "problem",
+    }
+}
+
+fn body(store: Store) -> impl IntoElement {
     let empty_store = store.clone();
     let empty = when(
         move || {
@@ -392,19 +302,31 @@ fn body(store: Store, palette: Palette) -> View {
             let store = store.clone();
             move || {
                 let page_store = store.clone();
-                view().flex_1().min_h(px(0.)).child(widgets::empty_state(
-                    &palette,
-                    icons::key_round(),
-                    "还没有可用的 Token",
-                    "先添加一个 GitHub Personal Access Token，再加载仓库。",
-                    Some(
-                        widgets::button(&palette, widgets::Tone::Accent)
-                            .child(text("添加 Token"))
-                            .on_press(move |_: &PressEvent| {
-                                page_store.set_page(Page::Tokens);
-                            }),
-                    ),
-                ))
+                view()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(10.))
+                    .p(px(24.))
+                    .child(
+                        miuix_text()
+                            .text_type(MiuixTextType::Subtitle)
+                            .child("还没有可用的 Token"),
+                    )
+                    .child(
+                        miuix_text()
+                            .tone(MiuixTextTone::Secondary)
+                            .child("先添加一个 GitHub Personal Access Token，再加载仓库。"),
+                    )
+                    .child(
+                        button()
+                            .variant(ButtonVariant::Primary)
+                            .on_press(move || page_store.set_page(Page::Tokens))
+                            .child("添加 Token"),
+                    )
             }
         },
     );
@@ -419,11 +341,26 @@ fn body(store: Store, palette: Palette) -> View {
             let store = store.clone();
             move || {
                 let _ = store;
-                view().flex_1().min_h(px(0.)).child(widgets::loading_state(
-                    &palette,
-                    "正在加载仓库…",
-                    "正在从 api.github.com 读取仓库列表与默认分支最新提交。",
-                ))
+                view()
+                    .flex_1()
+                    .min_h(px(0.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(10.))
+                    .child(progress_indicator().indeterminate(true).looping(true))
+                    .child(
+                        miuix_text()
+                            .tone(MiuixTextTone::Secondary)
+                            .child("正在加载仓库…"),
+                    )
+                    .child(
+                        miuix_text()
+                            .text_type(MiuixTextType::Footnote1)
+                            .tone(MiuixTextTone::Muted)
+                            .child("正在从 api.github.com 读取仓库列表与默认分支最新提交。"),
+                    )
             }
         },
     );
@@ -440,7 +377,10 @@ fn body(store: Store, palette: Palette) -> View {
                 let table_store = store.clone();
                 view().flex_1().min_h(px(0.)).child(dynamic(move || {
                     table_store.table_epoch.get();
-                    repo_table::render(table_store.clone(), palette)
+                    repo_table::render(
+                        table_store.clone(),
+                        Palette::new(table_store.dark.get(), table_store.scale.get()),
+                    )
                 }))
             }
         },
@@ -448,6 +388,9 @@ fn body(store: Store, palette: Palette) -> View {
     view()
         .flex_1()
         .min_h(px(0.))
+        .flex()
+        .flex_col()
+        .bg(theme().color(SURFACE_VARIANT))
         .child(empty)
         .child(loading)
         .child(table)

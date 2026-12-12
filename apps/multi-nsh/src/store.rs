@@ -18,7 +18,7 @@ use nsh_core::geometry::{point, px, size};
 use nsh_core::platform::Appearance;
 use nsh_core::prelude::*;
 
-use crate::theme::{self, Palette, SANS};
+use crate::theme::{Palette, SANS};
 
 const SAVE_DELAY: Duration = Duration::from_millis(400);
 const ENTER_DURATION: f32 = 0.16;
@@ -86,6 +86,8 @@ pub struct Store {
     pub editing: Signal<bool>,
     pub search_ref: ElementRef,
     pub table_ref: ElementRef,
+    pub token_name_ref: ElementRef,
+    pub token_value_ref: ElementRef,
     pub reduce_motion: bool,
     owner: Owner,
     system_dark: bool,
@@ -94,6 +96,8 @@ pub struct Store {
     details_generation: Rc<Cell<u64>>,
     save_generation: Rc<Cell<u64>>,
     last_window: Rc<Cell<Option<SavedWindow>>>,
+    /// 用户手动切换过侧边栏后，窗口尺寸变化不再自动折叠/展开它。
+    nav_touched: Rc<Cell<bool>>,
 }
 
 /// What a component needs to draw the window before it opens.
@@ -121,15 +125,20 @@ impl Store {
         } else {
             Appearance::Light
         });
-        let palette = Palette::new(is_dark, scale);
         let enter_value = animated_value(1.0);
         let enter_opacity = enter_value.interpolate(&[0.0, 1.0], &[0.4, 1.0]);
         let enter_slide = enter_value.interpolate(&[0.0, 1.0], &[6.0, 0.0]);
-        nsh_base::set_scrollbar_theme(Some(theme::scrollbar_theme(&palette)));
 
         let page = cli_page(settings.value.start_page);
         let mut state = AppState::new(settings, vault, vault_store, runtime, rx, page);
-        state.set_viewport_width(1180.);
+        // gfs-state 按 184/48 估算导航宽度；nsh 的 miuix 侧栏实际占用 262。
+        // 这里把差值补给视口，让表格列宽/详情栏 clamp 与真实内容宽度一致。
+        let initial_nav = if state.nav_expanded {
+            crate::theme::NAV_WIDTH
+        } else {
+            crate::theme::NAV_RAIL
+        };
+        state.set_viewport_width(1180. - crate::theme::RAIL_WIDTH + initial_nav);
         let details_width = if state.settings.value.details_shown {
             state.clamp_details_width(state.settings.value.details_width)
         } else {
@@ -170,6 +179,8 @@ impl Store {
             editing: signal(false),
             search_ref: element_ref(),
             table_ref: element_ref(),
+            token_name_ref: element_ref(),
+            token_value_ref: element_ref(),
             reduce_motion: reduce_motion(),
             owner,
             system_dark,
@@ -178,10 +189,37 @@ impl Store {
             details_generation: Rc::new(Cell::new(0)),
             save_generation: Rc::new(Cell::new(0)),
             last_window: Rc::new(Cell::new(None)),
+            nav_touched: Rc::new(Cell::new(false)),
         };
+        // Focus comes and goes on the inner inputs: the refs watch the
+        // whole field, so the keyboard shortcut guard follows real focus
+        // instead of a guess from text changes.
+        let search_focus = store.clone();
+        store
+            .search_ref
+            .on_focus_in(move || search_focus.set_search_focused(true));
+        let search_blur = store.clone();
+        store
+            .search_ref
+            .on_focus_out(move || search_blur.set_search_focused(false));
+        let name_focus = store.clone();
+        store
+            .token_name_ref
+            .on_focus_in(move || name_focus.set_token_name_focused(true));
+        let name_blur = store.clone();
+        store
+            .token_name_ref
+            .on_focus_out(move || name_blur.set_token_name_focused(false));
+        let value_focus = store.clone();
+        store
+            .token_value_ref
+            .on_focus_in(move || value_focus.set_token_value_focused(true));
+        let value_blur = store.clone();
+        store
+            .token_value_ref
+            .on_focus_out(move || value_blur.set_token_value_focused(false));
         store.start_event_pump(pump_rx);
         store.start_toast_clock();
-        crate::ui::icon_motion::init(owner, store.reduce_motion);
         // The shell paints first, then the page and its load go out together:
         // GPUI shows the loading state as soon as the window opens, instead of
         // an empty table that waits for a timer.
@@ -198,10 +236,6 @@ impl Store {
 
     pub fn palette(&self) -> Palette {
         Palette::new(self.dark.get(), self.scale.get())
-    }
-
-    pub fn page_value(&self) -> Page {
-        self.page.get()
     }
 
     pub fn start_event_pump(&self, rx: async_channel::Receiver<gfs_runtime::AppEvent>) {
@@ -278,7 +312,7 @@ impl Store {
         for effect in effects {
             match effect {
                 Effect::CopyText(text) => {
-                    std::mem::drop(set_clipboard(text));
+                    std::mem::drop(set_clipboard_text(text));
                 }
                 Effect::OpenUrl(url) => {
                     std::mem::drop(open_url(url));
@@ -318,11 +352,6 @@ impl Store {
             self.editing.set(editing);
         }
         self.sync_details_width();
-        let busy = {
-            let state = self.state.borrow();
-            state.loading || state.checking || state.syncing || state.progress.is_some()
-        };
-        crate::ui::icon_motion::set_spinning(busy);
         self.bump();
     }
 
@@ -333,7 +362,26 @@ impl Store {
         }
         self.viewport.set((width, height));
         let mut state = self.state.borrow_mut();
-        state.set_viewport_width(width);
+        // 窄窗口自动收成图标栏、宽窗口自动展开。桌面端在窄窗口改用底部导航
+        // （外壳按 1080 切换），这里的折叠状态同时决定表格可用宽度。
+        // 用户手动切换过侧边栏后不再自动改，防止和用户意图打架。
+        if !self.nav_touched.get() {
+            let expand = width >= crate::theme::RAIL_BREAKPOINT;
+            if expand != state.nav_expanded {
+                state.toggle_nav();
+            }
+        }
+        let state_nav = if state.nav_expanded {
+            crate::theme::NAV_WIDTH
+        } else {
+            crate::theme::NAV_RAIL
+        };
+        let actual_nav = if width >= crate::theme::RAIL_BREAKPOINT {
+            crate::theme::RAIL_WIDTH
+        } else {
+            0.
+        };
+        state.set_viewport_width(width - actual_nav + state_nav);
         let shown = state.settings.value.details_shown;
         drop(state);
         if shown {
@@ -344,6 +392,12 @@ impl Store {
             self.details_width.set(clamped);
         }
         self.bump();
+    }
+
+    /// 侧边栏折叠/展开：记为手动操作，之后窗口缩放不再自动改变它。
+    pub fn toggle_nav(&self) {
+        self.nav_touched.set(true);
+        self.mutate(|state| state.toggle_nav());
     }
 
     pub fn set_page(&self, page: Page) {
@@ -497,8 +551,6 @@ impl Store {
         } else {
             Appearance::Light
         });
-        let palette = Palette::new(is_dark, store.scale.get_untracked());
-        nsh_base::set_scrollbar_theme(Some(theme::scrollbar_theme(&palette)));
         store.bump();
     }
 
@@ -515,8 +567,6 @@ impl Store {
         self.mutate(|state| state.set_font_scale(scale));
         self.scale
             .set(self.state.borrow().settings.value.font_scale);
-        let palette = Palette::new(self.dark.get_untracked(), self.scale.get_untracked());
-        nsh_base::set_scrollbar_theme(Some(theme::scrollbar_theme(&palette)));
         self.bump();
     }
 
@@ -529,10 +579,6 @@ impl Store {
             state.query = query;
             state.query_changed();
         });
-    }
-
-    pub fn clear_search(&self) {
-        self.mutate(|state| state.clear_search());
     }
 
     pub fn focus_search(&self) {
@@ -587,10 +633,6 @@ impl Store {
 
     pub fn toggle_revealed_token(&self, id: &str) {
         self.mutate(|state| state.toggle_reveal_token(id));
-    }
-
-    pub fn toggle_token_menu(&self) {
-        self.mutate(|state| state.toggle_token_menu());
     }
 
     pub fn close_token_menu(&self) {
@@ -852,10 +894,6 @@ impl Store {
         if self.state.borrow().table_menu.is_some() {
             self.mutate(|state| state.close_table_menu());
         }
-    }
-
-    pub fn table_menu_hover(&self, index: usize, sub: bool) {
-        self.mutate(|state| state.table_menu_hover(index, sub));
     }
 
     pub fn table_menu_click(&self, index: usize, sub: bool) {

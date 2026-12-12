@@ -1,32 +1,36 @@
-//! The right-hand repository details: header, scrollable facts, actions
-//! and the draggable 8px splitter on its left edge.
+//! The right-hand repository details: header, scrollable facts and
+//! actions, built with miuix text, cards, badges and buttons.
 
-use nsh_core::element::scroll;
 use nsh_core::prelude::*;
+use nsh_miuix::theme::semantic::{ERROR_CONTAINER, ON_SURFACE, PRIMARY, SURFACE_VARIANT};
+use nsh_miuix::*;
 
 use gfs_model::{StatusKind, format};
 
-use crate::icons;
 use crate::store::Store;
 use crate::theme::Palette;
-use crate::ui::icon_motion::Motion;
-use crate::ui::widgets;
 
-pub fn render(store: Store, palette: Palette) -> View {
+pub fn render(store: Store, palette: Palette) -> impl IntoElement {
     let row = store.state.borrow().detail_repo().cloned();
     let Some(row) = row else {
         return view()
             .size_full()
-            .border_l_1()
-            .border_color(palette.stroke)
-            .bg(palette.layer)
-            .child(widgets::empty_state(
-                &palette,
-                icons::inbox(),
-                "选择仓库",
-                "单击列表中的仓库查看详细信息、上游状态与操作。",
-                None,
-            ));
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(8.))
+            .child(
+                miuix_text()
+                    .text_type(MiuixTextType::Subtitle)
+                    .child("选择仓库"),
+            )
+            .child(
+                miuix_text()
+                    .tone(MiuixTextTone::Secondary)
+                    .child("单击列表中的仓库查看详细信息、上游状态与操作。"),
+            )
+            .into_element();
     };
     let status = store.state.borrow().status_of(row.id).cloned();
     let status_kind = status
@@ -61,275 +65,216 @@ pub fn render(store: Store, palette: Palette) -> View {
         .as_ref()
         .map(|name| format!("https://github.com/{name}"));
     let id = row.id;
-
     let check_store = store.clone();
     let sync_store = store.clone();
     let html_url_click = html_url.clone();
-    view()
-        .relative()
-        .size_full()
-        .border_l_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
+    let header = view()
         .flex()
-        .flex_col()
-        .overflow_hidden()
+        .items_center()
+        .gap(px(8.))
         .child(
             view()
-                .px(px(16.))
-                .py(px(12.))
+                .text_color(theme().color(PRIMARY))
+                .child(icon().name(IconName::Book)),
+        )
+        .child(
+            view().flex_1().min_w(px(0.)).child(
+                miuix_text()
+                    .text_type(MiuixTextType::Subtitle)
+                    .child(row.full_name.to_string()),
+            ),
+        )
+        .child(
+            badge()
+                .variant(BadgeVariant::Secondary)
+                .text(if row.private { "Private" } else { "Public" }),
+        );
+    let addresses = view()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .child(address_row(
+            "上游仓库",
+            upstream_url.clone().unwrap_or_else(|| "—".to_owned()),
+            upstream_url,
+        ))
+        .child(address_row(
+            "本项目",
+            html_url.clone(),
+            Some(html_url.clone()),
+        ));
+    let facts = view()
+        .flex()
+        .flex_col()
+        .child(info_row("默认分支", row.default_branch.to_string()))
+        .child(info_row(
+            "上游仓库",
+            row.parent_full_name
+                .as_ref()
+                .map(|name| name.to_string())
+                .unwrap_or_else(|| "—".to_owned()),
+        ))
+        .child(info_row(
+            "语言",
+            row.language
+                .as_ref()
+                .map(|language| language.to_string())
+                .unwrap_or_else(|| "—".to_owned()),
+        ))
+        .child(info_row("Stars", row.stars.to_string()))
+        .child(info_row(
+            "最新提交",
+            row.latest_commit_at
+                .map_or_else(|| "—".to_owned(), format::absolute_time),
+        ));
+    let status_row = view()
+        .flex()
+        .items_center()
+        .gap(px(7.))
+        .child(view().w(px(7.)).h(px(7.)).rounded_full().bg(status_color))
+        .child(miuix_text().child(status_text));
+    let mut body =
+        view()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .p(px(16.))
+            .child(header)
+            .child(miuix_text().tone(MiuixTextTone::Secondary).child(
+                if row.description.is_empty() {
+                    "暂无描述".to_owned()
+                } else {
+                    row.description.to_string()
+                },
+            ))
+            .child(addresses)
+            .child(horizontal_divider().inset(0.))
+            .child(status_row);
+    if let Some(detail) = detail {
+        body = body.child(
+            view()
+                .rounded(px(10.))
+                .p(px(10.))
+                .bg(theme().color(ERROR_CONTAINER))
+                .child(
+                    miuix_text()
+                        .text_type(MiuixTextType::Footnote1)
+                        .child(detail),
+                ),
+        );
+    }
+    body = body.child(facts);
+    if let Some(homepage) = row.homepage.clone() {
+        let url = homepage.to_string();
+        body = body.child(
+            text(format::homepage_label(&homepage).unwrap_or_else(|| homepage.to_string()))
+                .text_color(theme().color(PRIMARY))
+                .cursor_pointer()
+                .on_press(move |_: &PressEvent| {
+                    std::mem::drop(open_url(url.clone()));
+                }),
+        );
+    }
+    view()
+        .size_full()
+        .rounded(px(16.))
+        .overflow_hidden()
+        .bg(theme().color(SURFACE_VARIANT))
+        .child(
+            view()
+                .size_full()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
-                .border_b_1()
-                .border_color(palette.stroke)
+                .child(scroll_area().mode(ScrollbarMode::Always).child(body))
+                .child(horizontal_divider().inset(0.))
                 .child(
                     view()
+                        .flex_shrink_0()
+                        .p(px(12.))
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .child(icons::icon(
-                            if row.fork {
-                                icons::git_fork()
-                            } else {
-                                icons::book()
-                            },
-                            20.,
-                            palette.accent,
-                        ))
                         .child(
-                            text(row.full_name.to_string())
-                                .min_w(px(0.))
-                                .flex_1()
-                                .overflow_hidden()
-                                .truncate()
-                                .text_size(palette.font(14.))
-                                .font_weight(FontWeight::NORMAL),
+                            view().flex_1().min_w(px(0.)).child(
+                                button()
+                                    .variant(ButtonVariant::Default)
+                                    .on_press(move || {
+                                        std::mem::drop(open_url(html_url_click.clone()));
+                                    })
+                                    .child("打开"),
+                            ),
                         )
                         .child(
-                            text(if row.private { "Private" } else { "Public" })
-                                .px(px(7.))
-                                .h(px(18.))
-                                .flex()
-                                .items_center()
-                                .rounded(px(9.))
-                                .bg(palette.hover_strong)
-                                .text_size(palette.font(10.5))
-                                .text_color(palette.muted),
+                            view().flex_1().min_w(px(0.)).child(
+                                button()
+                                    .variant(ButtonVariant::Default)
+                                    .disabled(actions_disabled)
+                                    .loading(busy_check)
+                                    .on_press(move || {
+                                        check_store.mutate(|state| state.check_single(id))
+                                    })
+                                    .child("检查"),
+                            ),
+                        )
+                        .child(
+                            view().flex_1().min_w(px(0.)).child(
+                                button()
+                                    .variant(ButtonVariant::Primary)
+                                    .disabled(actions_disabled)
+                                    .loading(busy_sync)
+                                    .on_press(move || {
+                                        sync_store.mutate(|state| state.sync_single(id))
+                                    })
+                                    .child("同步"),
+                            ),
                         ),
-                )
-                .child(
-                    text(if row.description.is_empty() {
-                        "暂无描述".to_owned()
-                    } else {
-                        row.description.to_string()
-                    })
-                    .text_size(palette.font(12.))
-                    .text_color(palette.muted),
-                )
-                .child(
-                    view()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.))
-                        .child(address_row(
-                            &palette,
-                            "上游仓库",
-                            upstream_url.clone().unwrap_or_else(|| "—".to_owned()),
-                            upstream_url,
-                        ))
-                        .child(address_row(
-                            &palette,
-                            "本项目",
-                            html_url.clone(),
-                            Some(html_url.clone()),
-                        )),
                 ),
         )
-        .child(
-            scroll()
-                .flex_1()
-                .min_h(px(0.))
-                .scrollbar(true)
-                .p(px(16.))
-                .flex()
-                .flex_col()
-                .gap(px(12.))
-                .child(
-                    view()
-                        .flex()
-                        .items_center()
-                        .gap(px(7.))
-                        .px(px(10.))
-                        .py(px(8.))
-                        .rounded(px(6.))
-                        .text_color(palette.ink)
-                        .text_size(palette.font(12.5))
-                        .child(widgets::dot(status_color, 7.))
-                        .child(text(status_text)),
-                )
-                .when_some(detail, |this, detail| {
-                    this.child(
-                        view()
-                            .rounded(px(6.))
-                            .border_1()
-                            .border_color(palette.danger.opacity(0.35))
-                            .bg(palette.danger.opacity(0.08))
-                            .p(px(10.))
-                            .text_size(palette.font(11.5))
-                            .text_color(palette.ink)
-                            .child(text(detail)),
-                    )
-                })
-                .child(
-                    view()
-                        .flex()
-                        .flex_col()
-                        .child(widgets::info_row(
-                            &palette,
-                            "默认分支",
-                            text(row.default_branch.to_string()),
-                        ))
-                        .child(widgets::info_row(
-                            &palette,
-                            "上游仓库",
-                            text(
-                                row.parent_full_name
-                                    .as_ref()
-                                    .map(|name| name.to_string())
-                                    .unwrap_or_else(|| "—".to_owned()),
-                            ),
-                        ))
-                        .child(widgets::info_row(
-                            &palette,
-                            "语言",
-                            text(
-                                row.language
-                                    .as_ref()
-                                    .map(|language| language.to_string())
-                                    .unwrap_or_else(|| "—".to_owned()),
-                            ),
-                        ))
-                        .child(widgets::info_row(
-                            &palette,
-                            "Stars",
-                            text(row.stars.to_string()),
-                        ))
-                        .child(widgets::info_row(
-                            &palette,
-                            "最新提交",
-                            text(
-                                row.latest_commit_at
-                                    .map_or_else(|| "—".to_owned(), format::absolute_time),
-                            ),
-                        )),
-                )
-                .when_some(row.homepage.clone(), |this, homepage| {
-                    let url = homepage.to_string();
-                    this.child(
-                        text(
-                            format::homepage_label(&homepage)
-                                .unwrap_or_else(|| homepage.to_string()),
-                        )
-                        .text_size(palette.font(12.))
-                        .text_color(palette.accent)
-                        .cursor_pointer()
-                        .on_press(move |_: &PressEvent| {
-                            std::mem::drop(open_url(url.clone()));
-                        }),
-                    )
-                }),
-        )
-        .child(
-            view()
-                .p(px(12.))
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .border_t_1()
-                .border_color(palette.stroke)
-                .child(
-                    view().flex_1().min_w(px(0.)).child(
-                        widgets::icon_text_button(
-                            &palette,
-                            widgets::Tone::Plain,
-                            ("open-repo", Motion::Nudge(1.5, -1.5)),
-                            icons::square_arrow_out_up_right(),
-                            "打开",
-                            false,
-                            true,
-                        )
-                        .w_full()
-                        .on_press(move |_: &PressEvent| {
-                            std::mem::drop(open_url(html_url_click.clone()));
-                        }),
-                    ),
-                )
-                .child(
-                    view().flex_1().min_w(px(0.)).child(
-                        widgets::icon_text_button(
-                            &palette,
-                            widgets::Tone::Plain,
-                            ("check-repo", Motion::Spin(-360.)),
-                            icons::refresh_cw(),
-                            "检查",
-                            busy_check,
-                            !actions_disabled,
-                        )
-                        .w_full()
-                        .on_press(move |_: &PressEvent| {
-                            check_store.mutate(|state| state.check_single(id));
-                        }),
-                    ),
-                )
-                .child(
-                    view().flex_1().min_w(px(0.)).child(
-                        widgets::icon_text_button(
-                            &palette,
-                            widgets::Tone::Accent,
-                            ("sync-repo", Motion::Swing(-12.)),
-                            icons::git_fork(),
-                            "同步",
-                            busy_sync,
-                            !actions_disabled,
-                        )
-                        .w_full()
-                        .on_press(move |_: &PressEvent| {
-                            sync_store.mutate(|state| state.sync_single(id));
-                        }),
-                    ),
-                ),
-        )
+        .into_element()
 }
 
-fn address_row(palette: &Palette, label: &'static str, value: String, url: Option<String>) -> View {
-    let value_color = if url.is_some() {
-        palette.accent
-    } else {
-        palette.muted
-    };
-    let mut text_view = text(value)
+fn address_row(label: &'static str, value: String, url: Option<String>) -> impl IntoElement {
+    let mut value_view = text(value)
         .flex_1()
         .min_w(px(0.))
         .overflow_hidden()
         .truncate()
-        .text_size(palette.font(11.5))
-        .text_color(value_color);
+        .text_size(px(12.))
+        .text_color(theme().color(ON_SURFACE));
     if let Some(url) = url {
-        text_view = text_view.cursor_pointer().on_press(move |_: &PressEvent| {
-            std::mem::drop(open_url(url.clone()));
-        });
+        value_view = value_view
+            .text_color(theme().color(PRIMARY))
+            .cursor_pointer()
+            .on_press(move |_: &PressEvent| {
+                std::mem::drop(open_url(url.clone()));
+            });
     }
     view()
         .flex()
         .items_center()
         .gap(px(8.))
         .child(
-            text(label.to_owned())
-                .w(px(56.))
-                .flex_shrink_0()
-                .text_size(palette.font(11.5))
-                .text_color(palette.muted),
+            miuix_text()
+                .text_type(MiuixTextType::Footnote2)
+                .tone(MiuixTextTone::Muted)
+                .child(label),
         )
-        .child(text_view)
+        .child(value_view)
+}
+
+fn info_row(label: &'static str, value: String) -> impl IntoElement {
+    view()
+        .h(px(32.))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(
+            view().w(px(72.)).flex_shrink_0().child(
+                miuix_text()
+                    .text_type(MiuixTextType::Footnote2)
+                    .tone(MiuixTextTone::Muted)
+                    .child(label),
+            ),
+        )
+        .child(miuix_text().text_type(MiuixTextType::Body2).child(value))
 }

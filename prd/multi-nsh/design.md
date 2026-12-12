@@ -1,3 +1,5 @@
+> 2026-12-12 起，`apps/multi-nsh` 已升级到 **nsh 0.9.0 + nsh-miuix 0.1.5**，UI 全面改用 miuix 组件，视觉基准由 GPUI 像素对齐改为 miuix / HyperOS 设计规范。当前版本的验收口径见 `prd/multi-nsh-miuix/`，本文件中关于 0.8.1 / GPUI 视觉对等的描述仅作历史记录。
+
 # 设计：multi-nsh
 
 ## 1. 目录与依赖

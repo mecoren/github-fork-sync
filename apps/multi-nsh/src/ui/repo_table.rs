@@ -5,10 +5,8 @@ use std::rc::Rc;
 
 use nsh_core::prelude::*;
 
-use crate::icons;
 use crate::store::{Store, column_reorder_target};
 use crate::theme::{self, Palette};
-use crate::ui::widgets;
 
 const ROW_HEIGHT: f32 = theme::ROW_HEIGHT;
 const HEADER_HEIGHT: f32 = theme::HEADER_HEIGHT;
@@ -33,7 +31,7 @@ pub fn render(store: Store, palette: Palette) -> View {
     let key_store = store.clone();
     let empty_store = store.clone();
     let offset_store = store.clone();
-    let list = virtual_list(
+    let list = list(
         move || {
             count_store.revision.get();
             count_store.state.borrow().table.len()
@@ -65,13 +63,23 @@ pub fn render(store: Store, palette: Palette) -> View {
     })
     .empty({
         let _ = empty_store.revision.get();
-        widgets::empty_state(
-            &palette,
-            icons::inbox(),
-            "暂无仓库",
-            "选择一个 Token 后加载仓库，或调整搜索与筛选条件。",
-            None,
-        )
+        view()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(8.))
+            .child(
+                nsh_miuix::miuix_text()
+                    .text_type(nsh_miuix::MiuixTextType::Subtitle)
+                    .child("暂无仓库"),
+            )
+            .child(
+                nsh_miuix::miuix_text()
+                    .tone(nsh_miuix::MiuixTextTone::Secondary)
+                    .child("选择一个 Token 后加载仓库，或调整搜索与筛选条件。"),
+            )
     });
     let scroll_store = store.clone();
     let wheel_store = store.clone();
@@ -423,15 +431,17 @@ fn header_cell(
         .font_weight(FontWeight::NORMAL)
         .child(text(label));
     if active {
-        label_row = label_row.child(icons::icon(
-            if sort.descending {
-                icons::chevron_down()
-            } else {
-                icons::chevron_up()
-            },
-            12.,
-            palette.ink,
-        ));
+        label_row = label_row.child(
+            view().text_color(palette.ink).child(
+                nsh_miuix::icon()
+                    .name(if sort.descending {
+                        nsh_miuix::IconName::ChevronDown
+                    } else {
+                        nsh_miuix::IconName::ChevronUp
+                    })
+                    .pixel_size(12.),
+            ),
+        );
     }
     cell = cell.child(label_row);
     cell
@@ -613,20 +623,23 @@ fn row_cell(store: Store, palette: &Palette, column: &gfs_state::ColumnSpec, at:
 }
 
 fn checkbox(
-    palette: &Palette,
+    _palette: &Palette,
     checked: bool,
     indeterminate: bool,
     on_click: impl Fn() + 'static,
-) -> View {
-    checkbox_face(palette, checked, indeterminate).on_press(move |_: &PressEvent| on_click())
+) -> impl IntoElement {
+    nsh_miuix::checkbox()
+        .checked(checked)
+        .indeterminate(indeterminate)
+        .on_change(move |_: &bool| on_click())
 }
 
 fn checkbox_for_row(
     store: Store,
-    palette: Palette,
+    _palette: Palette,
     at: Position,
     on_click: impl Fn() + 'static,
-) -> View {
+) -> impl IntoElement {
     let checked_store = store.clone();
     let checked = move || {
         checked_store.revision.get();
@@ -638,70 +651,9 @@ fn checkbox_for_row(
             .get(index)
             .is_some_and(|cells| state.is_sync_selected(cells.id))
     };
-    let border = {
-        let checked = checked.clone();
-        move || {
-            if checked() {
-                palette.accent
-            } else {
-                palette.stroke_strong
-            }
-        }
-    };
-    let fill = {
-        let checked = checked.clone();
-        move || {
-            if checked() {
-                palette.accent
-            } else {
-                palette.background
-            }
-        }
-    };
-    let mark = move || if checked() { 1.0_f32 } else { 0.0_f32 };
-    view()
-        .w(px(16.))
-        .h(px(16.))
-        .rounded(px(4.))
-        .border_1()
-        .border_color(border)
-        .bg(fill)
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .on_press(move |_: &PressEvent| on_click())
-        .child(icons::icon(icons::check(), 11., palette.on_accent).opacity(mark))
-}
-
-fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> View {
-    let active = checked || indeterminate;
-    let palette = *palette;
-    view()
-        .w(px(16.))
-        .h(px(16.))
-        .rounded(px(4.))
-        .border_1()
-        .border_color(if active {
-            palette.accent
-        } else {
-            palette.stroke_strong
-        })
-        .bg(if active {
-            palette.accent
-        } else {
-            palette.background
-        })
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .when(checked, |this| {
-            this.child(icons::icon(icons::check(), 11., palette.on_accent))
-        })
-        .when(!checked && indeterminate, |this| {
-            this.child(view().w(px(8.)).h(px(1.5)).bg(palette.on_accent))
-        })
+    nsh_miuix::checkbox()
+        .checked(checked)
+        .on_change(move |_: &bool| on_click())
 }
 
 fn name_cell(store: Store, palette: &Palette, at: Position) -> View {
@@ -732,16 +684,20 @@ fn name_cell(store: Store, palette: &Palette, at: Position) -> View {
                 .h(px(16.))
                 .flex_shrink_0()
                 .child(
-                    icons::icon(icons::git_fork(), 16., palette.accent)
+                    view()
                         .absolute()
                         .inset(px(0.))
-                        .opacity(move || if fork_icon() { 1.0_f32 } else { 0.0_f32 }),
+                        .text_color(palette.accent)
+                        .opacity(move || if fork_icon() { 1.0_f32 } else { 0.0_f32 })
+                        .child(nsh_miuix::icon().name(nsh_miuix::IconName::new_static("Share"))),
                 )
                 .child(
-                    icons::icon(icons::book(), 16., palette.faint)
+                    view()
                         .absolute()
                         .inset(px(0.))
-                        .opacity(move || if fork_icon_2() { 0.0_f32 } else { 1.0_f32 }),
+                        .text_color(palette.faint)
+                        .opacity(move || if fork_icon_2() { 0.0_f32 } else { 1.0_f32 })
+                        .child(nsh_miuix::icon().name(nsh_miuix::IconName::Book)),
                 ),
         )
         .child(

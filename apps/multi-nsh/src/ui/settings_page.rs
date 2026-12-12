@@ -1,25 +1,24 @@
-//! The settings page: appearance, font scale, concurrency and about.
+//! The settings page: appearance, font scale, concurrency and about,
+//! built from miuix preference rows inside grouped cards.
 
 use nsh_core::prelude::*;
+use nsh_miuix::*;
 
 use gfs_settings::ThemePref;
 
-use crate::icons;
 use crate::store::Store;
-use crate::theme::{self, Palette};
-use crate::ui::icon_motion::Motion;
-use crate::ui::widgets;
+use crate::theme;
 
-pub fn render(store: Store, palette: Palette) -> impl IntoElement {
+pub fn render(store: Store, _palette: crate::theme::Palette) -> impl IntoElement {
     let inner_store = store.clone();
     dynamic(move || {
         inner_store.revision.get();
-        inner(inner_store.clone(), palette)
+        inner(inner_store.clone())
     })
 }
 
-fn inner(store: Store, palette: Palette) -> View {
-    let (theme, scale, concurrency) = {
+fn inner(store: Store) -> impl IntoElement {
+    let (theme_pref, scale, concurrency) = {
         let state = store.state.borrow();
         (
             state.settings.value.theme,
@@ -27,195 +26,137 @@ fn inner(store: Store, palette: Palette) -> View {
             state.settings.value.concurrency,
         )
     };
-    let theme_store = store.clone();
-    let theme_choices = widgets::segmented(
-        &palette,
-        widgets::SegmentStyle::Full,
-        vec![
-            widgets::Segment::new("跟随系统", theme == ThemePref::System)
-                .icon(icons::monitor())
-                .on_click({
-                    let store = theme_store.clone();
-                    move || store.set_theme(ThemePref::System)
-                }),
-            widgets::Segment::new("亮", theme == ThemePref::Light)
-                .icon(icons::sun())
-                .on_click({
-                    let store = theme_store.clone();
-                    move || store.set_theme(ThemePref::Light)
-                }),
-            widgets::Segment::new("暗", theme == ThemePref::Dark)
-                .icon(icons::moon())
-                .on_click(move || theme_store.set_theme(ThemePref::Dark)),
-        ],
-    );
-    let scale_store = store.clone();
-    let scale_choices = widgets::segmented(
-        &palette,
-        widgets::SegmentStyle::Full,
-        [1.0_f32, 1.1, 1.25]
-            .into_iter()
-            .map(|value| {
-                let store = scale_store.clone();
-                let label = format!("{}%", (value * 100.).round() as i32);
-                widgets::Segment::new(label, (scale - value).abs() < 0.001)
-                    .on_click(move || store.set_font_scale(value))
-            })
-            .collect(),
-    );
-    let concurrency_store = store.clone();
-    let concurrency_choices = widgets::segmented(
-        &palette,
-        widgets::SegmentStyle::Full,
-        [2_usize, 4, 8]
-            .into_iter()
-            .map(|value| {
-                let store = concurrency_store.clone();
-                widgets::Segment::new(value.to_string(), concurrency == value)
-                    .on_click(move || store.set_concurrency(value))
-            })
-            .collect(),
-    );
+    let appearance = spinner_preference()
+        .title("外观")
+        .summary("跟随系统或固定亮/暗主题")
+        .mode(SpinnerMode::Dialog)
+        .center_in_content(!store.mobile)
+        .dialog_button_text("确定")
+        .items(theme_items())
+        .value(SharedString::from(match theme_pref {
+            ThemePref::System => "system",
+            ThemePref::Light => "light",
+            ThemePref::Dark => "dark",
+        }))
+        .on_change({
+            let store = store.clone();
+            move |value: &SharedString| {
+                store.set_theme(match value.as_str() {
+                    "light" => ThemePref::Light,
+                    "dark" => ThemePref::Dark,
+                    _ => ThemePref::System,
+                })
+            }
+        });
+    let scale_row = spinner_preference()
+        .title("字号缩放")
+        .summary("调整整个界面的字号与布局比例")
+        .mode(SpinnerMode::Dialog)
+        .center_in_content(!store.mobile)
+        .dialog_button_text("确定")
+        .items(scale_items())
+        .value(SharedString::from(scale_value(scale)))
+        .on_change({
+            let store = store.clone();
+            move |value: &SharedString| {
+                store.set_font_scale(value.as_str().parse::<f32>().unwrap_or(1.0))
+            }
+        });
+    let concurrency_row = spinner_preference()
+        .title("并发数")
+        .summary("检查与同步时同时请求的仓库数量")
+        .mode(SpinnerMode::Dialog)
+        .center_in_content(!store.mobile)
+        .dialog_button_text("确定")
+        .items(concurrency_items())
+        .value(SharedString::from(concurrency.to_string()))
+        .on_change({
+            let store = store.clone();
+            move |value: &SharedString| {
+                store.set_concurrency(value.as_str().parse::<usize>().unwrap_or(4))
+            }
+        });
+    let docs = arrow_preference()
+        .title("GitHub API 文档")
+        .summary("Fork 同步接口的官方说明")
+        .on_press(move || {
+            std::mem::drop(open_url(
+                "https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository",
+            ));
+        });
+    let about = view()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .p(px(16.))
+        .child(
+            miuix_text()
+                .text_type(MiuixTextType::Body1)
+                .weight(MiuixTextWeight::Medium)
+                .child(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION"))),
+        )
+        .child(
+            miuix_text()
+                .text_type(MiuixTextType::Body2)
+                .tone(MiuixTextTone::Secondary)
+                .child("Rust + Native Shell · miuix 原生多端应用"),
+        );
     view()
         .size_full()
         .min_h(px(0.))
-        .flex()
-        .flex_col()
         .p(px(theme::PAGE_PADDING))
-        .child(widgets::page_header(
-            &palette,
-            "设置",
-            "外观、字号、并发与关于信息",
-            view(),
-        ))
         .child(
-            scroll()
-                .flex_1()
-                .min_h(px(0.))
-                .scrollbar(true)
-                .mt(px(12.))
-                .flex()
-                .flex_col()
-                .gap(px(12.))
-                .child(setting_card(
-                    &palette,
-                    "外观",
-                    "跟随系统或固定亮/暗主题",
-                    theme_choices,
-                    store.mobile,
-                ))
-                .child(setting_card(
-                    &palette,
-                    "字号缩放",
-                    "调整整个界面的字号与布局比例",
-                    scale_choices,
-                    store.mobile,
-                ))
-                .child(setting_card(
-                    &palette,
-                    "并发数",
-                    "检查与同步时同时请求的仓库数量",
-                    concurrency_choices,
-                    store.mobile,
-                ))
-                .child(about_card(&palette, store.mobile)),
+            scroll_area().mode(ScrollbarMode::Always).child(
+                view()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .pb(px(12.))
+                    .child(small_title().text("外观与布局"))
+                    .child(
+                        card()
+                            .child(appearance)
+                            .child(horizontal_divider())
+                            .child(scale_row)
+                            .child(horizontal_divider())
+                            .child(concurrency_row),
+                    )
+                    .child(small_title().text("关于"))
+                    .child(card().child(about).child(horizontal_divider()).child(docs)),
+            ),
         )
 }
 
-fn about_card(palette: &Palette, mobile: bool) -> View {
-    let info = view()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .child(
-            text(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION")))
-                .text_size(palette.font(13.))
-                .font_weight(FontWeight::NORMAL),
-        )
-        .child(
-            text("Rust + Native Shell · 原生多端应用")
-                .text_size(palette.font(12.))
-                .text_color(palette.muted),
-        );
-    let docs = widgets::icon_text_button(
-        palette,
-        widgets::Tone::Plain,
-        ("api-docs", Motion::Nudge(1.5, -1.5)),
-        icons::square_arrow_out_up_right(),
-        "GitHub API 文档",
-        false,
-        true,
-    )
-    .on_press(move |_: &PressEvent| {
-        std::mem::drop(open_url(
-            "https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository",
-        ));
-    });
-    let card = view()
-        .px(px(16.))
-        .py(px(12.))
-        .rounded(px(6.))
-        .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
-        .child(icons::icon(icons::info(), 20., palette.accent));
-    if mobile {
-        card.flex()
-            .flex_col()
-            .items_start()
-            .gap(px(10.))
-            .child(info)
-            .child(docs.w_full())
-    } else {
-        card.flex()
-            .items_center()
-            .gap(px(12.))
-            .child(info)
-            .child(view().flex_1())
-            .child(docs)
+fn theme_items() -> Vec<SpinnerItem> {
+    vec![
+        item("system", "跟随系统"),
+        item("light", "浅色"),
+        item("dark", "深色"),
+    ]
+}
+
+fn scale_items() -> Vec<SpinnerItem> {
+    vec![item("1", "100%"), item("1.1", "110%"), item("1.25", "125%")]
+}
+
+fn concurrency_items() -> Vec<SpinnerItem> {
+    vec![item("2", "2"), item("4", "4"), item("8", "8")]
+}
+
+fn item(value: &'static str, title: &'static str) -> SpinnerItem {
+    SpinnerItem {
+        value: SharedString::from(value),
+        title: SharedString::from(title),
+        ..SpinnerItem::default()
     }
 }
 
-fn setting_card(
-    palette: &Palette,
-    title: &str,
-    hint: &str,
-    control: impl IntoElement,
-    mobile: bool,
-) -> View {
-    let label = view()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .child(
-            text(title.to_owned())
-                .text_size(palette.font(13.))
-                .font_weight(FontWeight::NORMAL),
-        )
-        .child(
-            text(hint.to_owned())
-                .text_size(palette.font(12.))
-                .text_color(palette.muted),
-        );
-    let card = view()
-        .px(px(16.))
-        .py(px(12.))
-        .rounded(px(6.))
-        .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer);
-    if mobile {
-        card.flex()
-            .flex_col()
-            .items_start()
-            .gap(px(8.))
-            .child(label.w_full())
-            .child(control)
+fn scale_value(scale: f32) -> &'static str {
+    if (scale - 1.1).abs() < 0.001 {
+        "1.1"
+    } else if (scale - 1.25).abs() < 0.001 {
+        "1.25"
     } else {
-        card.flex()
-            .items_center()
-            .gap(px(16.))
-            .child(label.w(px(220.)).flex_shrink_0())
-            .child(view().flex_1().flex().justify_end().child(control))
+        "1"
     }
 }

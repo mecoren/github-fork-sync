@@ -17,7 +17,7 @@
 | GitHub Fork Sync Rune 桌面端 | Rust + Rune（dev `3510090c`，GPU 自绘） | `apps/desktop-rune` | `github-fork-sync-rune` | `github-fork-sync-rune.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
-| GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.8.1（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/github-fork-sync-nsh.apk`（Android）/ iOS App |
+| GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.9.0 + nsh-miuix 0.1.5（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/github-fork-sync-nsh.apk`（Android）/ iOS App |
 
 Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
@@ -43,7 +43,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | React Native 0.88.1 | 平台原生控件 | `gfs-ffi`（TurboModule + C ABI） | JS 只保存快照并渲染，业务状态全部在 Rust |
-| nsh 0.8.1（Native Shell） | 平台原生视图（Win32 + Direct2D/DirectWrite；Android View + StaticLayout；iOS UIKit） | `gfs-state`（纯 Rust，无桥接） | 一份 Rust 代码覆盖 Windows / Android / iOS；Taffy 布局、TSX 可选但本端纯 Rust；原生标题栏与 46×32 caption |
+| nsh 0.9.0 + nsh-miuix 0.1.5（Native Shell） | 平台原生视图（Win32 + Direct2D/DirectWrite；Android View + StaticLayout；iOS UIKit） | `gfs-state`（纯 Rust，无桥接） | 一份 Rust 代码覆盖 Windows / Android / iOS；UI 全部使用 nsh-miuix 的 `ThemeScope` / `Scaffold` / `NavigationRail` / `NavigationBar` 等 HyperOS 组件；布局用 Taffy，纯 Rust root；原生标题栏与 46×32 caption |
 
 ## 环境要求
 
@@ -58,7 +58,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - Rune 端：Rust 1.100 + MSVC；需要支持 D3D12 的 GPU（无 GPU 时 Rune 会回退 CPU 绘制）；不需要 WebView2、Node.js；首次构建需联网拉取 Rune 的 git 依赖与工作区补丁
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
-- nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` 0.8.1 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
+- nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` 0.9.0 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -82,7 +82,7 @@ cd apps/desktop-gpui
 cargo run
 ```
 
-参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
+参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
 ### CPUI
 
@@ -246,11 +246,22 @@ cd apps/multi-nsh
 cargo run -- --fixture
 ```
 
-参数：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
+参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
-Android / iOS / macOS / Linux 由 nsh CLI 构建与打包（在 `apps/multi-nsh` 目录执行）：
+UI 层使用 **nsh-miuix 0.1.5**（HyperOS / Miuix 设计语言）：`ThemeScope` 提供明暗主题、
+语义色板与 MiSans 字体，`Scaffold` 组织桌面侧边栏与移动端底栏，设置页使用
+`SmallTitle` + `Card` + `SpinnerPreference`（对话框模式）等官方 preference 结构，按钮、输入框、菜单、
+对话框、Toast、开关、标签页、卡片、图标均为 nsh-miuix 原生组件。该端视觉基准因此从
+GPUI 像素对齐改为 miuix 设计规范；仓库表格是业务数据网格，用 miuix 的文本、分割线与
+菜单组合实现（miuix 无表格组件）。桌面窗口窄于 1080px 时侧栏自动切换为底部导航，
+仓库工具栏在表格宽度不足 940px 时把筛选页签折到第二行。
+
+Android / iOS / macOS / Linux 由 nsh CLI 构建与打包（在 `apps/multi-nsh` 目录执行），
+CLI 版本需 ≥ 0.9.0（nsh-miuix 依赖 nsh-core / nsh-base 0.9）：
 
 ```powershell
+nsh check                         # Rust + TSX 检查
+nsh test                          # 无头测试（cargo test + 测试文件）
 nsh run --target android          # 模拟器或已连接设备
 nsh package --target android --run
 nsh package --target ios          # 需要 macOS + Xcode

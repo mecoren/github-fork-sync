@@ -1,12 +1,12 @@
-//! The single toast at the lower right.
+//! The transient toast as a miuix snackbar.
 
 use nsh_core::prelude::*;
+use nsh_miuix::*;
 
-use crate::icons;
 use crate::store::Store;
 use crate::theme::Palette;
 
-pub fn render(store: Store, palette: Palette) -> View {
+pub fn render(store: Store, _palette: Palette) -> impl IntoElement {
     let Some((kind, message)) = ({
         let state = store.state.borrow();
         state
@@ -14,34 +14,18 @@ pub fn render(store: Store, palette: Palette) -> View {
             .as_ref()
             .map(|toast| (toast.kind, toast.text.clone()))
     }) else {
-        return view();
+        return view().into_element();
     };
-    let (icon, color) = match kind {
-        gfs_state::ToastKind::Info => (icons::info(), palette.accent),
-        gfs_state::ToastKind::Success => (icons::circle_check(), palette.success),
-        gfs_state::ToastKind::Error => (icons::circle_x(), palette.danger),
+    let variant = match kind {
+        gfs_state::ToastKind::Info => SnackbarVariant::Default,
+        gfs_state::ToastKind::Success => SnackbarVariant::Success,
+        gfs_state::ToastKind::Error => SnackbarVariant::Error,
     };
-    view()
-        .absolute()
-        .right(px(20.))
-        .bottom(px(42.))
-        .w(px(360.))
-        .rounded(px(8.))
-        .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.tip)
-        .shadow_lg()
-        .p(px(12.))
-        .flex()
-        .items_start()
-        .gap(px(8.))
-        .child(icons::icon(icon, 16., color))
-        .child(
-            text(message)
-                .flex_1()
-                .min_w(px(0.))
-                .text_size(palette.font(12.))
-                .line_height(px(palette.font(12.).0 * 1.45))
-                .text_color(palette.ink),
-        )
+    snackbar()
+        .open(true)
+        .message(SharedString::from(message))
+        .variant(variant)
+        .position(SnackbarPosition::Bottom)
+        .duration_ms(0)
+        .into_element()
 }

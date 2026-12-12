@@ -95,4 +95,12 @@ cargo build --release   # 或 --profile quick
 - `apps/desktop-cpui` 使用 CPUI 0.1.4 CPU 渲染；`vendor/cpui` 仅公开 `TextInput::bare`（自绘输入框外壳），升级 CPUI 时必须重新应用补丁并重跑视觉矩阵。自绘标题栏无法提供 Snap Layouts/系统标题栏菜单，Mica 以不透明 `window-bg` 近似，`tnum` 特性不可用。
 - `apps/desktop-rune` 使用 Rune pre-release，固定到 `dev` 提交 `3510090ceca50458afdf2a1166d36712862a558e`；Rune 的渲染/窗口/文本栈依赖其自家 fork，根 `Cargo.toml` 的 `[patch.crates-io]`（`winit`/`wgpu-hal`/`naga`/`parley_engine`/`accesskit_*`/`sctk-adwaita`）必须与 rune 依赖使用同一 URL 与 rev。`vendor/gpu-allocator` 仅把 `windows` 依赖收紧到 0.62，以匹配 Rune 的 `wgpu-hal` fork。升级 Rune 时同步全部 rev/补丁，并重跑 `cargo check --workspace` 确认其他端未受影响。
 - Rune 端自绘标题栏使用 `Titlebar::new(48).controls(false)`：保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；`gfs-platform::window::Platform::install_snap_layouts` 通过 Win32 子类化把最大化按钮映射为 `HTMAXBUTTON` 并接管点击，Windows 11 Snap Layouts 可用。滚轮显式配置 `wheel_line(100.0)` + `WheelCurve::Chromium` 对齐 GPUI（175% DPI 下单格约少 1 帧，属量化差异）；滚动条轨道空白单击翻页，列换位有插入线。文本 `FontSmoothing::DirectWrite` 的字形亚像素仍与 GPUI 存在不可消除差异。
+- `apps/multi-nsh` 使用 nsh 0.9.0 + nsh-miuix 0.1.5：`ThemeScope` / `Scaffold` /
+  `NavigationRail` / `NavigationBar` 等均为 miuix 组件；视觉基准是 miuix（HyperOS）而非 GPUI。
+  桌面窗口 <1080px 时侧栏切换为底部导航；侧栏使用 miuix 官方 262px 展开宽度，
+  `gfs-state` 仍按 184/48 推算表格宽度，Store 会补偿视口宽度差。
+  仓库表格是业务数据网格，用 miuix 文本、分割线、菜单与 nsh `list` 组合实现（miuix 无表格组件）。
+  全窗口覆盖层宿主必须 `pointer_events(BoxNone)`，否则会吞掉外壳点击。
+  Android/iOS 打包需 nsh CLI ≥ 0.9.0；本机已用 x86_64 APK 在 Android 17（API 37）模拟器验证
+  导航、Token 增删、对话框、主题切换与 Keystore 持久化；arm64 编译通过，armv7/iOS 未验证。
 - `apps/mobile-rn` 通过 `crates/gfs-ffi` 的新 C ABI（camelCase JSON）复用 `gfs-state`；构建需要 JDK 17、Android SDK/NDK 27.1、CMake 3.22.1 与 Android Rust targets，iOS 需 macOS/Xcode/CocoaPods。RN 端不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥。
