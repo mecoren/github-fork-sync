@@ -498,7 +498,8 @@ $env:JAVA_HOME = "C:\path\to\jdk-17"
 GitHub Actions 工作流位于 `.github/workflows/`：
 
 - `ci.yml`：`push` / `pull_request` 到 `main`、`master` 时运行；同一 ref 的新推送会取消上一轮。
-- `release.yml`：推送 `v*` tag 时发布；也支持在 Actions 页手动运行，`dry_run` 默认 `true`（只构建并上传 workflow artifact，不创建 GitHub Release）。
+- `release.yml`：默认发布，只发 GPUI 桌面端。推送 `v*` tag 时创建正式 Release；也支持在 Actions 页手动运行，`dry_run` 默认 `true`（只构建并上传 workflow artifact，不创建 GitHub Release）。
+- `release-preview.yml`：其他 UI 端的单端预览发布，只能在 Actions 页手动运行：选择 `app`（`cpui` / `rune` / … / `all`），`dry_run` 默认 `true`，取消勾选后创建 `<app>-v<version>` 预发布。
 
 ### CI 检查项
 
@@ -511,11 +512,11 @@ GitHub Actions 工作流位于 `.github/workflows/`：
 | `compose` | windows | JDK 25 + Android SDK 37.1，`desktopTest`、`assembleDebug` |
 | `rn` | ubuntu | `npm ci`、`typecheck`、`lint`、`test` |
 
-`release.yml` 会先复用 `ci.yml` 全量检查，CI 不绿不会进入构建和发布。
+`release.yml`（默认发布）会先复用 `ci.yml` 全量检查，CI 不绿不会进入构建和发布。`release-preview.yml` 不重跑全量 CI：`main` 的 push 已跑过门禁，预览只验证目标端能编译、能打包。
 
-### 发布流程
+### 发布流程（默认 GPUI）
 
-发布版本以根 `Cargo.toml` 的 `[workspace.package].version` 为准；tag 名必须等于 `v<version>`：
+默认渠道只发布 GPUI 桌面端。版本以根 `Cargo.toml` 的 `[workspace.package].version` 为准；tag 名必须等于 `v<version>`：
 
 ```powershell
 # 例如版本为 0.1.0
@@ -523,28 +524,43 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-推送 tag 后，工作流并行构建全部 UI 端，最后由 `publish` 作业生成 `SHA256SUMS` 并创建 GitHub Release。重复推送同一 tag 时通过 `gh release upload --clobber` 幂等更新。
+推送 tag 后，工作流先跑全量 CI，再构建 GPUI exe，最后由 `publish` 作业生成 `SHA256SUMS` 并创建 GitHub Release。重复推送同一 tag 时通过 `gh release upload --clobber` 幂等更新。
 
-注意：tag 指向的提交必须已包含 `.github/workflows/`；首次发布前先把工作流提交推送到远端，再打 tag。当前工作区中 Rune 相关改动（`apps/desktop-rune/`、`vendor/gpu-allocator/`、`crates/gfs-platform`、`Cargo.toml` / `Cargo.lock`）也必须一并提交，否则 release 矩阵中的 Rune 端无法构建。
+注意：tag 指向的提交必须已包含 `.github/workflows/`；首次发布前先把工作流提交推送到远端，再打 tag。
 
-### Release 产物（12 个 UI 端）
+### 其他端预览发布
 
-版本号取 tag（如 `0.1.0`）：
+其余 UI 端不随默认版本发布，按需单独出包：
 
-| UI 端 | Release 资产 |
-|---|---|
-| GPUI（默认） | `github-fork-sync-<version>-windows-x64.exe` |
-| CPUI | `github-fork-sync-cpui-<version>-windows-x64.exe` |
-| Rune | `github-fork-sync-rune-<version>-windows-x64.exe` |
-| nsh | `github-fork-sync-nsh-<version>-windows-x64.exe`、`github-fork-sync-nsh-<version>-android.apk` |
-| iced | `github-fork-sync-iced-<version>-windows-x64.exe` |
-| egui | `github-fork-sync-egui-<version>-windows-x64.exe` |
-| Dioxus | `github-fork-sync-dioxus-<version>-windows-x64.exe` |
-| Slint | `github-fork-sync-slint-<version>-windows-x64.exe` |
-| Tauri | `github-fork-sync-tauri-<version>-windows-x64.exe` |
-| Flutter | `github-fork-sync-flutter-<version>-windows-x64.zip`、`github-fork-sync-flutter-<version>-android.apk` |
-| Compose | `github-fork-sync-compose-<version>-windows-x64.zip`、`github-fork-sync-compose-<version>-android.apk` |
-| React Native | `github-fork-sync-rn-<version>-android.apk` |
+1. Actions → `release-preview` → Run workflow；
+2. `app` 选择 `cpui` / `rune` / `nsh` / `iced` / `egui` / `dioxus` / `slint` / `tauri` / `flutter` / `compose` / `rn`，或 `all`（除 GPUI 外的全部端）；
+3. 先保留 `dry_run` 跑一遍确认 artifact 正常；要真正发版时取消勾选 `dry_run`。
+
+| 选择 | tag | Release |
+|---|---|---|
+| 单个端（如 `cpui`） | `cpui-v<version>` | 预发布，只含该端产物 |
+| `all` | `preview-v<version>` | 预发布，含除 GPUI 外全部端产物 |
+
+预览 Release 固定标记为 prerelease，因此仓库 Latest 始终是默认的 GPUI 正式版。版本号与默认发布共用 `[workspace.package].version`，不单独维护各端版本。同一版本重复发布会覆盖已有资产（`gh release upload --clobber`），但 Release 的 tag 仍指向首次创建时的提交；需要重建时先删除该 Release 再重发。
+
+### Release 产物（默认 GPUI + 其他端预览）
+
+版本号取 tag（如 `0.1.0`）。“渠道”列说明该资产出现在哪个 Release：
+
+| UI 端 | 渠道（Release tag） | Release 资产 |
+|---|---|---|
+| GPUI（默认） | `v<version>` 正式版 | `github-fork-sync-<version>-windows-x64.exe` |
+| CPUI | `cpui-v<version>` 预发布 | `github-fork-sync-cpui-<version>-windows-x64.exe` |
+| Rune | `rune-v<version>` 预发布 | `github-fork-sync-rune-<version>-windows-x64.exe` |
+| nsh | `nsh-v<version>` 预发布 | `github-fork-sync-nsh-<version>-windows-x64.exe`、`github-fork-sync-nsh-<version>-android.apk` |
+| iced | `iced-v<version>` 预发布 | `github-fork-sync-iced-<version>-windows-x64.exe` |
+| egui | `egui-v<version>` 预发布 | `github-fork-sync-egui-<version>-windows-x64.exe` |
+| Dioxus | `dioxus-v<version>` 预发布 | `github-fork-sync-dioxus-<version>-windows-x64.exe` |
+| Slint | `slint-v<version>` 预发布 | `github-fork-sync-slint-<version>-windows-x64.exe` |
+| Tauri | `tauri-v<version>` 预发布 | `github-fork-sync-tauri-<version>-windows-x64.exe` |
+| Flutter | `flutter-v<version>` 预发布 | `github-fork-sync-flutter-<version>-windows-x64.zip`、`github-fork-sync-flutter-<version>-android.apk` |
+| Compose | `compose-v<version>` 预发布 | `github-fork-sync-compose-<version>-windows-x64.zip`、`github-fork-sync-compose-<version>-android.apk` |
+| React Native | `rn-v<version>` 预发布 | `github-fork-sync-rn-<version>-android.apk` |
 
 Windows 的 Flutter / Compose 产物是目录压缩包：解压后分别运行 `github-fork-sync-flutter.exe` / `GitHubForkSync.exe`；Flutter 包内已带 `gfs_ffi.dll`，Compose 包内已带 `gfs_jni.dll`。
 
@@ -681,7 +697,8 @@ powershell -File scripts/measure-performance.ps1
 ## 目录结构
 
 ```
-.github/workflows/   GitHub Actions：ci.yml（推送/PR 检查）、release.yml（tag 全端发布）
+.github/workflows/   GitHub Actions：ci.yml（推送/PR 检查）、release.yml（tag 默认发布 GPUI）、
+                     release-preview.yml（手动发布其他端预览）
 crates/             后端逻辑（gfs- 前缀 crate）
   gfs-model         领域模型与展示格式化
   gfs-github        GitHub REST API 客户端
