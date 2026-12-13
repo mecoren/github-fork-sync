@@ -20,6 +20,14 @@ pub const PIXELS_PER_LINE: f32 = 100. / 3.;
 /// 垂直与水平两个方向各保留一份滑行状态。
 const AXES: usize = 2;
 
+/// 不超过半个逻辑像素的偏移差异视为同一位置：列表在边界处会把超出
+/// 最大偏移的亚像素残差夹回去，不能把它当成“被其他来源滚动过”。
+const EPSILON: Pixels = px(0.5);
+
+fn same_offset(a: Pixels, b: Pixels) -> bool {
+    (a - b).abs() <= EPSILON
+}
+
 fn slot(axis: Axis) -> usize {
     match axis {
         Axis::Vertical => 0,
@@ -37,7 +45,7 @@ struct Glide {
     slope: f32,
     /// 本段开始时的速度（px/s）。
     velocity: f32,
-    /// 本滑行最后一次写入的偏移；不一致说明被其他来源滚动过。
+    /// 本滑行最后一次写入的偏移；相差超过容许误差说明被其他来源滚动过。
     written: Pixels,
 }
 
@@ -135,7 +143,7 @@ fn set_along(position: Point<Pixels>, axis: Axis, value: Pixels) -> Point<Pixels
 /// 正在运行的滑行目标；没有滑行时返回当前偏移。
 fn target(axis: Axis, current: Pixels) -> Pixels {
     GLIDES.with_borrow(|glides| match &glides[slot(axis)] {
-        Some(glide) if glide.written == current => glide.to,
+        Some(glide) if same_offset(glide.written, current) => glide.to,
         _ => current,
     })
 }
@@ -153,7 +161,9 @@ fn scroll_by_lines(axis: Axis, handle: &ScrollHandle, lines: f32) -> bool {
     let now = Instant::now();
     GLIDES.with_borrow_mut(|glides| {
         let (from, velocity) = match &glides[slot(axis)] {
-            Some(glide) if glide.written == current => (glide.value(now), glide.velocity(now)),
+            Some(glide) if same_offset(glide.written, current) => {
+                (glide.value(now), glide.velocity(now))
+            }
             _ => (current, 0.),
         };
         glides[slot(axis)] = Some(Glide {
@@ -192,7 +202,7 @@ fn advance(axis: Axis, handle: &ScrollHandle, window: &Window) {
             return;
         };
         // 偏移被其他来源改过（点击滚动、数据重建等）：结束本次滑行。
-        if glide.written != current {
+        if !same_offset(glide.written, current) {
             glides[slot(axis)] = None;
             return;
         }
@@ -338,7 +348,19 @@ fn wheel_axis(lines: Point<f32>, shift: bool) -> (Axis, f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{ease, segment};
+    use gpui_kit::px;
+
+    use super::{ease, same_offset, segment};
+
+    #[test]
+    fn boundary_residue_is_not_an_external_scroll() {
+        // uniform_list 在底边把共享偏移夹到它自己的 max，而 ScrollHandle 的
+        // max_offset 由另一条浮点路径算出，两者可能差一个亚像素。这个差值
+        // 不能被当成「被其他来源滚动过」，否则向上滑行的第一帧就会被取消，
+        // 表现为列表到底后滚轮再也滚不上去。
+        assert!(same_offset(px(-12042.286), px(-12042.285)));
+        assert!(!same_offset(px(-100.), px(-100.6)));
+    }
 
     #[test]
     fn durations_follow_chromium_inverse_delta() {
