@@ -519,9 +519,9 @@ GitHub Actions 工作流位于 `.github/workflows/`：
 默认渠道只发布 GPUI 桌面端。版本以根 `Cargo.toml` 的 `[workspace.package].version` 为准；tag 名必须等于 `v<version>`：
 
 ```powershell
-# 例如版本为 0.1.0
-git tag v0.1.0
-git push origin v0.1.0
+# 例如版本为 0.2.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 推送 tag 后，工作流先跑全量 CI，再构建 GPUI exe，最后由 `publish` 作业生成 `SHA256SUMS` 并创建 GitHub Release。重复推送同一 tag 时通过 `gh release upload --clobber` 幂等更新。
@@ -545,7 +545,7 @@ git push origin v0.1.0
 
 ### Release 产物（默认 GPUI + 其他端预览）
 
-版本号取 tag（如 `0.1.0`）。“渠道”列说明该资产出现在哪个 Release：
+版本号取 tag（如 `0.2.0`）。“渠道”列说明该资产出现在哪个 Release：
 
 | UI 端 | 渠道（Release tag） | Release 资产 |
 |---|---|---|
@@ -572,7 +572,7 @@ Windows 的 Flutter / Compose 产物是目录压缩包：解压后分别运行 `
 
 ```powershell
 # Windows
-Get-FileHash .\github-fork-sync-0.1.0-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\github-fork-sync-0.2.0-windows-x64.exe -Algorithm SHA256
 ```
 
 ```bash
@@ -606,7 +606,7 @@ iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Rel
 - 移动端：RN 不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥；Compose iOS 本轮未完成运行验证；RN iOS 需 macOS + Xcode + CocoaPods。
 - 平台依赖：`gfs-vault` / `gfs-platform` 直接调用 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
 - 外部链接：GPUI 端可选择本机注册表登记的浏览器打开仓库地址、主页与文档（右键链接临时选择，或在设置页「外部链接」里设默认），选择写入共享 `settings.json` 的 `open_browser`；其余端当前仍使用系统默认浏览器。
-- 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵。
+- 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵；`vendor/nsh-core` 为 `FlexWrap` 匹配补通配兜底，避免 taffy 0.16.1 的 `flexbox_balance` 变体在 workspace 构建时导致 nsh 编译失败（nsh 不使用该能力），升级 nsh 时同样需重新应用。
 - nsh：Windows 端使用 Win32 + Direct2D/DirectWrite 与 nsh 自绘标题栏，原生 46×32 caption 提供 Windows 11 贴靠布局；窗口始终使用不透明 `window-bg`（GPUI 的 Mica 被主题背景覆盖，两端亮/暗背景逐像素一致），`--opaque-window` 可共用启动脚本但对 nsh 无额外效果。表格列宽拖拽与列顺序拖拽均已实现，图标悬停动效与 GPUI 一致。Android 使用移动端布局（安全区顶栏、底部导航、单列仓库列表、全屏详情）与 Android Keystore 保护的 Token 存储；iOS 需 macOS + Xcode，本轮未构建验证。
 - Rune：自绘标题栏使用 `Titlebar::new(48).controls(false)`，保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；通过 Win32 子类化把最大化按钮命中为 `HTMAXBUTTON`，Windows 11 Snap Layouts 浮出与最大化/还原点击均可用。滚轮显式对齐 GPUI 的 100px/格、Chromium 曲线与 6–12 帧（175% DPI 下单格约少 1 帧）；滚动条轨道空白单击翻页，列换位显示插入线。文本使用 DirectWrite 模式，字形亚像素仍与 GPUI 存在不可消除差异。
 - CI / Release：当前只构建 Windows 桌面与 Android APK；iOS 需 macOS + Xcode，未纳入本轮流水线，手动构建方式见各端 README。
@@ -740,7 +740,7 @@ apps/               前端 UI 应用
     src/                应用外壳、仓库/令牌/设置页、主题、store/controller
     android/ ios/       原生 TurboModule 与 Rust 静态库构建
     specs/ scripts/     codegen 规格、交叉编译/截图/性能脚本
-vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4、gpu-allocator 0.28）
+vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4、gpu-allocator 0.28、nsh-core 0.9.0）
 prd/                需求与设计文档
   architecture-refactor/ 架构优化与结构梳理的需求与设计
   layout-parity/         非 GPUI 端布局对齐与框架特性补齐的需求与设计

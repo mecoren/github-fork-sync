@@ -246,7 +246,7 @@ NSString *JsonString(NSDictionary *dictionary) {
 }
 
 - (NSString *)appVersion {
-  return TakeString(gfs_app_version()) ?: @"0.1.0";
+  return TakeString(gfs_app_version()) ?: @"0.2.0";
 }
 
 - (NSString *)navPages {

@@ -241,6 +241,15 @@ jobs:
           key: release-windows-flutter
           cache-targets: false
 
+      # runner 镜像移除 unzip 后，flutter-action 的 setup.sh 无法解压 SDK。
+      - name: 补齐 unzip
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip.exe -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.2
@@ -379,6 +388,15 @@ jobs:
           workspaces: . -> target
           key: release-android-flutter
           cache-targets: false
+
+      # runner 镜像移除 unzip 后，flutter-action 的 setup.sh 无法解压 SDK。
+      - name: 补齐 unzip
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip.exe -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - uses: subosito/flutter-action@v2
         with:

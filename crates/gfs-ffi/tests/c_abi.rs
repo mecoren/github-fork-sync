@@ -93,7 +93,7 @@ fn fixture_snapshot_matches_the_mobile_contract() {
 
     let snapshot = initial(app);
     assert_eq!(snapshot["ok"], true);
-    assert_eq!(snapshot["version"], "0.1.0");
+    assert_eq!(snapshot["version"], "0.2.0");
     assert_eq!(snapshot["pages"].as_array().unwrap().len(), 3);
     assert_eq!(snapshot["meta"]["fixture"], true);
     assert_eq!(snapshot["meta"]["page"], "repos");
