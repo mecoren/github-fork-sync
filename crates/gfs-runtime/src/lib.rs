@@ -59,10 +59,6 @@ pub enum AppEvent {
     },
     SyncFinished {
         session: u64,
-        updated: usize,
-        latest: usize,
-        conflict: usize,
-        failed: usize,
     },
 }
 
@@ -96,7 +92,9 @@ impl AppRuntime {
 
     fn spawn_task(&self, task: impl Future<Output = ()> + Send + 'static) {
         let handle = self.runtime.spawn(task);
-        self.tasks.lock().expect("task list poisoned").push(handle);
+        let mut tasks = self.tasks.lock().expect("task list poisoned");
+        tasks.retain(|task| !task.is_finished());
+        tasks.push(handle);
     }
 
     fn cancel_tasks(&self) {
@@ -233,17 +231,8 @@ impl AppRuntime {
                     })
                     .await;
             }
-            // The per-row outcomes are counted on the UI side; this final
-            // event only releases the busy state and shows the summary.
-            let _ = tx
-                .send(AppEvent::SyncFinished {
-                    session,
-                    updated: 0,
-                    latest: 0,
-                    conflict: 0,
-                    failed: 0,
-                })
-                .await;
+            // 逐行结果由状态机按 SyncResult 累计；这里只通知同步结束并复位忙碌状态。
+            let _ = tx.send(AppEvent::SyncFinished { session }).await;
         });
     }
 }

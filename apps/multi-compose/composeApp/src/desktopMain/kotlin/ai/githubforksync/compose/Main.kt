@@ -139,7 +139,7 @@ private fun parseArgs(args: Array<String>): BridgeConfig {
     }
 
     return BridgeConfig(
-        page = value("--page") ?: "repos",
+        page = value("--page") ?: "",
         theme = value("--theme"),
         fixture = args.contains("--fixture"),
         viewportWidth = 1180.0,

@@ -17,7 +17,6 @@ path = "src/main.rs"
 
 [dependencies]
 gfs-state.workspace = true
-gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-platform.workspace = true
 gfs-runtime.workspace = true

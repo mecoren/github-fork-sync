@@ -206,3 +206,69 @@ fn json_commands_match_the_jni_contract() {
 
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn startup_theme_is_temporary_and_empty_page_uses_saved_start_page() {
+    let dir = temp_dir("startup");
+    let settings_path = dir.join("settings.json");
+    fs::write(&settings_path, r#"{"start_page":"tokens"}"#).unwrap();
+    let app = create_app(AppConfig {
+        settings_path: Some(settings_path.display().to_string()),
+        vault_path: Some(dir.join("tokens.dat").display().to_string()),
+        log_dir: Some(dir.join("logs").display().to_string()),
+        vault_key: vec![7u8; 32],
+        page: String::new(),
+        theme: Some("dark".to_owned()),
+        fixture: true,
+        viewport_width: 1180.,
+    })
+    .expect("create app");
+
+    let meta = app.meta();
+    assert_eq!(meta.page, "tokens");
+    assert_eq!(meta.theme, "dark");
+    assert_eq!(meta.name_summary, format!("{} 个仓库", meta.view_len));
+
+    // 保存其他设置时，临时主题不应被写入设置文件。
+    app.command(Command::SetPage {
+        page: "repos".to_owned(),
+    });
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
+    assert_eq!(saved["theme"], "system");
+    assert_eq!(saved["start_page"], "repos");
+
+    // 显式切换主题结束临时覆盖并落盘。
+    app.command(Command::SetTheme {
+        theme: "light".to_owned(),
+    });
+    assert_eq!(app.meta().theme, "light");
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
+    assert_eq!(saved["theme"], "light");
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn applying_column_widths_clamps_to_supported_range() {
+    let dir = temp_dir("widths");
+    let app = fixture_app(&dir);
+    app.command(Command::ApplyColumnWidths {
+        widths: vec![36., f64::NAN, 10., 5000., 50., 80.],
+    });
+    let meta = app.meta();
+    let width = |key: &str| {
+        meta.columns
+            .iter()
+            .find(|column| column.key == key)
+            .unwrap()
+            .width
+    };
+    assert_eq!(width("name"), 280.);
+    assert_eq!(width("status"), 90.);
+    assert_eq!(width("updated"), 240.);
+    assert_eq!(width("description"), 120.);
+    assert_eq!(width("homepage"), 80.);
+    let _ = fs::remove_dir_all(dir);
+}

@@ -33,16 +33,16 @@ pub fn run() -> anyhow::Result<()> {
     let (settings, settings_warning) = SettingsStore::load();
     let (vault, vault_warning) = VaultStore::new().load();
     let args: Vec<String> = std::env::args().collect();
-    let mut theme_preference = settings.value.theme;
-    if let Some(index) = args.iter().position(|arg| arg == "--theme")
-        && let Some(value) = args.get(index + 1)
-    {
-        theme_preference = match value.as_str() {
-            "dark" => ThemePref::Dark,
-            "light" => ThemePref::Light,
-            _ => theme_preference,
-        };
-    }
+    let theme_override = args
+        .iter()
+        .position(|arg| arg == "--theme")
+        .and_then(|index| args.get(index + 1))
+        .and_then(|value| match value.as_str() {
+            "dark" => Some(ThemePref::Dark),
+            "light" => Some(ThemePref::Light),
+            _ => None,
+        });
+    let theme_preference = theme_override.unwrap_or(settings.value.theme);
     // gfs-platform 已处理 --opaque-window；与 GPUI 使用同一套判断。
     let mica = gfs_platform::supports_mica();
     platform::set_app_user_model_id();
@@ -113,6 +113,7 @@ pub fn run() -> anyhow::Result<()> {
         })
         .unwrap_or(start_page);
     let mut state = AppState::new(settings, vault, VaultStore::new(), runtime, rx, page);
+    state.set_theme_override(theme_override);
     state.set_viewport_width(ui.window().size().width as f32);
     if let Some(warning) = settings_warning {
         state.push_toast(ToastKind::Error, warning);

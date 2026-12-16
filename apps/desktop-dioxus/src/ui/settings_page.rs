@@ -18,7 +18,7 @@ pub fn SettingsPage() -> Element {
     let theme = model.theme();
     let palette = theme.palette;
     let state = model.state.borrow();
-    let theme_pref = state.settings.value.theme;
+    let theme_pref = state.theme();
     let font_scale = state.settings.value.font_scale;
     let concurrency = state.settings.value.concurrency;
     drop(state);

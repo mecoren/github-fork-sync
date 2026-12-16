@@ -78,6 +78,9 @@ pub struct MetaSnapshot {
     pub view_len: u32,
     pub viewport_width: f64,
     pub table_width: f64,
+    pub name_summary: String,
+    pub behind_summary: String,
+    pub updated_summary: String,
 }
 
 /// 表格行快照：仅在 `table_revision` 变化时重新拉取。

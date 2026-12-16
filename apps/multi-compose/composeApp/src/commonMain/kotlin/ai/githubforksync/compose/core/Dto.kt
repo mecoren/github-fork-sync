@@ -16,7 +16,7 @@ data class BridgeConfig(
     val vaultPath: String? = null,
     val logDir: String? = null,
     val vaultKey: List<Int> = emptyList(),
-    val page: String = "repos",
+    val page: String = "",
     val theme: String? = null,
     val fixture: Boolean = false,
     val viewportWidth: Double = 1180.0,

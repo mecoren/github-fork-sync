@@ -3505,6 +3505,9 @@ impl SseDecode for crate::dto::MetaSnapshot {
         let mut var_viewLen = <u32>::sse_decode(deserializer);
         let mut var_viewportWidth = <f64>::sse_decode(deserializer);
         let mut var_tableWidth = <f64>::sse_decode(deserializer);
+        let mut var_nameSummary = <String>::sse_decode(deserializer);
+        let mut var_behindSummary = <String>::sse_decode(deserializer);
+        let mut var_updatedSummary = <String>::sse_decode(deserializer);
         return crate::dto::MetaSnapshot {
             generation: var_generation,
             table_revision: var_tableRevision,
@@ -3548,6 +3551,9 @@ impl SseDecode for crate::dto::MetaSnapshot {
             view_len: var_viewLen,
             viewport_width: var_viewportWidth,
             table_width: var_tableWidth,
+            name_summary: var_nameSummary,
+            behind_summary: var_behindSummary,
+            updated_summary: var_updatedSummary,
         };
     }
 }
@@ -4177,6 +4183,9 @@ impl flutter_rust_bridge::IntoDart for crate::dto::MetaSnapshot {
             self.view_len.into_into_dart().into_dart(),
             self.viewport_width.into_into_dart().into_dart(),
             self.table_width.into_into_dart().into_dart(),
+            self.name_summary.into_into_dart().into_dart(),
+            self.behind_summary.into_into_dart().into_dart(),
+            self.updated_summary.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4665,6 +4674,9 @@ impl SseEncode for crate::dto::MetaSnapshot {
         <u32>::sse_encode(self.view_len, serializer);
         <f64>::sse_encode(self.viewport_width, serializer);
         <f64>::sse_encode(self.table_width, serializer);
+        <String>::sse_encode(self.name_summary, serializer);
+        <String>::sse_encode(self.behind_summary, serializer);
+        <String>::sse_encode(self.updated_summary, serializer);
     }
 }
 

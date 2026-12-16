@@ -21,21 +21,20 @@ use app::ForkSyncApp;
 
 pub fn run() -> anyhow::Result<()> {
     let _ = gfs_settings::logger::init();
-    let (mut settings, settings_warning) = SettingsStore::load();
+    let (settings, settings_warning) = SettingsStore::load();
     let (vault, vault_warning) = VaultStore::new().load();
     let args: Vec<String> = std::env::args().collect();
 
-    let mut theme_preference = settings.value.theme;
-    if let Some(index) = args.iter().position(|arg| arg == "--theme")
-        && let Some(value) = args.get(index + 1)
-    {
-        theme_preference = match value.as_str() {
-            "dark" => ThemePref::Dark,
-            "light" => ThemePref::Light,
-            _ => theme_preference,
-        };
-    }
-    settings.value.theme = theme_preference;
+    // `--theme` 只在本次运行生效，由状态机保存临时覆盖，不写入设置文件。
+    let theme_override = args
+        .iter()
+        .position(|arg| arg == "--theme")
+        .and_then(|index| args.get(index + 1))
+        .and_then(|value| match value.as_str() {
+            "dark" => Some(ThemePref::Dark),
+            "light" => Some(ThemePref::Light),
+            _ => None,
+        });
 
     let page = args
         .iter()
@@ -51,6 +50,7 @@ pub fn run() -> anyhow::Result<()> {
 
     let (runtime, rx) = AppRuntime::new()?;
     let mut state = AppState::new(settings, vault, VaultStore::new(), runtime, rx, page);
+    state.set_theme_override(theme_override);
     if state.fixture {
         state.install_fixture();
     } else if state.active_token().is_some() {

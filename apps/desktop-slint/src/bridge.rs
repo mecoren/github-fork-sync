@@ -414,7 +414,7 @@ impl Shared {
         g.set_token_masked(self.token_masked);
         let scale = state.settings.value.font_scale;
         g.set_settings(SettingsView {
-            theme_index: match state.settings.value.theme {
+            theme_index: match state.theme() {
                 ThemePref::System => 0,
                 ThemePref::Light => 1,
                 ThemePref::Dark => 2,
@@ -1148,7 +1148,7 @@ impl Shared {
 
     pub fn system_theme_changed(&mut self, system_dark: bool) {
         self.system_dark = system_dark;
-        if self.state.settings.value.theme == ThemePref::System {
+        if self.state.theme() == ThemePref::System {
             self.apply_theme(system_dark);
         }
     }
@@ -1163,7 +1163,7 @@ impl Shared {
     }
 
     pub fn toggle_theme(&mut self) {
-        let next = if self.state.settings.value.theme == ThemePref::Dark {
+        let next = if self.state.theme() == ThemePref::Dark {
             ThemePref::Light
         } else {
             ThemePref::Dark

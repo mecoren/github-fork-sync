@@ -1,6 +1,6 @@
 # Cross-compile the Rust bridge into Android jniLibs.
 #
-# Usage (from apps/mobile-flutter):
+# Usage (from apps/multi-flutter):
 #   powershell -ExecutionPolicy Bypass -File scripts/build-android-rust.ps1
 #   ... -Abis arm64-v8a
 #

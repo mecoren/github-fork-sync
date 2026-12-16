@@ -160,7 +160,7 @@ fn theme_card(
     let rect = card_rect(viewport, width, y, height);
     card_face(ui, rect, palette);
     let control = card_title(app, ui, rect, palette, "外观", "跟随系统或固定亮/暗主题");
-    let current = app.state.settings.value.theme;
+    let current = app.state.theme();
     let items = vec![
         SegmentItem::new("theme-system", "跟随系统", current == ThemePref::System)
             .icon(Icon::Monitor),

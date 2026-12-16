@@ -972,7 +972,7 @@ impl Session {
     }
 
     pub fn set_font_scale(&mut self, scale: f32) -> Vec<Effect> {
-        self.settings.value.font_scale = scale;
+        self.settings.value.font_scale = scale.clamp(0.8, 1.5);
         let _ = self.settings.save();
         self.mark(DirtyArea::Settings);
         self.mark(DirtyArea::TableLayout);
@@ -1315,19 +1315,12 @@ impl Session {
                     view_dirty = true;
                     table_dirty = true;
                 }
-                AppEvent::SyncFinished {
-                    session,
-                    updated,
-                    latest,
-                    conflict,
-                    failed,
-                } => {
+                AppEvent::SyncFinished { session } => {
                     if session != self.session {
                         continue;
                     }
                     self.syncing = false;
                     self.progress = None;
-                    let _ = (updated, latest, conflict, failed);
                     let (updated, latest, conflict, failed) = self.last_sync;
                     effects.extend(self.push_toast(
                         ToastKind::Info,

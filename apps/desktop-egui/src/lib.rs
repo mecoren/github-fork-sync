@@ -29,16 +29,15 @@ pub fn run() -> anyhow::Result<()> {
     let (settings_store, settings_warning) = SettingsStore::load();
     let (vault, vault_warning) = VaultStore::new().load();
     let args: Vec<String> = std::env::args().collect();
-    let mut theme_preference = settings_store.value.theme;
-    if let Some(index) = args.iter().position(|arg| arg == "--theme")
-        && let Some(value) = args.get(index + 1)
-    {
-        theme_preference = match value.as_str() {
-            "dark" => ThemePref::Dark,
-            "light" => ThemePref::Light,
-            _ => theme_preference,
-        };
-    }
+    let theme_override = args
+        .iter()
+        .position(|arg| arg == "--theme")
+        .and_then(|index| args.get(index + 1))
+        .and_then(|value| match value.as_str() {
+            "dark" => Some(ThemePref::Dark),
+            "light" => Some(ThemePref::Light),
+            _ => None,
+        });
     // gfs-platform 已处理 --opaque-window；与 GPUI 使用同一套判断。
     let mica_requested = gfs_platform::supports_mica();
     // 远程桌面/无独显环境下 wgpu 的软件适配器会占用数百 MB；默认使用
@@ -97,7 +96,7 @@ pub fn run() -> anyhow::Result<()> {
                 VaultStore::new(),
                 runtime,
                 rx,
-                theme_preference,
+                theme_override,
                 mica_requested,
                 font_scale,
                 settings_warning,

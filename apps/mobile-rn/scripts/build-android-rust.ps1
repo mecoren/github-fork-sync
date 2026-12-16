@@ -87,6 +87,7 @@ foreach ($abi in $Abis) {
     $env:AR_x86_64_linux_android = $ar
     # Android 15 requires 16 KB page alignment for native libraries.
     $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS = "-C link-arg=-Wl,-z,max-page-size=16384"
+    $env:CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS = "-C link-arg=-Wl,-z,max-page-size=16384"
     $env:CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS = "-C link-arg=-Wl,-z,max-page-size=16384"
 
     & cargo build --manifest-path (Join-Path $repoRoot "Cargo.toml") -p gfs-ffi --profile $Profile --target $target.Rust --target-dir $targetDir

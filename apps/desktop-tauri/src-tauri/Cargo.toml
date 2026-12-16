@@ -26,7 +26,6 @@ gfs-vault.workspace = true
 async-channel.workspace = true
 log.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 # 前端专属依赖：只在本应用声明，避免后端 crate 误引。
 arboard = "3"
 open = "5"

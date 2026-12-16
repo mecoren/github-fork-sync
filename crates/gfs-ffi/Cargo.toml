@@ -11,7 +11,6 @@ description = "github-fork-sync 的移动端桥接层（Flutter FRB + React Nati
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-runtime.workspace = true
 gfs-settings.workspace = true

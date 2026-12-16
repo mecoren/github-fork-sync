@@ -2660,8 +2660,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MetaSnapshot dco_decode_meta_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 42)
-      throw Exception('unexpected arr length: expect 42 but see ${arr.length}');
+    if (arr.length != 45)
+      throw Exception('unexpected arr length: expect 45 but see ${arr.length}');
     return MetaSnapshot(
       generation: dco_decode_i_64(arr[0]),
       tableRevision: dco_decode_i_64(arr[1]),
@@ -2705,6 +2705,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       viewLen: dco_decode_u_32(arr[39]),
       viewportWidth: dco_decode_f_64(arr[40]),
       tableWidth: dco_decode_f_64(arr[41]),
+      nameSummary: dco_decode_String(arr[42]),
+      behindSummary: dco_decode_String(arr[43]),
+      updatedSummary: dco_decode_String(arr[44]),
     );
   }
 
@@ -3387,6 +3390,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_viewLen = sse_decode_u_32(deserializer);
     var var_viewportWidth = sse_decode_f_64(deserializer);
     var var_tableWidth = sse_decode_f_64(deserializer);
+    var var_nameSummary = sse_decode_String(deserializer);
+    var var_behindSummary = sse_decode_String(deserializer);
+    var var_updatedSummary = sse_decode_String(deserializer);
     return MetaSnapshot(
       generation: var_generation,
       tableRevision: var_tableRevision,
@@ -3430,6 +3436,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       viewLen: var_viewLen,
       viewportWidth: var_viewportWidth,
       tableWidth: var_tableWidth,
+      nameSummary: var_nameSummary,
+      behindSummary: var_behindSummary,
+      updatedSummary: var_updatedSummary,
     );
   }
 
@@ -4111,6 +4120,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.viewLen, serializer);
     sse_encode_f_64(self.viewportWidth, serializer);
     sse_encode_f_64(self.tableWidth, serializer);
+    sse_encode_String(self.nameSummary, serializer);
+    sse_encode_String(self.behindSummary, serializer);
+    sse_encode_String(self.updatedSummary, serializer);
   }
 
   @protected

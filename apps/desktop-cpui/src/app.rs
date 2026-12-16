@@ -70,7 +70,7 @@ pub struct ForkSyncApp {
 impl ForkSyncApp {
     pub fn new(state: AppState, fonts: Fonts) -> Self {
         let system_dark = crate::platform::system_dark();
-        let dark = resolve_dark(state.settings.value.theme, system_dark);
+        let dark = resolve_dark(state.theme(), system_dark);
         let palette = Palette::build(dark);
         let metrics = Metrics {
             titlebar: theme::TITLEBAR_HEIGHT,
@@ -187,7 +187,7 @@ impl ForkSyncApp {
     }
 
     fn sync_palette(&mut self) {
-        let dark = resolve_dark(self.state.settings.value.theme, self.system_dark);
+        let dark = resolve_dark(self.state.theme(), self.system_dark);
         if dark != self.dark {
             self.dark = dark;
             self.palette = Palette::build(dark);
@@ -1727,7 +1727,7 @@ impl ForkSyncApp {
                             .collect();
                         let selected = prefs
                             .iter()
-                            .position(|(pref, _, _)| *pref == self.state.settings.value.theme)
+                            .position(|(pref, _, _)| *pref == self.state.theme())
                             .unwrap_or(0);
                         let group = ui::segment_group(
                             ui,
@@ -2147,7 +2147,7 @@ impl cpui::App for ForkSyncApp {
         self.table
             .layout(&self.state, self.viewport, self.nav_width());
         self.sync_palette();
-        if self.state.settings.value.theme == ThemePref::System {
+        if self.state.theme() == ThemePref::System {
             let dark = ui.theme().is_dark();
             if dark != self.dark {
                 self.dark = dark;
@@ -2158,7 +2158,7 @@ impl cpui::App for ForkSyncApp {
         let scale = self.state.settings.value.font_scale;
         ui::begin_icon_motion_frame();
         ui::set_icon_motion_reduce(self.reduce_motion);
-        let appearance = match self.state.settings.value.theme {
+        let appearance = match self.state.theme() {
             ThemePref::System => cpui::Appearance::System,
             ThemePref::Light => cpui::Appearance::Light,
             ThemePref::Dark => cpui::Appearance::Dark,

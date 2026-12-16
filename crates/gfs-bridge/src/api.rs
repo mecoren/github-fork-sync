@@ -211,24 +211,29 @@ pub enum Command {
 pub fn create_app(config: AppConfig) -> anyhow::Result<AppHandle> {
     init_logger(config.log_dir.as_deref());
 
-    let (mut settings_store, settings_warning) = match config.settings_path.as_deref() {
+    let (settings_store, settings_warning) = match config.settings_path.as_deref() {
         Some(path) => SettingsStore::load_from(PathBuf::from(path)),
         None => SettingsStore::load(),
     };
     // `--theme` 等价物：只在本次运行生效，不覆盖用户保存的偏好。
-    if let Some(theme) = config.theme.as_deref().and_then(dto::parse_theme) {
-        settings_store.value.theme = theme;
-    }
+    let theme_override = config.theme.as_deref().and_then(dto::parse_theme);
 
     let vault_store = build_vault_store(&config)?;
     let (vault, vault_warning) = vault_store.load();
     let (runtime, rx) = gfs_runtime::AppRuntime::new()?;
+    // 空字符串表示沿用设置里的 start_page，与 GPUI / Flutter 端一致。
+    let page = if config.page.trim().is_empty() {
+        settings_store.value.start_page
+    } else {
+        dto::parse_page(&config.page)
+    };
     let options = AppOptions {
-        page: dto::parse_page(&config.page),
+        page,
         fixture: config.fixture,
     };
     let mut state =
         AppState::with_options(settings_store, vault, vault_store, runtime, rx, options);
+    state.set_theme_override(theme_override);
     let viewport = config.viewport_width.max(320.) as f32;
     state.set_viewport_width(viewport);
 
@@ -312,7 +317,7 @@ impl AppHandle {
             page: dto::page_key(state.page).to_owned(),
             nav_expanded: state.nav_expanded,
             fixture: state.fixture,
-            theme: dto::theme_key(state.settings.value.theme).to_owned(),
+            theme: dto::theme_key(state.theme()).to_owned(),
             font_scale: state.settings.value.font_scale as f64,
             concurrency: state.settings.value.concurrency as u32,
             query: state.query.clone(),

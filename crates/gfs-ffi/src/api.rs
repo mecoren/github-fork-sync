@@ -44,14 +44,12 @@ pub fn nav_pages() -> Vec<PageDto> {
 pub fn create_app(config: AppConfig) -> anyhow::Result<AppHandle> {
     init_logger(config.log_dir.as_deref());
 
-    let (mut settings_store, settings_warning) = match config.settings_path.as_deref() {
+    let (settings_store, settings_warning) = match config.settings_path.as_deref() {
         Some(path) => SettingsStore::load_from(PathBuf::from(path)),
         None => SettingsStore::load(),
     };
     // `--theme` 等价物：只在本次运行生效，不覆盖用户保存的偏好。
-    if let Some(theme) = config.theme.as_deref().and_then(dto::parse_theme) {
-        settings_store.value.theme = theme;
-    }
+    let theme_override = config.theme.as_deref().and_then(dto::parse_theme);
 
     let vault_store = build_vault_store(&config)?;
     let (vault, vault_warning) = vault_store.load();
@@ -69,6 +67,7 @@ pub fn create_app(config: AppConfig) -> anyhow::Result<AppHandle> {
     };
     let mut state =
         AppState::with_options(settings_store, vault, vault_store, runtime, rx, options);
+    state.set_theme_override(theme_override);
     let viewport = config.viewport_width.max(320.) as f32;
     state.set_viewport_width(viewport);
 
@@ -148,7 +147,7 @@ impl AppHandle {
             page: dto::page_key(state.page).to_owned(),
             nav_expanded: state.nav_expanded,
             fixture: state.fixture,
-            theme: dto::theme_key(state.settings.value.theme).to_owned(),
+            theme: dto::theme_key(state.theme()).to_owned(),
             font_scale: state.settings.value.font_scale as f64,
             concurrency: state.settings.value.concurrency as u32,
             query: state.query.clone(),
@@ -190,6 +189,9 @@ impl AppHandle {
             view_len: state.view.len() as u32,
             viewport_width: state.viewport_width as f64,
             table_width: state.table_width as f64,
+            name_summary: state.table.name_summary.to_string(),
+            behind_summary: state.table.behind_summary.to_string(),
+            updated_summary: state.table.updated_summary.to_string(),
         }
     }
 

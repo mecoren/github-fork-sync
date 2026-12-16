@@ -74,7 +74,7 @@ pub fn TitleBar() -> Element {
                     onmouseenter: move |_| theme_hover.set(theme_hover() + 1),
                     onclick: move |_| {
                         model_theme.update(|app| {
-                            let current = theme::resolve_dark(app.settings.value.theme, model_theme.system_dark);
+                            let current = theme::resolve_dark(app.theme(), model_theme.system_dark);
                             app.set_theme(if current { ThemePref::Light } else { ThemePref::Dark });
                         });
                     },

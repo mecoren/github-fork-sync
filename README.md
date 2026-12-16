@@ -525,7 +525,7 @@ git push origin v0.1.0
 
 推送 tag 后，工作流并行构建全部 UI 端，最后由 `publish` 作业生成 `SHA256SUMS` 并创建 GitHub Release。重复推送同一 tag 时通过 `gh release upload --clobber` 幂等更新。
 
-注意：tag 指向的提交必须已包含 `.github/workflows/`；首次发布前先把工作流提交推送到远端，再打 tag。当前工作区中 Rune 相关改动（`apps/desktop-rune/`、`vendor/gpu-allocator/`、`crates/gfs-platform`、`Cargo.toml` / `Cargo.lock`）也必须一并提交，否则 release 矩阵中的 Rune 端无法构建。
+注意：tag 指向的提交必须已包含 `.github/workflows/` 以及全部工作区改动（含 `apps/desktop-rune/`、`vendor/gpu-allocator/`、`crates/gfs-platform` 与 `Cargo.lock`）；首次发布前先把工作流提交推送到远端，确认工作区干净后再打 tag。
 
 ### Release 产物（12 个 UI 端）
 
@@ -593,7 +593,7 @@ iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Rel
 - 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵。
 - nsh：Windows 端使用 Win32 + Direct2D/DirectWrite 与 nsh 自绘标题栏，原生 46×32 caption 提供 Windows 11 贴靠布局；窗口始终使用不透明 `window-bg`（GPUI 的 Mica 被主题背景覆盖，两端亮/暗背景逐像素一致），`--opaque-window` 可共用启动脚本但对 nsh 无额外效果。表格列宽拖拽与列顺序拖拽均已实现，图标悬停动效与 GPUI 一致。Android 使用移动端布局（安全区顶栏、底部导航、单列仓库列表、全屏详情）与 Android Keystore 保护的 Token 存储；iOS 需 macOS + Xcode，本轮未构建验证。
 - Rune：自绘标题栏使用 `Titlebar::new(48).controls(false)`，保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；通过 Win32 子类化把最大化按钮命中为 `HTMAXBUTTON`，Windows 11 Snap Layouts 浮出与最大化/还原点击均可用。滚轮显式对齐 GPUI 的 100px/格、Chromium 曲线与 6–12 帧（175% DPI 下单格约少 1 帧）；滚动条轨道空白单击翻页，列换位显示插入线。文本使用 DirectWrite 模式，字形亚像素仍与 GPUI 存在不可消除差异。
-- CI / Release：当前只构建 Windows 桌面与 Android APK；iOS 需 macOS + Xcode，未纳入本轮流水线，手动构建方式见各端 README。
+- CI / Release：当前只构建 Windows 桌面与 Android APK；iOS 需 macOS + Xcode，未纳入本轮流水线，手动构建方式见上文「启动」「编译与检查」「构建（生产）」章节。
 - 签名：Windows 产物未做代码签名；Android APK 使用仓库内公开 debug keystore 签名，仅用于安装验证，正式分发需替换 release keystore。
 
 ## 验证脚本
@@ -723,6 +723,9 @@ apps/               前端 UI 应用
     src/                应用外壳、仓库/令牌/设置页、主题、store/controller
     android/ ios/       原生 TurboModule 与 Rust 静态库构建
     specs/ scripts/     codegen 规格、交叉编译/截图/性能脚本
+  multi-nsh/          nsh 多端（Native Shell 0.9.0 + nsh-miuix 0.1.5，纯 Rust root）
+    src/                状态桥接、主题、Keystore、桌面/移动页面
+    resources/          应用图标
 vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4、gpu-allocator 0.28）
 prd/                需求与设计文档
   architecture-refactor/ 架构优化与结构梳理的需求与设计
@@ -738,6 +741,8 @@ prd/                需求与设计文档
   multi-flutter-parity/  Flutter 多端的需求、设计与验证记录
   multi-compose/         Compose 多端的需求、设计与验证记录
   mobile-rn-parity/      React Native 移动端的需求、设计与验证记录
+  multi-nsh/             nsh 多端早期需求与设计（nsh 0.8.1 历史记录）
+  multi-nsh-miuix/       nsh 0.9 + nsh-miuix 升级的需求、设计与验收记录
 ```
 
 结构约定见 [`AGENTS.md`](AGENTS.md)：后端逻辑一律放 `crates/`（`gfs-` 前缀），前端应用一律放 `apps/<app-name>/`，新增端复用 `crates/`，不要复制后端代码。

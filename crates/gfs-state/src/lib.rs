@@ -106,6 +106,8 @@ pub struct AppState {
     pub vault: Vault,
     pub vault_store: VaultStore,
     pub settings: SettingsStore,
+    /// 启动参数指定的临时主题，只影响本次运行，不写入设置文件。
+    pub theme_override: Option<ThemePref>,
     pub repos: Arc<Vec<RepoRow>>,
     pub view: Arc<Vec<u32>>,
     pub statuses: Arc<HashMap<u64, RepoStatus>>,
@@ -187,6 +189,7 @@ impl AppState {
             vault,
             vault_store,
             settings,
+            theme_override: None,
             repos: empty_rows,
             view: empty_view,
             statuses: empty_statuses,
@@ -522,12 +525,16 @@ impl AppState {
             let Some(column) = columns.get(index) else {
                 break;
             };
-            if column.key == "select" {
+            if column.key == "select" || !width.is_finite() {
                 continue;
             }
+            let width = width.clamp(
+                crate::state_table::min_width(&column.key),
+                crate::state_table::max_width(&column.key),
+            );
             let current = column.width;
-            if column.key != "name" || (current - *width).abs() > 0.5 {
-                layout.widths.insert(column.key.clone(), *width);
+            if column.key != "name" || (current - width).abs() > 0.5 {
+                layout.widths.insert(column.key.clone(), width);
             }
         }
         self.save_settings();
@@ -811,7 +818,18 @@ impl AppState {
         self.token_menu_open = false;
     }
 
+    /// 设置本次运行的临时主题覆盖（来自 `--theme` 或移动端启动配置）。
+    pub fn set_theme_override(&mut self, theme: Option<ThemePref>) {
+        self.theme_override = theme;
+    }
+
+    /// 当前生效的主题：临时覆盖优先，其次为保存的主题偏好。
+    pub fn theme(&self) -> ThemePref {
+        self.theme_override.unwrap_or(self.settings.value.theme)
+    }
+
     pub fn set_theme(&mut self, theme: ThemePref) {
+        self.theme_override = None;
         self.settings.value.theme = theme;
         self.save_settings();
     }
@@ -1139,7 +1157,7 @@ impl AppState {
                     view_dirty = true;
                     table_dirty = true;
                 }
-                AppEvent::SyncFinished { session, .. } => {
+                AppEvent::SyncFinished { session } => {
                     if session != self.session {
                         continue;
                     }

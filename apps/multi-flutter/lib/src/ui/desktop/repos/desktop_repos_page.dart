@@ -529,13 +529,12 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
     ].contains(key)) {
       width += 14; // 排序箭头 + 间距
     }
-    final summary = key == 'name'
-        ? '${meta.viewLen} 个仓库'
-        : key == 'status'
-        ? '${meta.counts.behind} 落后'
-        : key == 'updated'
-        ? (list.rows.isEmpty ? '—' : list.rows.first.updated)
-        : null;
+    final summary = switch (key) {
+      'name' => meta.nameSummary,
+      'status' => meta.behindSummary,
+      'updated' => meta.updatedSummary,
+      _ => null,
+    };
     if (summary != null) {
       width = math.max(width, measure(type.display(15), summary));
     }
@@ -655,7 +654,7 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
                   ),
                   _HeaderCell(
                     column: nameColumn,
-                    summary: '${meta.viewLen} 个仓库',
+                    summary: meta.nameSummary,
                     width: nameWidth,
                     sortKey: 'name',
                     sort: meta.sortKey,
@@ -686,11 +685,7 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
                                   for (var i = 0; i < rest.length; i++)
                                     _HeaderCell(
                                       column: rest[i],
-                                      summary: _summary(
-                                        rest[i].key,
-                                        meta,
-                                        list,
-                                      ),
+                                      summary: _summary(rest[i].key, meta),
                                       width: _widthOf(rest[i]),
                                       sortKey: rest[i].key,
                                       sort: meta.sortKey,
@@ -826,14 +821,14 @@ class _RepoTableAreaState extends State<_RepoTableArea> {
     return ordered;
   }
 
-  String? _summary(String key, MetaSnapshot meta, RepoListState list) {
+  String? _summary(String key, MetaSnapshot meta) {
     switch (key) {
       case 'name':
-        return '${meta.viewLen} 个仓库';
+        return meta.nameSummary;
       case 'status':
-        return '${meta.counts.behind} 落后';
+        return meta.behindSummary;
       case 'updated':
-        return list.rows.isEmpty ? '—' : list.rows.first.updated;
+        return meta.updatedSummary;
       default:
         return null;
     }

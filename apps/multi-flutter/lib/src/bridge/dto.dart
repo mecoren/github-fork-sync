@@ -439,6 +439,9 @@ class MetaSnapshot {
   final int viewLen;
   final double viewportWidth;
   final double tableWidth;
+  final String nameSummary;
+  final String behindSummary;
+  final String updatedSummary;
 
   const MetaSnapshot({
     required this.generation,
@@ -483,6 +486,9 @@ class MetaSnapshot {
     required this.viewLen,
     required this.viewportWidth,
     required this.tableWidth,
+    required this.nameSummary,
+    required this.behindSummary,
+    required this.updatedSummary,
   });
 
   @override
@@ -528,7 +534,10 @@ class MetaSnapshot {
       syncSummary.hashCode ^
       viewLen.hashCode ^
       viewportWidth.hashCode ^
-      tableWidth.hashCode;
+      tableWidth.hashCode ^
+      nameSummary.hashCode ^
+      behindSummary.hashCode ^
+      updatedSummary.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -576,7 +585,10 @@ class MetaSnapshot {
           syncSummary == other.syncSummary &&
           viewLen == other.viewLen &&
           viewportWidth == other.viewportWidth &&
-          tableWidth == other.tableWidth;
+          tableWidth == other.tableWidth &&
+          nameSummary == other.nameSummary &&
+          behindSummary == other.behindSummary &&
+          updatedSummary == other.updatedSummary;
 }
 
 class PageDto {

@@ -76,6 +76,6 @@ mod tests {
 
     #[test]
     fn segment_thresholds_keep_expected_order() {
-        assert!(SEGMENT_WITHOUT_COUNTS_WIDTH < SEGMENT_FULL_WIDTH);
+        const { assert!(SEGMENT_WITHOUT_COUNTS_WIDTH < SEGMENT_FULL_WIDTH) };
     }
 }

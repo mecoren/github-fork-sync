@@ -16,7 +16,6 @@ name = "github-fork-sync-egui"
 path = "src/main.rs"
 
 [dependencies]
-gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-platform.workspace = true
 gfs-runtime.workspace = true
@@ -41,7 +40,7 @@ egui = { version = "=0.38.0", features = ["default_fonts"] }
 resvg = { version = "0.46", default-features = false }
 ttf-parser = "0.25"
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
-raw-window-handle = "0.6"
+raw-window-handle.workspace = true
 windows = { workspace = true, features = [
   "Win32_Graphics_Dwm",
   "Win32_UI_Controls",

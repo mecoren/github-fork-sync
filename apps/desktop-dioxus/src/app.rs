@@ -81,7 +81,7 @@ pub struct AppModel {
 impl AppModel {
     pub fn theme(&self) -> ThemeState {
         let state = self.state.borrow();
-        let dark = theme::resolve_dark(state.settings.value.theme, self.system_dark);
+        let dark = theme::resolve_dark(state.theme(), self.system_dark);
         ThemeState::new(dark, state.settings.value.font_scale)
     }
 
@@ -258,19 +258,20 @@ pub(crate) fn fit_column_width(state: &AppState, key: &str) -> f32 {
 
 fn build_boot() -> Boot {
     let _ = gfs_settings::logger::init();
-    let (mut settings, settings_warning) = SettingsStore::load();
+    let (settings, settings_warning) = SettingsStore::load();
     let (vault, vault_warning) = VaultStore::new().load();
     let args: Vec<String> = std::env::args().collect();
 
-    if let Some(index) = args.iter().position(|arg| arg == "--theme")
-        && let Some(value) = args.get(index + 1)
-    {
-        settings.value.theme = match value.as_str() {
-            "dark" => ThemePref::Dark,
-            "light" => ThemePref::Light,
-            _ => settings.value.theme,
-        };
-    }
+    // `--theme` 只在本次运行生效，由状态机保存临时覆盖，不写入设置文件。
+    let theme_override = args
+        .iter()
+        .position(|arg| arg == "--theme")
+        .and_then(|index| args.get(index + 1))
+        .and_then(|value| match value.as_str() {
+            "dark" => Some(ThemePref::Dark),
+            "light" => Some(ThemePref::Light),
+            _ => None,
+        });
 
     let page = args
         .iter()
@@ -292,6 +293,7 @@ fn build_boot() -> Boot {
     };
     let pump_rx = rx.clone();
     let mut state = AppState::new(settings, vault, VaultStore::new(), runtime, rx, page);
+    state.set_theme_override(theme_override);
 
     let fixture = args.iter().any(|arg| arg == "--fixture");
     if fixture {

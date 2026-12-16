@@ -1,6 +1,6 @@
 pub mod format;
 
-use std::{cmp::Ordering, collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use time::OffsetDateTime;
 
@@ -219,27 +219,24 @@ fn status_rank(status: Option<&RepoStatus>) -> u8 {
     }
 }
 
-fn compare_rows(
-    a: &RepoRow,
-    b: &RepoRow,
-    statuses: &HashMap<u64, RepoStatus>,
-    key: SortKey,
-) -> Ordering {
-    match key {
-        SortKey::Name => a.full_name.to_lowercase().cmp(&b.full_name.to_lowercase()),
-        SortKey::Status => status_rank(statuses.get(&a.id)).cmp(&status_rank(statuses.get(&b.id))),
-        SortKey::Updated => a.latest_commit_at.cmp(&b.latest_commit_at),
-        // 描述与主页同 Argus 的文本列：不区分大小写，缺失值按空串参与排序。
-        SortKey::Description => a
-            .description
-            .to_lowercase()
-            .cmp(&b.description.to_lowercase()),
-        SortKey::Homepage => homepage_text(a).cmp(&homepage_text(b)),
-    }
-}
-
 fn homepage_text(row: &RepoRow) -> String {
     row.homepage.as_deref().unwrap_or_default().to_lowercase()
+}
+
+/// 文本列排序键（小写）；状态/时间列不需要预计算。
+fn lowercase_sort_keys(rows: &[RepoRow], key: SortKey) -> Vec<String> {
+    match key {
+        SortKey::Name => rows
+            .iter()
+            .map(|row| row.full_name.to_lowercase())
+            .collect(),
+        SortKey::Description => rows
+            .iter()
+            .map(|row| row.description.to_lowercase())
+            .collect(),
+        SortKey::Homepage => rows.iter().map(homepage_text).collect(),
+        SortKey::Status | SortKey::Updated => Vec::new(),
+    }
 }
 
 /// The rows shown by the table: search, fork-only and status filters first,
@@ -266,14 +263,24 @@ pub fn visible_indices(
         .map(|(index, _)| index as u32)
         .collect();
 
+    // 文本列的大小写归一化每行只做一次，避免比较阶段反复分配字符串。
+    let lowered = lowercase_sort_keys(rows, sort.key);
     indices.sort_by(|&a, &b| {
-        let ordering = compare_rows(&rows[a as usize], &rows[b as usize], statuses, sort.key);
+        let (ai, bi) = (a as usize, b as usize);
+        let ordering = match sort.key {
+            SortKey::Name | SortKey::Description | SortKey::Homepage => {
+                lowered[ai].cmp(&lowered[bi])
+            }
+            SortKey::Status => status_rank(statuses.get(&rows[ai].id))
+                .cmp(&status_rank(statuses.get(&rows[bi].id))),
+            SortKey::Updated => rows[ai].latest_commit_at.cmp(&rows[bi].latest_commit_at),
+        };
         if sort.descending {
             ordering.reverse()
         } else {
             ordering
         }
-        .then_with(|| rows[a as usize].id.cmp(&rows[b as usize].id))
+        .then_with(|| rows[ai].id.cmp(&rows[bi].id))
     });
     indices
 }

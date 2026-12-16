@@ -249,10 +249,10 @@ pub fn config_dir() -> PathBuf {
     }
     #[cfg(windows)]
     {
-        return std::env::var_os("APPDATA")
+        std::env::var_os("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
-            .join("github-fork-sync");
+            .join("github-fork-sync")
     }
     #[cfg(not(windows))]
     {
@@ -267,11 +267,11 @@ pub fn log_dir() -> PathBuf {
     }
     #[cfg(windows)]
     {
-        return std::env::var_os("LOCALAPPDATA")
+        std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
             .join("github-fork-sync")
-            .join("logs");
+            .join("logs")
     }
     #[cfg(not(windows))]
     {

@@ -23,7 +23,6 @@ gfs-settings.workspace = true
 gfs-vault.workspace = true
 gfs-state.workspace = true
 anyhow.workspace = true
-async-channel.workspace = true
 log.workspace = true
 serde_json.workspace = true
 time.workspace = true

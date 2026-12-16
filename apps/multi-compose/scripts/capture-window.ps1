@@ -1,5 +1,4 @@
-﻿# 捕获 Flutter 窗口客户区。Impeller 使用 DXGI 交换链，PrintWindow 可能返回全黑，
-# 因此这里把窗口置前后用 BitBlt 从屏幕复制客户区（仅用于本地验证）。
+# 捕获 Compose 桌面窗口客户区。窗口置前后用 BitBlt 从屏幕复制客户区（仅用于本地验证）。
 param(
     [Parameter(Mandatory = $true)][string]$ProcessName,
     [Parameter(Mandatory = $true)][string]$OutFile

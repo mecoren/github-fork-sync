@@ -41,7 +41,7 @@ impl ForkSyncEguiApp {
         vault_store: gfs_vault::VaultStore,
         runtime: AppRuntime,
         rx: Receiver<AppEvent>,
-        theme_preference: ThemePref,
+        theme_override: Option<ThemePref>,
         mica_requested: bool,
         font_scale: f32,
         settings_warning: Option<String>,
@@ -50,7 +50,7 @@ impl ForkSyncEguiApp {
     ) -> Self {
         let font_report = fonts::install(&cc.egui_ctx);
         let system_dark = system_is_dark(&cc.egui_ctx);
-        let dark = resolve_dark(theme_preference, system_dark);
+        let dark = resolve_dark(theme_override.unwrap_or(settings.value.theme), system_dark);
         let theme = ThemeState::new(dark, font_scale);
         theme.apply(&cc.egui_ctx);
         let hwnd = platform::hwnd(cc);
@@ -70,6 +70,7 @@ impl ForkSyncEguiApp {
             })
             .unwrap_or(settings.value.start_page);
         let mut state = AppState::new(settings, vault, vault_store, runtime, rx, page);
+        state.set_theme_override(theme_override);
         state.set_viewport_width(1180.);
         if let Some(warning) = settings_warning {
             state.push_toast(ToastKind::Error, warning);
@@ -119,7 +120,7 @@ impl ForkSyncEguiApp {
 
     fn sync_system_theme(&mut self, ctx: &egui::Context) {
         self.system_dark = system_is_dark(ctx);
-        if self.state.settings.value.theme == ThemePref::System
+        if self.state.theme() == ThemePref::System
             && self.ui_state.theme_check.elapsed() > Duration::from_millis(250)
         {
             self.ui_state.theme_check = Instant::now();
@@ -147,7 +148,7 @@ impl ForkSyncEguiApp {
     }
 
     pub fn toggle_theme(&mut self, ctx: &egui::Context) {
-        let next = if self.state.settings.value.theme == ThemePref::Dark {
+        let next = if self.state.theme() == ThemePref::Dark {
             ThemePref::Light
         } else {
             ThemePref::Dark

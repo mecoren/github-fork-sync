@@ -172,3 +172,40 @@ fn token_vault_round_trips_with_the_injected_key() {
 
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn startup_theme_is_temporary_and_empty_page_uses_saved_start_page() {
+    let dir = temp_dir("startup");
+    let settings_path = dir.join("settings.json");
+    fs::write(&settings_path, r#"{"start_page":"settings"}"#).unwrap();
+    let app = create_app(AppConfig {
+        settings_path: Some(settings_path.display().to_string()),
+        vault_path: Some(dir.join("tokens.dat").display().to_string()),
+        log_dir: Some(dir.join("logs").display().to_string()),
+        vault_key: vec![7u8; 32],
+        page: String::new(),
+        theme: Some("dark".to_owned()),
+        fixture: true,
+        viewport_width: 390.,
+    })
+    .expect("create app");
+
+    let meta = app.meta();
+    assert_eq!(meta.page, "settings");
+    assert_eq!(meta.theme, "dark");
+    assert_eq!(meta.name_summary, format!("{} 个仓库", meta.view_len));
+    assert_eq!(meta.behind_summary, format!("{} 落后", meta.counts.behind));
+    assert!(!meta.updated_summary.is_empty());
+
+    app.set_page("repos".to_owned());
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
+    assert_eq!(saved["theme"], "system");
+
+    app.set_theme("light".to_owned());
+    assert_eq!(app.meta().theme, "light");
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
+    assert_eq!(saved["theme"], "light");
+    let _ = fs::remove_dir_all(dir);
+}

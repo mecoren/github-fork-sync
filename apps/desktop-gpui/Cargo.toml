@@ -16,7 +16,6 @@ name = "github-fork-sync"
 path = "src/main.rs"
 
 [dependencies]
-gfs-fixture.workspace = true
 gfs-model.workspace = true
 gfs-platform.workspace = true
 gfs-runtime.workspace = true

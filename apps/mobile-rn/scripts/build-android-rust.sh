@@ -19,7 +19,7 @@ if [[ $# -gt 0 ]]; then
 fi
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-REPO_ROOT="$(cd "$APP_DIR/../.." && pwd)"
+REPO_ROOT="${GFS_REPO_ROOT:-$(cd "$APP_DIR/../.." && pwd)}"
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}"
 NDK="${ANDROID_NDK_HOME:-$(find "$SDK/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)}"
 TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64/bin"

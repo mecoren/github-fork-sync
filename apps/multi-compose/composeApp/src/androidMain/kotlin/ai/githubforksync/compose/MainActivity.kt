@@ -12,7 +12,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AndroidPlatformContext.application = applicationContext
         AndroidBootstrap.fixture = intent?.getBooleanExtra("fixture", false) ?: false
-        AndroidBootstrap.page = intent?.getStringExtra("page") ?: "repos"
+        AndroidBootstrap.page = intent?.getStringExtra("page") ?: ""
         AndroidBootstrap.theme = intent?.getStringExtra("theme")
         setContent {
             App()
