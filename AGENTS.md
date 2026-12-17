@@ -104,3 +104,7 @@ cargo build --release   # 或 --profile quick
   Android/iOS 打包需 nsh CLI ≥ 0.9.0；本机已用 x86_64 APK 在 Android 17（API 37）模拟器验证
   导航、Token 增删、对话框、主题切换与 Keystore 持久化；arm64 编译通过，armv7/iOS 未验证。
 - `apps/mobile-rn` 通过 `crates/gfs-ffi` 的新 C ABI（camelCase JSON）复用 `gfs-state`；构建需要 JDK 17、Android SDK/NDK 27.1、CMake 3.22.1 与 Android Rust targets，iOS 需 macOS/Xcode/CocoaPods。RN 端不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥。
+- `vendor/nsh-core` 是 nsh-core 0.9.0 的定向副本：仅为 `FlexWrap` 匹配补通配兜底。
+  taffy 0.16.1 的 `flexbox_balance` 特性（blitz/stylo_taffy 在同一 workspace 构建时
+  开启）会新增 `Balance`/`BalanceReverse`，而 nsh 只使用 NoWrap/Wrap/WrapReverse；
+  升级 nsh 时必须重新应用此补丁并重跑 `cargo check --workspace`。

@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'GfsCore'
-  s.version = '0.1.0'
+  s.version = '0.2.0'
   s.summary = 'Rust gfs-state bridge for the React Native mobile app.'
   s.homepage = 'https://github.com/mecoren/github-fork-sync'
   s.license = { :type => 'MIT' }

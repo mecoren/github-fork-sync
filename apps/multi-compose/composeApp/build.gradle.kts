@@ -81,8 +81,8 @@ android {
         applicationId = "ai.githubforksync.compose"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
@@ -115,7 +115,7 @@ compose.desktop {
             appResourcesRootDir.set(rootProject.layout.projectDirectory.dir("desktop-resources"))
             targetFormats(TargetFormat.AppImage)
             packageName = "GitHubForkSync"
-            packageVersion = "0.1.0"
+            packageVersion = "0.2.0"
             description = "GitHub Fork Sync (Compose Multiplatform)"
             vendor = "github-fork-sync"
 

@@ -58,7 +58,7 @@ let scrollSeq = 0;
 export const useAppStore = create<AppStoreState>((set, get) => ({
   meta: null,
   pages: [],
-  version: '0.1.0',
+  version: '0.2.0',
   columns: [],
   layout: null,
   tokens: [],
