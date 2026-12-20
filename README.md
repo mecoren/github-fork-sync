@@ -59,7 +59,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - CPUI 端：无额外运行时依赖；CPU 软件渲染，不需要 GPU、WebView2 或 Node.js
 - Rune 端：Rust 1.100 + MSVC；需要支持 D3D12 的 GPU（无 GPU 时 Rune 会回退 CPU 绘制）；不需要 WebView2、Node.js；首次构建需联网拉取 Rune 的 git 依赖与工作区补丁
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
-- mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.8.1；使用 Miuix 0.9.5-rc06（`miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol`）
+- mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.9.4；使用 Miuix 0.9.5-rc06（`miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 - nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` 0.9.0 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 

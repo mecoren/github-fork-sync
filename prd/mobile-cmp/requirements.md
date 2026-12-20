@@ -17,7 +17,8 @@
 | Kotlin | 2.5.0 | 与工作区 Compose 端一致 |
 | Compose Multiplatform | 1.13.0 | Android + Desktop 预览；iOS 源码结构保留 |
 | Miuix | 0.9.5-rc06 | `miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol` |
-| Android Gradle Plugin | 9.4.1 | compileSdk 37.2 / minSdk 24 / targetSdk 37 |
+| Android Gradle Plugin | 9.5.3 | compileSdk 37.2 / minSdk 24 / targetSdk 37 |
+| Gradle | 9.9.4 | Wrapper 锁定 |
 | JDK | 25 | Gradle 与 Miuix 组件构建要求 |
 | Rust 桥 | `gfs-bridge` + `gfs-jni` | 业务状态全部复用 `crates/gfs-*` |
 
