@@ -18,7 +18,7 @@
 | Compose Multiplatform | 1.13.0 | Android + Desktop 预览；iOS 源码结构保留 |
 | Miuix | 0.9.5-rc06 | `miuix-ui` / `miuix-preference`；与 `c001apk` 参考版本一致，Maven Central 最新版 |
 | SaltUI | 3.1.0 | Maven Central 最新版；用于按钮、卡片、对话框等可控融合点 |
-| Android Gradle Plugin | 9.4.1 | compileSdk 37.1 / minSdk 24 / targetSdk 37 |
+| Android Gradle Plugin | 9.4.1 | compileSdk 37.2 / minSdk 24 / targetSdk 37 |
 | JDK | 25 | SaltUI JVM 产物要求（class file 69） |
 | Rust 桥 | `gfs-bridge` + `gfs-jni` | 业务状态全部复用 `crates/gfs-*` |
 
@@ -29,7 +29,7 @@
 | 模块 | 功能项 | 验收口径 |
 |---|---|---|
 | 启动 | Intent `fixture` / `page` / `theme` 注入；fixture 500 行模拟仓库 | APK 启动与桌面预览均可进入指定页/主题 |
-| 导航 | 顶栏标题/当前 Token/主题切换；三页：仓库、令牌、设置；平板左侧 NavigationRail；底部 Miuix NavigationBar；页面 160ms 入场 | 三页切换状态不丢失，系统返回键按浮层优先级关闭 |
+| 导航 | 顶栏标题/当前 Token/主题切换；三页：仓库、令牌、设置；平板左侧 Miuix NavigationRail；手机底部 Miuix FloatingNavigationBar；页面 180ms 入场 | 三页切换状态不丢失，系统返回键按浮层优先级关闭 |
 | 仓库页 | 搜索框（可清空）、下拉刷新、2×2 指标带（总数/Fork/落后/已选） | 与 Flutter 数据与文案一致 |
 | 仓库页 | 范围分段 Fork/全部、状态筛选胶囊（全部/落后/领先/最新/异常 + 计数）、检查、同步选中、字段入口、全选 | 所有操作直通 Rust 命令；忙碌状态禁用/转圈 |
 | 仓库页 | 单列仓库卡片：勾选（仅 Fork）、Fork/普通图标、owner/name、描述、状态点、更新时间、主页链接；详情选中高亮；点击打开详情、长按打开操作面板 | 字段显隐受 `meta.columns` 控制；44dp 触控热区 |
@@ -54,7 +54,7 @@
 
 | 令牌 | 亮色 | 暗色 |
 |---|---|---|
-| accent | `#3482FF` | `#277AF7` |
+| accent | `#3478F6` | `#2F7CF6` |
 | 页面底 `surface` | `#F5F5F7` | `#000000` |
 | 卡片 `surfaceContainer` | `#FFFFFF` | `#1C1C1E` |
 | 高层面 `surfaceContainerHigh` | `#F0F0F0` | `#2C2C2E` |
@@ -66,10 +66,10 @@
 ### 4.3 尺寸与动效
 
 - 页面左右边距 16dp；卡片圆角 16dp；列表卡片间距 8dp；卡片内边距 12–14dp。
-- 指标带 2×2 分组卡（单格高 76dp，内部分隔线 1dp）；搜索框 44dp 高胶囊；筛选胶囊 34dp 高。
-- 导航栏 64dp + 安全区，Miuix `NavigationBar` / 平板 `NavigationRail`；顶栏使用 Miuix `TopAppBar` 或自定义 Miuix 风格标题栏（大标题 24sp Bold）。
+- 指标带 2×2 分组卡（单格高 82dp，内部分隔线 1dp）；搜索框 46dp 高胶囊；筛选胶囊 36dp 高。
+- 手机底部 Miuix `FloatingNavigationBar` 悬浮胶囊 + 安全区，平板左侧 Miuix `NavigationRail`；顶栏为 Miuix 风格居中标题栏（18sp SemiBold）+ 左侧 Token 胶囊 + 右侧主题切换。
 - 底部抽屉顶部圆角 24dp，把手 36×4dp，支持下滑 80dp 或快速下滑关闭。
-- 页面入场 160ms（opacity 0.4→1，y +6→0）；Miuix 原生按压/开关/导航动效优先；减少动态效果时跳过非必要动画。
+- 页面入场 180ms 淡入 + 上移；Miuix 原生按压/开关/导航动效优先；减少动态效果时跳过非必要动画。
 
 ## 5. 性能指标
 
@@ -87,8 +87,8 @@
 2. **自动化构建校验**：Gradle 单测、Android Lint、JNI 构建、`assembleDebug`/`assembleRelease`/`bundleRelease`、APK 校验（`apksigner verify`、sha256、大小、清单）。
 3. **多平台打包**：Android APK + AAB（arm64-v8a、x86_64）；桌面预览分发包用于截图/视觉回归；iOS 工程结构保留，需 macOS 构建（文档注明）。
 4. **测试验收**：单元测试（JSON/命令/UI 逻辑）、桌面预览冒烟、Android fixture 模拟器安装启动验收（设备可用时）。
-5. **灰度发布**：`main` 推送生成 Beta 预发布（`-beta.N`、Pre-release 标记）；标签 `vX.Y.Z` 触发正式发布。
-6. **回滚预案**：保留上一版产物与版本号；回滚通过重新发布上一 tag 产物并递增 `VERSION_CODE` 热修；Play 分发使用 staged rollout 暂停/下架。
+5. **灰度发布**：`main` 推送（受影响路径）自动构建 Beta 预发布（`<base>-beta.<run_number>`、`mobile-cmp-v*-beta.*` tag、Pre-release 标记）；手工 `workflow_dispatch` 可发布 beta/stable。
+6. **回滚预案**：见 `prd/mobile-cmp/release.md`；保留历史 tag/产物，回滚通过上一稳定 tag 重发并递增 `VERSION_CODE` 热修；Play 分发使用 staged rollout 暂停/下架。
 7. **常态化对标校验**：`scripts/parity-check.ps1` 汇总功能矩阵、测试结果、APK 校验与性能记录，输出 `dist/mobile-cmp-report.md`。
 
 ## 7. 验收标准

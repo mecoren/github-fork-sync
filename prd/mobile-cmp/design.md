@@ -27,7 +27,8 @@ apps/mobile-cmp/
    ├─ build-android-jni.ps1
    ├─ build-desktop-jni.ps1
    ├─ release.ps1                  # 版本 bump、构建、校验、产物收集
-   └─ parity-check.ps1             # 常态化对标校验与报告
+   ├─ parity-check.ps1             # 常态化对标校验与报告
+   └─ perf-check.ps1               # Android 滚动帧耗时采样
 ```
 
 后端逻辑不复制：通过 `crates/gfs-bridge` 暴露的 JSON 命令与快照，经 `crates/gfs-jni` 调用。`gfs-jni` 为 Kotlin 类 `ai.githubforksync.mobile.core.NativeBridge` 增加同名 JNI 导出别名，保留既有 `ai.githubforksync.compose.core.NativeBridge` 导出，确保 `apps/multi-compose` 不受影响。
@@ -54,11 +55,11 @@ apps/mobile-cmp/
 
 ### 4.1 壳与导航
 
-- 手机（<600dp）：顶栏 + `Scaffold` 内容 + Miuix `NavigationBar`（三项）；可选 `FloatingNavigationBar` 风格通过 Miuix 原生组件呈现悬浮胶囊。
+- 手机（<600dp）：顶栏 + `Scaffold` 内容 + Miuix `FloatingNavigationBar`（三项悬浮胶囊）+ Salt 风格悬浮状态胶囊。
 - 平板（≥600dp）：Miuix `NavigationRail` + 内容；详情以右侧面板呈现（`Box` 叠加，宽 42% clamp 300–560dp）。
 - 顶栏：大标题/居中标题结合 c001apk；当前 Token 胶囊入口、主题切换；仓库页保留搜索入口。
 - 状态胶囊：悬浮于列表上方或底部导航之上，展示当前 Token、仓库/Fork 数、进度与已选数（Salt Player 风格）。
-- 页面切换：`Crossfade`/`AnimatedContent` 160ms 淡入 + 上移 6dp；浮层/抽屉 220–280ms。
+- 页面切换：`AnimatedContent` 180ms 淡入 + 上移；浮层/抽屉 260ms。
 
 ### 4.2 仓库页
 
@@ -80,8 +81,8 @@ apps/mobile-cmp/
 - `version.properties` 为唯一版本源；`scripts/release.ps1` 支持 `-Bump patch|minor|major|build`、`-Channel beta|stable`、`-Build` 开关。
 - 本地未配置签名时 release 使用 debug 签名仅限本地验证；CI 正式发布强制 `MOBILE_CMP_KEYSTORE_*` 环境变量签名，缺失即失败。
 - 构建产物：`dist/github-fork-sync-mobile-<version>-android.apk`、`.aab`、`.sha256`、`build-info.json`。
-- GitHub Actions：`mobile-cmp-preview.yml`（main 推送生成 Beta 预发布）与标签 `v*` 正式发布（复用现有 release workflow 的版本计划或独立 job）。
-- 回滚：保留历史版本产物与 tag；回滚采用上一稳定 tag 重新构建并提升 `VERSION_CODE` 发布；Android 侧提供 staged rollout 建议步骤。
+- GitHub Actions：`mobile-cmp-release.yml`（main 推送自动生成 Beta 预发布；`mobile-cmp-v<version>` tag 或手动 stable 触发正式发布，要求 `MOBILE_CMP_KEYSTORE_*` secrets）；`ci.yml` 新增 `mobile-cmp` 门禁 job。
+- 回滚：保留历史版本产物与 tag；回滚采用上一稳定 tag 重新构建并提升 `VERSION_CODE` 发布；Android 侧提供 staged rollout 建议步骤（详见 `release.md`）。
 
 ## 6. 原子节点与验收
 
