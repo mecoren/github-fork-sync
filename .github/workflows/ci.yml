@@ -193,7 +193,7 @@ jobs:
         working-directory: apps/multi-compose
         run: ./gradlew.bat :composeApp:assembleDebug
 
-  # mobile-cmp：Compose Multiplatform + Miuix + SaltUI 移动端门禁。
+  # mobile-cmp：Compose Multiplatform + Miuix 移动端门禁。
   mobile-cmp:
     name: mobile-cmp checks
     runs-on: windows-latest

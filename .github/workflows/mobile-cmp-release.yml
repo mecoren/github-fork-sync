@@ -225,7 +225,7 @@ jobs:
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           generate_release_notes: true
           body: |
-            Compose Multiplatform + Miuix + SaltUI 移动端构建。
+            Compose Multiplatform + Miuix 移动端构建。
             版本：`${{ needs.prepare.outputs.display_version }}`
             渠道：`${{ needs.prepare.outputs.channel }}`
 

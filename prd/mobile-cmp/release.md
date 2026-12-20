@@ -37,7 +37,7 @@ powershell -File scripts/release.ps1 -Bump patch -Build
 4. `apksigner verify --verbose` 校验 APK 签名；
 5. 收集 `dist/github-fork-sync-mobile-<version>-android.apk`、`.aab`、对应 `.sha256` 与 `dist/build-info.json`。
 
-常态化对标校验：`powershell -File scripts/parity-check.ps1`，输出 `dist/mobile-cmp-report.md`，覆盖单测/Lint、Miuix+SaltUI 集成、功能页面存在性、JNI 双 ABI、APK 产物与 APK 内 JNI 校验。
+常态化对标校验：`powershell -File scripts/parity-check.ps1`，输出 `dist/mobile-cmp-report.md`，覆盖单测/Lint、Miuix 单一 UI 栈、功能页面存在性、JNI 双 ABI、APK 产物与 APK 内 JNI 校验。
 
 ## 4. 渠道与触发
 
