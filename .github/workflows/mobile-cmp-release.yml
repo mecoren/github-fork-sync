@@ -1,0 +1,239 @@
+# mobile-cmp 发布流水线：
+#   - push main（apps/mobile-cmp 或 Rust 桥变更）：灰度 Beta，生成 pre-release；
+#   - push tag mobile-cmp-v<version>：正式发布，要求正式签名 secrets；
+#   - workflow_dispatch：手动灰度/正式发布（dry_run 仅上传 artifact）。
+name: mobile-cmp release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile-cmp/**"
+      - "crates/gfs-jni/**"
+      - "crates/gfs-bridge/**"
+      - "crates/gfs-state/**"
+      - ".github/workflows/mobile-cmp-release.yml"
+    tags:
+      - "mobile-cmp-v*"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "发布渠道"
+        required: true
+        default: beta
+        type: choice
+        options:
+          - beta
+          - stable
+      dry_run:
+        description: "只上传 workflow artifact，不创建 GitHub Release"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: mobile-cmp-release-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  prepare:
+    name: 计算版本与发布渠道
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      channel: ${{ steps.plan.outputs.channel }}
+      base_version: ${{ steps.plan.outputs.base_version }}
+      beta_number: ${{ steps.plan.outputs.beta_number }}
+      display_version: ${{ steps.plan.outputs.display_version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      publish: ${{ steps.plan.outputs.publish }}
+      signing: ${{ steps.plan.outputs.signing }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: plan
+        name: 读取版本并校验 tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=$(sed -n 's/^VERSION_NAME=//p' apps/mobile-cmp/version.properties | tr -d '\r')
+          if [ -z "${BASE}" ]; then
+            echo "::error::无法从 apps/mobile-cmp/version.properties 读取 VERSION_NAME"
+            exit 1
+          fi
+          CHANNEL=beta
+          BETA="${GITHUB_RUN_NUMBER}"
+          TAG=""
+          PUBLISH=true
+          SIGNING=debug
+          if [[ "${GITHUB_REF}" == refs/tags/mobile-cmp-v* ]]; then
+            CHANNEL=stable
+            TAG="${GITHUB_REF_NAME}"
+            TAG_VERSION="${GITHUB_REF_NAME#mobile-cmp-v}"
+            if [ "${TAG_VERSION}" != "${BASE}" ]; then
+              echo "::error::tag ${GITHUB_REF_NAME} 与 version.properties 的 ${BASE} 不一致"
+              exit 1
+            fi
+            SIGNING=release
+          elif [[ "${GITHUB_EVENT_NAME}" == workflow_dispatch ]]; then
+            CHANNEL="${{ inputs.channel }}"
+            if [ "${CHANNEL}" = stable ]; then
+              TAG="mobile-cmp-v${BASE}"
+              SIGNING=release
+            fi
+            if [ "${{ inputs.dry_run }}" = true ]; then
+              PUBLISH=false
+            fi
+          fi
+          if [ "${CHANNEL}" = stable ]; then
+            DISPLAY="${BASE}"
+            TAG="${TAG:-mobile-cmp-v${BASE}}"
+            PRERELEASE=false
+          else
+            DISPLAY="${BASE}-beta.${BETA}"
+            TAG="${TAG:-mobile-cmp-v${DISPLAY}}"
+            PRERELEASE=true
+          fi
+          {
+            echo "channel=${CHANNEL}"
+            echo "base_version=${BASE}"
+            echo "beta_number=${BETA}"
+            echo "display_version=${DISPLAY}"
+            echo "tag=${TAG}"
+            echo "prerelease=${PRERELEASE}"
+            echo "publish=${PUBLISH}"
+            echo "signing=${SIGNING}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "mobile-cmp ${DISPLAY} -> ${TAG}"
+
+  build:
+    name: 构建与校验 Android 包
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: 安装 Android SDK / NDK
+        shell: pwsh
+        run: |
+          sdkmanager --install "platforms;android-37.0" "platforms;android-37.1" "platforms;android-37.2" "build-tools;37.0.0" "ndk;28.2.13676358" "platform-tools"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+          key: release-android-mobile-cmp
+          cache-targets: false
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 配置签名环境
+        shell: pwsh
+        env:
+          SIGNING: ${{ needs.prepare.outputs.signing }}
+          KEYSTORE_BASE64: ${{ secrets.MOBILE_CMP_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MOBILE_CMP_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOBILE_CMP_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MOBILE_CMP_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:SIGNING -eq 'release') {
+            if (-not $env:KEYSTORE_BASE64 -or -not $env:KEYSTORE_PASSWORD -or -not $env:KEY_ALIAS -or -not $env:KEY_PASSWORD) {
+              throw "正式发布需要 secrets: MOBILE_CMP_KEYSTORE_BASE64 / MOBILE_CMP_KEYSTORE_PASSWORD / MOBILE_CMP_KEY_ALIAS / MOBILE_CMP_KEY_PASSWORD"
+            }
+            $path = Join-Path $env:RUNNER_TEMP 'mobile-cmp-release.jks'
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+            "MOBILE_CMP_KEYSTORE_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "MOBILE_CMP_KEYSTORE_PASSWORD=$env:KEYSTORE_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "MOBILE_CMP_KEY_ALIAS=$env:KEY_ALIAS" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "MOBILE_CMP_KEY_PASSWORD=$env:KEY_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            $debugKey = (Resolve-Path 'apps/mobile-rn/android/app/debug.keystore').Path
+            "MOBILE_CMP_KEYSTORE_PATH=$debugKey" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "MOBILE_CMP_KEYSTORE_PASSWORD=android" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "MOBILE_CMP_KEY_ALIAS=androiddebugkey" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "MOBILE_CMP_KEY_PASSWORD=android" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+
+      - name: 测试、构建 APK/AAB 并校验签名
+        shell: pwsh
+        working-directory: apps/mobile-cmp
+        env:
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+          BETA_NUMBER: ${{ needs.prepare.outputs.beta_number }}
+          SIGNING: ${{ needs.prepare.outputs.signing }}
+        run: |
+          $releaseArgs = @('-Build', '-Channel', $env:CHANNEL, '-BetaNumber', $env:BETA_NUMBER)
+          if ($env:SIGNING -eq 'release') { $releaseArgs += '-RequireSigning' }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 @releaseArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-mobile-cmp
+          path: apps/mobile-cmp/dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [prepare, build]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-mobile-cmp
+          path: dist
+
+      - name: 生成汇总校验文件
+        shell: bash
+        run: |
+          set -euo pipefail
+          ( cd dist && sha256sum ./*.apk ./*.aab ./*.sha256 > SHA256SUMS )
+          cat dist/SHA256SUMS
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: "mobile-cmp v${{ needs.prepare.outputs.display_version }}"
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          body: |
+            Compose Multiplatform + Miuix + SaltUI 移动端构建。
+            版本：`${{ needs.prepare.outputs.display_version }}`
+            渠道：`${{ needs.prepare.outputs.channel }}`
+
+            产物：Android APK（arm64-v8a + x86_64）、AAB、SHA-256、build-info.json。
+            回滚：重新发布上一稳定 tag（`mobile-cmp-v<version>`）并递增 VERSION_CODE 后重新构建。
+          files: |
+            dist/*.apk
+            dist/*.aab
+            dist/*.sha256
+            dist/SHA256SUMS
+            dist/build-info.json
