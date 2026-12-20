@@ -24,14 +24,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -338,19 +341,25 @@ fun DetailSideOverlay(
                 indication = null,
                 onClick = onClose,
             ),
-        contentAlignment = Alignment.CenterEnd,
     ) {
-        DetailSidePanel(
-            controller = controller,
-            meta = meta,
-            onClose = onClose,
+        Box(
             modifier = Modifier
-                .padding(12.dp)
-                .width(panelWidth)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {},
-        )
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(12.dp),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            DetailSidePanel(
+                controller = controller,
+                meta = meta,
+                onClose = onClose,
+                modifier = Modifier
+                    .width(panelWidth)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {},
+            )
+        }
     }
 }

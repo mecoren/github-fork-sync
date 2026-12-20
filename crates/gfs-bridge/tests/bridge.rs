@@ -272,3 +272,21 @@ fn applying_column_widths_clamps_to_supported_range() {
     assert_eq!(width("homepage"), 80.);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn fixture_load_repos_reloads_local_rows_without_network() {
+    let dir = temp_dir("fixture-reload");
+    let app = fixture_app(&dir);
+    app.command(Command::LoadRepos);
+    let meta = app.meta();
+    assert!(meta.fixture);
+    assert!(!meta.loading);
+    assert_eq!(meta.repo_count, 500);
+    assert_eq!(meta.fork_count, 416);
+    assert_eq!(meta.page, "repos");
+    assert_eq!(
+        meta.toast.as_ref().map(|toast| toast.text.as_str()),
+        Some("已加载 500 条模拟仓库（fixture 模式）")
+    );
+    let _ = fs::remove_dir_all(dir);
+}

@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -273,38 +274,86 @@ private fun FilterSection(controller: AppController, meta: MetaSnapshot, onOpenC
     val colors = MiuixTheme.colorScheme
     val busy = meta.checking || meta.syncing
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            GfsSegmented(
-                options = listOf("Fork", "全部"),
-                selectedIndex = if (meta.onlyForks) 0 else 1,
-                onSelect = { index -> controller.dispatch(CoreCommand.SetOnlyForks(index == 0)) },
-                modifier = Modifier.weight(1f),
-            )
-            GfsIconButton(
-                icon = "refresh-cw",
-                contentDescription = "检查状态",
-                enabled = !busy,
-                tint = if (busy) colors.onSurfaceVariantActions else colors.onSurface,
-                onClick = { controller.dispatch(CoreCommand.CheckStatus) },
-            )
-            GfsButton(
-                text = "同步 ${meta.selectedCount}",
-                icon = "git-fork",
-                tone = if (meta.selectedCount > 0) GfsButtonTone.Primary else GfsButtonTone.Secondary,
-                enabled = !busy,
-                busy = meta.syncing,
-                compact = true,
-                onClick = { controller.dispatch(CoreCommand.RequestSync) },
-            )
-            GfsIconButton(
-                icon = "columns-3",
-                contentDescription = "字段与排序",
-                onClick = onOpenColumns,
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 340.dp) {
+                // 320dp 窄屏：分段控件与操作按钮分两行，避免分段文案被压缩成省略号。
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        GfsSegmented(
+                            options = listOf("Fork", "全部"),
+                            selectedIndex = if (meta.onlyForks) 0 else 1,
+                            onSelect = { index -> controller.dispatch(CoreCommand.SetOnlyForks(index == 0)) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        GfsIconButton(
+                            icon = "columns-3",
+                            contentDescription = "字段与排序",
+                            onClick = onOpenColumns,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        GfsIconButton(
+                            icon = "refresh-cw",
+                            contentDescription = "检查状态",
+                            enabled = !busy,
+                            tint = if (busy) colors.onSurfaceVariantActions else colors.onSurface,
+                            onClick = { controller.dispatch(CoreCommand.CheckStatus) },
+                        )
+                        GfsButton(
+                            text = "同步 ${meta.selectedCount}",
+                            icon = "git-fork",
+                            tone = if (meta.selectedCount > 0) GfsButtonTone.Primary else GfsButtonTone.Secondary,
+                            enabled = !busy,
+                            busy = meta.syncing,
+                            compact = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = { controller.dispatch(CoreCommand.RequestSync) },
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    GfsSegmented(
+                        options = listOf("Fork", "全部"),
+                        selectedIndex = if (meta.onlyForks) 0 else 1,
+                        onSelect = { index -> controller.dispatch(CoreCommand.SetOnlyForks(index == 0)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    GfsIconButton(
+                        icon = "refresh-cw",
+                        contentDescription = "检查状态",
+                        enabled = !busy,
+                        tint = if (busy) colors.onSurfaceVariantActions else colors.onSurface,
+                        onClick = { controller.dispatch(CoreCommand.CheckStatus) },
+                    )
+                    GfsButton(
+                        text = "同步 ${meta.selectedCount}",
+                        icon = "git-fork",
+                        tone = if (meta.selectedCount > 0) GfsButtonTone.Primary else GfsButtonTone.Secondary,
+                        enabled = !busy,
+                        busy = meta.syncing,
+                        compact = true,
+                        onClick = { controller.dispatch(CoreCommand.RequestSync) },
+                    )
+                    GfsIconButton(
+                        icon = "columns-3",
+                        contentDescription = "字段与排序",
+                        onClick = onOpenColumns,
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         Row(
