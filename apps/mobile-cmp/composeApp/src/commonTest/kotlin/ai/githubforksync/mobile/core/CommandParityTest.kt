@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -195,5 +196,98 @@ class CommandParityTest {
         assertEquals(1, menu.items.size)
         assertEquals("同步", menu.items.first().label)
         assertNull(menu.openSub)
+    }
+
+    @Test
+    fun all_remaining_mobile_commands_use_rust_snake_case_tags() {
+        val cases = listOf(
+            CoreCommand.SetPage("tokens") to "set_page",
+            CoreCommand.SetViewportWidth(360.0) to "set_viewport_width",
+            CoreCommand.ClearSearch to "clear_search",
+            CoreCommand.CheckSingle(11L) to "check_single",
+            CoreCommand.SyncSingle(12L) to "sync_single",
+            CoreCommand.SelectAllVisible(true) to "select_all_visible",
+            CoreCommand.ToggleDetails to "toggle_details",
+            CoreCommand.SelectDetail(13L) to "select_detail",
+            CoreCommand.ActivateToken("t1") to "activate_token",
+            CoreCommand.ToggleRevealToken("t1") to "toggle_reveal_token",
+            CoreCommand.ToggleTokenMenu to "toggle_token_menu",
+            CoreCommand.CloseTokenMenu to "close_token_menu",
+            CoreCommand.EditToken("t1") to "edit_token",
+            CoreCommand.CancelEditToken to "cancel_edit_token",
+            CoreCommand.DeleteToken("t1") to "delete_token",
+            CoreCommand.OpenDeleteToken("t1") to "open_delete_token",
+            CoreCommand.MenuClick(2, true) to "menu_click",
+            CoreCommand.MenuBack to "menu_back",
+            CoreCommand.CloseTableMenu to "close_table_menu",
+        )
+        cases.forEach { (command, expectedTag) ->
+            assertEquals(expectedTag, encode(command)["type"]?.jsonPrimitive?.content)
+        }
+        val viewport = encode(CoreCommand.SetViewportWidth(360.0))
+        assertEquals(360.0, viewport["width"]?.jsonPrimitive?.content?.toDouble())
+        val menuClick = encode(CoreCommand.MenuClick(2, true))
+        assertEquals(2, menuClick["index"]?.jsonPrimitive?.int)
+        assertEquals(true, menuClick["sub"]?.jsonPrimitive?.boolean)
+        val selectAll = encode(CoreCommand.SelectAllVisible(true))
+        assertEquals(true, selectAll["checked"]?.jsonPrimitive?.boolean)
+    }
+
+    @Test
+    fun detail_and_submenu_payloads_decode_optional_fields() {
+        val detailJson = """
+            {
+              "id": 9,
+              "full_name": "rust-lang/sample",
+              "fork": true,
+              "description": "demo",
+              "html_url": "https://github.com/rust-lang/sample",
+              "upstream_name": "upstream/sample",
+              "upstream_url": "https://github.com/upstream/sample",
+              "homepage": "https://example.com",
+              "homepage_label": "example.com",
+              "default_branch": "main",
+              "private": false,
+              "language": "Rust",
+              "stars": 42,
+              "latest_commit": "fix: update",
+              "status_kind": "problem",
+              "status_text": "检查失败",
+              "status_detail": "rate limit",
+              "busy_check": true,
+              "busy_sync": false
+            }
+        """.trimIndent()
+        val detail = CoreJson.decodeFromString<DetailDto>(detailJson)
+        assertEquals("example.com", detail.homepageLabel)
+        assertEquals("fix: update", detail.latestCommit)
+        assertEquals("rate limit", detail.statusDetail)
+        assertTrue(detail.busyCheck)
+        assertEquals(42, detail.stars)
+
+        val menuJson = """
+            {
+              "heading": "sample-repo",
+              "open_sub": 1,
+              "items": [
+                {"label": "复制", "icon": "copy.svg", "checked": false, "disabled": false,
+                 "separator": false, "has_children": true}
+              ],
+              "sub_items": [
+                {"label": "复制名称", "icon": null, "checked": true, "disabled": false,
+                 "separator": false, "has_children": false},
+                {"label": "", "icon": null, "checked": false, "disabled": false,
+                 "separator": true, "has_children": false}
+              ],
+              "x": 0.0,
+              "y": 0.0
+            }
+        """.trimIndent()
+        val menu = CoreJson.decodeFromString<MenuDto>(menuJson)
+        assertEquals(1, menu.openSub)
+        assertEquals(2, menu.subItems.size)
+        assertEquals("复制名称", menu.subItems.first().label)
+        assertTrue(menu.subItems.first().checked)
+        assertTrue(menu.subItems.last().separator)
     }
 }

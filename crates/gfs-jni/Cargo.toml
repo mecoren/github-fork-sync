@@ -13,3 +13,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 gfs-bridge.workspace = true
 jni.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+rustls-platform-verifier.workspace = true

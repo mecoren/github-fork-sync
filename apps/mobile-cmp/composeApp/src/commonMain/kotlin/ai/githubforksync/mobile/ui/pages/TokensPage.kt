@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,15 +62,15 @@ fun TokensPage(
     val palette = LocalGfsTheme.current.palette
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberPageBackdrop()
-    var name by remember { mutableStateOf("") }
-    var value by remember { mutableStateOf("") }
+    val nameField = rememberTextFieldState()
+    val valueField = rememberTextFieldState()
     var revealInput by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<String?>(null) }
 
     fun resetForm() {
         editingId = null
-        name = ""
-        value = ""
+        nameField.setTextAndPlaceCursorAtEnd("")
+        valueField.setTextAndPlaceCursorAtEnd("")
         revealInput = false
     }
 
@@ -120,13 +122,11 @@ fun TokensPage(
                             }
                         }
                         GfsMiuixTextField(
-                            value = name,
-                            onValueChange = { name = it },
+                            state = nameField,
                             label = "名称，例如 work",
                         )
                         GfsMiuixTextField(
-                            value = value,
-                            onValueChange = { value = it },
+                            state = valueField,
                             label = "ghp_…",
                             mono = true,
                             masked = !revealInput,
@@ -148,10 +148,13 @@ fun TokensPage(
                                 text = if (editingId == null) "保存 Token" else "保存修改",
                                 icon = "check",
                                 tone = GfsButtonTone.Primary,
-                                enabled = name.isNotBlank() && value.isNotBlank(),
+                                enabled = nameField.text.isNotBlank() && valueField.text.isNotBlank(),
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    val saved = controller.saveToken(name, value)
+                                    val saved = controller.saveToken(
+                                        nameField.text.toString(),
+                                        valueField.text.toString(),
+                                    )
                                     if (saved) resetForm()
                                 },
                             )
@@ -216,8 +219,8 @@ fun TokensPage(
                         onEdit = {
                             controller.editToken(token.id)?.let { edit ->
                                 editingId = edit.id
-                                name = edit.name
-                                value = edit.value
+                                nameField.setTextAndPlaceCursorAtEnd(edit.name)
+                                valueField.setTextAndPlaceCursorAtEnd(edit.value)
                                 revealInput = true
                             }
                         },

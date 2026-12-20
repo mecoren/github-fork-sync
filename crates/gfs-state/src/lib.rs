@@ -871,6 +871,12 @@ impl AppState {
             self.push_toast(ToastKind::Error, "请先添加并选择一个 Token");
             return;
         };
+        if self.fixture {
+            // 演示模式不发起真实网络请求：下拉刷新、切换/删除当前 Token 均重装本地 fixture。
+            self.loading = false;
+            self.install_fixture();
+            return;
+        }
         self.session = self.session.wrapping_add(1);
         self.loading = true;
         // 新加载会开启新 session，旧的检查/同步事件随 session 失配被丢弃；

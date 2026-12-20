@@ -9,7 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,26 +20,23 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Miuix 原生输入框封装：保留原生填充面、圆角与聚焦描边。 */
+/** Miuix 原生输入框封装：调用方直接持有 TextFieldState，避免字符串回写竞态。 */
 @Composable
 fun GfsMiuixTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     label: String,
     modifier: Modifier = Modifier,
     mono: Boolean = false,
     masked: Boolean = false,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    val field = rememberTextFieldState(value)
-    SyncTextFieldState(field, value, onValueChange)
     val textStyle = if (mono) {
         MiuixTheme.textStyles.main.copy(fontFamily = FontFamily.Monospace)
     } else {
         MiuixTheme.textStyles.main
     }
     TextField(
-        state = field,
+        state = state,
         modifier = modifier.fillMaxWidth(),
         cornerRadius = 14.dp,
         label = label,

@@ -73,4 +73,53 @@ class CoreJsonTest {
         assertNotNull(meta.layout)
         assertEquals(3, meta.repoCount)
     }
+
+    @Test
+    fun bridge_config_and_rows_decode_snake_case_payloads() {
+        val configJson = CoreJson.encodeToString(
+            BridgeConfig.serializer(),
+            BridgeConfig(page = "tokens", theme = "dark", fixture = true, viewportWidth = 390.0),
+        )
+        val configObject = Json.parseToJsonElement(configJson).jsonObject
+        assertEquals("tokens", configObject["page"]?.jsonPrimitive?.content)
+        assertEquals("dark", configObject["theme"]?.jsonPrimitive?.content)
+        assertEquals(true, configObject["fixture"]?.jsonPrimitive?.boolean)
+        assertEquals(390.0, configObject["viewport_width"]?.jsonPrimitive?.content?.toDouble())
+
+        val rows = CoreJson.decodeFromString<RowsSnapshot>(
+            """
+            {
+              "table_revision": 7,
+              "rows": [{
+                "id": 42, "fork": true, "name": "sample-repo-001", "owner": "rust-lang",
+                "description": "demo", "status_text": "落后 2 个提交", "status_kind": "behind",
+                "updated": "1 小时前", "homepage_label": "example.com",
+                "homepage_url": "https://example.com"
+              }]
+            }
+            """.trimIndent(),
+        )
+        assertEquals(7L, rows.tableRevision)
+        assertEquals(1, rows.rows.size)
+        assertEquals(42L, rows.rows.first().id)
+        assertEquals("rust-lang", rows.rows.first().owner)
+        assertEquals("behind", rows.rows.first().statusKind)
+    }
+
+    @Test
+    fun token_and_effect_payloads_decode() {
+        val token = CoreJson.decodeFromString<TokenDto>(
+            """{"id":"t1","name":"work","masked":"ghp_••••","active":true,"revealed":true,"value":"ghp_secret"}""",
+        )
+        assertEquals("ghp_secret", token.value)
+        assertEquals(true, token.active)
+        val edit = CoreJson.decodeFromString<TokenEditDto>("""{"id":"t1","name":"work","value":"ghp_x"}""")
+        assertEquals("ghp_x", edit.value)
+        val effect = CoreJson.decodeFromString<EffectDto>("""{"kind":"focus_search","text":""}""")
+        assertEquals("focus_search", effect.kind)
+        val bounds = CoreJson.decodeFromString<WindowBoundsDto>(
+            """{"x":10.0,"y":20.0,"width":390.0,"height":844.0,"maximized":false}""",
+        )
+        assertEquals(390.0, bounds.width)
+    }
 }

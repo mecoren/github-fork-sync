@@ -9,4 +9,5 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep class ai.githubforksync.mobile.core.NativeBridge { *; }
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
 -dontwarn org.jetbrains.annotations.**

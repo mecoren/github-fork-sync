@@ -52,6 +52,8 @@ log = { version = "0.4", features = ["std"] }
 # http2 必须开启：api.github.com 通过 ALPN 协商 HTTP/2，缺省时 hyper-util
 # 会在请求任务里 panic（界面永远停在加载态）。
 reqwest = { version = "0.13", default-features = false, features = ["stream", "json", "query", "http2"] }
+# Android rustls 使用系统证书校验器，需要在 JNI 初始化时注入 Context。
+rustls-platform-verifier = "0.6.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 time = { version = "0.3", features = ["formatting", "parsing", "local-offset", "macros"] }

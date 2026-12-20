@@ -324,3 +324,21 @@ pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeCom
 ) -> jstring {
     Java_ai_githubforksync_compose_core_NativeBridge_nativeCommand(env, this, handle, command)
 }
+
+/// Android 上 reqwest 使用 rustls-platform-verifier 校验系统证书；首次联网前必须
+/// 注入 application Context，否则验证器会直接 abort。仅在 Android 目标编译。
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_AndroidNativeBridge_nativeInitAndroid(
+    mut env: JNIEnv,
+    _this: JObject,
+    context: JObject,
+) {
+    if let Err(error) = rustls_platform_verifier::android::init_with_env(&mut env, context) {
+        throw(
+            &mut env,
+            "java/lang/IllegalStateException",
+            &format!("初始化 TLS 证书校验失败：{error}"),
+        );
+    }
+}

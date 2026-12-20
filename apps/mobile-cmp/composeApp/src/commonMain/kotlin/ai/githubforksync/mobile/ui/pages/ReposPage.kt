@@ -401,7 +401,11 @@ private fun RepoCard(
         onClick = { controller.dispatch(CoreCommand.SelectDetail(row.id)) },
         onLongPress = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            // 共享层打开行菜单会顺带 show_detail；移动端长按不应急剧弹出详情抽屉，
+            // 因此保持长按前的详情可见状态，菜单里的「查看详情」仍会重新打开。
+            val keepDetail = meta.detailsShown
             controller.dispatch(CoreCommand.OpenRepoRowMenu(index, null, 0.0, 0.0))
+            if (!keepDetail) controller.dispatch(CoreCommand.ToggleDetails)
         },
     ) {
         Row(

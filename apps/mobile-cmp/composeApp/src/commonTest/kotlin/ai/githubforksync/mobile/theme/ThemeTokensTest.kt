@@ -7,6 +7,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 class ThemeTokensTest {
     @Test
@@ -83,6 +84,36 @@ class ThemeTokensTest {
         assertEquals(false, resolvedDark("light", systemDark = true))
         assertTrue(resolvedDark("system", systemDark = true))
         assertEquals(false, resolvedDark("system", systemDark = false))
+    }
+
+    @Test
+    fun ui_prefs_metadata_matches_miuix_reference_options() {
+        assertEquals(19, SeedColors.size)
+        assertEquals(20, ThemeColorLabels.size)
+        assertEquals(9, PaletteStyleLabels.size)
+        assertEquals("默认", ThemeColorLabels.first())
+        assertEquals("自定义", ThemeColorLabels.last())
+        assertEquals("色调聚焦", PaletteStyleLabels.first())
+        assertEquals("内容", PaletteStyleLabels.last())
+        val prefs = UiPrefs(themeColor = CustomThemeColorIndex, customColor = 0xFFAABBCC)
+        assertEquals("AABBCC", prefs.customColorHex())
+        assertEquals(Color(0xFFAABBCC), prefs.seedColor())
+        assertEquals(Color(0xFFF44336), UiPrefs(themeColor = 1).seedColor())
+    }
+
+    @Test
+    fun theme_controller_covers_palette_style_and_dynamic_dark() {
+        val styled = themeControllerFor(true, UiPrefs(themeColor = 1, paletteStyle = 4))
+        assertEquals(ColorSchemeMode.MonetDark, styled.colorSchemeMode)
+        assertEquals(ThemePaletteStyle.Rainbow, styled.paletteStyle)
+        assertEquals(Color(0xFFF44336), styled.keyColor)
+
+        val fallback = themeControllerFor(false, UiPrefs(themeColor = 1, paletteStyle = 99))
+        assertEquals(ThemePaletteStyle.TonalSpot, fallback.paletteStyle)
+
+        val dynamicDark = themeControllerFor(true, UiPrefs(dynamicColor = true, themeColor = 5))
+        assertEquals(ColorSchemeMode.MonetDark, dynamicDark.colorSchemeMode)
+        assertNull(dynamicDark.keyColor)
     }
 }
 

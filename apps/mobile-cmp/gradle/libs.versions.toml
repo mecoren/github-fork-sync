@@ -8,6 +8,8 @@ jna = "5.19.1"
 activityCompose = "1.13.1"
 androidxCore = "1.20.0"
 miuix = "0.9.5-rc06"
+# 与 Cargo.lock 中 rustls-platform-verifier-android 版本保持一致。
+rustlsPlatformVerifier = "0.1.1"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -23,6 +25,7 @@ miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miu
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
 miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material", version.ref = "miuix" }
 miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol", version.ref = "miuix" }
+rustls-platform-verifier = { module = "rustls:rustls-platform-verifier", version.ref = "rustlsPlatformVerifier" }
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
