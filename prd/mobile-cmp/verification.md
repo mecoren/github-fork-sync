@@ -30,7 +30,7 @@
 |---|---|---|
 | Rust 格式 | `cargo fmt --all --check` | PASS |
 | Rust 检查 | `cargo check -p gfs-jni --locked` | PASS |
-| Rust 单测 | `cargo test -p gfs-state -p gfs-bridge -p gfs-jni --locked` | PASS，21 tests（gfs-state 14、gfs-bridge 7、gfs-jni 0） |
+| Rust 单测 | `cargo test -p gfs-state -p gfs-bridge -p gfs-jni --locked` | PASS，22 tests（gfs-state 14、gfs-bridge 8、gfs-jni 0） |
 | 桌面 JNI | `scripts/build-desktop-jni.ps1` | PASS |
 | Kotlin 桌面单测 | `.\gradlew.bat :composeApp:desktopTest` | PASS，23 tests / 0 failures / 0 errors |
 | Android Lint | `.\gradlew.bat :composeApp:lintDebug` | PASS，0 errors / 7 warnings（均不阻断） |
@@ -50,10 +50,10 @@
 
 | 产物 | 大小 | SHA-256 |
 |---|---|---|
-| `dist/github-fork-sync-mobile-0.2.2-android.apk` | 7,098,872 bytes（6.77 MiB） | `e3ef9b99648f9986cacf86c87c6776c92d3656bdb1d7ab6f1b2ffeeee137679a` |
-| `dist/github-fork-sync-mobile-0.2.2-android.aab` | 15,291,714 bytes（14.58 MiB） | `3bb93162bd0e7e6551902f2652985dbfbdd72d3ce0fa0ed908acb1e6a5be6d79` |
+| `dist/github-fork-sync-mobile-0.2.2-android.apk` | 7,099,416 bytes（6.77 MiB） | `e27e11b35984683d0e780a9f35cc60a2ca6a36316278d7e1ebc296f4fbf7388b` |
+| `dist/github-fork-sync-mobile-0.2.2-android.aab` | 15,295,687 bytes（14.59 MiB） | `9e0228f9e6fefc17ed12007fe98dc14f4633f804430766992eeaad55b1fd1cb1` |
 
-- `build-info.json`：`versionName=0.2.2`、`versionCode=4`、`channel=stable`、`commit=3be1b29`、`builtAt=2026-12-20T22:52:48Z`。
+- `build-info.json`：`versionName=0.2.2`、`versionCode=4`、`channel=stable`、`commit=4d95403`、`builtAt=2026-12-20T23:47:37Z`。
 - APK 信息：`ai.githubforksync.mobile`，versionCode 4 / versionName 0.2.2，minSdk 24，targetSdk 37，compileSdk 37.2，含 `lib/arm64-v8a/libgfs_jni.so` 与 `lib/x86_64/libgfs_jni.so`，带自适应/传统启动图标与 API 35+ 边到边显示。
 - 本地未配置正式签名 keystore，本次产物按脚本规则回退仓库 debug key 签名（v2），仅用于安装验收；正式发布需配置 `MOBILE_CMP_KEYSTORE_*` secrets，详见 `release.md`。
 
@@ -77,19 +77,41 @@
 
 本地验收截图（忽略目录 `.screenshots/`）：`android-smoke-launch.png`、`android-smoke-repos.png`、`android-smoke-longpress.png`、`android-smoke-tokens.png`、`android-smoke-tokens-persisted.png`、`android-smoke-settings.png`、`android-smoke-settings-dark.png`、`android-smoke-theme-settings.png`、`android-release-about.png`、`android-release-network2.png`、`android-final-settings-start.png`。
 
+### 4.1 补充端到端回归（2026-12-21，隔离 Android 17 x86_64 模拟器，Debug + 最终 Release APK）
+
+隔离实例使用独立 adb server 与高位 console 端口，覆盖 540×1170/240dpi（360dp）、480×1040/240dpi（320dp）与 1280×800/160dpi（800dp）三档：
+
+| 功能 | 操作 | 结果 |
+|---|---|---|
+| 搜索与清空 | 输入 `001` → 计数联动 → 点击清空 | 过滤为 1 条结果，清空恢复 416 条；无输入截断 |
+| 范围与筛选 | 切 `全部` → 500 条；筛选 `落后`/`最新` | 结果与计数一致；无选中点同步提示「请先勾选要同步的 Fork」 |
+| 全选与勾选 | 表头全选 → 416 → 再点 0；单卡勾选 2 条 | 计数与状态胶囊同步；`同步 2` 对话框可取消/确认 |
+| 批量同步 | 确认同步 2 条 | fixture 完成 Toast「同步完成：…1 个冲突，1 个失败（fixture 模拟）」；卡片状态更新 |
+| 详情与单条操作 | 点击卡片打开抽屉 → 检查 → 同步 | 检查后状态变为「已是最新」；同步进入确认对话框并完成；错误详情展示正常 |
+| 复制子菜单 | 长按卡片 → 复制 → 完整名称 | 剪贴板得到 `rust-lang/sample-repo-001`，Toast「已复制到剪贴板」，不误弹详情 |
+| 字段与排序 | 描述上移、状态下移、隐藏描述后尝试移动、恢复默认 | 顺序变为 名称/状态/描述/最新提交/主页 → 名称/描述/状态/最新提交/主页；隐藏列不可移动；卡片描述隐藏并可恢复 |
+| 令牌 CRUD | 新增 `work2`、显隐、编辑 `work2`→`work2x`、取消、删除当前 Token | 输入完整不截断；编辑保持 2 条不新增；取消恢复添加态；删除当前 Token 后本地重载 fixture 且无崩溃 |
+| 令牌持久化 | `am force-stop` 后重启 | `work2x` 与演示 Token 仍在且当前 Token 正确（Keystore + `tokens.dat`） |
+| 主题设置 | 系统深色切换、红色种子、鲜艳调色、自定义 `1A2B3C`、系统主题色、纯黑、字号 110%、并发 8 | `cmd uimode night yes/no` 实时切换深浅色；自定义色/纯黑/动态取色即时生效；字号与并发由 Rust 持久化；关于页显示 `版本 0.2.2` |
+| 宽屏 800dp | 1280×800/160dpi 打开列表与详情 | 左侧 Miuix `NavigationRail` + 右侧详情面板；面板避让状态栏/导航栏安全区 |
+| 窄屏 320dp | 480×1040/240dpi | 筛选区自动两行（分段 + 字段入口 / 检查 + 同步），`Fork/全部` 不截断；空态按钮首屏可见 |
+| Release TLS | 最终 Release APK 非 fixture，保存占位 Token 后加载仓库 | Toast「加载失败：Bad credentials」，进程存活无 native abort；R8 保留 `org.rustls.platformverifier.**` 生效 |
+
+补充本地产物截图：`final-360-layout.png`、`narrow-debug2.png`、`final-wide-list.png`、`final-wide-detail-fixed.png`、`final-empty-fixed2.png`、`final-theme-dark-system.png`、`final-theme-red.png`、`final-theme-custom.png`、`final-theme-dynamic.png`、`final-theme-pureblack.png`、`final-custom-dialog.png`、`final-font-110.png`、`final-about-fixed.png`、`final-token-added.png`、`final-token-edited.png`、`final-copy-name.png`、`release-tls-final.png`。
+
 ## 5. 功能矩阵核验
 
 | 模块 | 验收口径 | 结果 |
 |---|---|---|
-| 启动 | Intent `fixture` / `page` / `theme`；fixture 500 行 | 通过（并修复启动页被首帧 `settledPage` 回写为仓库页的问题） |
-| 导航 | OS4 玻璃顶栏/胶囊底栏、平板 NavigationRail、HorizontalPager + Miuix 弹簧动画 | 通过（手机端实测；平板布局代码复用同一状态机） |
-| 仓库页 | 搜索、下拉刷新、2×2 指标、范围/状态筛选、检查/同步/字段、卡片、空态 | 通过；fixture 下下拉刷新重装本地数据，不发起网络请求 |
-| 详情 | 底部抽屉/右侧面板、地址、状态、信息行、打开/检查/同步 | 通过 |
-| 操作面板/字段面板 | Rust 菜单、13 类动作、排序/显隐/移动/宽度/恢复默认 | 通过（组件与命令单测覆盖） |
-| 令牌页 | 名称/Token 输入、掩码/显隐、保存/编辑/取消/激活/删除确认、安全存储说明 | 通过（新增/掩码/激活/持久化实测，其余命令单测覆盖） |
-| 设置页 | 主题设置子页（20 色 + 自定义 hex、9 调色风格、深色三档、纯黑、触感）、字号 100/110/125%、并发 2/4/8、关于页 | 通过 |
-| 浮层 | Token 面板、确认/删除对话框、Toast（Rust deadline 驱动）、返回优先级 | 通过 |
-| 无障碍 | 图标按钮 contentDescription、44dp 触控目标、深浅对比度 | 通过（UI 层级可见关闭/主题/字段等描述） |
+| 启动 | Intent `fixture` / `page` / `theme`；fixture 500 行 | 通过（修复启动页被首帧 `settledPage` 回写为仓库页、fixture 详情浮层覆盖非仓库页的问题） |
+| 导航 | OS4 玻璃顶栏/胶囊底栏、平板 NavigationRail、HorizontalPager + Miuix 弹簧动画 | 通过（360dp/320dp 手机、800dp 宽屏 `NavigationRail` + 侧栏详情均实测；固定 44dp 触控目标） |
+| 仓库页 | 搜索、下拉刷新、2×2 指标、范围/状态筛选、检查/同步/字段、卡片、空态 | 通过；fixture 下拉刷新/删除当前 Token 本地重装不联网；320dp 两行筛选与空态按钮首屏可见 |
+| 详情 | 底部抽屉/右侧面板、地址、状态、信息行、打开/检查/同步 | 通过（底部抽屉与宽屏右侧面板均实测，安全区避让正常） |
+| 操作面板/字段面板 | Rust 菜单、13 类动作、排序/显隐/移动/宽度/恢复默认 | 通过（复制子菜单、单条/批量操作实测；字段移动索引、隐藏列禁用与恢复默认实测） |
+| 令牌页 | 名称/Token 输入、掩码/显隐、保存/编辑/取消/激活/删除确认、安全存储说明 | 通过（新增/显隐/编辑/取消/删除当前 Token/fixture 重载/force-stop 持久化全部实测） |
+| 设置页 | 主题设置子页（20 色 + 自定义 hex、9 调色风格、深色三档、纯黑、触感）、字号 100/110/125%、并发 2/4/8、关于页 | 通过（系统深浅色实时跟随、自定义色、调色风格、动态取色、纯黑、字号/并发、版本 0.2.2 实测） |
+| 浮层 | Token 面板、确认/删除对话框、Toast（Rust deadline 驱动）、返回优先级 | 通过（详情/字段/设置子页返回、确认对话框取消/确认、剪贴板与 Toast 实测） |
+| 无障碍 | 图标按钮 contentDescription、44dp 触控目标、深浅对比度 | 通过（全部图标按钮与紧凑按钮至少 44dp 触控热区；UI 层级可见关闭/主题/字段等描述） |
 
 ## 6. 性能记录（历史对比，沿用同一模拟器口径）
 
@@ -106,7 +128,6 @@
 ## 7. 已知边界与发版前外部事项
 
 1. **正式签名**：本地产物为 debug key 签名验收包；正式发版需在 CI 配置 `MOBILE_CMP_KEYSTORE_BASE64` / `MOBILE_CMP_KEYSTORE_PASSWORD` / `MOBILE_CMP_KEY_ALIAS` / `MOBILE_CMP_KEY_PASSWORD` secrets，`release.ps1 -RequireSigning` 会强制校验。
-2. **真机性能**：硬件 GPU 设备上的滚动帧耗时与启动耗时需在发版前补一次复测；当前 SwiftShader 环境未达到 p95 目标。
+2. **真机性能**：硬件 GPU 设备上的滚动帧耗时与启动耗时需在发版前补一次复测；当前 SwiftShader 环境未达到 p95 目标（应用包体、PSS 与冷启动已优于 Flutter）。
 3. **iOS**：源码结构保留，`iosX64/iosArm64/iosSimulatorArm64` 仅在 macOS 注册；原生桥接与打包需 macOS + Xcode，本轮未验证。
-4. **平板宽屏**：≥600dp 的 `NavigationRail` + 右侧详情面板未在平板真机手工点测，但与手机端共用同一状态机与命令层。
-5. **边缘交互**：Token 编辑/取消/删除确认、单条同步/检查结果 Toast、复制子菜单格式由命令单测覆盖，尚未在真机逐项手工点测。
+4. **真机/平板硬件回归**：800dp 宽屏与 320dp 窄屏已在 Android 17 模拟器完成布局与交互实测；仍建议正式发版前在至少一台带硬件 GPU 的真机/平板复测触控与帧率。
