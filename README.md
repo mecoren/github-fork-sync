@@ -16,6 +16,7 @@
 | GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
 | GitHub Fork Sync Rune 桌面端 | Rust + Rune（dev `3510090c`，GPU 自绘） | `apps/desktop-rune` | `github-fork-sync-rune` | `github-fork-sync-rune.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
+| GitHub Fork Sync Compose 移动端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 + SaltUI 3.1.0 | `apps/mobile-cmp` | `ai.githubforksync.mobile` | `github-fork-sync-mobile-<version>-android.apk` / `.aab`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.9.0 + nsh-miuix 0.1.5（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/github-fork-sync-nsh.apk`（Android）/ iOS App |
 
@@ -42,6 +43,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Rune（dev 3510090c） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；自绘标题栏保留 Aero Snap / Alt+Space，但不触发 Windows 11 贴靠布局浮出；DWM Mica 可用 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
+| Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 + SaltUI 3.1.0 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 为界面骨架（对齐 `c001apk`），SaltUI 负责按钮/卡片/对话框融合，列表美学对标 Salt Player；后台线程初始化 + 500 行 `LazyColumn` |
 | React Native 0.88.1 | 平台原生控件 | `gfs-ffi`（TurboModule + C ABI） | JS 只保存快照并渲染，业务状态全部在 Rust |
 | nsh 0.9.0 + nsh-miuix 0.1.5（Native Shell） | 平台原生视图（Win32 + Direct2D/DirectWrite；Android View + StaticLayout；iOS UIKit） | `gfs-state`（纯 Rust，无桥接） | 一份 Rust 代码覆盖 Windows / Android / iOS；UI 全部使用 nsh-miuix 的 `ThemeScope` / `Scaffold` / `NavigationRail` / `NavigationBar` 等 HyperOS 组件；布局用 Taffy，纯 Rust root；原生标题栏与 46×32 caption |
 
@@ -57,6 +59,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - CPUI 端：无额外运行时依赖；CPU 软件渲染，不需要 GPU、WebView2 或 Node.js
 - Rune 端：Rust 1.100 + MSVC；需要支持 D3D12 的 GPU（无 GPU 时 Rune 会回退 CPU 绘制）；不需要 WebView2、Node.js；首次构建需联网拉取 Rune 的 git 依赖与工作区补丁
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
+- mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.8.1；使用 Miuix 0.9.5-rc06（Maven Central 最新）与 SaltUI 3.1.0
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 - nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` 0.9.0 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
@@ -321,6 +324,32 @@ Compose 端视觉基准为 **Salt Player for Windows / Android 的界面语言**
 
 Compose Windows 与 GPUI 共用 `%APPDATA%\github-fork-sync` 下的设置、DPAPI Token 与日志；Android 使用应用沙盒目录 + Android Keystore 包裹的 32 字节 AES-256 密钥（`gfs-vault` 注入密钥路径）。
 
+### Compose Multiplatform 移动端（mobile-cmp，Android + 桌面预览）
+
+```powershell
+# 仓库根目录：构建桌面 JNI（桌面单测加载 gfs_jni.dll）
+powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile-cmp/scripts/build-desktop-jni.ps1
+
+cd apps/mobile-cmp
+$env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
+
+# 桌面 420×900 移动布局预览（仅用于视觉验收，不是发布目标）
+.\gradlew.bat :composeApp:run --args="--fixture --theme light --page repos --size 420x900"
+.\gradlew.bat :composeApp:run --args="--fixture --theme dark --page tokens --size 420x900"
+
+# Android：构建 arm64-v8a / x86_64 JNI -> Debug APK -> 安装
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android-jni.ps1
+.\gradlew.bat :composeApp:assembleDebug
+adb install -r composeApp/build/outputs/apk/debug/composeApp-debug.apk
+adb shell am start -n ai.githubforksync.mobile.debug/ai.githubforksync.mobile.MainActivity --ez fixture true
+```
+
+参数：Intent extras `fixture` / `page` / `theme` / `frameStats`（`--ez fixture true`、`--es page tokens`、`--es theme dark`）；桌面预览支持 `--fixture --theme --page --size WxH --list-preview`。`frameStats` 仅供 `scripts/perf-check.ps1` 采集帧耗时。
+
+`apps/mobile-cmp` 技术栈固定为 Compose Multiplatform + **Miuix** + **SaltUI**（无其他 UI 框架/第三方组件库）：Miuix 提供主题、Card、NavigationRail、FloatingNavigationBar、Switch、TextField 与设置分组骨架；SaltUI 提供 Button、Card、BasicDialog；视觉对齐 `c001apk` 的浅灰底/白色分组卡片/大标题/胶囊与 Salt Player 的列表卡片/蓝色高亮/悬浮状态胶囊。业务状态继续由 Rust `gfs-bridge` 提供，`gfs-jni` 新增 `ai.githubforksync.mobile.core.NativeBridge` 导出别名，不影响 `multi-compose`。
+
+Android 使用独立包名 `ai.githubforksync.mobile`（Debug 为 `.debug` 后缀）、应用沙盒 + Android Keystore 包裹的 32 字节 AES-256 密钥；与 `multi-compose` 可共存安装，不读取桌面 `%APPDATA%` 数据。
+
 ### React Native（Android / iOS）
 
 ```powershell
@@ -398,6 +427,14 @@ cd apps/multi-compose
 $env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
 .\gradlew.bat :composeApp:desktopTest
 .\gradlew.bat :composeApp:assembleDebug
+
+# Compose Multiplatform 移动端（mobile-cmp）
+cd apps/mobile-cmp
+$env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop-jni.ps1
+.\gradlew.bat :composeApp:desktopTest
+.\gradlew.bat :composeApp:lintDebug
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/parity-check.ps1
 
 # React Native
 cd apps/mobile-rn
@@ -484,6 +521,12 @@ powershell -File scripts/build-desktop-jni.ps1
 .\gradlew.bat :composeApp:assembleRelease
 # 产物：composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk
 
+# Compose Multiplatform 移动端 Android（APK + AAB + SHA-256 + build-info）
+cd apps/mobile-cmp
+$env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Build
+# 产物：apps/mobile-cmp/dist/github-fork-sync-mobile-<version>-android.apk / .aab / .sha256 / build-info.json
+
 # React Native Android（Gradle 自动构建 Rust 静态库）
 cd apps/mobile-rn/android
 $env:JAVA_HOME = "C:\path\to\jdk-17"
@@ -500,6 +543,7 @@ GitHub Actions 工作流位于 `.github/workflows/`：
 - `ci.yml`：`push` / `pull_request` 到 `main`、`master` 时运行；同一 ref 的新推送会取消上一轮。
 - `release.yml`：默认发布，只发 GPUI 桌面端。推送 `v*` tag 时创建正式 Release；也支持在 Actions 页手动运行，`dry_run` 默认 `true`（只构建并上传 workflow artifact，不创建 GitHub Release）。
 - `release-preview.yml`：其他 UI 端的单端预览发布，只能在 Actions 页手动运行：选择 `app`（`cpui` / `rune` / … / `all`），`dry_run` 默认 `true`，取消勾选后创建 `<app>-v<version>` 预发布。
+- `mobile-cmp-release.yml`：mobile-cmp 专用发布流水线。`main` 分支修改 `apps/mobile-cmp/**` 或 Rust 桥后自动构建 Beta 预发布（`mobile-cmp-v<version>-beta.<run_number>`）；推送 `mobile-cmp-v<version>` tag 或手动选择 `stable` 发布正式版（要求 `MOBILE_CMP_KEYSTORE_*` secrets）；`dry_run` 默认 `true`。
 
 ### CI 检查项
 
@@ -510,6 +554,7 @@ GitHub Actions 工作流位于 `.github/workflows/`：
 | `rust` | windows | `cargo clippy --workspace --all-targets --locked`、`cargo test --workspace --locked`、`cargo build --workspace --locked`（覆盖 9 个 Rust 桌面端） |
 | `flutter` | windows | 构建 `gfs-ffi`、`flutter analyze --no-fatal-infos --no-fatal-warnings`（error 阻断）、`dart format --set-exit-if-changed`、`flutter test` |
 | `compose` | windows | JDK 25 + Android SDK 37.1，`desktopTest`、`assembleDebug` |
+| `mobile-cmp` | windows | JDK 25 + Android SDK 37.2，`build-desktop-jni.ps1`、`desktopTest`、`lintDebug`、`assembleDebug` |
 | `rn` | ubuntu | `npm ci`、`typecheck`、`lint`、`test` |
 
 `release.yml`（默认发布）会先复用 `ci.yml` 全量检查，CI 不绿不会进入构建和发布。`release-preview.yml` 不重跑全量 CI：`main` 的 push 已跑过门禁，预览只验证目标端能编译、能打包。
@@ -560,6 +605,7 @@ git push origin v0.2.0
 | Tauri | `tauri-v<version>` 预发布 | `github-fork-sync-tauri-<version>-windows-x64.exe` |
 | Flutter | `flutter-v<version>` 预发布 | `github-fork-sync-flutter-<version>-windows-x64.zip`、`github-fork-sync-flutter-<version>-android.apk` |
 | Compose | `compose-v<version>` 预发布 | `github-fork-sync-compose-<version>-windows-x64.zip`、`github-fork-sync-compose-<version>-android.apk` |
+| Compose 移动端（mobile-cmp） | `mobile-cmp-v<version>` 正式版 / `mobile-cmp-v<version>-beta.<run>` 预发布 | `github-fork-sync-mobile-<version>-android.apk`、`.aab`、`.sha256`、`build-info.json` |
 | React Native | `rn-v<version>` 预发布 | `github-fork-sync-rn-<version>-android.apk` |
 
 Windows 的 Flutter / Compose 产物是目录压缩包：解压后分别运行 `github-fork-sync-flutter.exe` / `GitHubForkSync.exe`；Flutter 包内已带 `gfs_ffi.dll`，Compose 包内已带 `gfs_jni.dll`。
@@ -594,6 +640,7 @@ iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Rel
   主密钥加密后写入 `tokens.key`，主密钥本身不出 Keystore。
 - 支持 `GFS_CONFIG_DIR` / `GFS_LOG_DIR` 覆盖目录
 - Compose Windows 与 GPUI 共用以上设置/Token/日志；Compose Android 使用沙盒目录与 Android Keystore 密钥
+- mobile-cmp：Android 使用独立应用沙盒 `files/github-fork-sync/{settings.json,tokens.dat,logs}`，32 字节 AES 数据密钥由 Android Keystore 的 AES-GCM 主密钥包裹后存入 SharedPreferences；与 `ai.githubforksync.compose` 数据互不影响
 
 ## 已知差异与边界
 
@@ -604,6 +651,7 @@ iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Rel
 - 字体：CPUI 无 `tnum` 特性；iced 使用裁剪版 `iced_graphics`，只加载界面用到的系统字体。
 - 输入法：Dioxus Native 的 IME 组合输入链路尚未在实机验收，异常时以 GPUI 为准；CPUI 走系统输入法接口。
 - 移动端：RN 不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥；Compose iOS 本轮未完成运行验证；RN iOS 需 macOS + Xcode + CocoaPods。
+- mobile-cmp：Android 为发布目标、桌面仅作 420×900 预览；iOS 源码结构保留但需 macOS/Xcode，本轮未构建验证；不提供桌面列拖拽/悬停 Tooltip/快捷键，字段排序、显隐、列顺序、自动宽度与全宽全部映射为触控操作。
 - 平台依赖：`gfs-vault` / `gfs-platform` 直接调用 Windows API，新增非 Windows 端时需按 target 门控或抽出平台接口。
 - 外部链接：GPUI 端可选择本机注册表登记的浏览器打开仓库地址、主页与文档（右键链接临时选择，或在设置页「外部链接」里设默认），选择写入共享 `settings.json` 的 `open_browser`；其余端当前仍使用系统默认浏览器。
 - 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵；`vendor/nsh-core` 为 `FlexWrap` 匹配补通配兜底，避免 taffy 0.16.1 的 `flexbox_balance` 变体在 workspace 构建时导致 nsh 编译失败（nsh 不使用该能力），升级 nsh 时同样需重新应用。
@@ -634,6 +682,23 @@ powershell -File scripts/measure-input-latency.ps1 `
   -ProcessPath .\build\windows\x64\runner\Release\github-fork-sync-flutter.exe `
   -AppName flutter
 ```
+
+mobile-cmp 端脚本位于 `apps/mobile-cmp/scripts/`：
+
+```powershell
+# 发版构建（版本 bump / 单测 / Lint / JNI / APK+AAB / 签名校验 / SHA-256）
+cd apps/mobile-cmp
+$env:JAVA_HOME = "D:\DevTools\env\Java\jdk-25.0.5.1+2"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Build
+
+# 常态化对标校验，输出 dist/mobile-cmp-report.md
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/parity-check.ps1
+
+# Android 滚动帧耗时采样（需先 adb install release/debug APK，输出 dist/frame-stats.json）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/perf-check.ps1
+```
+
+发布、灰度与回滚步骤见 [`prd/mobile-cmp/release.md`](prd/mobile-cmp/release.md)，验收与性能记录见 [`prd/mobile-cmp/verification.md`](prd/mobile-cmp/verification.md)。
 
 Compose 端脚本位于 `apps/multi-compose/scripts/`：
 
