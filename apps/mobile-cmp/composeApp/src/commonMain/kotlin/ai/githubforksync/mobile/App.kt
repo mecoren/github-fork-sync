@@ -8,8 +8,8 @@ import ai.githubforksync.mobile.theme.GfsSpinner
 import ai.githubforksync.mobile.theme.GfsTheme
 import ai.githubforksync.mobile.theme.LocalGfsTheme
 import ai.githubforksync.mobile.theme.UiPrefs
+import ai.githubforksync.mobile.theme.isDarkTheme
 import ai.githubforksync.mobile.theme.loadUiPrefs
-import ai.githubforksync.mobile.theme.resolvedDark
 import ai.githubforksync.mobile.theme.saveUiPrefs
 import ai.githubforksync.mobile.ui.components.GfsButton
 import ai.githubforksync.mobile.ui.components.GfsButtonTone
@@ -68,7 +68,7 @@ fun App() {
     if (active != null) {
         MobileCmpApp(active)
     } else {
-        val dark = remember { resolvedDark("system") }
+        val dark = isDarkTheme("system")
         ApplySystemBars(dark)
         GfsTheme(dark = dark, fontScale = 1f) {
             SplashScreen(error = error, onRetry = { attempt += 1 })
@@ -81,7 +81,7 @@ fun MobileCmpApp(controller: AppController) {
     val meta by controller.meta.collectAsState()
     val rows by controller.rows.collectAsState()
     var uiPrefs by remember { mutableStateOf(loadUiPrefs()) }
-    val dark = remember(meta.theme) { resolvedDark(meta.theme) }
+    val dark = isDarkTheme(meta.theme)
     ApplySystemBars(dark)
     GfsTheme(dark = dark, fontScale = meta.fontScale.toFloat(), uiPrefs = uiPrefs) {
         MobileShell(

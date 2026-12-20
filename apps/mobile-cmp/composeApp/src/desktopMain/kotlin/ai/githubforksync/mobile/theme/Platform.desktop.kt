@@ -2,6 +2,8 @@
 
 package ai.githubforksync.mobile.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 
@@ -14,5 +16,8 @@ internal actual fun systemPrefersDark(): Boolean = try {
 } catch (_: Throwable) {
     false
 }
+
+@Composable
+internal actual fun systemDarkTheme(): Boolean = remember { systemPrefersDark() }
 
 internal actual fun prefersReducedMotion(): Boolean = false

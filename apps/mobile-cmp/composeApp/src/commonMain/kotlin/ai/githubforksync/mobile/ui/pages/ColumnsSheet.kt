@@ -3,6 +3,7 @@ package ai.githubforksync.mobile.ui.pages
 import ai.githubforksync.mobile.core.AppController
 import ai.githubforksync.mobile.core.CoreCommand
 import ai.githubforksync.mobile.core.MetaSnapshot
+import ai.githubforksync.mobile.core.columnMoveTarget
 import ai.githubforksync.mobile.theme.GfsIcon
 import ai.githubforksync.mobile.ui.components.GfsBottomSheet
 import ai.githubforksync.mobile.ui.components.GfsButton
@@ -67,13 +68,14 @@ fun ColumnsSheet(
         ) {
             order.forEach { key ->
                 val column = meta.columns.firstOrNull { it.key == key }
-                val visible = key == "name" || (column != null && !column.hidden)
-                val columnIndex = meta.columns.indexOfFirst { it.key == key }
+                val visible = key == "name" ||
+                    (column != null && !column.hidden && key !in meta.layout.hidden)
+                val move = columnMoveTarget(order, meta.layout.hidden, meta.columns, key)
                 val sortActive = meta.sortKey == key
                 val ascActive = sortActive && !meta.sortDescending
                 val descActive = sortActive && meta.sortDescending
-                val canMoveUp = columnIndex > 2
-                val canMoveDown = columnIndex >= 2 && columnIndex < meta.columns.lastIndex
+                val canMoveUp = move.canMoveUp
+                val canMoveDown = move.canMoveDown
                 Row(
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -121,7 +123,7 @@ fun ColumnsSheet(
                         enabled = canMoveUp,
                         tint = colors.onSurfaceVariantSummary,
                         onClick = {
-                            controller.dispatch(CoreCommand.MoveColumn(columnIndex, columnIndex - 1))
+                            controller.dispatch(CoreCommand.MoveColumn(move.fromIndex, move.upIndex))
                         },
                     )
                     GfsIconButton(
@@ -132,7 +134,7 @@ fun ColumnsSheet(
                         enabled = canMoveDown,
                         tint = colors.onSurfaceVariantSummary,
                         onClick = {
-                            controller.dispatch(CoreCommand.MoveColumn(columnIndex, columnIndex + 1))
+                            controller.dispatch(CoreCommand.MoveColumn(move.fromIndex, move.downIndex))
                         },
                     )
                 }

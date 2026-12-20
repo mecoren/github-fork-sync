@@ -79,8 +79,10 @@ class ThemeTokensTest {
 
     @Test
     fun resolved_theme_honours_explicit_preferences() {
-        assertTrue(resolvedDark("dark"))
-        assertEquals(false, resolvedDark("light"))
+        assertTrue(resolvedDark("dark", systemDark = false))
+        assertEquals(false, resolvedDark("light", systemDark = true))
+        assertTrue(resolvedDark("system", systemDark = true))
+        assertEquals(false, resolvedDark("system", systemDark = false))
     }
 }
 

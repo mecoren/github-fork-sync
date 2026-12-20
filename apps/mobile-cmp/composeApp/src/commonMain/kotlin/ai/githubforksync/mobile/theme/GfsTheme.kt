@@ -21,6 +21,10 @@ data class GfsThemeData(
 
 internal expect fun systemPrefersDark(): Boolean
 
+/** 组合环境下的系统深色状态：Android 跟随 Configuration/uiMode 变化实时重绘。 */
+@Composable
+internal expect fun systemDarkTheme(): Boolean
+
 internal expect fun prefersReducedMotion(): Boolean
 
 val LocalGfsTheme = staticCompositionLocalOf {
@@ -99,9 +103,17 @@ fun GfsTheme(
     }
 }
 
-/** `ThemePref::System` 的解析；与 GPUI 一样只在启动/切换时读取。 */
-fun resolvedDark(theme: String): Boolean = when (theme) {
+/** 响应系统亮暗切换的 `ThemePref` 解析；显式亮/暗主题不受系统影响。 */
+@Composable
+fun isDarkTheme(theme: String): Boolean = when (theme) {
     "dark" -> true
     "light" -> false
-    else -> systemPrefersDark()
+    else -> systemDarkTheme()
+}
+
+/** 非组合环境下的解析（启动前/单测）；与 `isDarkTheme` 使用同一口径。 */
+fun resolvedDark(theme: String, systemDark: Boolean = systemPrefersDark()): Boolean = when (theme) {
+    "dark" -> true
+    "light" -> false
+    else -> systemDark
 }
