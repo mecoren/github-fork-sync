@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentColors
@@ -147,15 +148,19 @@ fun MobileShell(
     }
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { settled ->
-            if (settled in MobilePages.indices) {
-                if (selectedIndex != settled) selectedIndex = settled
-                val key = MobilePages[settled].key
-                if (key != currentPageKey) {
-                    controller.dispatch(CoreCommand.SetPage(key))
+        // 首帧 settledPage 在 Pager 完成布局前可能仍是 0，直接上报会把启动页重置为仓库页。
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { settled ->
+                if (settled in MobilePages.indices) {
+                    if (selectedIndex != settled) selectedIndex = settled
+                    val key = MobilePages[settled].key
+                    if (key != currentPageKey) {
+                        controller.dispatch(CoreCommand.SetPage(key))
+                    }
                 }
             }
-        }
     }
 
     val selectPage: (Int) -> Unit = { index ->
@@ -169,7 +174,7 @@ fun MobileShell(
         }
     }
 
-    val detailOpen = meta.detailsShown && meta.detail != null
+    val detailOpen = meta.page == "repos" && meta.detailsShown && meta.detail != null
     val backEnabled = meta.dialog != null || meta.menu != null || meta.tokenMenuOpen || columnsOpen || detailOpen
     PlatformBackHandler(enabled = backEnabled) {
         when {
