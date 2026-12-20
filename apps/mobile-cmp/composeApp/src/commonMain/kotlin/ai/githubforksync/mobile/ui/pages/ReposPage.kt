@@ -115,13 +115,12 @@ fun ReposPage(
                     }
                     item(key = "filters") {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterSection(controller, meta, onOpenColumns)
-                            ListHeader(controller, meta, onOpenColumns)
+                            FilterSection(controller, meta, onOpenColumns, showHeader = rows.rows.isNotEmpty())
                         }
                     }
                     when {
                         meta.activeTokenName == null && !meta.fixture -> item(key = "empty-token") {
-                            Box(Modifier.fillMaxWidth().padding(top = 56.dp)) {
+                            Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                                 GfsEmptyState(
                                     icon = "key-round",
                                     title = "请先添加 Token",
@@ -142,12 +141,12 @@ fun ReposPage(
                         meta.loading -> item(key = "loading") {
                             GfsLoadingState(
                                 text = "正在加载仓库…",
-                                modifier = Modifier.fillMaxWidth().padding(top = 56.dp),
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             )
                         }
 
                         rows.rows.isEmpty() -> item(key = "empty") {
-                            Box(Modifier.fillMaxWidth().padding(top = 56.dp)) {
+                            Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                                 GfsEmptyState(
                                     icon = "inbox",
                                     title = "没有匹配的仓库",
@@ -270,13 +269,18 @@ private fun MetricCell(
 }
 
 @Composable
-private fun FilterSection(controller: AppController, meta: MetaSnapshot, onOpenColumns: () -> Unit) {
+private fun FilterSection(
+    controller: AppController,
+    meta: MetaSnapshot,
+    onOpenColumns: () -> Unit,
+    showHeader: Boolean,
+) {
     val colors = MiuixTheme.colorScheme
     val busy = meta.checking || meta.syncing
     Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth < 340.dp) {
-                // 320dp 窄屏：分段控件与操作按钮分两行，避免分段文案被压缩成省略号。
+            if (maxWidth < 320.dp) {
+                // 320dp 窄屏（内容区约 296dp）：分段控件与操作按钮分两行，避免分段文案被压缩成省略号。
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -373,6 +377,9 @@ private fun FilterSection(controller: AppController, meta: MetaSnapshot, onOpenC
                 modifier = Modifier.padding(start = 2.dp, end = 8.dp),
                 maxLines = 1,
             )
+        }
+        if (showHeader) {
+            ListHeader(controller, meta, onOpenColumns)
         }
     }
 }

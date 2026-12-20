@@ -241,24 +241,24 @@ fun GfsEmptyState(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(72.dp).background(colors.primary.copy(alpha = 0.12f), CircleShape),
+            Modifier.size(56.dp).background(colors.primary.copy(alpha = 0.12f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            GfsIcon(icon, 32.dp, colors.primary)
+            GfsIcon(icon, 26.dp, colors.primary)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = title,
             style = MiuixTheme.textStyles.title4,
             color = colors.onSurface,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = hint,
             style = MiuixTheme.textStyles.body2,
             color = colors.onSurfaceVariantSummary,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         action()
     }
 }

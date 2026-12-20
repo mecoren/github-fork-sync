@@ -192,6 +192,8 @@ fun MobileShell(
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val barBottomPad = maxOf(24.dp, navBottom + 8.dp)
         val pageBottomPadding = if (wide) 96.dp else barBottomPad + 114.dp
+        // 仓库页空态（无 Token / 无匹配结果）隐藏悬浮状态胶囊，避免遮挡空态主操作按钮。
+        val showStatusCapsule = !(meta.page == "repos" && meta.viewLen == 0 && !meta.loading)
 
         LaunchedEffect(maxWidth) {
             delay(16)
@@ -329,13 +331,15 @@ fun MobileShell(
                                 .widthIn(max = 520.dp),
                         )
                     }
-                    StatusCapsule(
-                        meta = meta,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = 16.dp, end = 16.dp, bottom = barBottomPad + 62.dp),
-                    )
-                } else if (wide && !settingsSubpageOpen) {
+                    if (showStatusCapsule) {
+                        StatusCapsule(
+                            meta = meta,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(start = 16.dp, end = 16.dp, bottom = barBottomPad + 62.dp),
+                        )
+                    }
+                } else if (wide && !settingsSubpageOpen && showStatusCapsule) {
                     StatusCapsule(
                         meta = meta,
                         modifier = Modifier
