@@ -216,3 +216,111 @@ pub extern "system" fn Java_ai_githubforksync_compose_core_NativeBridge_nativeCo
         }
     }
 }
+
+// mobile-cmp 使用独立 Kotlin 包 `ai.githubforksync.mobile`；以下为兼容旧调用方而保留的同名 JNI 别名。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeCreate(
+    env: JNIEnv,
+    this: JObject,
+    config: JString,
+) -> jlong {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeCreate(env, this, config)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeDestroy(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeDestroy(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeAppConfig(
+    env: JNIEnv,
+    this: JObject,
+) -> jstring {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeAppConfig(env, this)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeAppVersion(
+    env: JNIEnv,
+    this: JObject,
+) -> jstring {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeAppVersion(env, this)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeMeta(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) -> jstring {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeMeta(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeRows(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) -> jstring {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeRows(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeTableRevision(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) -> jlong {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeTableRevision(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativePump(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) -> jboolean {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativePump(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeTakeEffects(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) -> jstring {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeTakeEffects(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeTakeScrollTarget(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) -> jlong {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeTakeScrollTarget(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeWindowBounds(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+) -> jstring {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeWindowBounds(env, this, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_ai_githubforksync_mobile_core_NativeBridge_nativeCommand(
+    env: JNIEnv,
+    this: JObject,
+    handle: jlong,
+    command: JString,
+) -> jstring {
+    Java_ai_githubforksync_compose_core_NativeBridge_nativeCommand(env, this, handle, command)
+}
