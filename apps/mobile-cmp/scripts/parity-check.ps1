@@ -46,13 +46,16 @@ foreach ($file in $xmlFiles) {
 }
 Add-Check "Unit test results" ($tests -gt 0 -and $failures -eq 0 -and $errors -eq 0) "$tests tests, $failures failures, $errors errors"
 
-$miuixImports = (Select-String -Path (Join-Path $appRoot "composeApp/src/commonMain/kotlin/ai/githubforksync/mobile/**/*.kt") -Pattern "top\.yukonga\.miuix" -ErrorAction SilentlyContinue | Measure-Object).Count
-$saltImports = (Select-String -Path (Join-Path $appRoot "composeApp/src/commonMain/kotlin/ai/githubforksync/mobile/**/*.kt") -Pattern "com\.moriafly\.salt" -ErrorAction SilentlyContinue | Measure-Object).Count
-Add-Check "Miuix + SaltUI integration" ($miuixImports -gt 0 -and $saltImports -gt 0) "miuix refs=$miuixImports, salt refs=$saltImports"
+$sourceFiles = (Get-ChildItem (Join-Path $appRoot "composeApp/src/commonMain/kotlin/ai/githubforksync/mobile") -Recurse -Filter "*.kt").FullName
+$miuixImports = (Select-String -Path $sourceFiles -Pattern "top\.yukonga\.miuix" -ErrorAction SilentlyContinue | Measure-Object).Count
+$glassImports = (Select-String -Path $sourceFiles -Pattern "top\.yukonga\.miuix\.kmp\.glass" -ErrorAction SilentlyContinue | Measure-Object).Count
+$saltImports = (Select-String -Path $sourceFiles -Pattern "com\.moriafly\.salt" -ErrorAction SilentlyContinue | Measure-Object).Count
+Add-Check "Miuix-only OS4 UI" ($miuixImports -gt 0 -and $glassImports -gt 0 -and $saltImports -eq 0) "miuix refs=$miuixImports, glass refs=$glassImports, salt refs=$saltImports"
 
 $requiredScreens = @(
     "ui/pages/ReposPage.kt", "ui/pages/DetailPanel.kt", "ui/pages/ColumnsSheet.kt",
-    "ui/pages/TokensPage.kt", "ui/pages/SettingsPage.kt", "ui/shell/MobileShell.kt"
+    "ui/pages/TokensPage.kt", "ui/pages/SettingsPage.kt", "ui/pages/ThemeSettingsPage.kt",
+    "ui/pages/AboutPage.kt", "ui/shell/MobileShell.kt"
 )
 $missing = @()
 foreach ($rel in $requiredScreens) {

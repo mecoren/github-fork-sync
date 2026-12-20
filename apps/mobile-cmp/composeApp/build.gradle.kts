@@ -68,9 +68,12 @@ kotlin {
             implementation(compose.ui)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.salt.ui)
             implementation(libs.miuix.ui)
             implementation(libs.miuix.preference)
+            implementation(libs.miuix.glass)
+            implementation(libs.miuix.blur)
+            implementation(libs.miuix.material)
+            implementation(libs.miuix.icons.symbol)
         }
 
         commonTest.dependencies {

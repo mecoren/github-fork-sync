@@ -121,3 +121,41 @@ mobile-cmp 在加载 500 行模拟数据的情况下 PSS 约为 Flutter 空状�
 2. **iOS**：源码结构保留，需 macOS + Xcode 配置原生桥接与打包，本轮未验证（与仓库内其他跨端一致）；
 3. **真机滚动帧耗时**：SwiftShader 模拟器帧耗时未能达到 p95 ≤ 16.7ms，需在硬件加速设备上复测确认；
 4. **部分边缘交互手工回归**：Token 编辑/删除、单条同步/检查 Toast、复制子菜单格式、平板 NavigationRail + 侧栏详情需在真机/平板补一次手工冒烟。
+
+## 6. 2026-12-20 Miuix OS4 全量组件改造复验
+
+本次改造将 mobile-cmp 全部页面与组件统一为 Miuix 原生实现：移除 SaltUI 依赖与引用；新增 `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol` 0.9.5-rc06；AndroidManifest 为 `miuix-blur` 添加 `tools:overrideLibrary`（AGSL 仅在 API 33+ 启用，低版本回退不透明栏）。
+
+### 6.1 构建与静态检查
+
+| 项目 | 命令 | 结果 |
+|---|---|---|
+| 桌面单测 | `.\gradlew.bat :composeApp:desktopTest` | PASS，11 tests / 0 failures / 0 errors |
+| Android Lint | `.\gradlew.bat :composeApp:lintDebug` | PASS |
+| Android Debug 构建 | `.\gradlew.bat :composeApp:assembleDebug` | PASS，`composeApp/build/outputs/apk/debug/composeApp-debug.apk` |
+| 桌面预览 | `.\gradlew.bat :composeApp:run --args="--fixture --theme light --page repos --size 420x900"` | PASS（OS4 顶栏/底栏、三页、主题设置、弹出面板、确认对话框、列表面板、关于页） |
+
+主题令牌单测更新为 Miuix 原生色板：亮色 accent `#3482FF`、暗色 accent `#277AF7`；并覆盖原生/自定义种子色/动态取色三种 `ThemeController` 模式。
+
+### 6.2 UI 与交互验收
+
+- 桌面预览 420×900 与 Android 模拟器（emulator-5554，540×1170 覆盖分辨率）目视复核：
+  - OS4 玻璃顶栏（大标题、右侧 Token 胶囊 + 玻璃主题切换按钮、滚动后渐进模糊）；
+  - OS4 玻璃胶囊底栏（选中指示胶囊、亮/暗主题下均正常）；
+  - 令牌页、设置主页、主题设置子页（系统主题色、主题颜色 20 项、调色风格 9 项、深色主题 跟随系统/总是开启/总是关闭、纯黑背景、底栏切换触感）、自定义颜色 6 位十六进制输入对话框、关于页；
+  - 仓库页搜索/指标/分段/筛选/卡片/详情抽屉、同步确认对话框、长按操作面板、字段与排序面板、令牌选择面板；
+  - Android 触摸左右滑动切换三页，底栏选中态与页面同步；设置子页打开时隐藏底栏/状态胶囊并禁用滑动；
+  - 动态取色与自定义主题颜色即时生效；主题持久化由 Rust 状态机负责，新增外观偏好由本地 `UiPrefs` 持久化。
+- 本地验收截图（忽略目录 `.screenshots/`）：`mobile-cmp-new-repos-light.png`、`mobile-cmp-new-settings-light.png`、`mobile-cmp-new-theme-light.png`、`mobile-cmp-new-theme-dark.png`、`mobile-cmp-new-theme-red.png`、`mobile-cmp-new-theme-dropdown.png`、`mobile-cmp-new-tokens-light.png`、`mobile-cmp-new-detail.png`、`mobile-cmp-new-columns.png`、`mobile-cmp-new-dialog.png`、`mobile-cmp-new-token-sheet.png`、`android-new-repos.png`、`android-new-swipe-tokens.png`、`android-new-settings.png`、`android-new-theme-settings.png`、`android-new-custom-color.png`、`android-new-dynamic-color.png`、`android-new-token-sheet.png`、`android-new-action-sheet.png`、`android-new-dark-toggle.png`。
+
+### 6.3 遗留
+
+- 平板宽屏（≥600dp）NavigationRail 与侧栏详情交互未在真机/平板补测；
+- iOS 未构建验证（同既有边界）。
+
+### 6.4 主题配置与图标对齐复验（2026-12-20）
+
+- 主题色配置与 Miuix 参考实现逐项对齐：`系统主题色` 开关；`主题颜色` 20 项（默认、红色…樱花、自定义）；`调色风格` 9 项；`深色主题` 三档（跟随系统 / 总是开启 / 总是关闭）；`纯黑背景`；自定义颜色为 6 位十六进制输入（hint `6650A4`、仅允许十六进制、满 6 位可保存）。
+- 暗色主题 `background` / `surface` 按 `#101010`（纯黑 `#000000`）覆盖；`MiuixTheme(colors = colors)` 与参考实现保持一致。
+- 图标全部替换为 `miuix-icons-symbol` 变量符号（28dp 画布），设置/主题设置/关于项增加 28dp 前导图标（theme / highlighterPen / custom / displayBrightness / background / soundVibration / rename / processor / info / link 等），底栏使用 Miuix 符号（Merge / Key / AppSettings），反馈按钮使用 Show / Hide / Edit / Delete / Ok 等；上/下箭头通过 `ArrowDown` / `ChevronForward` 旋转实现。
+- 复验：`desktopTest` PASS（13 tests）、`lintDebug` PASS、`assembleDebug` PASS；Android 模拟器实测主题设置、主题颜色下拉、自定义十六进制颜色保存后强调色即时变化、字段与排序面板图标、令牌页图标渲染正常。截图：`android-c001-settings.png`、`android-c001-theme-settings.png`、`android-c001-color-popup.png`、`android-c001-custom-dialog.png`、`android-c001-custom-typed.png`、`android-c001-custom-saved.png`、`android-c001-tokens.png`、`android-c001-settings.png`、`mobile-cmp-icons-repos.png`。

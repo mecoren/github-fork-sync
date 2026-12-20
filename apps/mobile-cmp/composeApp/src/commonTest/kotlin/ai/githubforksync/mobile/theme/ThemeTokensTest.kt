@@ -4,23 +4,47 @@ import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 class ThemeTokensTest {
     @Test
-    fun light_and_dark_palettes_keep_c001apk_and_salt_player_identity() {
+    fun light_and_dark_palettes_use_miuix_native_accent() {
         val light = paletteForTest(dark = false)
         val dark = paletteForTest(dark = true)
 
-        assertEquals(Color(0xFF3478F6), light.accent)
-        assertEquals(Color(0xFF2F7CF6), dark.accent)
+        assertEquals(Color(0xFF3482FF), light.accent)
+        assertEquals(Color(0xFF277AF7), dark.accent)
         assertEquals(Color(0xFFFFFFFF), light.card)
-        assertEquals(Color(0xFF1C1C1E), dark.card)
-        assertEquals(Color(0xFFF5F5F7), light.background)
-        assertEquals(Color(0xFF000000), dark.background)
+        assertEquals(Color(0xFF242424), dark.card)
+        assertEquals(Color(0xFFF7F7F7), light.background)
+        assertEquals(Color(0xFF101010), dark.background)
         assertNotEquals(light.ink, dark.ink)
         assertTrue(light.card != light.background)
-        assertTrue(dark.card != dark.background)
+    }
+
+    @Test
+    fun dark_theme_matches_reference_background_and_pure_black() {
+        val dark = resolveThemeColors(top.yukonga.miuix.kmp.theme.darkColorScheme(), dark = true, pureBlack = false)
+        assertEquals(Color(0xFF101010), dark.background)
+        assertEquals(Color(0xFF101010), dark.surface)
+        val pureBlack = resolveThemeColors(top.yukonga.miuix.kmp.theme.darkColorScheme(), dark = true, pureBlack = true)
+        assertEquals(Color.Black, pureBlack.background)
+        assertEquals(Color.Black, pureBlack.surface)
+        val light = resolveThemeColors(top.yukonga.miuix.kmp.theme.lightColorScheme(), dark = false, pureBlack = true)
+        assertEquals(Color.White, light.background)
+        assertEquals(Color(0xFFF7F7F7), light.surface)
+    }
+
+    @Test
+    fun custom_seed_color_uses_hex_and_falls_back_to_default() {
+        val unset = UiPrefs(themeColor = CustomThemeColorIndex)
+        assertEquals(Color(DefaultSeedColor), unset.seedColor())
+        assertEquals("", unset.customColorHex())
+        val custom = UiPrefs(themeColor = CustomThemeColorIndex, customColor = 0xFF123456)
+        assertEquals(Color(0xFF123456), custom.seedColor())
+        assertEquals("123456", custom.customColorHex())
     }
 
     @Test
@@ -35,14 +59,22 @@ class ThemeTokensTest {
     }
 
     @Test
-    fun miuix_and_salt_palettes_share_primary_accent() {
-        val lightMiuix = mobileMiuixColors(false)
-        val darkMiuix = mobileMiuixColors(true)
-        val salt = mobileSaltColors(false)
-        assertEquals(Color(0xFF3478F6), lightMiuix.primary)
-        assertEquals(Color(0xFF2F7CF6), darkMiuix.primary)
-        assertEquals(lightMiuix.primary, salt.light.highlight)
-        assertEquals(darkMiuix.primary, salt.dark.highlight)
+    fun theme_controller_keeps_native_defaults_and_seed_modes() {
+        val light = themeControllerFor(false, UiPrefs())
+        assertEquals(ColorSchemeMode.Light, light.colorSchemeMode)
+        assertEquals(Color(0xFF3482FF), light.lightColors.primary)
+
+        val dark = themeControllerFor(true, UiPrefs())
+        assertEquals(ColorSchemeMode.Dark, dark.colorSchemeMode)
+        assertEquals(Color(0xFF277AF7), dark.darkColors.primary)
+
+        val custom = themeControllerFor(false, UiPrefs(themeColor = 1))
+        assertEquals(ColorSchemeMode.MonetLight, custom.colorSchemeMode)
+        assertEquals(Color(0xFFF44336), custom.keyColor)
+
+        val dynamic = themeControllerFor(false, UiPrefs(dynamicColor = true))
+        assertEquals(ColorSchemeMode.MonetLight, dynamic.colorSchemeMode)
+        assertNull(dynamic.keyColor)
     }
 
     @Test
@@ -54,6 +86,6 @@ class ThemeTokensTest {
 
 /** 与 `LocalGfsTheme` 默认值同源的纯函数入口，便于单测校验令牌。 */
 internal fun paletteForTest(dark: Boolean): GfsPalette {
-    val dynamic = mobileSaltColors(dark)
-    return paletteFor(dark, if (dark) dynamic.dark else dynamic.light)
+    val base = if (dark) top.yukonga.miuix.kmp.theme.darkColorScheme() else top.yukonga.miuix.kmp.theme.lightColorScheme()
+    return paletteFromMiuix(dark, resolveThemeColors(base, dark, pureBlack = false))
 }

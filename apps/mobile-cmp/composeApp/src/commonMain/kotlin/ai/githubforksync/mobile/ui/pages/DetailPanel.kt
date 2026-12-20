@@ -7,16 +7,14 @@ import ai.githubforksync.mobile.core.MetaSnapshot
 import ai.githubforksync.mobile.platform.openUrl
 import ai.githubforksync.mobile.theme.GfsIcon
 import ai.githubforksync.mobile.theme.LocalGfsTheme
-import ai.githubforksync.mobile.theme.LocalGfsType
 import ai.githubforksync.mobile.theme.status
+import ai.githubforksync.mobile.ui.components.GfsBottomSheet
 import ai.githubforksync.mobile.ui.components.GfsButton
 import ai.githubforksync.mobile.ui.components.GfsButtonTone
 import ai.githubforksync.mobile.ui.components.GfsCard
 import ai.githubforksync.mobile.ui.components.GfsDot
 import ai.githubforksync.mobile.ui.components.GfsIconButton
 import ai.githubforksync.mobile.ui.components.GfsPill
-import ai.githubforksync.mobile.ui.components.GfsSheet
-import ai.githubforksync.mobile.ui.components.GfsSheetHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,23 +28,22 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun DetailSheet(
@@ -55,23 +52,31 @@ fun DetailSheet(
     onClose: () -> Unit,
 ) {
     val detail = meta.detail ?: return
-    GfsSheet(onDismiss = onClose) {
+    GfsBottomSheet(
+        onDismissRequest = onClose,
+        title = detail.fullName,
+        endAction = {
+            GfsIconButton(
+                icon = "window-close",
+                contentDescription = "关闭详情",
+                size = 40.dp,
+                iconSize = 18.dp,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                onClick = onClose,
+            )
+        },
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false),
+                .heightIn(max = 560.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
-            DetailHeader(detail, onClose, Modifier.padding(horizontal = 20.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-            ) {
-                DetailInfo(detail)
-            }
-            DetailActions(controller, detail, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            DetailHeader(detail, showName = false)
+            DetailInfo(detail)
+            Spacer(Modifier.height(12.dp))
+            DetailActions(controller, detail)
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -84,74 +89,90 @@ fun DetailSidePanel(
     modifier: Modifier = Modifier,
 ) {
     val detail = meta.detail ?: return
-    val palette = LocalGfsTheme.current.palette
-    GfsCard(modifier = modifier.fillMaxHeight()) {
-        Column(Modifier.fillMaxSize()) {
-            DetailHeader(detail, onClose, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+    GfsCard(modifier = modifier.fillMaxHeight(), cornerRadius = 20.dp) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            DetailHeader(detail, onClose)
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .verticalScroll(rememberScrollState()),
             ) {
                 DetailInfo(detail)
             }
-            DetailActions(controller, detail, Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+            Spacer(Modifier.height(12.dp))
+            DetailActions(controller, detail)
         }
     }
 }
 
 @Composable
-private fun DetailHeader(detail: DetailDto, onClose: () -> Unit, modifier: Modifier = Modifier) {
+private fun DetailHeader(detail: DetailDto, onClose: (() -> Unit)? = null, showName: Boolean = true) {
+    val colors = MiuixTheme.colorScheme
     val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             Modifier
                 .size(40.dp)
-                .background(if (detail.fork) palette.iconTile else palette.cardHigh, RoundedCornerShape(12.dp)),
+                .background(
+                    if (detail.fork) palette.iconTile else colors.surfaceContainerHigh,
+                    RoundedCornerShape(12.dp),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             GfsIcon(
                 if (detail.fork) "git-fork" else "book",
                 19.dp,
-                if (detail.fork) palette.accent else palette.muted,
+                if (detail.fork) palette.accent else colors.onSurfaceVariantSummary,
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText(
-                text = detail.fullName,
-                style = type.style(16f, palette.ink, weight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (showName) {
+                Text(
+                    text = detail.fullName,
+                    style = MiuixTheme.textStyles.headline1,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 GfsPill(if (detail.private) "Private" else "Public")
-                BasicText(
+                Text(
                     text = detail.description.ifEmpty { "暂无描述" },
-                    style = type.style(12.5f, palette.muted),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
             }
         }
-        GfsIconButton("window-close", "关闭详情", onClick = onClose, tint = palette.muted, size = 40.dp, iconSize = 18.dp)
+        if (onClose != null) {
+            GfsIconButton(
+                "window-close",
+                "关闭详情",
+                onClick = onClose,
+                tint = colors.onSurfaceVariantSummary,
+                size = 40.dp,
+                iconSize = 18.dp,
+            )
+        }
     }
 }
 
 @Composable
 private fun DetailInfo(detail: DetailDto) {
+    val colors = MiuixTheme.colorScheme
     val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AddressRow("上游仓库", detail.upstreamName ?: "—", detail.upstreamUrl)
         AddressRow("本项目", detail.htmlUrl, detail.htmlUrl)
@@ -160,15 +181,17 @@ private fun DetailInfo(detail: DetailDto) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(palette.cardHigh, RoundedCornerShape(12.dp))
+                .background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GfsDot(palette.status(detail.statusKind), 7.dp)
-            BasicText(
+            Text(
                 text = detail.statusText,
-                style = type.style(13f, palette.ink, weight = FontWeight.Medium),
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurface,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -176,13 +199,14 @@ private fun DetailInfo(detail: DetailDto) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(palette.danger.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-                    .border(1.dp, palette.danger.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
+                    .background(colors.error.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                    .border(1.dp, colors.error.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
                     .padding(12.dp),
             ) {
-                BasicText(
+                Text(
                     text = detail.statusDetail,
-                    style = type.style(12.5f, palette.danger, lineHeight = 1.45f),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.error,
                 )
             }
         }
@@ -194,9 +218,10 @@ private fun DetailInfo(detail: DetailDto) {
             InfoRow("最新提交", detail.latestCommit ?: "—")
         }
         if (detail.homepage != null) {
-            BasicText(
+            Text(
                 text = detail.homepageLabel ?: detail.homepage,
-                style = type.style(13f, palette.accent),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.primary,
                 modifier = Modifier
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -213,17 +238,18 @@ private fun DetailInfo(detail: DetailDto) {
 
 @Composable
 private fun AddressRow(label: String, text: String, url: String?) {
-    val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
+    val colors = MiuixTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
-        BasicText(
+        Text(
             text = label,
-            style = type.style(12.5f, palette.muted),
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
             modifier = Modifier.width(72.dp),
         )
-        BasicText(
+        Text(
             text = text,
-            style = type.style(13f, if (url == null) palette.muted else palette.accent),
+            style = MiuixTheme.textStyles.footnote1,
+            color = if (url == null) colors.onSurfaceVariantSummary else colors.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -240,17 +266,18 @@ private fun AddressRow(label: String, text: String, url: String?) {
 
 @Composable
 private fun InfoRow(label: String, value: String) {
-    val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
+    val colors = MiuixTheme.colorScheme
     Row(verticalAlignment = Alignment.Top) {
-        BasicText(
+        Text(
             text = label,
-            style = type.style(12.5f, palette.muted),
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
             modifier = Modifier.width(72.dp),
         )
-        BasicText(
+        Text(
             text = value,
-            style = type.style(13f, palette.ink),
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurface,
             modifier = Modifier.weight(1f),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -303,11 +330,11 @@ fun DetailSideOverlay(
     onClose: () -> Unit,
     panelWidth: androidx.compose.ui.unit.Dp,
 ) {
-    val palette = LocalGfsTheme.current.palette
+    val colors = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.scrim.copy(alpha = 0.32f))
+            .background(colors.windowDimming)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

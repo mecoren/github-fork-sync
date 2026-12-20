@@ -16,7 +16,7 @@
 | GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
 | GitHub Fork Sync Rune 桌面端 | Rust + Rune（dev `3510090c`，GPU 自绘） | `apps/desktop-rune` | `github-fork-sync-rune` | `github-fork-sync-rune.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
-| GitHub Fork Sync Compose 移动端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 + SaltUI 3.1.0 | `apps/mobile-cmp` | `ai.githubforksync.mobile` | `github-fork-sync-mobile-<version>-android.apk` / `.aab`（Android） |
+| GitHub Fork Sync Compose 移动端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | `apps/mobile-cmp` | `ai.githubforksync.mobile` | `github-fork-sync-mobile-<version>-android.apk` / `.aab`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.9.0 + nsh-miuix 0.1.5（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/github-fork-sync-nsh.apk`（Android）/ iOS App |
 
@@ -43,7 +43,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Rune（dev 3510090c） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；自绘标题栏保留 Aero Snap / Alt+Space，但不触发 Windows 11 贴靠布局浮出；DWM Mica 可用 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
-| Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 + SaltUI 3.1.0 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 为界面骨架（对齐 `c001apk`），SaltUI 负责按钮/卡片/对话框融合，列表美学对标 Salt Player；后台线程初始化 + 500 行 `LazyColumn` |
+| Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 原生组件与 OS4 玻璃顶栏/胶囊底栏、左右滑动切页、主题与外观设置；后台线程初始化 + 500 行 `LazyColumn` |
 | React Native 0.88.1 | 平台原生控件 | `gfs-ffi`（TurboModule + C ABI） | JS 只保存快照并渲染，业务状态全部在 Rust |
 | nsh 0.9.0 + nsh-miuix 0.1.5（Native Shell） | 平台原生视图（Win32 + Direct2D/DirectWrite；Android View + StaticLayout；iOS UIKit） | `gfs-state`（纯 Rust，无桥接） | 一份 Rust 代码覆盖 Windows / Android / iOS；UI 全部使用 nsh-miuix 的 `ThemeScope` / `Scaffold` / `NavigationRail` / `NavigationBar` 等 HyperOS 组件；布局用 Taffy，纯 Rust root；原生标题栏与 46×32 caption |
 
@@ -59,7 +59,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - CPUI 端：无额外运行时依赖；CPU 软件渲染，不需要 GPU、WebView2 或 Node.js
 - Rune 端：Rust 1.100 + MSVC；需要支持 D3D12 的 GPU（无 GPU 时 Rune 会回退 CPU 绘制）；不需要 WebView2、Node.js；首次构建需联网拉取 Rune 的 git 依赖与工作区补丁
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
-- mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.8.1；使用 Miuix 0.9.5-rc06（Maven Central 最新）与 SaltUI 3.1.0
+- mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.8.1；使用 Miuix 0.9.5-rc06（`miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 - nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` 0.9.0 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
@@ -346,7 +346,7 @@ adb shell am start -n ai.githubforksync.mobile.debug/ai.githubforksync.mobile.Ma
 
 参数：Intent extras `fixture` / `page` / `theme` / `frameStats`（`--ez fixture true`、`--es page tokens`、`--es theme dark`）；桌面预览支持 `--fixture --theme --page --size WxH --list-preview`。`frameStats` 仅供 `scripts/perf-check.ps1` 采集帧耗时。
 
-`apps/mobile-cmp` 技术栈固定为 Compose Multiplatform + **Miuix** + **SaltUI**（无其他 UI 框架/第三方组件库）：Miuix 提供主题、Card、NavigationRail、FloatingNavigationBar、Switch、TextField 与设置分组骨架；SaltUI 提供 Button、Card、BasicDialog；视觉对齐 `c001apk` 的浅灰底/白色分组卡片/大标题/胶囊与 Salt Player 的列表卡片/蓝色高亮/悬浮状态胶囊。业务状态继续由 Rust `gfs-bridge` 提供，`gfs-jni` 新增 `ai.githubforksync.mobile.core.NativeBridge` 导出别名，不影响 `multi-compose`。
+`apps/mobile-cmp` 技术栈固定为 Compose Multiplatform + **Miuix**（无其他 UI 框架/第三方组件库）：全部页面与组件使用 Miuix 原生实现，包括 `GlassTopAppBar`（OS4 玻璃顶栏 + 渐进模糊大标题）、`GlassNavigationBar`（OS4 胶囊底栏）、`GlassIconButton`、`OverlayBottomSheet`、`OverlayDialog`、`OverlayDropdownPreference`、`SwitchPreference`、`ArrowPreference` 与 Miuix `Scaffold`/`Card`/`Button`/`TextField`/`PullToRefresh`；图标统一使用 Miuix 图标库（`miuix-icons-symbol` 变量符号，28dp 画布，与设置项图标同源）；三页通过 `HorizontalPager` 支持左右滑动切换（Miuix 弹簧动画），设置页包含主题设置子页（系统主题色、主题颜色 20 项含自定义 6 位十六进制颜色输入、调色风格 9 项、深色主题 跟随系统/总是开启/总是关闭、纯黑背景、底栏切换触感）和关于子页；暗色页面底与卡片面按 `#101010` / 纯黑 `#000000` 处理；新增外观偏好通过本地 `UiPrefs` 持久化（Android SharedPreferences / 桌面 Preferences），主题模式、字号与并发仍由 Rust 状态机持久化。业务状态继续由 Rust `gfs-bridge` 提供，`gfs-jni` 新增 `ai.githubforksync.mobile.core.NativeBridge` 导出别名，不影响 `multi-compose`。
 
 Android 使用独立包名 `ai.githubforksync.mobile`（Debug 为 `.debug` 后缀）、应用沙盒 + Android Keystore 包裹的 32 字节 AES-256 密钥；与 `multi-compose` 可共存安装，不读取桌面 `%APPDATA%` 数据。
 

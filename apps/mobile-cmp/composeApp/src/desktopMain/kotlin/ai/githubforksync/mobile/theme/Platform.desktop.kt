@@ -2,15 +2,8 @@
 
 package ai.githubforksync.mobile.theme
 
-import androidx.compose.ui.text.font.FontFamily
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
-
-internal actual fun gfsSansFamily(): FontFamily = FontFamily("Segoe UI Variable Text")
-
-internal actual fun gfsDisplayFamily(): FontFamily = FontFamily("Segoe UI Variable Display")
-
-internal actual fun gfsMonoFamily(): FontFamily = FontFamily("Cascadia Mono")
 
 internal actual fun systemPrefersDark(): Boolean = try {
     Advapi32Util.registryGetIntValue(

@@ -1,15 +1,10 @@
 package ai.githubforksync.mobile.ui.components
 
 import ai.githubforksync.mobile.theme.GfsIcon
-import ai.githubforksync.mobile.theme.GfsMotion
 import ai.githubforksync.mobile.theme.GfsSpinner
-import ai.githubforksync.mobile.theme.LocalGfsTheme
-import ai.githubforksync.mobile.theme.LocalGfsType
-import ai.githubforksync.mobile.theme.prefersReducedMotion
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,10 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,12 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -51,10 +44,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.ui.state.ToggleableState
 
 @Composable
 fun GfsCheckbox(
@@ -64,17 +63,19 @@ fun GfsCheckbox(
     indeterminate: Boolean = false,
     contentDescription: String = if (checked) "已选中" else "未选中",
 ) {
-    val palette = LocalGfsTheme.current.palette
     val enabled = onCheckedChange != null
-    val active = checked || indeterminate
+    val state = when {
+        indeterminate -> ToggleableState.Indeterminate
+        checked -> ToggleableState.On
+        else -> ToggleableState.Off
+    }
     Box(
         modifier = modifier
             .size(44.dp)
-            .clip(CircleShape)
             .semantics {
                 role = Role.Checkbox
                 this.contentDescription = contentDescription
-                this.selected = active
+                this.selected = checked || indeterminate
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -83,27 +84,11 @@ fun GfsCheckbox(
             ) { onCheckedChange?.invoke(!checked) },
         contentAlignment = Alignment.Center,
     ) {
-        val shape = RoundedCornerShape(6.dp)
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .background(
-                    if (active) palette.accent else palette.card,
-                    shape,
-                )
-                .border(
-                    if (active) 0.dp else 1.5.dp,
-                    if (active) Color.Transparent else palette.strokeStrong,
-                    shape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (indeterminate) {
-                Box(Modifier.width(10.dp).height(2.dp).background(palette.onAccent, RoundedCornerShape(1.dp)))
-            } else if (checked) {
-                GfsIcon("check", 14.dp, palette.onAccent, strokeWidth = 3f)
-            }
-        }
+        Checkbox(
+            state = state,
+            onClick = null,
+            enabled = true,
+        )
     }
 }
 
@@ -117,57 +102,53 @@ fun GfsSearchField(
     onFocusChanged: (Boolean) -> Unit = {},
     onClear: (() -> Unit)? = null,
 ) {
-    val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
-    var focused by remember { mutableStateOf(false) }
-    val shape = CircleShape
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .background(palette.card, shape)
-            .border(1.5.dp, if (focused) palette.accent else Color.Transparent, shape)
-            .padding(start = 14.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GfsIcon("search", 18.dp, if (focused) palette.accent else palette.muted)
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                BasicText(
-                    text = placeholder,
-                    style = type.style(15f, palette.muted),
-                    maxLines = 1,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = type.style(15f, palette.ink),
-                cursorBrush = SolidColor(palette.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {}),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-                    .onFocusChanged {
-                        focused = it.isFocused
-                        onFocusChanged(it.isFocused)
-                    },
-            )
-        }
-        if (value.isNotEmpty()) {
-            GfsIconButton(
-                icon = "circle-x",
-                contentDescription = "清空搜索",
-                size = 38.dp,
-                iconSize = 18.dp,
-                tint = palette.muted,
-                onClick = { onClear?.invoke() ?: onValueChange("") },
-            )
+    var field by remember { mutableStateOf(TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
+    LaunchedEffect(value) {
+        if (field.text != value) {
+            field = TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
         }
     }
+    var focused by remember { mutableStateOf(false) }
+    TextField(
+        value = field,
+        onValueChange = {
+            field = it
+            onValueChange(it.text)
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                focused = it.isFocused
+                onFocusChanged(it.isFocused)
+            },
+        insideMargin = DpSize(14.dp, 10.dp),
+        cornerRadius = 20.dp,
+        label = placeholder,
+        useLabelAsPlaceholder = true,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {}),
+        leadingIcon = {
+            GfsIcon(
+                "search",
+                18.dp,
+                if (focused) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        },
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                GfsIconButton(
+                    icon = "circle-x",
+                    contentDescription = "清空搜索",
+                    size = 36.dp,
+                    iconSize = 17.dp,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    onClick = { onClear?.invoke() ?: onValueChange("") },
+                )
+            }
+        } else null,
+    )
 }
 
 @Composable
@@ -178,15 +159,13 @@ fun GfsFilterChip(
     modifier: Modifier = Modifier,
     count: Int? = null,
 ) {
-    val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
+    val colors = MiuixTheme.colorScheme
     val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = modifier
             .height(36.dp)
             .clip(shape)
-            .background(if (selected) palette.accent else palette.card, shape)
-            .border(1.dp, if (selected) Color.Transparent else palette.stroke, shape)
+            .background(if (selected) colors.primary else colors.surfaceContainer, shape)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
@@ -200,22 +179,18 @@ fun GfsFilterChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BasicText(
+        Text(
             text = label,
-            style = type.style(
-                13f,
-                if (selected) palette.onAccent else palette.ink,
-                weight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            ),
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) colors.onPrimary else colors.onSurface,
             maxLines = 1,
         )
         if (count != null) {
-            BasicText(
+            Text(
                 text = count.toString(),
-                style = type.style(
-                    12f,
-                    if (selected) palette.onAccent.copy(alpha = 0.82f) else palette.muted,
-                ),
+                style = MiuixTheme.textStyles.footnote2,
+                color = if (selected) colors.onPrimary.copy(alpha = 0.82f) else colors.onSurfaceVariantSummary,
                 maxLines = 1,
             )
         }
@@ -229,25 +204,20 @@ fun GfsSegmented(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
-    val reduced = prefersReducedMotion()
+    val colors = MiuixTheme.colorScheme
     val trackShape = RoundedCornerShape(14.dp)
     BoxWithConstraints(
         modifier = modifier
             .height(42.dp)
             .clip(trackShape)
-            .background(palette.chipTrack, trackShape)
+            .background(colors.secondaryContainer, trackShape)
             .padding(3.dp),
     ) {
         val count = options.size.coerceAtLeast(1)
         val itemWidth = (maxWidth - 6.dp) / count
         val indicatorX by animateDpAsState(
             targetValue = itemWidth * selectedIndex.coerceIn(0, count - 1),
-            animationSpec = tween(
-                durationMillis = if (reduced) 0 else GfsMotion.SEGMENT_MS,
-                easing = GfsMotion.easeMove,
-            ),
+            animationSpec = tween(durationMillis = 220),
             label = "segment-x",
         )
         Box(
@@ -255,8 +225,7 @@ fun GfsSegmented(
                 .offset(x = indicatorX)
                 .width(itemWidth)
                 .height(36.dp)
-                .shadow(2.dp, RoundedCornerShape(11.dp), clip = false)
-                .background(palette.chipSelected, RoundedCornerShape(11.dp)),
+                .background(colors.surfaceContainer, RoundedCornerShape(11.dp)),
         )
         Row(Modifier.fillMaxWidth().height(36.dp)) {
             options.forEachIndexed { index, label ->
@@ -275,13 +244,11 @@ fun GfsSegmented(
                         ) { onSelect(index) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(
+                    Text(
                         text = label,
-                        style = type.style(
-                            14f,
-                            if (chosen) palette.chipSelectedText else palette.muted,
-                            weight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
-                        ),
+                        style = MiuixTheme.textStyles.body2,
+                        fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal,
+                        color = if (chosen) colors.onSurface else colors.onSurfaceVariantSummary,
                         maxLines = 1,
                     )
                 }
@@ -298,23 +265,30 @@ fun GfsEmptyState(
     modifier: Modifier = Modifier,
     action: @Composable () -> Unit = {},
 ) {
-    val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
+    val colors = MiuixTheme.colorScheme
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(72.dp).background(palette.iconTile, CircleShape),
+            Modifier.size(72.dp).background(colors.primary.copy(alpha = 0.12f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            GfsIcon(icon, 32.dp, palette.accent)
+            GfsIcon(icon, 32.dp, colors.primary)
         }
         Spacer(Modifier.height(14.dp))
-        BasicText(title, style = type.style(16f, palette.ink, weight = FontWeight.SemiBold))
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.title4,
+            color = colors.onSurface,
+        )
         Spacer(Modifier.height(6.dp))
-        BasicText(hint, style = type.style(13f, palette.muted))
+        Text(
+            text = hint,
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
+        )
         Spacer(Modifier.height(16.dp))
         action()
     }
@@ -322,16 +296,19 @@ fun GfsEmptyState(
 
 @Composable
 fun GfsLoadingState(text: String, modifier: Modifier = Modifier) {
-    val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
+    val colors = MiuixTheme.colorScheme
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        GfsSpinner(size = 34.dp, color = palette.accent)
+        GfsSpinner(size = 32.dp, color = colors.primary)
         Spacer(Modifier.height(12.dp))
-        BasicText(text, style = type.style(14f, palette.muted))
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
+        )
     }
 }
 
@@ -344,10 +321,9 @@ fun GfsDot(color: Color, size: Dp = 7.dp) {
 fun GfsPill(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = LocalGfsTheme.current.palette.cardHigh,
-    textColor: Color = LocalGfsTheme.current.palette.muted,
+    color: Color = MiuixTheme.colorScheme.surfaceContainerHigh,
+    textColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
 ) {
-    val type = LocalGfsType.current
     Box(
         modifier = modifier
             .height(24.dp)
@@ -355,6 +331,12 @@ fun GfsPill(
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text, style = type.style(11.5f, textColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote2,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

@@ -7,8 +7,10 @@ import ai.githubforksync.mobile.theme.GfsIcon
 import ai.githubforksync.mobile.theme.GfsSpinner
 import ai.githubforksync.mobile.theme.GfsTheme
 import ai.githubforksync.mobile.theme.LocalGfsTheme
-import ai.githubforksync.mobile.theme.LocalGfsType
+import ai.githubforksync.mobile.theme.UiPrefs
+import ai.githubforksync.mobile.theme.loadUiPrefs
 import ai.githubforksync.mobile.theme.resolvedDark
+import ai.githubforksync.mobile.theme.saveUiPrefs
 import ai.githubforksync.mobile.ui.components.GfsButton
 import ai.githubforksync.mobile.ui.components.GfsButtonTone
 import ai.githubforksync.mobile.ui.shell.MobileShell
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Android 入口：先画启动壳，再在后台线程完成 Keystore、JNI 与首帧数据初始化。 */
 @Composable
@@ -77,19 +80,29 @@ fun App() {
 fun MobileCmpApp(controller: AppController) {
     val meta by controller.meta.collectAsState()
     val rows by controller.rows.collectAsState()
+    var uiPrefs by remember { mutableStateOf(loadUiPrefs()) }
     val dark = remember(meta.theme) { resolvedDark(meta.theme) }
     ApplySystemBars(dark)
-    GfsTheme(dark = dark, fontScale = meta.fontScale.toFloat()) {
-        MobileShell(controller = controller, meta = meta, rows = rows)
+    GfsTheme(dark = dark, fontScale = meta.fontScale.toFloat(), uiPrefs = uiPrefs) {
+        MobileShell(
+            controller = controller,
+            meta = meta,
+            rows = rows,
+            uiPrefs = uiPrefs,
+            onUiPrefsChange = { updated ->
+                uiPrefs = updated
+                saveUiPrefs(updated)
+            },
+        )
     }
 }
 
 @Composable
 private fun SplashScreen(error: String?, onRetry: () -> Unit) {
     val palette = LocalGfsTheme.current.palette
-    val type = LocalGfsType.current
+    val colors = MiuixTheme.colorScheme
     Box(
-        modifier = Modifier.fillMaxSize().background(palette.background),
+        modifier = Modifier.fillMaxSize().background(colors.surface),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -107,15 +120,18 @@ private fun SplashScreen(error: String?, onRetry: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "GitHub Fork 同步",
-                style = type.display(20f, palette.ink, weight = FontWeight.SemiBold),
+                style = MiuixTheme.textStyles.title2,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
             )
             Spacer(Modifier.height(12.dp))
             if (error == null) {
-                GfsSpinner(size = 22.dp, color = palette.accent)
+                GfsSpinner(size = 22.dp, color = colors.primary)
             } else {
                 Text(
                     text = "初始化失败：$error",
-                    style = type.style(13f, palette.danger),
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.error,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 )
                 Spacer(Modifier.height(12.dp))

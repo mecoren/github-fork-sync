@@ -20,7 +20,7 @@ $repoRoot = (Resolve-Path (Join-Path $appRoot "../..")).Path
 Set-Location $appRoot
 
 if (-not $env:JAVA_HOME) {
-    throw "JAVA_HOME is not set. JDK 25 is required by SaltUI JVM artifacts."
+    throw "JAVA_HOME is not set. JDK 25 is required by the mobile-cmp build."
 }
 $javaExe = Join-Path $env:JAVA_HOME "bin/java.exe"
 if (-not (Test-Path $javaExe)) {

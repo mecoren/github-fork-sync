@@ -1,49 +1,36 @@
-@file:OptIn(com.moriafly.salt.ui.UnstableSaltUiApi::class)
-
 package ai.githubforksync.mobile.ui.components
 
 import ai.githubforksync.mobile.theme.GfsIcon
 import ai.githubforksync.mobile.theme.GfsSpinner
-import ai.githubforksync.mobile.theme.LocalGfsFontScale
 import ai.githubforksync.mobile.theme.LocalGfsTheme
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
+import ai.githubforksync.mobile.theme.gfsIconVector
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.moriafly.salt.ui.Button
-import com.moriafly.salt.ui.ButtonAppearance
-import com.moriafly.salt.ui.ButtonIntent
-import com.moriafly.salt.ui.Card
-import com.moriafly.salt.ui.ControlSize
-import com.moriafly.salt.ui.SaltTheme
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 
 enum class GfsButtonTone { Primary, Secondary, Danger, Ghost }
 
-/** SaltUI 按钮统一出口：主操作 Filled，次操作 Subtle，危险操作 Destructive。 */
+/** Miuix 按钮统一出口：主操作填充主色，次操作填充次级面，危险操作使用错误色。 */
 @Composable
 fun GfsButton(
     text: String,
@@ -55,38 +42,44 @@ fun GfsButton(
     enabled: Boolean = true,
     compact: Boolean = false,
 ) {
-    val colors = SaltTheme.colors
-    val scale = LocalGfsFontScale.current
-    val appearance = when {
-        !enabled -> ButtonAppearance.Subtle
-        tone == GfsButtonTone.Primary || tone == GfsButtonTone.Danger -> ButtonAppearance.Filled
-        tone == GfsButtonTone.Secondary -> ButtonAppearance.Subtle
-        else -> ButtonAppearance.Plain
-    }
-    val contentColor = when {
-        !enabled -> colors.subText.copy(alpha = 0.6f)
-        tone == GfsButtonTone.Primary || tone == GfsButtonTone.Danger -> colors.onHighlight
-        else -> colors.text
+    val colors = when (tone) {
+        GfsButtonTone.Primary -> ButtonDefaults.buttonColorsPrimary()
+        GfsButtonTone.Danger -> ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.error,
+            contentColor = MiuixTheme.colorScheme.onError,
+        )
+        GfsButtonTone.Secondary -> ButtonDefaults.buttonColors()
+        GfsButtonTone.Ghost -> ButtonDefaults.buttonColors(
+            color = Color.Transparent,
+            disabledColor = Color.Transparent,
+            contentColor = MiuixTheme.colorScheme.primary,
+            disabledContentColor = MiuixTheme.colorScheme.disabledOnPrimaryButton,
+        )
     }
     Button(
         onClick = { if (!busy) onClick() },
         modifier = modifier.heightIn(min = if (compact) 36.dp else 44.dp),
         enabled = enabled,
-        appearance = appearance,
-        intent = if (tone == GfsButtonTone.Danger) ButtonIntent.Destructive else ButtonIntent.Normal,
-        size = if (compact) ControlSize.Small else ControlSize.Regular,
+        minHeight = if (compact) 36.dp else 44.dp,
+        minWidth = 0.dp,
+        cornerRadius = if (compact) 14.dp else 16.dp,
+        insideMargin = PaddingValues(
+            horizontal = if (compact) 12.dp else 16.dp,
+            vertical = if (compact) 6.dp else 10.dp,
+        ),
+        colors = colors,
     ) {
+        val contentColor = LocalContentColor.current
         if (busy) {
             GfsSpinner(size = 16.dp, color = contentColor)
+            Spacer(Modifier.width(6.dp))
         } else if (icon != null) {
-            GfsIcon(name = icon, size = 16.dp, color = contentColor)
+            GfsIcon(icon, 16.dp, contentColor)
+            Spacer(Modifier.width(6.dp))
         }
-        if (busy || icon != null) Spacer(Modifier.width(6.dp))
         Text(
             text = text,
-            color = contentColor,
-            fontSize = ((if (compact) 13f else 14f) * scale).sp,
-            fontWeight = FontWeight.Medium,
+            style = MiuixTheme.textStyles.body2,
             maxLines = 1,
         )
     }
@@ -104,70 +97,46 @@ fun GfsIconButton(
     iconSize: Dp = 20.dp,
     background: Color = Color.Transparent,
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(background)
-            .semantics {
-                role = Role.Button
-                this.contentDescription = contentDescription
-            }
-            .clickable(
-                interactionSource = rememberInteraction(),
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(size),
+        enabled = enabled,
+        backgroundColor = background,
+        cornerRadius = size / 2,
+        minWidth = size,
+        minHeight = size,
     ) {
         GfsIcon(
             name = icon,
             size = iconSize,
             color = if (enabled) tint else tint.copy(alpha = 0.35f),
+            contentDescription = contentDescription,
         )
     }
+}
+
+@Composable
+fun GfsLeadingIcon(icon: String, enabled: Boolean = true) {
+    Icon(
+        imageVector = remember(icon) { gfsIconVector(icon) },
+        contentDescription = null,
+        modifier = Modifier.padding(end = 8.dp).size(28.dp),
+        tint = if (enabled) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+    )
 }
 
 @Composable
 fun GfsCard(
     modifier: Modifier = Modifier,
-    color: Color = LocalGfsTheme.current.palette.card,
-    shape: RoundedCornerShape = RoundedCornerShape(16.dp),
-    content: @Composable () -> Unit,
+    color: Color = MiuixTheme.colorScheme.surfaceContainer,
+    cornerRadius: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier,
-        shape = shape,
-        color = color,
-        border = null,
-    ) {
-        content()
-    }
-}
-
-@Composable
-fun GfsCardRow(
-    modifier: Modifier = Modifier,
-    color: Color = LocalGfsTheme.current.palette.card,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = color,
-        border = null,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
-    }
-}
-
-@Composable
-private fun rememberInteraction(): MutableInteractionSource = androidx.compose.runtime.remember {
-    MutableInteractionSource()
+        cornerRadius = cornerRadius,
+        insideMargin = PaddingValues(0.dp),
+        colors = CardDefaults.defaultColors(color = color),
+        content = content,
+    )
 }

@@ -2,11 +2,11 @@
 
 ## 1. 背景与目标
 
-在 `apps/mobile-cmp` 新建移动端应用，使用 **Compose Multiplatform + Miuix + SaltUI** 交付可发布的移动端客户端，替代 Flutter 移动端成为新的移动功能与体验基准。
+在 `apps/mobile-cmp` 新建移动端应用，使用 **Compose Multiplatform + Miuix** 交付可发布的移动端客户端，替代 Flutter 移动端成为新的移动功能与体验基准。
 
 - 功能逻辑、交互流程、状态、文案、错误口径与 `apps/multi-flutter` 移动端完全一致，不新增也不缺失业务行为。
-- 视觉以 `c001apk` 的 Miuix 界面语言为主（布局、元素尺寸、间距比例、色彩体系），列表形态与整体美学对标 Salt Player / SaltUI；组件在 Miuix 与 SaltUI 中择优融合。
-- 动效以 Miuix 原生实现为基准，SaltUI 更优的原生效果可融合。
+- 视觉采用 Miuix 原生 OS4 体系：OS4 玻璃顶栏（渐进模糊、大标题收起）、OS4 玻璃胶囊底栏、Miuix 原生色板与偏好组件；全部页面与组件使用 Miuix，不引入其他 UI 组件库。
+- 动效以 Miuix 原生实现为基准（含 `springAnimateToPage` 弹簧切页）。
 - 性能（启动、滚动帧耗时、响应延迟、内存占用）全面优于 Flutter 移动端。
 - 完整复刻 Flutter 发版流程：版本号管理、自动化构建校验、多平台打包、测试验收、灰度发布、正式发布、回滚预案，并建立常态化对标校验与报告机制。
 
@@ -16,20 +16,19 @@
 |---|---|---|
 | Kotlin | 2.5.0 | 与工作区 Compose 端一致 |
 | Compose Multiplatform | 1.13.0 | Android + Desktop 预览；iOS 源码结构保留 |
-| Miuix | 0.9.5-rc06 | `miuix-ui` / `miuix-preference`；与 `c001apk` 参考版本一致，Maven Central 最新版 |
-| SaltUI | 3.1.0 | Maven Central 最新版；用于按钮、卡片、对话框等可控融合点 |
+| Miuix | 0.9.5-rc06 | `miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol` |
 | Android Gradle Plugin | 9.4.1 | compileSdk 37.2 / minSdk 24 / targetSdk 37 |
-| JDK | 25 | SaltUI JVM 产物要求（class file 69） |
+| JDK | 25 | Gradle 与 Miuix 组件构建要求 |
 | Rust 桥 | `gfs-bridge` + `gfs-jni` | 业务状态全部复用 `crates/gfs-*` |
 
-约束：除 Compose / Miuix / SaltUI 外不引入其他 UI 框架或第三方组件库；图标沿用仓库内 Lucide 路径表。
+约束：除 Compose / Miuix 外不引入其他 UI 框架或第三方组件库；图标统一使用 Miuix 图标库（`miuix-icons-symbol`）。
 
 ## 3. 功能矩阵（与 multi-flutter 移动端逐项对齐）
 
 | 模块 | 功能项 | 验收口径 |
 |---|---|---|
 | 启动 | Intent `fixture` / `page` / `theme` 注入；fixture 500 行模拟仓库 | APK 启动与桌面预览均可进入指定页/主题 |
-| 导航 | 顶栏标题/当前 Token/主题切换；三页：仓库、令牌、设置；平板左侧 Miuix NavigationRail；手机底部 Miuix FloatingNavigationBar；页面 180ms 入场 | 三页切换状态不丢失，系统返回键按浮层优先级关闭 |
+| 导航 | 每页独立 OS4 玻璃顶栏（大标题 + 当前 Token + 主题切换）；三页：仓库、令牌、设置；手机 OS4 玻璃胶囊底栏；平板左侧 Miuix NavigationRail；左右滑动切页（HorizontalPager + 弹簧动画） | 三页切换/滑动状态同步不丢失，系统返回键按浮层优先级关闭 |
 | 仓库页 | 搜索框（可清空）、下拉刷新、2×2 指标带（总数/Fork/落后/已选） | 与 Flutter 数据与文案一致 |
 | 仓库页 | 范围分段 Fork/全部、状态筛选胶囊（全部/落后/领先/最新/异常 + 计数）、检查、同步选中、字段入口、全选 | 所有操作直通 Rust 命令；忙碌状态禁用/转圈 |
 | 仓库页 | 单列仓库卡片：勾选（仅 Fork）、Fork/普通图标、owner/name、描述、状态点、更新时间、主页链接；详情选中高亮；点击打开详情、长按打开操作面板 | 字段显隐受 `meta.columns` 控制；44dp 触控热区 |
@@ -38,7 +37,7 @@
 | 操作面板 | Rust 生成的菜单项、子菜单、返回、禁用项、图标/勾选/提示 | 13 类行/表头动作均可触发 |
 | 字段面板 | 排序（升序/降序）、字段显隐（名称锁定）、上移/下移、自动宽度、全宽、恢复默认 | 映射到 Rust 布局命令，与 Flutter 一致 |
 | 令牌页 | 名称 + Token 输入、掩码/明文切换、保存、编辑、取消、设为当前、显示/隐藏明文、删除确认、安全存储说明 | 使用 Android Keystore 包裹密钥 + `tokens.dat`，重启保持 |
-| 设置页 | 外观（跟随系统/亮/暗）、字号 100/110/125%、并发 2/4/8、关于版本/框架/GitHub API 文档、fixture 提示 | 改动即时生效并由 Rust 持久化 |
+| 设置页 | 主题设置子页（系统主题色、主题颜色 20 项含 6 位十六进制自定义颜色输入、调色风格 9 项、深色主题 跟随系统/总是开启/总是关闭、纯黑背景、底栏切换触感）、字号 100/110/125%、并发 2/4/8、关于子页（版本、框架、GitHub API 文档、fixture 提示） | 主题/字号/并发由 Rust 持久化，新增外观偏好由本地 UiPrefs 持久化；改动即时生效 |
 | 浮层 | Token 底部面板、确认/删除对话框、Toast（5s，由 Rust deadline 驱动） | 返回键优先级：对话框 → 菜单 → Token 面板 → 字段/详情面板 |
 | 无障碍 | 图标按钮 contentDescription、44dp 触控目标、深色/浅色对比度 | TalkBack 可读取主要操作 |
 
@@ -46,30 +45,30 @@
 
 ### 4.1 视觉基准
 
-- 主参考：`D:/DevTools/project/refproj/c001apk`（Miuix 0.9.5-rc06）：浅灰页面底 `#F7F7F7`、白色 `surfaceContainer` 分组卡片、圆角 16–20dp、无重描边、大标题 + 居中顶栏、选中胶囊、底部悬浮导航、设置分组偏好。
-- 列表与氛围：Salt Player / SaltUI：近白底、蓝色高亮 `#3482FF`、时间线卡片、悬浮胶囊状态条、克制的阴影与毛玻璃感（不引入额外库）。
-- 辅助参考：`NexioSchedule`（分组列表留白与信息密度）、`Melox`（次级操作与卡片层次）。
+- 全部界面使用 Miuix 0.9.5 原生组件与 OS4 玻璃体系：顶部 `GlassTopAppBar`（渐进模糊 + 可收起大标题 + 玻璃图标按钮），底部 `GlassNavigationBar`（玻璃胶囊 + 选中指示胶囊），页面底 `surface`、分组卡 `surfaceContainer`，设置页使用 `SmallTitle` + `Card` + 原生偏好行。
+- 强调色与 Miuix 默认色板一致（亮 `#3482FF` / 暗 `#277AF7`）；主题配置与 Miuix 参考实现保持一致：`系统主题色` 开关、`主题颜色` 20 项（默认/19 个内置种子色/自定义 6 位十六进制输入）、`调色风格` 9 项、`深色主题`（跟随系统/总是开启/总是关闭）、`纯黑背景` 开关；暗色页面底与卡片面为 `#101010`（纯黑时 `#000000`）。
+- 图标统一使用 Miuix 变量符号（`miuix-icons-symbol`，28dp 默认画布）：设置项、导航、顶栏、按钮与菜单图标风格一致。
 
 ### 4.2 令牌
 
 | 令牌 | 亮色 | 暗色 |
 |---|---|---|
-| accent | `#3478F6` | `#2F7CF6` |
-| 页面底 `surface` | `#F5F5F7` | `#000000` |
-| 卡片 `surfaceContainer` | `#FFFFFF` | `#1C1C1E` |
-| 高层面 `surfaceContainerHigh` | `#F0F0F0` | `#2C2C2E` |
+| accent | `#3482FF` | `#277AF7` |
+| 页面底 `surface` | `#F7F7F7` | `#101010`（纯黑 `#000000`） |
+| 卡片 `surfaceContainer` | `#FFFFFF` | `#242424` |
+| 高层面 `surfaceContainerHigh` | `#F0F0F0` | `#292929` |
 | 主文字 `onSurface` | `#000000` | `#F2F2F2` |
-| 次文字 | `#8A8A8E` | `#98989F` |
-| 分隔线 | `#E5E5EA` | `#38383A` |
-| 成功 / 警告 / 错误 | `#34C759` / `#FF9F0A` / `#FF3B30` | `#30D158` / `#FFD60A` / `#FF453A` |
+| 次文字 | `#99000000` | `#80FFFFFF` |
+| 分隔线 | `#E0E0E0` | `#393939` |
+| 成功 / 警告 / 错误 | `#34C759` / `#FF9F0A` / `#E94634` | `#30D158` / `#FFD60A` / `#F12522` |
 
 ### 4.3 尺寸与动效
 
-- 页面左右边距 16dp；卡片圆角 16dp；列表卡片间距 8dp；卡片内边距 12–14dp。
-- 指标带 2×2 分组卡（单格高 82dp，内部分隔线 1dp）；搜索框 46dp 高胶囊；筛选胶囊 36dp 高。
-- 手机底部 Miuix `FloatingNavigationBar` 悬浮胶囊 + 安全区，平板左侧 Miuix `NavigationRail`；顶栏为 Miuix 风格居中标题栏（18sp SemiBold）+ 左侧 Token 胶囊 + 右侧主题切换。
-- 底部抽屉顶部圆角 24dp，把手 36×4dp，支持下滑 80dp 或快速下滑关闭。
-- 页面入场 180ms 淡入 + 上移；Miuix 原生按压/开关/导航动效优先；减少动态效果时跳过非必要动画。
+- 页面左右边距 12dp；卡片圆角 16dp；列表卡片间距 10dp；卡片内边距 12–16dp。
+- 指标带 2×2 分组卡（单格高 82dp，内部分隔线 1dp）；搜索框为 Miuix `TextField` 圆角 20dp；筛选胶囊 36dp 高。
+- 手机底部 `GlassNavigationBar` 胶囊（水平留白 16dp、底部安全区 + 8dp 且不小于 24dp），平板左侧 Miuix `NavigationRail`；每页顶栏为 `GlassTopAppBar`，右侧为 Token 胶囊与主题切换玻璃按钮。
+- 底部抽屉与对话框使用 Miuix `OverlayBottomSheet` / `OverlayDialog`（拖拽关闭、遮罩、返回关闭）。
+- 页面切换使用 `HorizontalPager` + Miuix `springAnimateToPage`；设置子页打开时隐藏底栏/状态胶囊并禁用滑动；Miuix 原生按压/开关/导航动效优先。
 
 ## 5. 性能指标
 
@@ -95,7 +94,7 @@
 
 1. `:composeApp:desktopTest` 与 `:composeApp:lintDebug` 通过。
 2. `scripts/build-android-jni.ps1` 构建 arm64-v8a / x86_64 JNI；`assembleDebug` / `assembleRelease` 产出 APK；`bundleRelease` 产出 AAB。
-3. 桌面预览 420×900 亮/暗主题截图与 `c001apk` 视觉一致（卡片、字体、间距、颜色令牌）。
+3. 桌面预览 420×900 亮/暗主题截图与 Miuix OS4 规范一致（顶栏/底栏玻璃、卡片、字体、间距、颜色令牌）。
 4. 第 3 节功能矩阵逐项通过；fixture 500 行列表可用、长按/筛选/详情/令牌/设置可用。
 5. 性能数据与对比记录写入 `prd/mobile-cmp/verification.md`。
 6. 根 `README.md` 增加应用一览、启动、编译、构建、产物、前置条件；发布流程文档齐全。
