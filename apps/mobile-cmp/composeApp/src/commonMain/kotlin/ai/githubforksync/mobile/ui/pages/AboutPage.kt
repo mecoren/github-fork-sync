@@ -3,6 +3,7 @@ package ai.githubforksync.mobile.ui.pages
 import ai.githubforksync.mobile.core.AppController
 import ai.githubforksync.mobile.core.MetaSnapshot
 import ai.githubforksync.mobile.platform.openUrl
+import ai.githubforksync.mobile.platform.platformAppVersion
 import ai.githubforksync.mobile.theme.GfsIcon
 import ai.githubforksync.mobile.ui.components.GfsLeadingIcon
 import ai.githubforksync.mobile.ui.components.GfsPageScaffold
@@ -88,7 +89,7 @@ fun AboutPage(
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = "版本 ${controller.appVersion()}",
+                        text = "版本 ${platformAppVersion(controller.appVersion())}",
                         style = MiuixTheme.textStyles.footnote1,
                         color = colors.onSurfaceVariantSummary,
                         textAlign = TextAlign.Center,
