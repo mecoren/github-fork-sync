@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-
 package ai.githubforksync.mobile.theme
 
 import androidx.compose.runtime.Composable
@@ -19,5 +17,3 @@ internal actual fun systemPrefersDark(): Boolean = try {
 
 @Composable
 internal actual fun systemDarkTheme(): Boolean = remember { systemPrefersDark() }
-
-internal actual fun prefersReducedMotion(): Boolean = false

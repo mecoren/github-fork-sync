@@ -25,7 +25,11 @@ internal object SecureVaultKey {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val stored = prefs.getString(ENTRY, null)
         if (stored != null) {
-            runCatching { return decrypt(Base64.decode(stored, Base64.NO_WRAP)) }
+            try {
+                return decrypt(Base64.decode(stored, Base64.NO_WRAP))
+            } catch (_: Throwable) {
+                // Keystore 主密钥失效时重建数据密钥，旧 tokens.dat 将不可读。
+            }
         }
         val raw = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val encrypted = encrypt(raw)

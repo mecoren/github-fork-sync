@@ -58,9 +58,9 @@ fun GfsButton(
     }
     Button(
         onClick = { if (!busy) onClick() },
-        modifier = modifier.heightIn(min = if (compact) 36.dp else 44.dp),
+        modifier = modifier.heightIn(min = 44.dp),
         enabled = enabled,
-        minHeight = if (compact) 36.dp else 44.dp,
+        minHeight = 44.dp,
         minWidth = 0.dp,
         cornerRadius = if (compact) 14.dp else 16.dp,
         insideMargin = PaddingValues(
@@ -97,14 +97,15 @@ fun GfsIconButton(
     iconSize: Dp = 20.dp,
     background: Color = Color.Transparent,
 ) {
+    val touchSize = maxOf(size, 44.dp)
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(size),
+        modifier = modifier.size(touchSize),
         enabled = enabled,
         backgroundColor = background,
-        cornerRadius = size / 2,
-        minWidth = size,
-        minHeight = size,
+        cornerRadius = touchSize / 2f,
+        minWidth = touchSize,
+        minHeight = touchSize,
     ) {
         GfsIcon(
             name = icon,

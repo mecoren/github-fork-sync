@@ -88,6 +88,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentColors
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.NavigationRail
@@ -122,7 +124,6 @@ fun MobileShell(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val searchFocus = remember { FocusRequester() }
-    var searchFocused by remember { mutableStateOf(false) }
     var columnsOpen by remember { mutableStateOf(false) }
     var settingsSubpageOpen by remember { mutableStateOf(false) }
     val shellBackdrop = rememberPageBackdrop()
@@ -133,7 +134,7 @@ fun MobileShell(
 
     LaunchedEffect(controller) {
         controller.effects.collect { effect ->
-            applyEffect(effect, searchFocus) { searchFocused = true }
+            applyEffect(effect, searchFocus)
         }
     }
 
@@ -268,7 +269,6 @@ fun MobileShell(
                                 onUiPrefsChange = onUiPrefsChange,
                                 pagerState = pagerState,
                                 searchFocus = searchFocus,
-                                onSearchFocus = { searchFocused = it },
                                 bottomPadding = pageBottomPadding,
                                 settingsBottomPadding = if (settingsSubpageOpen) 24.dp else pageBottomPadding,
                                 pageActions = pageActions,
@@ -287,7 +287,6 @@ fun MobileShell(
                             onUiPrefsChange = onUiPrefsChange,
                             pagerState = pagerState,
                             searchFocus = searchFocus,
-                            onSearchFocus = { searchFocused = it },
                             bottomPadding = pageBottomPadding,
                             settingsBottomPadding = if (settingsSubpageOpen) 24.dp else pageBottomPadding,
                             pageActions = pageActions,
@@ -417,7 +416,6 @@ private fun PagePager(
     onUiPrefsChange: (UiPrefs) -> Unit,
     pagerState: androidx.compose.foundation.pager.PagerState,
     searchFocus: FocusRequester,
-    onSearchFocus: (Boolean) -> Unit,
     bottomPadding: androidx.compose.ui.unit.Dp,
     settingsBottomPadding: androidx.compose.ui.unit.Dp,
     pageActions: @Composable RowScope.() -> Unit,
@@ -457,7 +455,6 @@ private fun PagePager(
                 meta = meta,
                 rows = rows,
                 searchFocus = searchFocus,
-                onSearchFocus = onSearchFocus,
                 bottomPadding = bottomPadding,
                 onOpenColumns = onOpenColumns,
                 actions = pageActions,
@@ -470,15 +467,19 @@ private fun PagePager(
 private fun TokenPill(meta: MetaSnapshot, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val palette = LocalGfsTheme.current.palette
-    Card(
-        modifier = Modifier.height(40.dp),
-        cornerRadius = 20.dp,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-        colors = CardDefaults.defaultColors(color = colors.surfaceContainer.copy(alpha = 0.92f)),
+    Button(
         onClick = onClick,
+        modifier = Modifier.height(44.dp),
+        minWidth = 0.dp,
+        minHeight = 44.dp,
+        cornerRadius = 22.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = colors.surfaceContainer.copy(alpha = 0.92f),
+            contentColor = colors.onSurface,
+        ),
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     ) {
         Row(
-            modifier = Modifier.height(40.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -704,7 +705,6 @@ private fun TokenOptionRow(token: TokenDto, onClick: () -> Unit) {
 private fun applyEffect(
     effect: EffectDto,
     searchFocus: FocusRequester,
-    markSearchFocused: () -> Unit,
 ) {
     when (effect.kind) {
         "open_url" -> openUrl(effect.text)
@@ -715,7 +715,6 @@ private fun applyEffect(
             } catch (_: Throwable) {
                 // 搜索框尚未挂载（例如在令牌页触发）时忽略。
             }
-            markSearchFocused()
         }
     }
 }

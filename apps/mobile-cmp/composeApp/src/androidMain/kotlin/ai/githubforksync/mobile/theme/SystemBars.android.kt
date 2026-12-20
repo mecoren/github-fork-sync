@@ -3,6 +3,7 @@ package ai.githubforksync.mobile.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -19,7 +20,17 @@ actual fun ApplySystemBars(dark: Boolean) {
         @Suppress("DEPRECATION")
         window.statusBarColor = Color.Transparent.toArgb()
         @Suppress("DEPRECATION")
-        window.navigationBarColor = Color.Transparent.toArgb()
+        window.navigationBarColor = if (Build.VERSION.SDK_INT < 26 && !dark) {
+            Color(0xFF202020).toArgb()
+        } else {
+            Color.Transparent.toArgb()
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            @Suppress("DEPRECATION")
+            window.isStatusBarContrastEnforced = false
+            @Suppress("DEPRECATION")
+            window.isNavigationBarContrastEnforced = false
+        }
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !dark
             isAppearanceLightNavigationBars = !dark

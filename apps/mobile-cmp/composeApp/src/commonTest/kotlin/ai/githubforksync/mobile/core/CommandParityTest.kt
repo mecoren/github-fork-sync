@@ -171,7 +171,7 @@ class CommandParityTest {
         assertEquals(1.1, meta.fontScale)
         assertEquals(3, meta.columns.size)
         assertNotNull(meta.detail)
-        assertEquals("rust-lang/sample", meta.detail?.fullName)
+        assertEquals("rust-lang/sample", meta.detail.fullName)
         assertEquals(true, meta.layout.autoWidth)
         assertEquals(listOf(1L, 2L, 3L), meta.selectedIds)
         assertEquals(1, meta.tokens.size)

@@ -2,30 +2,27 @@ package ai.githubforksync.mobile.ui.components
 
 import ai.githubforksync.mobile.theme.GfsIcon
 import ai.githubforksync.mobile.theme.GfsSpinner
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,23 +34,30 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.ui.state.ToggleableState
 
 @Composable
 fun GfsCheckbox(
@@ -69,9 +73,11 @@ fun GfsCheckbox(
         checked -> ToggleableState.On
         else -> ToggleableState.Off
     }
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .size(44.dp)
+            .clip(CircleShape)
             .semantics {
                 role = Role.Checkbox
                 this.contentDescription = contentDescription
@@ -79,15 +85,26 @@ fun GfsCheckbox(
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = LocalIndication.current,
                 enabled = enabled,
-            ) { onCheckedChange?.invoke(!checked) },
+                role = Role.Checkbox,
+            ) {
+                haptics.performHapticFeedback(
+                    when (state) {
+                        ToggleableState.Off -> HapticFeedbackType.ToggleOn
+                        ToggleableState.On -> HapticFeedbackType.ToggleOff
+                        ToggleableState.Indeterminate -> HapticFeedbackType.SegmentTick
+                    },
+                )
+                onCheckedChange?.invoke(!checked)
+            },
         contentAlignment = Alignment.Center,
     ) {
         Checkbox(
             state = state,
             onClick = null,
-            enabled = true,
+            enabled = enabled,
+            modifier = Modifier.clearAndSetSemantics { },
         )
     }
 }
@@ -99,36 +116,23 @@ fun GfsSearchField(
     modifier: Modifier = Modifier,
     placeholder: String = "搜索仓库…",
     focusRequester: FocusRequester? = null,
-    onFocusChanged: (Boolean) -> Unit = {},
     onClear: (() -> Unit)? = null,
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
-    LaunchedEffect(value) {
-        if (field.text != value) {
-            field = TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
-        }
-    }
+    val field = rememberTextFieldState(value)
+    SyncTextFieldState(field, value, onValueChange)
     var focused by remember { mutableStateOf(false) }
     TextField(
-        value = field,
-        onValueChange = {
-            field = it
-            onValueChange(it.text)
-        },
+        state = field,
         modifier = modifier
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged {
-                focused = it.isFocused
-                onFocusChanged(it.isFocused)
-            },
+            .onFocusChanged { focused = it.isFocused },
         insideMargin = DpSize(14.dp, 10.dp),
         cornerRadius = 20.dp,
         label = placeholder,
         useLabelAsPlaceholder = true,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {}),
         leadingIcon = {
             GfsIcon(
                 "search",
@@ -141,7 +145,6 @@ fun GfsSearchField(
                 GfsIconButton(
                     icon = "circle-x",
                     contentDescription = "清空搜索",
-                    size = 36.dp,
                     iconSize = 17.dp,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     onClick = { onClear?.invoke() ?: onValueChange("") },
@@ -160,37 +163,37 @@ fun GfsFilterChip(
     count: Int? = null,
 ) {
     val colors = MiuixTheme.colorScheme
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        modifier = modifier
-            .height(36.dp)
-            .clip(shape)
-            .background(if (selected) colors.primary else colors.surfaceContainer, shape)
-            .semantics {
-                role = Role.Tab
-                this.selected = selected
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    val buttonColors = if (selected) {
+        ButtonDefaults.buttonColorsPrimary()
+    } else {
+        ButtonDefaults.buttonColors(
+            color = colors.surfaceContainer,
+            contentColor = colors.onSurface,
+        )
+    }
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(36.dp).semantics { this.selected = selected },
+        minWidth = 0.dp,
+        minHeight = 36.dp,
+        cornerRadius = 18.dp,
+        colors = buttonColors,
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     ) {
+        val contentColor = LocalContentColor.current
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote1,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) colors.onPrimary else colors.onSurface,
+            color = contentColor,
             maxLines = 1,
         )
         if (count != null) {
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = count.toString(),
                 style = MiuixTheme.textStyles.footnote2,
-                color = if (selected) colors.onPrimary.copy(alpha = 0.82f) else colors.onSurfaceVariantSummary,
+                color = contentColor.copy(alpha = 0.82f),
                 maxLines = 1,
             )
         }
@@ -205,56 +208,22 @@ fun GfsSegmented(
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    val trackShape = RoundedCornerShape(14.dp)
-    BoxWithConstraints(
-        modifier = modifier
-            .height(42.dp)
-            .clip(trackShape)
-            .background(colors.secondaryContainer, trackShape)
-            .padding(3.dp),
-    ) {
-        val count = options.size.coerceAtLeast(1)
-        val itemWidth = (maxWidth - 6.dp) / count
-        val indicatorX by animateDpAsState(
-            targetValue = itemWidth * selectedIndex.coerceIn(0, count - 1),
-            animationSpec = tween(durationMillis = 220),
-            label = "segment-x",
-        )
-        Box(
-            modifier = Modifier
-                .offset(x = indicatorX)
-                .width(itemWidth)
-                .height(36.dp)
-                .background(colors.surfaceContainer, RoundedCornerShape(11.dp)),
-        )
-        Row(Modifier.fillMaxWidth().height(36.dp)) {
-            options.forEachIndexed { index, label ->
-                val chosen = index == selectedIndex
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                        .semantics {
-                            role = Role.Tab
-                            selected = chosen
-                        }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onSelect(index) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MiuixTheme.textStyles.body2,
-                        fontWeight = if (chosen) FontWeight.Medium else FontWeight.Normal,
-                        color = if (chosen) colors.onSurface else colors.onSurfaceVariantSummary,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
+    GlassSegmentedTabRow(
+        tabs = options,
+        selectedIndex = selectedIndex.coerceIn(0, options.lastIndex.coerceAtLeast(0)),
+        onSelect = onSelect,
+        backdrop = rememberLayerBackdrop(),
+        modifier = modifier.height(42.dp),
+        height = 42.dp,
+        surfaceAlpha = 0f,
+        stroke = null,
+        shadow = null,
+        material = null,
+        trackColor = colors.secondaryContainer,
+        indicatorColor = colors.surfaceContainer,
+        selectedContentColor = colors.onSurface,
+        contentColor = colors.onSurfaceVariantSummary,
+    )
 }
 
 @Composable

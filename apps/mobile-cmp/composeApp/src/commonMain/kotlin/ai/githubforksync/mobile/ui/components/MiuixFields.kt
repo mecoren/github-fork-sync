@@ -5,19 +5,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -34,32 +31,38 @@ fun GfsMiuixTextField(
     masked: Boolean = false,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    LaunchedEffect(value) {
-        if (field.text != value) {
-            field = TextFieldValue(value, TextRange(value.length))
-        }
-    }
+    val field = rememberTextFieldState(value)
+    SyncTextFieldState(field, value, onValueChange)
     val textStyle = if (mono) {
         MiuixTheme.textStyles.main.copy(fontFamily = FontFamily.Monospace)
     } else {
         MiuixTheme.textStyles.main
     }
     TextField(
-        value = field,
-        onValueChange = {
-            field = it
-            onValueChange(it.text)
-        },
+        state = field,
         modifier = modifier.fillMaxWidth(),
         cornerRadius = 14.dp,
         label = label,
         useLabelAsPlaceholder = true,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = textStyle,
-        visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = if (masked) {
+            KeyboardOptions(keyboardType = KeyboardType.Password)
+        } else {
+            KeyboardOptions.Default
+        },
+        outputTransformation = if (masked) TokenMaskOutputTransformation else null,
         trailingIcon = trailingIcon,
     )
+}
+
+/** 逐字符等长替换为圆点，保持光标与选区映射不变。 */
+private object TokenMaskOutputTransformation : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        if (length > 0) {
+            replace(0, length, "•".repeat(length))
+        }
+    }
 }
 
 /** 图标 + 说明文字，用于页面底部提示。 */

@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +60,6 @@ fun DetailSheet(
             GfsIconButton(
                 icon = "window-close",
                 contentDescription = "关闭详情",
-                size = 40.dp,
                 iconSize = 18.dp,
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 onClick = onClose,
@@ -162,7 +162,6 @@ private fun DetailHeader(detail: DetailDto, onClose: (() -> Unit)? = null, showN
                 "关闭详情",
                 onClick = onClose,
                 tint = colors.onSurfaceVariantSummary,
-                size = 40.dp,
                 iconSize = 18.dp,
             )
         }
@@ -223,10 +222,8 @@ private fun DetailInfo(detail: DetailDto) {
                 style = MiuixTheme.textStyles.footnote1,
                 color = colors.primary,
                 modifier = Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { openUrl(detail.homepage) }
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { openUrl(detail.homepage) }
                     .padding(vertical = 4.dp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -255,10 +252,11 @@ private fun AddressRow(label: String, text: String, url: String?) {
             modifier = Modifier
                 .weight(1f)
                 .then(
-                    if (url == null) Modifier else Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { openUrl(url) },
+                    if (url == null) {
+                        Modifier
+                    } else {
+                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { openUrl(url) }
+                    },
                 ),
         )
     }

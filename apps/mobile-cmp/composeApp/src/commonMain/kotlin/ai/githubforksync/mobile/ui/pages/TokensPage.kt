@@ -134,7 +134,6 @@ fun TokensPage(
                                 GfsIconButton(
                                     icon = if (revealInput) "eye-off" else "eye",
                                     contentDescription = if (revealInput) "隐藏 Token" else "显示 Token",
-                                    size = 36.dp,
                                     iconSize = 18.dp,
                                     tint = colors.onSurfaceVariantSummary,
                                     onClick = { revealInput = !revealInput },
@@ -257,9 +256,9 @@ private fun TokenCard(
         color = if (token.active) palette.selectionTint else colors.surfaceContainer,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             GfsDot(if (token.active) palette.success else colors.onSurfaceVariantActions, 8.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -295,7 +294,6 @@ private fun TokenCard(
             GfsIconButton(
                 icon = "check",
                 contentDescription = if (token.active) "已是当前 Token" else "设为当前",
-                size = 38.dp,
                 iconSize = 17.dp,
                 enabled = !token.active,
                 tint = if (token.active) palette.accent else colors.onSurfaceVariantSummary,
@@ -304,7 +302,6 @@ private fun TokenCard(
             GfsIconButton(
                 icon = if (token.revealed) "eye-off" else "eye",
                 contentDescription = if (token.revealed) "隐藏明文" else "显示明文",
-                size = 38.dp,
                 iconSize = 17.dp,
                 tint = colors.onSurfaceVariantSummary,
                 onClick = onReveal,
@@ -312,7 +309,6 @@ private fun TokenCard(
             GfsIconButton(
                 icon = "pencil",
                 contentDescription = "编辑 Token",
-                size = 38.dp,
                 iconSize = 17.dp,
                 tint = colors.onSurfaceVariantSummary,
                 onClick = onEdit,
@@ -320,7 +316,6 @@ private fun TokenCard(
             GfsIconButton(
                 icon = "trash",
                 contentDescription = "删除 Token",
-                size = 38.dp,
                 iconSize = 17.dp,
                 tint = colors.error,
                 onClick = onDelete,

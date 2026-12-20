@@ -100,7 +100,6 @@ fun ColumnsSheet(
                     GfsIconButton(
                         icon = "arrow-up",
                         contentDescription = "按${ColumnLabels[key] ?: key}升序",
-                        size = 36.dp,
                         iconSize = 16.dp,
                         tint = if (ascActive) colors.primary else colors.onSurfaceVariantSummary,
                         background = if (ascActive) colors.primary.copy(alpha = 0.12f) else Color.Transparent,
@@ -109,7 +108,6 @@ fun ColumnsSheet(
                     GfsIconButton(
                         icon = "arrow-down",
                         contentDescription = "按${ColumnLabels[key] ?: key}降序",
-                        size = 36.dp,
                         iconSize = 16.dp,
                         tint = if (descActive) colors.primary else colors.onSurfaceVariantSummary,
                         background = if (descActive) colors.primary.copy(alpha = 0.12f) else Color.Transparent,
@@ -118,7 +116,6 @@ fun ColumnsSheet(
                     GfsIconButton(
                         icon = "chevron-up",
                         contentDescription = "上移 ${ColumnLabels[key] ?: key}",
-                        size = 36.dp,
                         iconSize = 16.dp,
                         enabled = canMoveUp,
                         tint = colors.onSurfaceVariantSummary,
@@ -129,7 +126,6 @@ fun ColumnsSheet(
                     GfsIconButton(
                         icon = "chevron-down",
                         contentDescription = "下移 ${ColumnLabels[key] ?: key}",
-                        size = 36.dp,
                         iconSize = 16.dp,
                         enabled = canMoveDown,
                         tint = colors.onSurfaceVariantSummary,

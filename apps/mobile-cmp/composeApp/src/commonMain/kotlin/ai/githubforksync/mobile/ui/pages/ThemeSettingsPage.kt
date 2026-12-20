@@ -198,7 +198,11 @@ private fun CustomThemeColorDialog(
     val hex = text.text.toString()
     val canSave = hex.length == 6
     LaunchedEffect(Unit) {
-        runCatching { focusRequest.requestFocus() }
+        try {
+            focusRequest.requestFocus()
+        } catch (_: Throwable) {
+            // 对话框尚未挂载焦点节点时忽略自动聚焦失败。
+        }
     }
     OverlayDialog(
         show = true,

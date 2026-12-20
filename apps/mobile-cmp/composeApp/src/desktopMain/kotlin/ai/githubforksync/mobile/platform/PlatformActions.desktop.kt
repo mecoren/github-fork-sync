@@ -10,9 +10,11 @@ actual fun copyToClipboard(text: String) {
 }
 
 actual fun openUrl(url: String) {
-    runCatching {
+    try {
         if (Desktop.isDesktopSupported()) {
             Desktop.getDesktop().browse(URI(url))
         }
+    } catch (_: Throwable) {
+        // 桌面预览环境不支持浏览器打开时忽略。
     }
 }

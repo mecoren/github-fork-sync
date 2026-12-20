@@ -25,8 +25,6 @@ internal expect fun systemPrefersDark(): Boolean
 @Composable
 internal expect fun systemDarkTheme(): Boolean
 
-internal expect fun prefersReducedMotion(): Boolean
-
 val LocalGfsTheme = staticCompositionLocalOf {
     GfsThemeData(dark = false, palette = DefaultGfsPalette)
 }
@@ -86,20 +84,23 @@ fun GfsTheme(
     ) {
         themeControllerFor(dark, uiPrefs)
     }
-    val colors = resolveThemeColors(controller.currentColors(), dark, uiPrefs.pureBlack)
-    MiuixTheme(colors = colors) {
-        val palette = paletteFromMiuix(dark, MiuixTheme.colorScheme)
-        val density = LocalDensity.current
-        val scale = fontScale.coerceIn(0.8f, 1.5f)
-        val scaledDensity = remember(density, scale) {
-            Density(density.density, density.fontScale * scale)
+    // 外层 controller 提供 LocalColorSchemeMode 等原生上下文，内层覆盖纯黑/暗色页面底。
+    MiuixTheme(controller = controller) {
+        val colors = resolveThemeColors(MiuixTheme.colorScheme, dark, uiPrefs.pureBlack)
+        MiuixTheme(colors = colors) {
+            val palette = paletteFromMiuix(dark, MiuixTheme.colorScheme)
+            val density = LocalDensity.current
+            val scale = fontScale.coerceIn(0.8f, 1.5f)
+            val scaledDensity = remember(density, scale) {
+                Density(density.density, density.fontScale * scale)
+            }
+            CompositionLocalProvider(
+                LocalGfsTheme provides GfsThemeData(dark = dark, palette = palette),
+                LocalDensity provides scaledDensity,
+                LocalContentColor provides palette.ink,
+                content = content,
+            )
         }
-        CompositionLocalProvider(
-            LocalGfsTheme provides GfsThemeData(dark = dark, palette = palette),
-            LocalDensity provides scaledDensity,
-            LocalContentColor provides palette.ink,
-            content = content,
-        )
     }
 }
 

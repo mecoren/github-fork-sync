@@ -24,7 +24,6 @@ import ai.githubforksync.mobile.ui.components.rememberPageBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +43,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun ReposPage(
@@ -69,7 +68,6 @@ fun ReposPage(
     meta: MetaSnapshot,
     rows: RowsSnapshot,
     searchFocus: FocusRequester,
-    onSearchFocus: (Boolean) -> Unit,
     bottomPadding: Dp,
     onOpenColumns: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
@@ -107,7 +105,6 @@ fun ReposPage(
                             value = meta.query,
                             onValueChange = { controller.dispatch(CoreCommand.QueryChanged(it)) },
                             focusRequester = searchFocus,
-                            onFocusChanged = onSearchFocus,
                             onClear = { controller.dispatch(CoreCommand.ClearSearch) },
                             modifier = Modifier.padding(horizontal = 2.dp),
                         )
@@ -362,11 +359,7 @@ private fun ListHeader(controller: AppController, meta: MetaSnapshot, onOpenColu
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onOpenColumns,
-                )
+                .clickable(onClick = onOpenColumns)
                 .padding(horizontal = 6.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -404,6 +397,7 @@ private fun RepoCard(
         colors = CardDefaults.defaultColors(
             color = if (detailSelected) palette.selectionTint else colors.surfaceContainer,
         ),
+        pressFeedbackType = PressFeedbackType.Sink,
         onClick = { controller.dispatch(CoreCommand.SelectDetail(row.id)) },
         onLongPress = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)

@@ -35,7 +35,11 @@ internal class PerfFrameRecorder(private val activity: ComponentActivity) {
     }
 
     fun stop() {
-        runCatching { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+        try {
+            activity.window.removeOnFrameMetricsAvailableListener(listener)
+        } catch (_: Throwable) {
+            // Activity 已销毁时忽略移除监听失败。
+        }
     }
 
     private companion object {
