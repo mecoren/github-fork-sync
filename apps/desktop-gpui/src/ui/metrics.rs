@@ -1,4 +1,3 @@
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::{
@@ -13,57 +12,46 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     div()
         .h(px(theme::METRICS_HEIGHT))
         .flex_shrink_0()
-        .my(px(12.))
+        .my(px(14.))
         .flex()
         .overflow_hidden()
-        .rounded(px(theme::CARD_RADIUS))
+        .rounded(px(theme::PANEL_RADIUS))
         .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.surface)
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
         .child(metric(
             &palette,
             "仓库总数",
             metrics.repos.to_string(),
             "已加载到本地的仓库",
-            palette.ink,
-            false,
+            palette.ink3,
         ))
         .child(metric(
             &palette,
             "Fork 数",
             metrics.forks.to_string(),
             "可检查与同步的 Fork",
-            palette.accent,
-            true,
+            palette.ink2,
         ))
         .child(metric(
             &palette,
             "落后上游",
             metrics.behind.to_string(),
             "默认分支落后于上游",
-            palette.warning,
-            true,
+            palette.warn,
         ))
         .child(metric(
             &palette,
             "已选 Fork",
             metrics.selected.to_string(),
             "将参与批量同步",
-            palette.accent,
-            true,
+            palette.accent_ink,
         ))
         .into_any_element()
 }
 
-/// Argus 的 vitals 卡带里的一列：圆点标签、display 字体大数字、下方说明。
-fn metric(
-    palette: &Palette,
-    label: &str,
-    value: String,
-    hint: &str,
-    color: Hsla,
-    divided: bool,
-) -> AnyElement {
+/// 数据面板里的一列：状态点 + 指标名、表格数字大数字、下方说明。
+fn metric(palette: &Palette, label: &str, value: String, hint: &str, color: Hsla) -> AnyElement {
     div()
         .flex_1()
         .min_w_0()
@@ -71,11 +59,8 @@ fn metric(
         .flex()
         .flex_col()
         .justify_center()
-        .gap(px(3.))
-        .px(px(12.))
-        .when(divided, |this| {
-            this.border_l_1().border_color(palette.stroke)
-        })
+        .gap(px(2.))
+        .px(px(16.))
         .child(
             div()
                 .h(theme::font(12.) * 1.4)
@@ -83,7 +68,7 @@ fn metric(
                 .items_center()
                 .gap(px(6.))
                 .text_size(theme::font(12.))
-                .text_color(palette.muted)
+                .text_color(palette.ink3)
                 .child(widgets::dot(color, 6.))
                 .child(label.to_owned()),
         )
@@ -93,9 +78,9 @@ fn metric(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .font_family(theme::display())
-                .text_size(theme::font(22.))
-                .font_weight(FontWeight(330.))
-                .line_height(relative(1.05))
+                .text_size(theme::font(24.))
+                .font_weight(theme::TITLE_WEIGHT)
+                .line_height(relative(1.1))
                 .text_color(palette.ink)
                 .child(value),
         )
@@ -105,8 +90,8 @@ fn metric(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_size(theme::font(12.))
-                .text_color(palette.muted)
+                .text_size(theme::font(11.5))
+                .text_color(palette.ink3)
                 .child(hint.to_owned()),
         )
         .into_any_element()

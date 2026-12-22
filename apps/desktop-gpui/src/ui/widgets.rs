@@ -1,3 +1,8 @@
+//! 通用视觉基元：按钮、分段控件、输入面、状态符号与占位态。
+//!
+//! 设计语言参考 Linear：暖灰画布、7% 白描边、小圆角 chip、主题蓝只留给
+//! 选中态与唯一主按钮；语义色只出现在 ≤16pt 的状态符号里。
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -9,19 +14,21 @@ use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use gfs_model::StatusKind;
+
 use crate::theme::{self, Palette};
 use crate::ui::icon_motion;
 
-/// Argus 按钮的色调：默认、主色、危险、幽灵。
+/// 按钮色调：主按钮（主题蓝）、次级、幽灵、危险。
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
-    Plain,
-    Accent,
-    Danger,
+    Primary,
+    Secondary,
     Ghost,
+    Danger,
 }
 
-/// 与 Argus 相同的提亮（界面的 `filter: brightness(1.08)`）。
+/// 悬停提亮（保持色相，只抬一点亮度）。
 fn brighter(color: Hsla) -> Hsla {
     Hsla {
         l: (color.l * 1.08).min(1.),
@@ -30,57 +37,54 @@ fn brighter(color: Hsla) -> Hsla {
 }
 
 impl Tone {
-    fn colors(self, palette: &Palette) -> (Hsla, Hsla, Hsla) {
-        let clear = palette.background.opacity(0.);
+    fn foreground(self, palette: &Palette) -> Hsla {
         match self {
-            Tone::Plain => (palette.control, palette.ink, palette.stroke),
-            Tone::Accent => (palette.accent, palette.on_accent, clear),
-            Tone::Danger => (palette.danger, palette.on_danger, clear),
-            Tone::Ghost => (clear, palette.ink, clear),
+            Tone::Primary => palette.on_accent,
+            Tone::Secondary | Tone::Danger => palette.ink,
+            Tone::Ghost => palette.ink2,
         }
     }
 }
 
-/// Argus 的 `.btn`：32px 高、1px 描边（默认按钮底部更强）、4px 圆角、13px 文字。
-/// 直接用基础按钮着色，不让组件库 0.11 的 Button 变体按主题令牌重新着色。
+/// 30px 高、8px 圆角、13px 文字的紧凑按钮。
 pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
     let palette = *palette;
-    let (bg, fg, border) = tone.colors(&palette);
+    let clear = palette.canvas.opacity(0.);
+    let (bg, border) = match tone {
+        Tone::Primary => (palette.accent, clear),
+        Tone::Secondary => (palette.control, palette.hairline_strong),
+        Tone::Ghost => (clear, clear),
+        Tone::Danger => (palette.urgent, clear),
+    };
     Button::new(id)
         .relative()
-        .h(px(32.))
-        .px(px(12.))
+        .h(px(30.))
+        .px(px(11.))
         .flex_shrink_0()
         .gap(px(6.))
-        .rounded(px(4.))
+        .justify_center()
+        .rounded(px(theme::CONTROL_RADIUS))
         .border_1()
         .border_color(border)
         .bg(bg)
-        .text_color(fg)
+        .text_color(tone.foreground(&palette))
         .text_size(theme::font(13.))
         .font_weight(theme::LABEL_WEIGHT)
         .whitespace_nowrap()
-        .hover(move |style| {
-            style.bg(match tone {
-                Tone::Plain => palette.control_hover,
-                Tone::Ghost => palette.hover,
-                Tone::Accent => brighter(palette.accent),
-                Tone::Danger => brighter(palette.danger),
-            })
+        .hover(move |style| match tone {
+            Tone::Primary => style.bg(brighter(palette.accent)),
+            Tone::Secondary => style.bg(palette.control_hover),
+            Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
+            Tone::Danger => style.bg(brighter(palette.urgent)),
         })
         .active(move |style| match tone {
-            Tone::Plain | Tone::Ghost => style.bg(palette.press).text_color(palette.muted),
-            Tone::Accent => style.bg(palette.accent.opacity(0.9)),
-            Tone::Danger => style.bg(palette.danger.opacity(0.9)),
-        })
-        .when(tone == Tone::Plain, |button| {
-            button.child(control_edge(&palette))
+            Tone::Primary => style.bg(palette.accent.opacity(0.88)),
+            Tone::Secondary | Tone::Ghost => style.bg(palette.press),
+            Tone::Danger => style.bg(palette.urgent.opacity(0.88)),
         })
 }
 
 /// 带图标与文字的按钮：图标在前、文字在后，图标可播放悬浮动效。
-/// 与 `Button::icon().label()` 使用同一套内容布局，但不走组件内置图标，
-/// 以便把图标换成可动画的元素。
 pub fn icon_text_button(
     id: impl Into<ElementId>,
     control: impl Into<SharedString>,
@@ -92,10 +96,9 @@ pub fn icon_text_button(
 ) -> Button {
     let control: SharedString = control.into();
     let label: SharedString = label.into();
-    // 忙碌时图标换成加载指示器；颜色沿用按钮文字色，保证各色调下都协调。
-    let (_, foreground, _) = tone.colors(palette);
+    let foreground = tone.foreground(palette);
     let leading = if busy {
-        loading_spinner(&control, 16., foreground)
+        loading_spinner(&control, 14., foreground)
     } else {
         icon_motion::moving_icon(&control, icon, None, None)
     };
@@ -115,7 +118,7 @@ pub fn with_icon_probe(button: Button, control: impl Into<SharedString>) -> Div 
         .child(icon_motion::icon_probe(&control))
 }
 
-/// Argus 风格的方形图标按钮（32×32、4px 圆角），图标可播放悬浮动效。
+/// 30×30 的幽灵图标按钮，图标可播放悬浮动效。
 pub fn icon_button(
     control: impl Into<SharedString>,
     icon: IconName,
@@ -124,119 +127,13 @@ pub fn icon_button(
 ) -> Button {
     let control: SharedString = control.into();
     button(control.clone(), palette, tone)
-        .w(px(32.))
+        .w(px(30.))
         .px(px(0.))
         .child(icon_motion::moving_icon(&control, icon, None, None))
 }
 
-/// Argus 控制面的更强底边（`control_edge`）：Flux 工具栏按钮与输入框共用。
-pub fn control_edge(palette: &Palette) -> Div {
-    div()
-        .absolute()
-        .left(px(3.))
-        .right(px(3.))
-        .bottom(px(-1.))
-        .h(px(1.))
-        .bg(palette.control_edge)
-}
-
-/// 输入框获得内容时的 accent 底边，叠在 1px 描边之上。
-pub fn accent_edge(color: Hsla, width: Pixels) -> Div {
-    div()
-        .absolute()
-        .left(px(3.))
-        .right(px(3.))
-        .bottom_0()
-        .h(width)
-        .bg(color)
-}
-
-/// Argus 的 `::placeholder`：绝对定位在输入文字起点，13px、ink-3、单行。
-pub fn input_placeholder(text: &str, left: Pixels, right: Pixels, palette: &Palette) -> Div {
-    div()
-        .absolute()
-        .top_0()
-        .bottom_0()
-        .left(left)
-        .right(right)
-        .flex()
-        .items_center()
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .text_size(theme::font(13.))
-        .line_height(relative(1.25))
-        .text_color(palette.faint)
-        .child(text.to_owned())
-}
-
-/// Argus 的输入框面（标题栏搜索框与全部表单输入框共用）：32px 高、4px 圆角。
-/// 空闲：`control` 面 + `stroke` 描边 + 更强底边，悬停提亮；
-/// 聚焦：`layer_strong` 面 + 2px accent 底边；
-/// 有内容：accent 55% 描边 + 淡 accent 面 + 1px accent 底边。
-pub fn input_face(
-    id: impl Into<ElementId>,
-    palette: &Palette,
-    focused: bool,
-    filled: bool,
-    placeholder: Option<(&str, Pixels, Pixels)>,
-    input: impl IntoElement,
-) -> Stateful<Div> {
-    let (border, background) = if filled {
-        (
-            palette.accent.opacity(0.55),
-            theme::mix(palette.control, palette.accent, 0.09),
-        )
-    } else {
-        // 常态直接使用可输入/聚焦时的白色层面：灰色 control 面看起来像禁用。
-        (palette.stroke, palette.layer_strong)
-    };
-    let edge = if focused {
-        Some(px(2.))
-    } else {
-        filled.then_some(px(1.))
-    };
-    let face = div()
-        .relative()
-        .size_full()
-        .flex()
-        .items_center()
-        .rounded(px(4.))
-        .border_1()
-        .border_color(border)
-        .bg(background)
-        .when(!filled && !focused, {
-            let palette = *palette;
-            // 悬停只淡淡提亮一层 accent，不再回到灰色的 control 面。
-            move |this| {
-                this.hover(move |style| {
-                    style.bg(theme::mix(palette.layer_strong, palette.accent, 0.05))
-                })
-            }
-        })
-        .when(edge.is_none(), |this| this.child(control_edge(palette)))
-        .when_some(placeholder, |this, (text, left, right)| {
-            this.child(input_placeholder(text, left, right, palette))
-        })
-        .child(input);
-    div()
-        .id(id)
-        .relative()
-        .h(px(32.))
-        .child(face)
-        .when_some(edge, |this, width| {
-            this.child(accent_edge(palette.accent, width))
-        })
-}
-
-/// Argus 的 32×32 工具按钮面：描边 + `control` 底色 + 更强底边，
-/// 悬停/按下使用 Fluent 控件色。调用方决定内容（图标、旋转指示器）。
-pub fn tool_face(id: impl Into<ElementId>, palette: &Palette) -> Button {
-    button(id, palette, Tone::Plain).w(px(32.)).px(px(0.))
-}
-
-/// 32×32 的图标工具按钮（刷新、详情栏开关等）：图标可播放悬浮动效，
-/// 加载时原地换成旋转指示器；`toggled` 为真时图标用主题色（与 Argus 的
-/// 按下面一致，例如详情栏打开时的面板按钮）。
+/// 工具栏上的图标工具按钮：加载时原地换成旋转指示器；`toggled` 为真时
+/// 使用选中面（surface-2 + ink）。
 pub fn tool_button(
     control: impl Into<SharedString>,
     palette: &Palette,
@@ -245,12 +142,19 @@ pub fn tool_button(
     toggled: bool,
 ) -> Button {
     let control: SharedString = control.into();
-    let face = tool_face(control.clone(), palette);
+    let palette = *palette;
+    let face = button(control.clone(), &palette, Tone::Ghost)
+        .w(px(30.))
+        .px(px(0.))
+        .when(toggled, |this| {
+            this.bg(palette.surface2)
+                .border_color(palette.hairline)
+                .text_color(palette.ink)
+        });
     if loading {
-        face.child(loading_spinner(&control, 16., palette.ink))
+        face.child(loading_spinner(&control, 14., palette.ink2))
     } else {
-        let color = toggled.then_some(palette.accent);
-        face.child(icon_motion::moving_icon(&control, icon, color, None))
+        face.child(icon_motion::moving_icon(&control, icon, None, None))
     }
 }
 
@@ -262,53 +166,213 @@ pub fn text_tooltip(
     move |window, cx| gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
 }
 
-pub fn card(palette: &Palette) -> Div {
+/// 数据面板（surface-1 + 14px 圆角 + hairline 描边）。
+pub fn panel(palette: &Palette) -> Div {
     div()
-        .rounded(px(theme::CARD_RADIUS))
+        .rounded(px(theme::PANEL_RADIUS))
         .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
 }
 
 pub fn dot(color: Hsla, size: f32) -> Div {
     div()
         .w(px(size))
         .h(px(size))
-        .rounded(px(size / 2.))
+        .rounded_full()
         .bg(color)
         .flex_shrink_0()
 }
 
-/// Argus 的页面栏：单行 32px，20px display 标题与副标题同行，右侧放工具按钮。
-pub fn page_header(
-    palette: &Palette,
-    title: impl Into<SharedString>,
-    subtitle: impl Into<SharedString>,
-    actions: impl IntoElement,
-) -> AnyElement {
+/// 列表行左侧图标块：28px、7px 圆角、surface-2 底 + hairline 描边（Linear 列表行图标）。
+pub fn row_icon(palette: &Palette, icon: IconName, size: f32, icon_color: Hsla) -> AnyElement {
     div()
-        .h(px(32.))
+        .size(px(size))
         .flex_shrink_0()
         .flex()
         .items_center()
-        .gap_4()
+        .justify_center()
+        .rounded(px(theme::ROW_ICON_RADIUS))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.surface2)
+        .child(
+            Icon::new(icon)
+                .size(px((size * 0.5).round()))
+                .text_color(icon_color),
+        )
+        .into_any_element()
+}
+
+/// 详情页属性 chip：高 26、radius 6、hairline 描边、12pt 图标 + 13pt 文字。
+pub fn chip(
+    palette: &Palette,
+    icon: Option<IconName>,
+    text: impl Into<SharedString>,
+) -> AnyElement {
+    div()
+        .h(px(26.))
+        .px(px(8.))
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .flex_shrink_0()
+        .rounded(px(theme::CHIP_RADIUS))
+        .border_1()
+        .border_color(palette.hairline)
+        .text_size(theme::font(13.))
+        .text_color(palette.ink2)
+        .whitespace_nowrap()
+        .when_some(icon, |this, icon| {
+            this.child(Icon::new(icon).size(px(12.)).text_color(palette.ink3))
+        })
+        .child(text.into())
+        .into_any_element()
+}
+
+/// 分区标签：13 medium ink-3，放在区块上方 10pt（由调用方留白实现）。
+pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(theme::font(13.))
+        .font_weight(theme::LABEL_WEIGHT)
+        .text_color(palette.ink3)
+        .child(text.into())
+}
+
+/// 键帽提示：单行 mono 10.5，白 5% 底 + hairline 描边。
+pub fn kbd(palette: &Palette, label: impl Into<SharedString>) -> Div {
+    div()
+        .h(px(18.))
+        .px(px(5.))
+        .flex()
+        .items_center()
+        .flex_shrink_0()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.control)
+        .font_family(theme::mono())
+        .text_size(theme::font(10.5))
+        .line_height(relative(1.))
+        .text_color(palette.ink3)
+        .child(label.into())
+}
+
+/// 小而精确的状态符号（≤16pt），语义色只出现在这里：
+///
+/// - `Problem`：urgent 描边圆角方块内「!」（空心线性符号，与其他状态符号一致）
+/// - `Behind`：三格信号柱，按落后提交数点亮 1–3 格（warn）；未亮格 ink-3 35%
+/// - `Ahead`：中性圆环上箭头（ink-2）
+/// - `Latest / Synced`：ok 圆圈勾
+/// - `Checking`：accent-ink 旋转环
+/// - `Unknown`：ink-3 空心环
+pub fn status_symbol(palette: &Palette, kind: StatusKind, behind: u32, size: f32) -> AnyElement {
+    let body: AnyElement = match kind {
+        StatusKind::Problem => div()
+            .size(px(size))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px((size * 0.3).max(3.)))
+            .border_1()
+            .border_color(palette.urgent)
+            .text_color(palette.urgent)
+            .font_family(theme::display())
+            .font_weight(FontWeight::BOLD)
+            .text_size(theme::font(size * 0.7))
+            .line_height(relative(1.))
+            .child("!")
+            .into_any_element(),
+        StatusKind::Behind => {
+            let lit = if behind == 0 {
+                2
+            } else if behind == 1 {
+                1
+            } else if behind <= 4 {
+                2
+            } else {
+                3
+            };
+            let dim = palette.ink3.opacity(0.35);
+            let bar = |height: f32, on: bool| {
+                div()
+                    .w(px((size * 0.17).max(2.)))
+                    .h(px(size * height))
+                    .rounded(px(1.))
+                    .bg(if on { palette.warn } else { dim })
+            };
+            div()
+                .size(px(size))
+                .flex()
+                .items_end()
+                .justify_center()
+                .gap(px((size * 0.1).max(1.5)))
+                .pb(px(size * 0.06))
+                .child(bar(0.36, lit >= 1))
+                .child(bar(0.58, lit >= 2))
+                .child(bar(0.82, lit >= 3))
+                .into_any_element()
+        }
+        StatusKind::Ahead => Icon::new(IconName::CircleArrowUp)
+            .size(px(size))
+            .text_color(palette.ink2)
+            .into_any_element(),
+        StatusKind::Latest | StatusKind::Synced => Icon::new(IconName::CircleCheck)
+            .size(px(size))
+            .text_color(palette.ok)
+            .into_any_element(),
+        StatusKind::Checking => Icon::new(IconName::LoaderCircle)
+            .size(px(size))
+            .text_color(palette.accent_ink)
+            .into_any_element(),
+        StatusKind::Unknown => div()
+            .size(px(size * 0.6))
+            .rounded_full()
+            .border_1()
+            .border_color(palette.ink3.opacity(0.55))
+            .into_any_element(),
+    };
+    div()
+        .size(px(size))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(body)
+        .into_any_element()
+}
+
+/// 页面标题栏：左侧 26px medium 标题，右侧 12px 元信息与操作（同一基线）。
+pub fn page_header(
+    palette: &Palette,
+    title: impl Into<SharedString>,
+    meta: impl Into<SharedString>,
+    actions: impl IntoElement,
+) -> AnyElement {
+    div()
+        .h(px(44.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(
+            div()
+                .flex_shrink_0()
+                .whitespace_nowrap()
+                .font_family(theme::sans())
+                .text_size(theme::font(26.))
+                .font_weight(theme::LABEL_WEIGHT)
+                .line_height(relative(1.15))
+                .text_color(palette.ink)
+                .child(title.into()),
+        )
         .child(
             div()
                 .min_w_0()
                 .flex()
                 .items_baseline()
                 .gap_2()
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .whitespace_nowrap()
-                        .font_family(theme::display())
-                        .text_size(theme::font(20.))
-                        // Argus 的中文标题最终由 YaHei UI 常规字面渲染，
-                        // 这里用同一个标签字重保持观感一致。
-                        .font_weight(theme::LABEL_WEIGHT)
-                        .child(title.into()),
-                )
+                .pb(px(3.))
                 .child(
                     div()
                         .min_w_0()
@@ -316,8 +380,8 @@ pub fn page_header(
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .text_size(theme::font(12.))
-                        .text_color(palette.muted)
-                        .child(subtitle.into()),
+                        .text_color(palette.ink3)
+                        .child(meta.into()),
                 ),
         )
         .child(div().flex_1())
@@ -325,10 +389,7 @@ pub fn page_header(
         .into_any_element()
 }
 
-/// Orbit 桌面端加载指示器的几何尺寸。
-///
-/// 比例与原实现一致：描边 8%、绕行半径 42%、点半径 34%；
-/// 描边取整到物理像素，避免细环发虚。
+/// 加载指示器的几何尺寸（描边 8%、绕行半径 42%、点半径 34%）。
 struct SpinnerGeometry {
     stroke: f32,
     radius: f32,
@@ -345,10 +406,7 @@ fn spinner_geometry(side: f32) -> SpinnerGeometry {
     }
 }
 
-/// Orbit 风格的加载指示器：细轨道环内有一个 12 点方向的实心点，
-/// 整组以 1.2 秒一圈匀速旋转；开启“减少动态效果”时停在初始姿态。
-///
-/// `control` 用于区分同一界面内同时出现的多个指示器。
+/// 细轨道环内有一个实心点沿轨道匀速旋转；开启“减少动态效果”时停在初始姿态。
 pub fn loading_spinner(control: &str, side: f32, color: Hsla) -> AnyElement {
     div()
         .w(px(side))
@@ -401,7 +459,7 @@ fn push_circle(builder: &mut PathBuilder, center: Point<Pixels>, radius: Pixels)
     builder.close();
 }
 
-/// 加载中的占位状态：Orbit 风格旋转指示器 + 标题 + 提示。
+/// 加载中的占位状态：细环指示器 + 标题 + 提示。
 pub fn loading_state(
     palette: &Palette,
     title: impl Into<SharedString>,
@@ -409,7 +467,7 @@ pub fn loading_state(
 ) -> AnyElement {
     state_layout(
         palette,
-        loading_spinner("page-loading", 40., palette.faint),
+        loading_spinner("page-loading", 28., palette.ink3),
         title.into(),
         hint.into(),
         None,
@@ -425,9 +483,16 @@ pub fn empty_state(
 ) -> AnyElement {
     state_layout(
         palette,
-        Icon::new(icon)
-            .size(px(40.))
-            .text_color(palette.faint)
+        div()
+            .size(px(44.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(12.))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.surface1)
+            .child(Icon::new(icon).size(px(20.)).text_color(palette.ink3))
             .into_any_element(),
         title.into(),
         hint.into(),
@@ -449,12 +514,14 @@ fn state_layout(
         .flex_col()
         .items_center()
         .justify_center()
-        .gap(px(10.))
+        .gap(px(9.))
         .child(leading)
         .child(
             div()
-                .text_size(theme::font(13.5))
+                .pt(px(2.))
+                .text_size(theme::font(14.5))
                 .font_weight(theme::LABEL_WEIGHT)
+                .text_color(palette.ink)
                 .child(title),
         )
         .child(
@@ -462,7 +529,8 @@ fn state_layout(
                 .max_w(px(360.))
                 .text_center()
                 .text_size(theme::font(12.5))
-                .text_color(palette.muted)
+                .line_height(relative(1.55))
+                .text_color(palette.ink3)
                 .child(hint),
         )
         .when_some(action, |this, action| this.child(action))
@@ -477,6 +545,7 @@ pub struct Segment {
     id: SharedString,
     label: SharedString,
     icon: Option<IconName>,
+    symbol: Option<(StatusKind, u32)>,
     count: Option<usize>,
     selected: bool,
     on_click: Option<SegmentClick>,
@@ -492,6 +561,7 @@ impl Segment {
             id: id.into(),
             label: label.into(),
             icon: None,
+            symbol: None,
             count: None,
             selected,
             on_click: None,
@@ -500,6 +570,12 @@ impl Segment {
 
     pub fn icon(mut self, icon: IconName) -> Self {
         self.icon = Some(icon);
+        self
+    }
+
+    /// 用状态符号替代图标（筛选分段使用）。
+    pub fn symbol(mut self, kind: StatusKind, behind: u32) -> Self {
+        self.symbol = Some((kind, behind));
         self
     }
 
@@ -572,14 +648,12 @@ fn update_slide(
 pub use gfs_session::SegmentStyle;
 
 /// 按表格可用宽度选择分段控件的紧凑层级；阈值随字号缩放。
-/// 工具栏右侧已有检查状态、同步选中与详情开关，状态分段需要更早收起，
-/// 避免右侧操作按钮被卡片裁切。
 pub fn segment_style(table_width: f32) -> SegmentStyle {
     let scale = f32::from(theme::font(13.)) / 13.;
     SegmentStyle::for_width(table_width, scale)
 }
 
-/// Argus 分段控件：轨道 + 可滑动的描边胶囊 + 图标/文字选项。
+/// 分段控件：surface-1 轨道 + 可滑动的 surface-2 胶囊 + 图标/状态符号/计数。
 pub fn segmented(
     control: impl Into<SharedString>,
     palette: &Palette,
@@ -622,37 +696,20 @@ pub fn segmented(
         .gap(px(2.))
         .p(px(2.))
         .flex_shrink_0()
-        .rounded(px(6.))
-        .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
+        .rounded(px(9.))
+        .bg(palette.surface1)
         .on_prepaint(remember_segment_anchor(track_key.clone()));
     if let Some(to) = to {
-        // 胶囊 = 选项的盒 + 1px 描边；面画在描边内部，阴影只在亮色不透明面上绘制。
         let pill = div()
             .absolute()
-            .top(px(1.))
-            .bottom(px(1.))
-            .left(px(to.left - 1.))
-            .w(px(to.width + 2.))
-            .rounded(px(5.))
+            .top(px(2.))
+            .bottom(px(2.))
+            .left(px(to.left))
+            .w(px(to.width))
+            .rounded(px(7.))
+            .bg(palette.surface2)
             .border_1()
-            .border_color(palette.stroke)
-            .child(
-                div()
-                    .size_full()
-                    .rounded(px(4.))
-                    .bg(palette.control_checked),
-            )
-            .when(palette.control_checked.a >= 1., |this| {
-                this.shadow(vec![BoxShadow {
-                    color: hsla(0., 0., 0., 0.08),
-                    offset: point(px(0.), px(1.)),
-                    blur_radius: px(2.),
-                    spread_radius: px(0.),
-                    inset: false,
-                }])
-            });
+            .border_color(palette.hairline);
         let pill = match (from, generation > 0) {
             (Some(from), true) if !icon_motion::still() && from != to => pill
                 .with_animation(
@@ -665,7 +722,7 @@ pub fn segmented(
                         let t = theme::ease_move(delta);
                         let left = from.left + (to.left - from.left) * t;
                         let width = from.width + (to.width - from.width) * t;
-                        pill.left(px(left - 1.)).w(px(width + 2.))
+                        pill.left(px(left)).w(px(width))
                     },
                 )
                 .into_any_element(),
@@ -678,14 +735,15 @@ pub fn segmented(
             id,
             label,
             icon,
+            symbol,
             count,
             selected: _,
             on_click,
         } = segment;
         let chosen = index == selected;
         let option_control = SharedString::from(format!("{track_key}:{index}"));
-        let has_icon = icon.is_some();
         let icon_only = !style.shows_label();
+        let has_icon = icon.is_some() && symbol.is_none();
         let tip: SharedString = match count {
             Some(count) if !style.shows_count() => format!("{label} {count}").into(),
             _ => label.clone(),
@@ -698,19 +756,17 @@ pub fn segmented(
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(6.))
-            .px(px(if icon_only { 8. } else { 10. }))
-            .rounded(px(4.))
+            .gap(px(5.))
+            .px(px(if icon_only { 8. } else { 9. }))
+            .rounded(px(7.))
             .cursor_pointer()
             .whitespace_nowrap()
             .text_size(theme::font(13.))
-            .text_color(if chosen { palette.ink } else { palette.muted })
+            .text_color(if chosen { palette.ink } else { palette.ink3 })
             // 首帧还没有测量结果：由选中项自己先画胶囊面，下一帧换成真正的胶囊。
-            .when(chosen && to.is_none(), |this| {
-                this.bg(palette.control_checked)
-            })
+            .when(chosen && to.is_none(), |this| this.bg(palette.surface2))
             .when(!chosen, |this| {
-                this.hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+                this.hover(move |style| style.bg(palette.hover).text_color(palette.ink2))
             })
             .when(style != SegmentStyle::Full, |this| {
                 this.tooltip(text_tooltip(tip.clone()))
@@ -721,13 +777,15 @@ pub fn segmented(
                 }
             })
             .on_prepaint(remember_segment_anchor(item_key(index)));
-        if let Some(icon) = icon {
-            let color = if chosen { palette.ink } else { palette.muted };
+        if let Some((kind, behind)) = symbol {
+            option = option.child(status_symbol(&palette, kind, behind, 13.));
+        } else if let Some(icon) = icon {
+            let color = if chosen { palette.ink } else { palette.ink3 };
             option = option.child(icon_motion::moving_icon(
                 &option_control,
                 icon,
                 Some(color),
-                None,
+                Some(px(14.)),
             ));
         }
         if style.shows_label() {
@@ -736,9 +794,14 @@ pub fn segmented(
         if let Some(count) = count
             && style.shows_count()
         {
-            option = option.child(div().text_color(palette.faint).child(count.to_string()));
+            option = option.child(
+                div()
+                    .text_size(theme::font(12.))
+                    .text_color(if chosen { palette.ink2 } else { palette.ink3 })
+                    .child(count.to_string()),
+            );
         }
-        // 与 Argus 一致：只有未选中项在悬停时播放图标动效。
+        // 只有未选中项在悬停时播放图标动效。
         if !chosen && has_icon {
             option = option.child(icon_motion::icon_probe(&option_control));
         }
@@ -747,32 +810,63 @@ pub fn segmented(
     track.into_any_element()
 }
 
-pub fn info_row(
+/// 输入框面：32px 高、8px 圆角、surface-1 底 + hairline 描边；
+/// 悬停提亮描边，聚焦换成 accent-ink 描边与细焦点环；占位文字 13px ink-3。
+pub fn input_face(
+    id: impl Into<ElementId>,
     palette: &Palette,
-    label: impl Into<SharedString>,
-    value: impl IntoElement,
-) -> AnyElement {
-    div()
+    focused: bool,
+    _filled: bool,
+    placeholder: Option<(&str, Pixels, Pixels)>,
+    input: impl IntoElement,
+) -> Stateful<Div> {
+    let palette = *palette;
+    let border = if focused {
+        palette.accent_ink.opacity(0.65)
+    } else {
+        palette.hairline_strong
+    };
+    let face = div()
+        .relative()
+        .size_full()
         .flex()
-        .items_start()
-        .gap_3()
-        .py(px(5.))
-        .child(
-            div()
-                .w(px(76.))
-                .flex_shrink_0()
-                .text_size(theme::font(12.))
-                .text_color(palette.muted)
-                .child(label.into()),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_size(theme::font(12.5))
-                .child(value),
-        )
-        .into_any_element()
+        .items_center()
+        .rounded(px(theme::CONTROL_RADIUS))
+        .border_1()
+        .border_color(border)
+        .bg(palette.surface1)
+        .when(focused, |this| {
+            this.shadow(vec![BoxShadow {
+                color: palette.accent_ink.opacity(0.16),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(2.),
+                inset: false,
+            }])
+        })
+        .when(!focused, |this| {
+            this.hover(move |style| style.border_color(palette.hairline_strong))
+        })
+        .when_some(placeholder, |this, (text, left, right)| {
+            this.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(left)
+                    .right(right)
+                    .flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_size(theme::font(13.))
+                    .line_height(relative(1.25))
+                    .text_color(palette.ink3)
+                    .child(text.to_owned()),
+            )
+        })
+        .child(input);
+    div().id(id).relative().h(px(32.)).child(face)
 }
 
 #[cfg(test)]

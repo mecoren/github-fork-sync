@@ -33,122 +33,161 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scrollbar()
-                .mt(px(12.))
+                .mt(px(14.))
                 .flex()
                 .flex_col()
-                .gap_3()
-                .child(setting_card(
-                    &palette,
-                    "外观",
-                    "跟随系统或固定亮/暗主题",
-                    theme_choices(app, &palette, window, cx),
-                ))
-                .child(setting_card(
-                    &palette,
-                    "字号缩放",
-                    "调整整个界面的字号与布局比例",
-                    scale_choices(app, &palette, window, cx),
-                ))
-                .child(setting_card(
-                    &palette,
-                    "并发数",
-                    "检查与同步时同时请求的仓库数量",
-                    concurrency_choices(app, &palette, cx),
-                ))
-                .child(setting_card(
-                    &palette,
-                    "外部链接",
-                    "仓库地址、主页与文档用哪个浏览器打开",
-                    browser_choice(app, &palette, cx),
-                ))
+                .gap(px(20.))
                 .child(
                     div()
-                        .px(px(16.))
-                        .py(px(12.))
-                        .rounded(px(6.))
-                        .border_1()
-                        .border_color(palette.stroke)
-                        .bg(palette.layer)
                         .flex()
-                        .items_center()
-                        .gap_3()
-                        .child(
-                            Icon::new(IconName::Info)
-                                .size(px(20.))
-                                .text_color(palette.accent),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .text_size(theme::font(13.))
-                                        .font_weight(theme::LABEL_WEIGHT)
-                                        .child(format!(
-                                            "GitHub Fork 同步 {}",
-                                            env!("CARGO_PKG_VERSION")
-                                        )),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(theme::font(12.))
-                                        .text_color(palette.muted)
-                                        .child("Rust + GPUI Kit · Windows 原生单文件应用"),
+                        .flex_col()
+                        .gap(px(10.))
+                        .child(widgets::section_label(&palette, "通用"))
+                        .child(settings_group(
+                            &palette,
+                            vec![
+                                setting_row(
+                                    &palette,
+                                    "外观",
+                                    "跟随系统或固定亮/暗主题",
+                                    theme_choices(app, &palette, window, cx),
                                 ),
-                        )
-                        .child(div().flex_1())
-                        .child(widgets::with_icon_probe(
-                            widgets::icon_text_button(
-                                "open-docs",
-                                "open-docs",
-                                IconName::SquareArrowOutUpRight,
-                                "GitHub API 文档",
-                                &palette,
-                                widgets::Tone::Plain,
-                                false,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
-                            "open-docs",
+                                setting_row(
+                                    &palette,
+                                    "字号缩放",
+                                    "调整整个界面的字号与布局比例",
+                                    scale_choices(app, &palette, window, cx),
+                                ),
+                                setting_row(
+                                    &palette,
+                                    "并发数",
+                                    "检查与同步时同时请求的仓库数量",
+                                    concurrency_choices(app, &palette, cx),
+                                ),
+                                setting_row(
+                                    &palette,
+                                    "外部链接",
+                                    "仓库地址、主页与文档用哪个浏览器打开",
+                                    browser_choice(app, &palette, cx),
+                                ),
+                            ],
                         )),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .child(widgets::section_label(&palette, "关于"))
+                        .child(settings_group(&palette, vec![about_row(&palette, cx)])),
                 ),
         )
         .into_any_element()
 }
 
-fn setting_card(palette: &Palette, title: &str, hint: &str, control: AnyElement) -> AnyElement {
+/// 设置分组面板：surface-1 底、14px 圆角、hairline 描边；行间用从文字起点开始的
+/// inset hairline 分隔。
+fn settings_group(palette: &Palette, rows: Vec<AnyElement>) -> AnyElement {
+    let mut list = div().flex().flex_col();
+    for (index, row) in rows.into_iter().enumerate() {
+        if index > 0 {
+            list = list.child(
+                div()
+                    .h(px(1.))
+                    .mx(px(16.))
+                    .flex_shrink_0()
+                    .bg(palette.hairline),
+            );
+        }
+        list = list.child(row);
+    }
+    div()
+        .rounded(px(theme::PANEL_RADIUS))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
+        .child(list)
+        .into_any_element()
+}
+
+fn setting_row(palette: &Palette, title: &str, hint: &str, control: AnyElement) -> AnyElement {
     div()
         .px(px(16.))
         .py(px(12.))
-        .rounded(px(6.))
-        .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
         .flex()
         .items_center()
-        .gap_4()
+        .gap(px(16.))
         .child(
             div()
-                .w(px(220.))
+                .w(px(240.))
                 .flex_shrink_0()
                 .flex()
                 .flex_col()
-                .gap_1()
+                .gap(px(2.))
                 .child(
                     div()
-                        .text_size(theme::font(13.))
+                        .text_size(theme::font(13.5))
                         .font_weight(theme::LABEL_WEIGHT)
+                        .text_color(palette.ink)
                         .child(title.to_owned()),
                 )
                 .child(
                     div()
                         .text_size(theme::font(12.))
-                        .text_color(palette.muted)
+                        .text_color(palette.ink3)
                         .child(hint.to_owned()),
                 ),
         )
         .child(div().flex_1().flex().justify_end().child(control))
+        .into_any_element()
+}
+
+fn about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    div()
+        .px(px(16.))
+        .py(px(12.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(widgets::row_icon(
+            palette,
+            IconName::GitFork,
+            30.,
+            palette.ink2,
+        ))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(13.5))
+                        .font_weight(theme::LABEL_WEIGHT)
+                        .text_color(palette.ink)
+                        .child(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION"))),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink3)
+                        .child("Rust + GPUI Kit · Windows 原生单文件应用"),
+                ),
+        )
+        .child(div().flex_1())
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "open-docs",
+                "open-docs",
+                IconName::SquareArrowOutUpRight,
+                "GitHub API 文档",
+                palette,
+                widgets::Tone::Secondary,
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
+            "open-docs",
+        ))
         .into_any_element()
 }
 
@@ -232,7 +271,7 @@ fn concurrency_choices(
     )
 }
 
-/// 默认浏览器：按钮显示当前选择，点击后在按钮位置弹出浏览器列表。
+/// 默认浏览器：次级按钮显示当前选择，点击后在按钮位置弹出浏览器列表。
 fn browser_choice(
     app: &ForkSyncApp,
     palette: &Palette,
@@ -251,21 +290,23 @@ fn browser_choice(
         .id("browser-choice")
         .flex()
         .items_center()
-        .gap_2()
+        .gap(px(6.))
         .h(px(30.))
         .px(px(10.))
-        .rounded(px(6.))
+        .rounded(px(theme::CONTROL_RADIUS))
         .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
-        .text_size(theme::font(12.5))
+        .border_color(palette.hairline_strong)
+        .bg(palette.control)
+        .text_size(theme::font(13.))
+        .text_color(palette.ink)
         .cursor_pointer()
-        .hover(move |style| style.bg(palette.hover))
+        .hover(move |style| style.bg(palette.control_hover))
+        .active(move |style| style.bg(palette.press))
         .child(label)
         .child(
             Icon::new(IconName::ChevronDown)
                 .size(px(12.))
-                .text_color(palette.faint),
+                .text_color(palette.ink3),
         )
         .on_mouse_down(
             MouseButton::Left,

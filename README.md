@@ -6,7 +6,7 @@
 
 | 应用 | UI 框架 | 目录 | 包名 | 产物 |
 |---|---|---|---|---|
-| GitHub Fork Sync 桌面端（默认） | Rust + GPUI（GPUI Kit 0.11） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
+| GitHub Fork Sync 桌面端（默认） | Rust + GPUI（GPUI Kit 1.1） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
 | GitHub Fork Sync Tauri 桌面端 | Rust + Tauri 2 + React 19 / TypeScript（WebView2） | `apps/desktop-tauri` | `github-fork-sync-tauri` | `github-fork-sync-tauri.exe` |
 | GitHub Fork Sync iced 桌面端 | Rust + iced 0.14 | `apps/desktop-iced` | `github-fork-sync-iced` | `github-fork-sync-iced.exe` |
 | GitHub Fork Sync egui 桌面端 | Rust + egui / eframe 0.38 | `apps/desktop-egui` | `github-fork-sync-egui` | `github-fork-sync-egui.exe` |
@@ -33,7 +33,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
-| GPUI（GPUI Kit 0.11） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局 |
+| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局 |
 | Tauri 2 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |

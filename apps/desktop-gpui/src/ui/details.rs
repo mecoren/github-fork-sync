@@ -1,5 +1,4 @@
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -21,9 +20,13 @@ pub fn render(
     let Some(row) = app.detail_repo() else {
         return div()
             .size_full()
-            .border_l_1()
-            .border_color(palette.stroke)
-            .bg(palette.layer)
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .rounded(px(theme::PANEL_RADIUS))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.surface1)
             .child(widgets::empty_state(
                 &palette,
                 IconName::Inbox,
@@ -37,7 +40,7 @@ pub fn render(
     let status_kind = status
         .map(|status| status.kind)
         .unwrap_or(StatusKind::Unknown);
-    let status_color = palette.status(status_kind);
+    let behind = status.map(|status| status.behind).unwrap_or(0);
     let status_text = status
         .map(|status| status.text.to_string())
         .unwrap_or_else(|| "未检查".into());
@@ -60,90 +63,148 @@ pub fn render(
     div()
         .relative()
         .size_full()
-        .border_l_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
         .flex()
         .flex_col()
         .overflow_hidden()
+        .rounded(px(theme::PANEL_RADIUS))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
         .child(
             div()
                 .px(px(16.))
-                .py(px(12.))
+                .pt(px(14.))
+                .pb(px(12.))
                 .flex()
                 .flex_col()
-                .gap_2()
-                .border_b_1()
-                .border_color(palette.stroke)
+                .gap(px(10.))
                 .child(
                     div()
                         .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            Icon::new(if row.fork {
+                        .items_start()
+                        .gap(px(10.))
+                        .child(widgets::row_icon(
+                            &palette,
+                            if row.fork {
                                 IconName::GitFork
                             } else {
                                 IconName::Book
-                            })
-                            .size_5()
-                            .text_color(palette.accent),
-                        )
+                            },
+                            30.,
+                            if row.fork { palette.ink2 } else { palette.ink3 },
+                        ))
                         .child(
                             div()
                                 .min_w_0()
                                 .flex_1()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_size(theme::font(14.))
-                                .font_weight(theme::LABEL_WEIGHT)
-                                .child(row.full_name.to_string()),
-                        )
-                        .child(
-                            div()
-                                .px(px(7.))
-                                .h(px(18.))
                                 .flex()
-                                .items_center()
-                                .rounded(px(9.))
-                                .bg(palette.hover_strong)
-                                .text_size(theme::font(10.5))
-                                .text_color(palette.muted)
-                                .child(if row.private { "Private" } else { "Public" }),
+                                .flex_col()
+                                .gap(px(3.))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(8.))
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .flex_1()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .text_size(theme::font(16.))
+                                                .font_weight(theme::LABEL_WEIGHT)
+                                                .line_height(relative(1.25))
+                                                .text_color(palette.ink)
+                                                .child(row.full_name.to_string()),
+                                        )
+                                        .child(
+                                            div()
+                                                .h(px(20.))
+                                                .px(px(6.))
+                                                .flex()
+                                                .items_center()
+                                                .flex_shrink_0()
+                                                .rounded(px(theme::CHIP_RADIUS))
+                                                .border_1()
+                                                .border_color(palette.hairline)
+                                                .text_size(theme::font(11.))
+                                                .text_color(palette.ink3)
+                                                .child(if row.private {
+                                                    "Private"
+                                                } else {
+                                                    "Public"
+                                                }),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.))
+                                        .text_size(theme::font(12.5))
+                                        .text_color(palette.ink2)
+                                        .child(widgets::status_symbol(
+                                            &palette,
+                                            status_kind,
+                                            behind,
+                                            13.,
+                                        ))
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .child(status_text),
+                                        ),
+                                ),
                         ),
                 )
                 .child(
                     div()
-                        .text_size(theme::font(12.))
-                        .text_color(palette.muted)
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(6.))
+                        .child(widgets::chip(
+                            &palette,
+                            Some(IconName::GitBranch),
+                            row.default_branch.to_string(),
+                        ))
+                        .child(widgets::chip(
+                            &palette,
+                            Some(IconName::Code),
+                            row.language
+                                .as_ref()
+                                .map(|language| language.to_string())
+                                .unwrap_or_else(|| "—".into()),
+                        ))
+                        .child(widgets::chip(
+                            &palette,
+                            Some(IconName::Star),
+                            row.stars.to_string(),
+                        ))
+                        .child(widgets::chip(
+                            &palette,
+                            Some(IconName::Clock),
+                            row.latest_commit_at
+                                .map_or_else(|| "—".to_owned(), format::absolute_time),
+                        )),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.55))
+                        .text_color(if row.description.is_empty() {
+                            palette.ink3
+                        } else {
+                            palette.ink2
+                        })
                         .child(if row.description.is_empty() {
                             "暂无描述".to_owned()
                         } else {
                             row.description.to_string()
                         }),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(address_row(
-                            &palette,
-                            "上游仓库",
-                            upstream_url.clone().unwrap_or_else(|| "—".into()),
-                            upstream_url,
-                            format!("details-upstream-url-{id}"),
-                            cx,
-                        ))
-                        .child(address_row(
-                            &palette,
-                            "本项目",
-                            html_url.clone(),
-                            Some(html_url.clone()),
-                            format!("details-repo-url-{id}"),
-                            cx,
-                        )),
                 ),
         )
         .child(
@@ -151,100 +212,98 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scrollbar()
-                .p(px(16.))
+                .px(px(16.))
+                .pb(px(16.))
                 .flex()
                 .flex_col()
-                .gap_3()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(7.))
-                        .px(px(10.))
-                        .py(px(8.))
-                        .rounded(px(6.))
-                        .text_color(palette.ink)
-                        .text_size(theme::font(12.5))
-                        .child(widgets::dot(status_color, 7.))
-                        .child(status_text),
-                )
+                .gap(px(18.))
                 .when_some(detail, |this, detail| {
                     this.child(
                         div()
-                            .rounded(px(6.))
-                            .border_1()
-                            .border_color(palette.danger.opacity(0.35))
-                            .bg(palette.danger.opacity(0.08))
-                            .p(px(10.))
-                            .text_size(theme::font(11.5))
-                            .text_color(palette.ink)
-                            .child(detail.to_string()),
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .child(widgets::section_label(&palette, "状态详情"))
+                            .child(
+                                div()
+                                    .p(px(10.))
+                                    .flex()
+                                    .items_start()
+                                    .gap(px(8.))
+                                    .rounded(px(10.))
+                                    .border_1()
+                                    .border_color(palette.hairline)
+                                    .bg(palette.surface2)
+                                    .child(widgets::status_symbol(
+                                        &palette,
+                                        status_kind,
+                                        behind,
+                                        14.,
+                                    ))
+                                    .child(
+                                        div()
+                                            .min_w_0()
+                                            .flex_1()
+                                            .text_size(theme::font(12.5))
+                                            .line_height(relative(1.5))
+                                            .text_color(palette.ink2)
+                                            .child(detail.to_string()),
+                                    ),
+                            ),
                     )
                 })
                 .child(
                     div()
                         .flex()
                         .flex_col()
-                        .child(widgets::info_row(
-                            &palette,
-                            "默认分支",
-                            row.default_branch.to_string(),
-                        ))
-                        .child(widgets::info_row(
-                            &palette,
-                            "上游仓库",
-                            row.parent_full_name
-                                .as_ref()
-                                .map(|name| name.to_string())
-                                .unwrap_or_else(|| "—".into()),
-                        ))
-                        .child(widgets::info_row(
-                            &palette,
-                            "语言",
-                            row.language
-                                .as_ref()
-                                .map(|language| language.to_string())
-                                .unwrap_or_else(|| "—".into()),
-                        ))
-                        .child(widgets::info_row(&palette, "Stars", row.stars.to_string()))
-                        .child(widgets::info_row(
-                            &palette,
-                            "最新提交",
-                            row.latest_commit_at
-                                .map_or_else(|| "—".to_owned(), format::absolute_time),
-                        )),
-                )
-                .when_some(row.homepage.clone(), |this, homepage| {
-                    let url = homepage.to_string();
-                    let label =
-                        format::homepage_label(&homepage).unwrap_or_else(|| homepage.to_string());
-                    let menu_url = url.clone();
-                    this.child(
-                        div()
-                            .id(SharedString::from(format!("details-homepage-{id}")))
-                            .text_size(theme::font(12.))
-                            .text_color(palette.accent)
-                            .cursor_pointer()
-                            .child(label)
-                            .on_click(cx.listener(move |this, _, _, cx| this.open_url(&url, cx)))
-                            .on_mouse_down(
-                                MouseButton::Right,
-                                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                                    cx.stop_propagation();
-                                    this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                        .gap(px(8.))
+                        .child(widgets::section_label(&palette, "链接"))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.))
+                                .child(address_row(
+                                    &palette,
+                                    "上游仓库",
+                                    upstream_url.clone().unwrap_or_else(|| "—".into()),
+                                    upstream_url,
+                                    format!("details-upstream-url-{id}"),
+                                    cx,
+                                ))
+                                .child(address_row(
+                                    &palette,
+                                    "本项目",
+                                    html_url.clone(),
+                                    Some(html_url.clone()),
+                                    format!("details-repo-url-{id}"),
+                                    cx,
+                                ))
+                                .when_some(row.homepage.clone(), |this, homepage| {
+                                    let url = homepage.to_string();
+                                    let label = format::homepage_label(&homepage)
+                                        .unwrap_or_else(|| homepage.to_string());
+                                    this.child(address_row(
+                                        &palette,
+                                        "主页",
+                                        label,
+                                        Some(url),
+                                        format!("details-homepage-{id}"),
+                                        cx,
+                                    ))
                                 }),
-                            ),
-                    )
-                }),
+                        ),
+                ),
         )
         .child(
             div()
-                .p(px(12.))
+                .px(px(12.))
+                .py(px(10.))
                 .flex()
                 .items_center()
-                .gap_2()
+                .gap(px(8.))
                 .border_t_1()
-                .border_color(palette.stroke)
+                .border_color(palette.hairline)
                 .child(
                     div().flex_1().min_w_0().child(widgets::with_icon_probe(
                         widgets::icon_text_button(
@@ -253,7 +312,7 @@ pub fn render(
                             IconName::SquareArrowOutUpRight,
                             "打开",
                             &palette,
-                            widgets::Tone::Plain,
+                            widgets::Tone::Secondary,
                             false,
                         )
                         .w_full()
@@ -276,10 +335,10 @@ pub fn render(
                         widgets::icon_text_button(
                             "details-check",
                             "details-check",
-                            IconName::RefreshCw,
+                            IconName::ListCheck,
                             "检查",
                             &palette,
-                            widgets::Tone::Plain,
+                            widgets::Tone::Secondary,
                             busy_check,
                         )
                         .disabled(actions_disabled)
@@ -297,7 +356,7 @@ pub fn render(
                             IconName::GitFork,
                             "同步",
                             &palette,
-                            widgets::Tone::Accent,
+                            widgets::Tone::Primary,
                             busy_sync,
                         )
                         .disabled(actions_disabled)
@@ -320,7 +379,7 @@ fn address_row(
     url: Option<String>,
     element_id: String,
     cx: &mut Context<ForkSyncApp>,
-) -> AnyElement {
+) -> Div {
     let value = div()
         .id(SharedString::from(element_id))
         .min_w_0()
@@ -328,13 +387,13 @@ fn address_row(
         .overflow_hidden()
         .whitespace_nowrap()
         .text_ellipsis()
-        .text_size(theme::font(11.5));
+        .text_size(theme::font(12.5));
     let value = match url {
         Some(url) => {
             let open = url.clone();
             let menu = url.clone();
             value
-                .text_color(palette.accent)
+                .text_color(palette.accent_ink)
                 .cursor_pointer()
                 .tooltip(widgets::text_tooltip(url))
                 .on_click(cx.listener(move |this, _, _, cx| this.open_url(&open, cx)))
@@ -347,22 +406,21 @@ fn address_row(
                 )
                 .child(text)
         }
-        None => value.text_color(palette.muted).child(text),
+        None => value.text_color(palette.ink3).child(text),
     };
     div()
         .flex()
         .items_center()
-        .gap_2()
+        .gap(px(8.))
         .child(
             div()
-                .w(px(56.))
+                .w(px(60.))
                 .flex_shrink_0()
-                .text_size(theme::font(11.5))
-                .text_color(palette.muted)
+                .text_size(theme::font(12.))
+                .text_color(palette.ink3)
                 .child(label),
         )
         .child(value)
-        .into_any_element()
 }
 
 /// 详情栏左缘的 8px 拖拽带：悬停显示 2×32 的握把，拖动改宽度，双击恢复默认。
@@ -383,7 +441,7 @@ fn details_splitter(
         .bg(if dragging {
             palette.accent
         } else {
-            palette.stroke_strong
+            palette.hairline_strong
         })
         .when(!dragging, |grip| {
             grip.opacity(0.)
@@ -395,8 +453,8 @@ fn details_splitter(
         .absolute()
         .top_0()
         .bottom_0()
-        .left(px(-1.))
-        .w(px(8.))
+        .left(px(-8.))
+        .w(px(16.))
         .cursor_col_resize()
         .on_mouse_down(
             MouseButton::Left,

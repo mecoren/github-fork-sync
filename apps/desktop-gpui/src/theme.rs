@@ -1,21 +1,45 @@
+//! Linear 设计语言令牌与 GPUI Kit 主题接入。
+//!
+//! 色板、圆角与字号来自 Linear 风格规范（暖灰近黑画布、三档文字、7% 白描边、
+//! 主题蓝沿用原应用的强调色，只给选中态 / 主按钮 / 进度强调）。GPUI Kit 的语义令牌由这里统一下发，
+//! 让输入框、表格、滚动条、提示层等内置组件与自绘界面保持同一套视觉。
+
 use std::{cell::Cell, time::Duration};
 
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 use serde_json::Value;
 
-// 布局常量统一放在 `gfs-state::layout`，各端只做 re-export，避免数值漂移。
+// 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
 pub use gfs_state::layout::{
-    BASE_FONT, CARD_RADIUS, DETAILS_WIDTH, HEADER_HEIGHT, METRICS_HEIGHT, NAV_RAIL, NAV_WIDTH,
-    PAGE_PADDING, ROW_HEIGHT, STATUS_HEIGHT, TITLEBAR_HEIGHT,
+    BASE_FONT, DETAILS_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, STATUS_HEIGHT, TITLEBAR_HEIGHT,
 };
 
-/// 标签/标题的强调字重。组件库 0.11 在请求 500 时会把
-/// 「Segoe UI Variable Text」解析到 Semibold(600) 命名实例，再用该实例
-/// 重量创建文本格式，中文字符回退到微软雅黑时随之落到粗体；Argus 的定制
-/// gpui 把请求的 500 原样交给 DirectWrite，中文落在常规体。为与 Argus
-/// 观感一致，这里统一用常规字重，层次交给字号与颜色区分。
+/// 面板（数据面板、详情栏、对话框）圆角。
+pub const PANEL_RADIUS: f32 = 14.;
+/// 属性 chip / 菜单项 / 行内小块的圆角。
+pub const CHIP_RADIUS: f32 = 6.;
+/// 列表行左侧图标的圆角。
+pub const ROW_ICON_RADIUS: f32 = 7.;
+/// 按钮、输入框、分段控件的圆角。
+pub const CONTROL_RADIUS: f32 = 8.;
+/// 表格行高（图标 28 + 上下各 6）。
+pub const ROW_HEIGHT: f32 = 40.;
+/// 表头高度。
+pub const HEADER_HEIGHT: f32 = 36.;
+/// 列表页工具栏高度。
+pub const TOOLBAR_HEIGHT: f32 = 44.;
+/// 概览数据面板高度。
+pub const METRICS_HEIGHT: f32 = 96.;
+
+/// 中文与通用标签的强调字重。
+///
+/// 组件库会把请求 500 的「Segoe UI Variable Text」解析到 Semibold 命名实例，
+/// 中文回退到微软雅黑时随之落到粗体；规范要求中文标题不超过 medium(500) 的
+/// 轻盈观感，因此中文标签统一用常规字重，层次交给字号与颜色。
 pub const LABEL_WEIGHT: FontWeight = FontWeight::NORMAL;
+/// 数字与拉丁字母标题的强调字重（Segoe UI Variable Display）。
+pub const TITLE_WEIGHT: FontWeight = FontWeight::MEDIUM;
 
 fn design() -> &'static Value {
     static DESIGN: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
@@ -72,23 +96,13 @@ fn parse_css_color(value: &str) -> Hsla {
     gpui_kit::component::try_parse_color(value).unwrap_or_default()
 }
 
-/// 同色不同强度（描边均为黑色/白色）时，叠出 `over` 所需的独立颜色。
-/// 与 Argus 的 `remainder` 相同：用于工具栏按钮更强的底边。
-/// 描边为不透明色（Orbit 色板）时 `under` 已被完全覆盖，直接返回 `over`，
-/// 避免除以 0 得到 NaN alpha 让底边消失。
-fn remainder(under: Hsla, over: Hsla) -> Hsla {
-    let uncovered = 1. - under.a;
-    if uncovered <= f32::EPSILON {
-        return over;
-    }
-    Hsla {
-        a: 1. - (1. - over.a) / uncovered,
-        ..over
-    }
+/// 不透明化一个令牌色。
+fn opaque(color: Hsla) -> Hsla {
+    Hsla { a: 1., ..color }
 }
 
-/// CSS cubic-bezier 曲线在 `t` 处的取值（与 Argus 的 `bezier` 相同）。
-/// 用于让分段控件的滑动与图标动效和 Argus 使用同一条缓动曲线。
+/// CSS cubic-bezier 曲线在 `t` 处的取值。
+/// 用于让分段控件的滑动与图标动效使用同一条缓动曲线。
 pub fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     let curve = |a: f32, b: f32, s: f32| {
@@ -108,7 +122,7 @@ pub fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
     curve(y1, y2, (low + high) / 2.)
 }
 
-/// Fluent 的减速入场曲线。
+/// 减速入场曲线。
 pub fn ease_out(t: f32) -> f32 {
     bezier(0.1, 0.9, 0.2, 1., t)
 }
@@ -118,12 +132,12 @@ pub fn ease_enter(t: f32) -> f32 {
     bezier(0.33, 1., 0.68, 1., t)
 }
 
-/// 两个位置之间移动的 Fluent 曲线（Argus 分段控件滑动使用）。
+/// 两个位置之间移动的曲线（分段控件滑动使用）。
 pub fn ease_move(t: f32) -> f32 {
     bezier(0.33, 0., 0.1, 1., t)
 }
 
-/// 按比例混合两个颜色（与 Argus 的 `mix` 相同，按 alpha 加权）。
+/// 按比例混合两个颜色（按 alpha 加权）。
 pub fn mix(from: Hsla, to: Hsla, t: f32) -> Hsla {
     let (a, b) = (
         gpui_kit::gpui::Rgba::from(from),
@@ -146,31 +160,47 @@ pub fn mix(from: Hsla, to: Hsla, t: f32) -> Hsla {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
+    /// 主文字（ink #EDEDEF / 亮色 #1B1B1F）。
     pub ink: Hsla,
-    pub muted: Hsla,
-    pub faint: Hsla,
-    pub background: Hsla,
-    pub layer: Hsla,
-    pub layer_strong: Hsla,
-    pub stroke: Hsla,
-    pub stroke_strong: Hsla,
+    /// 次级文字（ink-2）。
+    pub ink2: Hsla,
+    /// 三级/时间戳文字（ink-3）。
+    pub ink3: Hsla,
+    /// 画布（暖灰近黑 #0E0E10，不是纯黑）。
+    pub canvas: Hsla,
+    /// 数据面板/命令面板底色（surface-1 #161618）。
+    pub surface1: Hsla,
+    /// 选中、按压（surface-2 #1D1D20）。
+    pub surface2: Hsla,
+    /// 7% 白描边（light 为 7% 黑）。
+    pub hairline: Hsla,
+    /// 12% 白描边，用于浮层边界与强调描边。
+    pub hairline_strong: Hsla,
+    /// 指针悬停的白色透明度层面。
     pub hover: Hsla,
-    pub hover_strong: Hsla,
+    /// 按压色。
     pub press: Hsla,
+    /// 次级控件底色（白 5%）。
     pub control: Hsla,
     pub control_hover: Hsla,
-    pub control_checked: Hsla,
-    pub control_edge: Hsla,
-    /// 不透明的卡片面：后台窗口色叠加 layer，对应 Argus 的 chart_surface。
-    pub surface: Hsla,
+    /// 主题蓝（原应用强调色：亮色 #2B62EF / 暗色 #497EF7），只给选中态、唯一主按钮与进度强调。
     pub accent: Hsla,
+    /// 可读的强调色文字（与原强调色同色）。
+    pub accent_ink: Hsla,
     pub on_accent: Hsla,
-    pub success: Hsla,
-    pub warning: Hsla,
-    pub danger: Hsla,
-    pub on_danger: Hsla,
-    pub tip: Hsla,
+    /// 健康/已同步（ok #4CB782）。
+    pub ok: Hsla,
+    /// 落后/警告（warn #F0BF4C）。
+    pub warn: Hsla,
+    /// 异常/紧急（urgent #F2784B）。
+    pub urgent: Hsla,
+    pub on_urgent: Hsla,
+    /// 不透明浮层面板色。
     pub flyout: Hsla,
+    /// 通知/提示浮层色。
+    pub tip: Hsla,
+    /// 模态遮罩。
+    pub scrim: Hsla,
     pub scroll_thumb: Hsla,
     pub scroll_thumb_hover: Hsla,
     pub dark: bool,
@@ -198,50 +228,55 @@ impl Palette {
     fn build(cx: &App) -> Self {
         let theme = cx.theme();
         let dark = theme.mode == ThemeMode::Dark;
+        let color = |name: &str| token(name, dark);
+        let surface1 = opaque(color("surface-1"));
+        let surface2 = opaque(color("surface-2"));
+        let flyout = opaque(color("flyout"));
         Self {
-            ink: theme.colors.foreground,
-            muted: theme.colors.muted_foreground,
-            faint: token("ink-3", dark),
-            background: theme.colors.background,
-            layer: theme.colors.group_box,
-            layer_strong: token("layer-strong", dark),
-            stroke: theme.colors.border,
-            stroke_strong: token("stroke-strong", dark),
-            hover: theme.colors.list_hover,
-            hover_strong: token("hover-strong", dark),
-            press: token("press", dark),
-            control: token("control", dark),
-            control_hover: token("control-hover", dark),
-            control_checked: token("control-checked", dark),
-            control_edge: remainder(token("stroke", dark), token("stroke-strong", dark)),
-            surface: Hsla {
-                a: 1.,
-                ..token("window-bg", dark).blend(token("layer", dark))
-            },
-            accent: theme.colors.primary,
-            on_accent: theme.colors.primary_foreground,
-            success: token("success", dark),
-            warning: token("warning", dark),
-            danger: token("danger", dark),
-            on_danger: token("on-danger", dark),
-            tip: token("tip", dark),
-            flyout: token("flyout", dark),
-            scroll_thumb: token("scroll-thumb", dark),
-            scroll_thumb_hover: token("scroll-thumb-hover", dark),
+            ink: color("ink"),
+            ink2: color("ink-2"),
+            ink3: color("ink-3"),
+            canvas: color("window-bg"),
+            surface1,
+            surface2,
+            hairline: color("hairline"),
+            hairline_strong: color("hairline-strong"),
+            hover: color("hover"),
+            press: color("press"),
+            control: color("control"),
+            control_hover: color("control-hover"),
+            accent: color("accent"),
+            accent_ink: color("accent-ink"),
+            on_accent: color("on-accent"),
+            ok: color("success"),
+            warn: color("warning"),
+            urgent: color("danger"),
+            on_urgent: color("on-danger"),
+            flyout,
+            tip: opaque(color("tip")),
+            scrim: color("scrim"),
+            scroll_thumb: color("scroll-thumb"),
+            scroll_thumb_hover: color("scroll-thumb-hover"),
             dark,
         }
     }
 
+    /// 状态语义色只出现在 ≤16pt 的状态符号里，不给整段文字染色。
     pub fn status(&self, kind: gfs_model::StatusKind) -> Hsla {
         use gfs_model::StatusKind::*;
         match kind {
-            Behind => self.warning,
-            Ahead => self.accent,
-            Latest | Synced => self.success,
-            Problem => self.danger,
-            Checking => self.accent,
-            Unknown => self.faint,
+            Behind => self.warn,
+            Ahead => self.ink2,
+            Latest | Synced => self.ok,
+            Problem => self.urgent,
+            Checking => self.accent_ink,
+            Unknown => self.ink3,
         }
+    }
+
+    /// 分区标题与禁用占位用的低对比文字。
+    pub fn dim(&self) -> Hsla {
+        self.ink3
     }
 }
 
@@ -249,66 +284,78 @@ pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     Theme::change(mode, Some(window), cx);
     let dark = mode == ThemeMode::Dark;
     let color = |name: &str| token(name, dark);
+    let clear = gpui_kit::gpui::transparent_black();
+    let surface1 = opaque(color("surface-1"));
+    let surface2 = opaque(color("surface-2"));
+    let flyout = opaque(color("flyout"));
     let theme = Theme::global_mut(cx);
     let mut tokens = theme.semantic_tokens();
     tokens.colors.background = color("window-bg");
     tokens.colors.foreground = color("ink");
-    tokens.colors.surface = Hsla {
-        a: 1.,
-        ..color("flyout")
-    };
+    tokens.colors.surface = surface1;
     tokens.colors.surface_foreground = color("ink");
     tokens.colors.primary = color("accent");
     tokens.colors.primary_foreground = color("on-accent");
     tokens.colors.secondary = color("control");
     tokens.colors.secondary_foreground = color("ink");
-    tokens.colors.muted = color("layer");
+    tokens.colors.muted = surface1;
     tokens.colors.muted_foreground = color("ink-2");
-    tokens.colors.accent = color("hover");
+    tokens.colors.accent = surface2;
     tokens.colors.accent_foreground = color("ink");
     tokens.colors.destructive = color("danger");
     tokens.colors.destructive_foreground = color("on-danger");
-    tokens.colors.border = color("stroke");
-    tokens.colors.input = color("control");
-    tokens.colors.ring = color("accent");
+    tokens.colors.border = color("hairline");
+    tokens.colors.input = surface1;
+    tokens.colors.ring = color("accent-ink");
+    tokens.colors.selection = color("accent").opacity(0.28);
     tokens.typography.md.size = px(BASE_FONT);
+    tokens.typography.md.line_height = px(BASE_FONT * 1.4);
     tokens.typography.sans = sans();
+    tokens.typography.mono = mono();
+    tokens.typography.mono_md.size = px(11.5);
     theme.apply_semantic_tokens(&tokens);
 
-    theme.colors.input = color("control");
-    theme.colors.group_box = color("layer");
+    theme.colors.background = color("window-bg");
+    theme.colors.foreground = color("ink");
+    theme.colors.popover = flyout;
+    theme.colors.popover_foreground = color("ink");
+    theme.colors.input = surface1;
+    theme.colors.group_box = surface1;
+    theme.colors.list = surface1;
+    theme.colors.list_active = surface2;
     theme.colors.list_hover = color("hover");
-    // Argus 的列表：表头与行分隔均为透明，只有悬停/选中着色。
-    theme.colors.table = color("layer").opacity(0.);
-    theme.colors.table_head = color("layer").opacity(0.);
-    theme.colors.table_head_foreground = color("ink-2");
+    theme.colors.link = color("accent-ink");
+    theme.colors.link_hover = color("ink");
+    // Linear 的列表：表头透明、行无分隔线与斑马纹，只有悬停/选中着色。
+    theme.colors.table = clear;
+    theme.colors.table_head = clear;
+    theme.colors.table_head_foreground = color("ink-3");
     theme.colors.table_hover = color("hover");
-    theme.colors.table_row_border = color("stroke").opacity(0.);
-    theme.colors.table_active = color("accent").opacity(0.15);
-    theme.colors.table_active_border = color("accent").opacity(0.);
-    theme.colors.table_even = color("layer").opacity(0.);
+    theme.colors.table_row_border = clear;
+    theme.colors.table_active = surface2;
+    theme.colors.table_active_border = clear;
+    theme.colors.table_even = clear;
     theme.list.active_highlight = true;
     theme.colors.danger = color("danger");
     theme.colors.danger_hover = color("danger");
     theme.colors.danger_active = color("danger").opacity(0.9);
     theme.colors.danger_foreground = color("on-danger");
-    theme.colors.title_bar = color("window-bg").opacity(0.);
-    theme.colors.title_bar_border = color("stroke").opacity(0.);
-    theme.colors.overlay = color("scrim").opacity(0.);
-    // 按钮令牌跟随 Argus 控制面：默认按钮用 control 底与 Fluent 悬停/按下色；
-    // 主按钮沿用组件库默认的高对比主色（亮色近黑、暗色近白），这里只统一默认态。
+    theme.colors.title_bar = clear;
+    theme.colors.title_bar_border = clear;
+    theme.colors.overlay = color("scrim");
+    // 次级按钮：白 5% 底 + ink 文字；主色按钮走主题蓝。
     theme.colors.button = color("control");
     theme.colors.button_hover = color("control-hover");
     theme.colors.button_active = color("press");
     theme.colors.button_foreground = color("ink");
-    theme.radius_lg = px(CARD_RADIUS);
+    theme.radius = px(CONTROL_RADIUS);
+    theme.radius_lg = px(PANEL_RADIUS);
     theme.tokens = theme.colors.into();
     Theme::sync_base(cx);
     install_scrollbar(dark, cx);
 }
 
-/// Argus 的滚动条：10px 透明轨道、4px 圆角滑块，悬停时加宽到 6px，并且
-/// 始终可见。组件库默认会在空闲时淡出且滑块更细，这里覆盖 Base 层的全局样式。
+/// 细而安静的滚动条：透明轨道、4px 圆角滑块、悬停加宽到 6px 并始终可见。
 fn install_scrollbar(dark: bool, cx: &mut App) {
     let normal = token("scroll-thumb", dark);
     let active = token("scroll-thumb-hover", dark);
@@ -357,7 +404,7 @@ pub fn sans() -> SharedString {
     "Segoe UI Variable Text".into()
 }
 
-/// 大标题与大数字的展示字体，对应 Argus 的 display 字体。
+/// 大标题与大数字的展示字体（Segoe UI Variable Display）。
 pub fn display() -> SharedString {
     "Segoe UI Variable Display".into()
 }
@@ -403,13 +450,12 @@ impl Render for ProductSurface {
 
 impl gpui_kit::base::RootPlugin for ProductSurface {
     fn prepare(&mut self, window: &mut Window, _: &mut Context<Self>) {
-        // 与 Argus 相同的根 rem，组件库的 rem 尺寸保持一致。
+        // 根 rem 与组件库默认保持一致。
         window.set_rem_size(px(16.));
     }
 
     fn style(&self, surface: &mut Stateful<Div>, _: &mut Window, _: &mut App) {
-        // Argus 的 sans 回退链：先 Segoe UI，再中文/日文回退。
-        // 顺序会影响中文在 500 字重下落到 YaHei UI 的常规字面还是粗体。
+        // sans 回退链：先 Segoe UI，再中文/日文回退；数字开启表格数字。
         surface.text_style().font_fallbacks = Some(FontFallbacks::from_fonts(vec![
             "Segoe UI".to_owned(),
             "Microsoft YaHei UI".to_owned(),
@@ -424,17 +470,19 @@ impl gpui_kit::base::RootPlugin for ProductSurface {
 
 #[cfg(test)]
 mod tests {
-    use super::remainder;
-    use gpui_kit::gpui::Hsla;
-
-    /// Orbit 色板的描边是不透明色；此时底色已经完全覆盖，剩余色就是 over 本身。
-    /// 旧实现会在这里除以 0，得到 NaN alpha，导致按钮/输入框的更强底边消失。
+    /// 设计规范的核心令牌必须落在预期位置，避免被误改回纯黑/纯白。
     #[test]
-    fn remainder_returns_over_for_opaque_under() {
-        let under = Hsla::from(gpui_kit::gpui::rgb(0xe3e4e8));
-        let over = Hsla::from(gpui_kit::gpui::rgb(0xd5d7db));
-        let edge = remainder(under, over);
-        assert!(edge.a.is_finite(), "alpha must stay finite, got {}", edge.a);
-        assert_eq!(edge, over);
+    fn linear_tokens_keep_the_warm_canvas_and_original_accent() {
+        let dark =
+            |name: &str| super::parse_css_color(super::design()["dark"][name].as_str().unwrap());
+        assert_eq!(dark("window-bg"), super::parse_css_color("#0E0E10"));
+        assert_eq!(dark("surface-1"), super::parse_css_color("#161618"));
+        assert_eq!(dark("surface-2"), super::parse_css_color("#1D1D20"));
+        let light =
+            |name: &str| super::parse_css_color(super::design()["light"][name].as_str().unwrap());
+        assert_eq!(light("accent"), super::parse_css_color("#2B62EF"));
+        assert_eq!(dark("accent"), super::parse_css_color("#497EF7"));
+        assert_eq!(dark("ink"), super::parse_css_color("#EDEDEF"));
+        assert!(dark("hairline").a < 0.1);
     }
 }

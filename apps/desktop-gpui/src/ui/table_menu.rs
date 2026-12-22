@@ -12,7 +12,7 @@ use crate::{
 
 pub use gfs_session::{TableMenu, TableMenuItem};
 
-/// 与 Argus 菜单一致的尺寸：行高、左右内边距、图标、箭头与面板内边距。
+/// 菜单尺寸：行高、左右内边距、图标、箭头与面板内边距。
 const ROW: f32 = 30.;
 const GAP: f32 = 10.;
 const ICON: f32 = 16.;
@@ -34,8 +34,8 @@ enum Kind {
     Link,
 }
 
-/// 打开状态的菜单层与子菜单；Argus 的 .menu 外观：4px 内边距、1px 描边、
-/// 8px 圆角、不透明面板、13px 文字、30px 行高、10px 内边距与间距。
+/// 打开状态的菜单层与子菜单：surface-1 不透明面板、hairline 描边、
+/// 12px 圆角、30px 行高、6px 行圆角、13px 文字。
 pub fn render(
     app: &ForkSyncApp,
     window: &mut Window,
@@ -175,12 +175,10 @@ fn surface(
         .flex_col()
         .p(px(INSET))
         .border_1()
-        .border_color(palette.stroke_strong)
-        .rounded(px(8.))
-        .bg(Hsla {
-            a: 1.,
-            ..palette.flyout
-        })
+        .border_color(palette.hairline_strong)
+        .rounded(px(12.))
+        .bg(palette.surface1)
+        .shadow_lg()
         .text_size(theme::font(13.))
         .line_height(relative(1.4))
         .whitespace_nowrap()
@@ -208,15 +206,15 @@ fn row(
         return div()
             .h(px(1.))
             .mx(px(-INSET))
-            .my(px(INSET))
+            .my(px(4.))
             .flex_shrink_0()
-            .bg(palette.stroke)
+            .bg(palette.hairline)
             .into_any_element();
     }
     let color = if item.disabled {
-        palette.faint
+        palette.ink3
     } else {
-        palette.ink
+        palette.ink2
     };
     let glyph = if item.checked {
         Some(IconName::Check)
@@ -235,13 +233,13 @@ fn row(
         .flex_shrink_0()
         .items_center()
         .h(px(ROW))
-        .px(px(GAP))
+        .px(px(8.))
         .gap(px(GAP))
-        .rounded(px(4.))
+        .rounded(px(theme::CHIP_RADIUS))
         .text_color(color)
         .when(!item.disabled, |d| {
             d.cursor_pointer()
-                .hover(move |style| style.bg(palette.hover))
+                .hover(move |style| style.bg(palette.surface2).text_color(palette.ink))
         })
         .child(
             div()
@@ -258,7 +256,7 @@ fn row(
                 div()
                     .ml_auto()
                     .text_size(theme::font(12.))
-                    .text_color(palette.faint)
+                    .text_color(palette.ink3)
                     .child(hint),
             )
         })
@@ -267,7 +265,7 @@ fn row(
                 div().ml_auto().flex_shrink_0().child(
                     Icon::new(IconName::ChevronRight)
                         .size(px(CHEVRON))
-                        .text_color(palette.faint),
+                        .text_color(palette.ink3),
                 ),
             )
         });

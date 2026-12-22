@@ -18,7 +18,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .vault
         .tokens
         .iter()
-        .map(|token| token_card(app, &palette, token, cx))
+        .map(|token| token_row(app, &palette, token, cx))
         .collect::<Vec<_>>();
 
     div()
@@ -38,40 +38,68 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scrollbar()
-                .mt(px(12.))
+                .mt(px(14.))
                 .flex()
                 .flex_col()
-                .gap_3()
-                .child(add_card(app, &palette, window, cx))
+                .gap(px(20.))
+                .child(add_panel(app, &palette, window, cx))
                 .child(
                     div()
-                        .text_size(theme::font(12.))
-                        .font_weight(theme::LABEL_WEIGHT)
-                        .text_color(palette.muted)
-                        .my(px(4.))
-                        .child(format!("已保存的 Token（{}）", app.vault.tokens.len())),
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .child(
+                            div()
+                                .flex()
+                                .items_baseline()
+                                .gap(px(6.))
+                                .child(widgets::section_label(
+                                    &palette,
+                                    "已保存的 Token",
+                                ))
+                                .child(
+                                    div()
+                                        .text_size(theme::font(12.))
+                                        .text_color(palette.ink3)
+                                        .child(app.vault.tokens.len().to_string()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .p(px(4.))
+                                .rounded(px(theme::PANEL_RADIUS))
+                                .border_1()
+                                .border_color(palette.hairline)
+                                .bg(palette.surface1)
+                                .when(app.vault.tokens.is_empty(), |this| {
+                                    this.child(
+                                        div()
+                                            .py(px(26.))
+                                            .text_center()
+                                            .text_size(theme::font(13.))
+                                            .text_color(palette.ink3)
+                                            .child("还没有保存任何 Token。"),
+                                    )
+                                })
+                                .children(list),
+                        ),
                 )
-                .children(list)
-                .when(app.vault.tokens.is_empty(), |this| {
-                    this.child(
-                        div()
-                            .py(px(28.))
-                            .text_center()
-                            .text_size(theme::font(12.5))
-                            .text_color(palette.faint)
-                            .child("还没有保存任何 Token。"),
-                    )
-                })
                 .child(
                     div()
-                        .mt(px(8.))
-                        .p(px(12.))
-                        .rounded(px(6.))
-                        .bg(palette.layer)
-                        .border_1()
-                        .border_color(palette.stroke)
-                        .text_size(theme::font(11.5))
-                        .text_color(palette.muted)
+                        .flex()
+                        .items_start()
+                        .gap(px(7.))
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.5))
+                        .text_color(palette.ink3)
+                        .child(
+                            Icon::new(IconName::Info)
+                                .size(px(14.))
+                                .flex_shrink_0()
+                                .text_color(palette.ink3),
+                        )
                         .child(
                             "Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。",
                         ),
@@ -80,7 +108,8 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .into_any_element()
 }
 
-fn add_card(
+/// 添加 / 编辑 Token 的数据面板：surface-1 底、14px 圆角、hairline 描边。
+fn add_panel(
     app: &ForkSyncApp,
     palette: &Palette,
     window: &Window,
@@ -100,7 +129,16 @@ fn add_card(
     let actions = div()
         .flex()
         .items_center()
-        .gap_2()
+        .gap(px(8.))
+        .when(editing, |this| {
+            this.child(
+                widgets::button("cancel-token-edit", palette, widgets::Tone::Secondary)
+                    .child("取消")
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.cancel_edit_token(window, cx)),
+                    ),
+            )
+        })
         .child(widgets::with_icon_probe(
             widgets::icon_text_button(
                 "save-token",
@@ -112,54 +150,68 @@ fn add_card(
                     "保存 Token"
                 },
                 palette,
-                widgets::Tone::Accent,
+                widgets::Tone::Primary,
                 false,
             )
             .on_click(cx.listener(|this, _, window, cx| this.save_token(window, cx))),
             "save-token",
-        ))
-        .when(editing, |this| {
-            this.child(
-                widgets::button("cancel-token-edit", palette, widgets::Tone::Plain)
-                    .child("取消")
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.cancel_edit_token(window, cx)),
-                    ),
-            )
-        });
+        ));
 
     div()
         .px(px(16.))
-        .py(px(12.))
-        .rounded(px(6.))
+        .py(px(14.))
+        .rounded(px(theme::PANEL_RADIUS))
         .border_1()
         .border_color(if editing {
-            palette.accent.opacity(0.6)
+            palette.accent_ink.opacity(0.45)
         } else {
-            palette.stroke
+            palette.hairline
         })
-        .bg(palette.layer)
+        .bg(palette.surface1)
         .flex()
         .flex_col()
-        .gap_3()
+        .gap(px(12.))
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap_2()
-                .child(
-                    Icon::new(IconName::KeyRound)
-                        .size(px(20.))
-                        .text_color(palette.accent),
-                )
+                .gap(px(10.))
+                .child(widgets::row_icon(
+                    palette,
+                    IconName::KeyRound,
+                    28.,
+                    palette.ink2,
+                ))
                 .child(
                     div()
-                        .text_size(theme::font(13.))
-                        .font_weight(theme::LABEL_WEIGHT)
-                        .child(if editing {
-                            "编辑 Token"
-                        } else {
-                            "添加 Token"
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .text_size(theme::font(15.))
+                                .font_weight(theme::LABEL_WEIGHT)
+                                .text_color(palette.ink)
+                                .child(if editing {
+                                    "编辑 Token"
+                                } else {
+                                    "添加 Token"
+                                }),
+                        )
+                        .when(editing, |this| {
+                            this.child(
+                                div()
+                                    .h(px(20.))
+                                    .px(px(6.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(px(theme::CHIP_RADIUS))
+                                    .border_1()
+                                    .border_color(palette.hairline)
+                                    .text_size(theme::font(11.))
+                                    .text_color(palette.ink2)
+                                    .child("编辑中"),
+                            )
                         }),
                 ),
         )
@@ -167,18 +219,18 @@ fn add_card(
             div()
                 .flex()
                 .items_start()
-                .gap_3()
+                .gap(px(12.))
                 .child(
                     div()
                         .w(px(240.))
                         .flex_shrink_0()
                         .flex()
                         .flex_col()
-                        .gap_1()
+                        .gap(px(6.))
                         .child(field_label(palette, "名称"))
                         .child(
-                            // 与标题栏搜索框同一套输入框面：空闲底态、聚焦 accent 底边、
-                            // 有内容时 accent 描边，占位文字也由这里按 13px 绘制。
+                            // 与标题栏搜索框同一套输入框面：surface-1 底、hairline 描边、
+                            // 聚焦 accent-ink 描边与细焦点环；占位文字由这里按 13px 绘制。
                             widgets::input_face(
                                 "token-name-field",
                                 palette,
@@ -202,7 +254,7 @@ fn add_card(
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .gap_1()
+                        .gap(px(6.))
                         .child(field_label(palette, "Token"))
                         .child(
                             // 同搜索框：右侧图标（掩码开关/清除）留出占位文字的空间。
@@ -229,13 +281,14 @@ fn add_card(
             div()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap(px(12.))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .text_size(theme::font(11.5))
-                        .text_color(palette.faint)
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.45))
+                        .text_color(palette.ink3)
                         .child(
                             "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。",
                         ),
@@ -247,12 +300,13 @@ fn add_card(
 
 fn field_label(palette: &Palette, text: &str) -> Div {
     div()
-        .text_size(theme::font(11.5))
-        .text_color(palette.muted)
+        .text_size(theme::font(12.))
+        .text_color(palette.ink2)
         .child(text.to_owned())
 }
 
-fn token_card(
+/// 已保存 Token 的一行：面板内无分割线，仅悬停着色。
+fn token_row(
     app: &ForkSyncApp,
     palette: &Palette,
     token: &gfs_vault::TokenEntry,
@@ -270,26 +324,23 @@ fn token_card(
     let id_delete = token.id.clone();
     let id_reveal = token.id.clone();
     div()
-        .px(px(16.))
-        .py(px(12.))
-        .rounded(px(6.))
-        .border_1()
-        .border_color(if active {
-            palette.accent.opacity(0.55)
-        } else {
-            palette.stroke
-        })
-        .bg(palette.layer)
+        .px(px(10.))
+        .h(px(48.))
+        .flex_shrink_0()
+        .rounded(px(theme::CONTROL_RADIUS))
         .flex()
         .items_center()
-        .gap_3()
+        .gap(px(10.))
+        .hover(move |style| style.bg(palette.hover))
         .child(widgets::dot(
-            if active {
-                palette.success
-            } else {
-                palette.faint
-            },
-            8.,
+            if active { palette.ok } else { palette.ink3 },
+            6.,
+        ))
+        .child(widgets::row_icon(
+            palette,
+            IconName::KeyRound,
+            26.,
+            palette.ink3,
         ))
         .child(
             div()
@@ -298,30 +349,38 @@ fn token_card(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_size(theme::font(12.5))
+                .text_size(theme::font(13.5))
                 .font_weight(theme::LABEL_WEIGHT)
+                .text_color(palette.ink)
                 .child(token.name.clone()),
         )
         .child(
             div()
                 .flex_1()
                 .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
                 .font_family(theme::mono())
                 .text_size(theme::font(11.5))
-                .text_color(palette.muted)
+                .text_color(if revealed { palette.ink2 } else { palette.ink3 })
                 .child(shown),
         )
         .when(active, |this| {
             this.child(
                 div()
+                    .h(px(22.))
                     .px(px(7.))
-                    .h(px(18.))
                     .flex()
                     .items_center()
-                    .rounded(px(9.))
-                    .bg(palette.accent.opacity(0.14))
-                    .text_size(theme::font(10.5))
-                    .text_color(palette.accent)
+                    .flex_shrink_0()
+                    .gap(px(5.))
+                    .rounded(px(theme::CHIP_RADIUS))
+                    .border_1()
+                    .border_color(palette.hairline)
+                    .text_size(theme::font(11.5))
+                    .text_color(palette.ink2)
+                    .child(widgets::dot(palette.ok, 5.))
                     .child("当前"),
             )
         })
@@ -330,7 +389,7 @@ fn token_card(
                 widgets::button(
                     SharedString::from(format!("use-{id}")),
                     palette,
-                    widgets::Tone::Plain,
+                    widgets::Tone::Secondary,
                 )
                 .child("设为当前")
                 .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx))),
@@ -349,6 +408,11 @@ fn token_card(
                     palette,
                     widgets::Tone::Ghost,
                 )
+                .tooltip(widgets::text_tooltip(if revealed {
+                    "隐藏 Token"
+                } else {
+                    "显示 Token"
+                }))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.toggle_revealed_token(&id_reveal, cx);
                 })),

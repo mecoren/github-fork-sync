@@ -16,17 +16,17 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
         .flex_shrink_0()
         .flex()
         .items_center()
-        .gap_3()
+        .gap(px(10.))
         .px(px(16.))
         .pt(px(6.))
         .pb(px(8.))
         .text_size(theme::font(12.))
-        .text_color(palette.faint)
+        .text_color(palette.ink3)
         .child(widgets::dot(
             if status.token.is_some() {
-                palette.success
+                palette.ok
             } else {
-                palette.faint
+                palette.ink3
             },
             6.,
         ))
@@ -42,11 +42,11 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
                 div()
                     .flex()
                     .items_center()
-                    .gap_2()
+                    .gap(px(8.))
                     .child(widgets::loading_spinner(
                         "statusbar-progress",
                         12.,
-                        palette.accent,
+                        palette.accent_ink,
                     ))
                     .child(format!(
                         "{} {}",
@@ -60,7 +60,7 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
                             .w(px(120.))
                             .h(px(3.))
                             .rounded(px(1.5))
-                            .bg(palette.stroke)
+                            .bg(palette.control)
                             .child(
                                 div()
                                     .h_full()

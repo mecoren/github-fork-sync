@@ -117,7 +117,7 @@ pub fn run() -> anyhow::Result<()> {
                 .detach();
                 app
             })
-            .expect("create native window");
+            .detach_and_log_err(cx);
         });
     Ok(())
 }

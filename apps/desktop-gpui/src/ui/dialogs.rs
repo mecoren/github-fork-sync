@@ -1,5 +1,4 @@
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
 use gpui_kit::*;
 
 use crate::{
@@ -28,60 +27,66 @@ pub fn render(
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::gpui::black().opacity(0.28))
+            .bg(palette.scrim)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
-                    .w(px(440.))
-                    .rounded(px(8.))
+                    .w(px(420.))
+                    .rounded(px(theme::PANEL_RADIUS))
                     .border_1()
-                    .border_color(palette.stroke)
-                    .bg(palette.flyout)
-                    .p(px(20.))
+                    .border_color(palette.hairline_strong)
+                    .bg(palette.surface1)
+                    .shadow_lg()
+                    .p(px(18.))
                     .flex()
                     .flex_col()
-                    .gap_4()
+                    .gap(px(12.))
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap_2()
-                            .child(
-                                Icon::new(if danger {
+                            .gap(px(10.))
+                            .child(widgets::row_icon(
+                                &palette,
+                                if danger {
                                     IconName::TriangleAlert
                                 } else {
                                     IconName::GitFork
-                                })
-                                .size_5()
-                                .text_color(if danger {
-                                    palette.danger
-                                } else {
-                                    palette.accent
-                                }),
-                            )
+                                },
+                                28.,
+                                if danger { palette.urgent } else { palette.ink2 },
+                            ))
                             .child(
                                 div()
+                                    .min_w_0()
+                                    .flex_1()
                                     .text_size(theme::font(15.))
                                     .font_weight(theme::LABEL_WEIGHT)
+                                    .text_color(palette.ink)
                                     .child(title.to_owned()),
                             ),
                     )
                     .child(
                         div()
-                            .text_size(theme::font(12.5))
-                            .line_height(relative(1.6))
-                            .text_color(palette.muted)
+                            .text_size(theme::font(13.))
+                            .line_height(relative(1.55))
+                            .text_color(palette.ink2)
                             .child(body),
                     )
                     .child(
                         div()
+                            .pt(px(4.))
                             .flex()
                             .justify_end()
-                            .gap_2()
+                            .gap(px(8.))
                             .child(
-                                widgets::button("dialog-cancel", &palette, widgets::Tone::Plain)
-                                    .child("取消")
-                                    .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
+                                widgets::button(
+                                    "dialog-cancel",
+                                    &palette,
+                                    widgets::Tone::Secondary,
+                                )
+                                .child("取消")
+                                .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
                             )
                             .child(
                                 widgets::button(
@@ -90,7 +95,7 @@ pub fn render(
                                     if danger {
                                         widgets::Tone::Danger
                                     } else {
-                                        widgets::Tone::Accent
+                                        widgets::Tone::Primary
                                     },
                                 )
                                 .child(confirm_label)

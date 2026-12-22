@@ -5,7 +5,7 @@ use gpui_kit::component::{Sizable, table::DataTable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use gfs_model::StatusFilter;
+use gfs_model::{StatusFilter, StatusKind};
 use gfs_settings::Page;
 
 use crate::{
@@ -16,20 +16,6 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
-    let actions = widgets::with_icon_probe(
-        widgets::icon_text_button(
-            "reload-repos",
-            "reload-repos",
-            IconName::RefreshCw,
-            "重新加载仓库",
-            &palette,
-            widgets::Tone::Plain,
-            app.loading,
-        )
-        .disabled(app.loading)
-        .on_click(cx.listener(|this, _, _, cx| this.load_repos(cx))),
-        "reload-repos",
-    );
     // 详情栏宽度：开关时做 200ms 过渡，拖动时立即跟手。
     let target = if app.settings.value.details_shown {
         crate::app::clamp_details_width(window, app, app.settings.value.details_width)
@@ -48,22 +34,18 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         window,
         cx,
     ));
-    // 表格与详情栏共用同一张卡片，中间只留一条分隔线，和 Argus 的工作区一致。
     let content = div()
         .flex_1()
         .min_h_0()
         .flex()
         .overflow_hidden()
-        .rounded(px(theme::CARD_RADIUS))
-        .border_1()
-        .border_color(palette.stroke)
-        .bg(palette.layer)
-        .child(table_card(app, window, pane_width, cx))
+        .child(table_panel(app, window, pane_width, cx))
         .when(pane_width > 0.5, |this| {
             this.child(
                 div()
                     .w(px(pane_width))
                     .h_full()
+                    .ml(px(12.))
                     .flex_shrink_0()
                     .overflow_hidden()
                     .child(details::render(app, window, cx)),
@@ -80,7 +62,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
             &palette,
             "仓库",
             "批量同步 Fork 到上游默认分支",
-            actions,
+            page_actions(app, &palette, cx),
         ))
         .child(metrics::render(app, cx))
         .child(content)
@@ -88,6 +70,62 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
             this.child(drag_capture(cx))
         })
         .into_any_element()
+}
+
+/// 页面标题栏右侧的唯一操作组：重新加载、检查状态为次级按钮，
+/// 同步选中是整页唯一的主题蓝主按钮。
+fn page_actions(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> Div {
+    let reload = widgets::with_icon_probe(
+        widgets::icon_text_button(
+            "reload-repos",
+            "reload-repos",
+            IconName::RefreshCw,
+            "重新加载",
+            palette,
+            widgets::Tone::Secondary,
+            app.loading,
+        )
+        .disabled(app.loading)
+        .on_click(cx.listener(|this, _, _, cx| this.load_repos(cx))),
+        "reload-repos",
+    );
+    let check_disabled = app.loading || app.checking || app.syncing || app.repos.is_empty();
+    let check = widgets::with_icon_probe(
+        widgets::icon_text_button(
+            "check-status",
+            "check-status",
+            IconName::ListCheck,
+            "检查状态",
+            palette,
+            widgets::Tone::Secondary,
+            app.checking,
+        )
+        .disabled(check_disabled)
+        .on_click(cx.listener(|this, _, _, cx| this.check_status(cx))),
+        "check-status",
+    );
+    let sync_label = format!("同步选中 ({})", app.sync_selected.len());
+    let sync = widgets::with_icon_probe(
+        widgets::icon_text_button(
+            "sync-selected",
+            "sync-selected",
+            IconName::GitFork,
+            sync_label,
+            palette,
+            widgets::Tone::Primary,
+            app.syncing,
+        )
+        .disabled(app.checking || app.syncing || app.sync_selected.is_empty())
+        .on_click(cx.listener(|this, _, _, cx| this.request_sync(cx))),
+        "sync-selected",
+    );
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(reload)
+        .child(check)
+        .child(sync)
 }
 
 /// 拖动详情栏分隔条时接管整个窗口的移动与松开事件，指针离开分隔条也不会丢拖。
@@ -123,8 +161,8 @@ fn drag_capture(cx: &mut Context<ForkSyncApp>) -> AnyElement {
     .into_any_element()
 }
 
-/// Argus 风格的列宽拖拽指示：指针靠近列右缘 5px 内时，在该边缘画一条
-/// 2px 的主题色竖线；拖动时固定在被拖的边上，并随列宽逐帧移动。
+/// 列宽拖拽指示：指针靠近列右缘 5px 内时，在该边缘画一条 2px 的主题蓝竖线；
+/// 拖动时固定在被拖的边上，并随列宽逐帧移动。
 fn column_edge_overlay(cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let owner = cx.entity().downgrade();
     canvas(
@@ -170,15 +208,15 @@ fn column_edge_overlay(cx: &mut Context<ForkSyncApp>) -> AnyElement {
                 palette.accent.opacity(0.8)
             };
             let x = cell.right() - px(1.);
-            // 组件自带的灰色拖拽边线占满整个表头高度。先用卡片面的不透明色
-            // 盖住它（指针在列缘时表头格被把手遮挡，底色就是卡片面），再画
-            // Argus 那样的短指示线。
+            // 组件自带的灰色拖拽边线占满整个表头高度。先用面板面的不透明色
+            // 盖住它（指针在列缘时表头格被把手遮挡，底色就是面板面），再画
+            // 短指示线。
             window.paint_quad(fill(
                 Bounds::new(
                     point(x, cell.top()),
                     size(px(2.), cell.size.height - px(1.)),
                 ),
-                palette.surface,
+                palette.surface1,
             ));
             window.paint_quad(fill(column_edge_line(cell), color));
         },
@@ -188,7 +226,7 @@ fn column_edge_overlay(cx: &mut Context<ForkSyncApp>) -> AnyElement {
     .into_any_element()
 }
 
-/// 列右缘指示线：与 Argus 等长（表头高度减 12px），并垂直居中于表头。
+/// 列右缘指示线：表头高度减 12px，并垂直居中于表头。
 fn column_edge_line(cell: Bounds<Pixels>) -> Bounds<Pixels> {
     let height = cell.size.height - px(12.);
     Bounds::new(
@@ -200,7 +238,7 @@ fn column_edge_line(cell: Bounds<Pixels>) -> Bounds<Pixels> {
     )
 }
 
-fn table_card(
+fn table_panel(
     app: &ForkSyncApp,
     window: &mut Window,
     pane_width: f32,
@@ -208,24 +246,23 @@ fn table_card(
 ) -> Div {
     let palette = Palette::current(cx);
     // 详情栏占用宽度后，工具栏可用空间变窄：按表格宽度逐级收起计数与文字，
-    // 避免最右侧的检查/同步/详情按钮被卡片裁切。
+    // 避免最右侧工具栏按钮被面板裁切。
     let nav = if app.nav_expanded {
         theme::NAV_WIDTH
     } else {
         theme::NAV_RAIL
     };
+    let gap = if pane_width > 0.5 { 12. } else { 0. };
     let table_width =
-        f32::from(window.viewport_size().width) - nav - 2. * theme::PAGE_PADDING - pane_width;
+        f32::from(window.viewport_size().width) - nav - 2. * theme::PAGE_PADDING - pane_width - gap;
     let filter_style = widgets::segment_style(table_width);
-    // 列表操作组在窄表格下收成图标按钮，避免筛选与右侧按钮互相挤压。
-    let compact_actions = table_width < 980. * (f32::from(theme::font(13.)) / 13.);
     let toolbar = div()
-        .h(px(48.))
+        .h(px(theme::TOOLBAR_HEIGHT))
         .flex_shrink_0()
         .flex()
         .items_center()
-        .gap_3()
-        .px(px(12.))
+        .gap(px(8.))
+        .px(px(10.))
         .child(widgets::segmented(
             "repo-scope",
             &palette,
@@ -250,33 +287,38 @@ fn table_card(
             })
             .collect(),
         ))
-        .child(div().w(px(1.)).h(px(20.)).bg(palette.stroke))
         .child(widgets::segmented(
             "repo-filter",
             &palette,
             filter_style,
             [
-                (StatusFilter::All, "全部", IconName::List),
-                (StatusFilter::Behind, "落后", IconName::ArrowDown),
-                (StatusFilter::Ahead, "领先", IconName::ArrowUp),
-                (StatusFilter::Latest, "最新", IconName::Check),
-                (StatusFilter::Problem, "异常", IconName::CircleAlert),
+                (StatusFilter::All, "全部", None),
+                (StatusFilter::Behind, "落后", Some((StatusKind::Behind, 0))),
+                (StatusFilter::Ahead, "领先", Some((StatusKind::Ahead, 0))),
+                (StatusFilter::Latest, "最新", Some((StatusKind::Latest, 0))),
+                (
+                    StatusFilter::Problem,
+                    "异常",
+                    Some((StatusKind::Problem, 0)),
+                ),
             ]
             .into_iter()
-            .map(|(filter, label, icon)| {
-                widgets::Segment::new(
+            .map(|(filter, label, symbol)| {
+                let segment = widgets::Segment::new(
                     SharedString::from(format!("chip-{}", filter.label())),
                     label,
                     app.filter == filter,
                 )
-                .icon(icon)
                 .count(app.counts.get(filter))
-                .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)));
+                match symbol {
+                    Some((kind, behind)) => segment.symbol(kind, behind),
+                    None => segment.icon(IconName::List),
+                }
             })
             .collect(),
         ))
         .child(div().flex_1())
-        .child(list_actions(app, &palette, compact_actions, cx))
         .child(widgets::with_icon_probe(
             widgets::tool_button(
                 "toggle-details",
@@ -298,12 +340,11 @@ fn table_card(
                 state.horizontal_scroll_handle.base_handle().clone(),
             )
         };
-        // Argus 进程列表在表头带底部有一条分隔线；行本身没有分隔线。
+        // 滚轮滑行层：绘制在表格之前，捕获阶段接管滚轮并推进，
+        // 每帧只通知表格实体重绘。
         div()
             .relative()
             .size_full()
-            // 滚轮滑行层：绘制在表格之前，捕获阶段接管滚轮并按 Argus 的曲线推进，
-            // 每帧只通知表格实体重绘。
             .child(scroll_glide::wheel_glide(
                 vertical,
                 horizontal,
@@ -311,7 +352,7 @@ fn table_card(
             ))
             .child(
                 DataTable::new(table)
-                    .small()
+                    .with_size(px(theme::ROW_HEIGHT))
                     .header_row_height(px(theme::HEADER_HEIGHT))
                     .bordered(false)
                     .fixed_cols_border(false)
@@ -325,7 +366,7 @@ fn table_card(
                     .left_0()
                     .right_0()
                     .h(px(1.))
-                    .bg(palette.stroke),
+                    .bg(palette.hairline),
             )
             .child(column_edge_overlay(cx))
             .into_any_element()
@@ -340,7 +381,7 @@ fn table_card(
             "还没有可用的 Token",
             "先添加一个 GitHub Personal Access Token，再加载仓库。",
             Some(
-                widgets::button("go-tokens", &palette, widgets::Tone::Accent)
+                widgets::button("go-tokens", &palette, widgets::Tone::Primary)
                     .child("添加 Token")
                     .on_click(cx.listener(|this, _, _, cx| this.set_page(Page::Tokens, cx)))
                     .into_any_element(),
@@ -363,81 +404,12 @@ fn table_card(
         .flex()
         .flex_col()
         .overflow_hidden()
+        .rounded(px(theme::PANEL_RADIUS))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
         .child(toolbar)
         .child(div().flex_1().min_h_0().child(body))
-}
-
-/// 列表卡片右上角的操作组：检查状态与同步选中。
-/// 宽度不足时收成图标按钮，名称与选中数量放进 tooltip。
-fn list_actions(
-    app: &ForkSyncApp,
-    palette: &Palette,
-    compact: bool,
-    cx: &mut Context<ForkSyncApp>,
-) -> Div {
-    let check_disabled = app.loading || app.checking || app.syncing || app.repos.is_empty();
-    let sync_label = format!("同步选中 ({})", app.sync_selected.len());
-    let check = if compact {
-        widgets::with_icon_probe(
-            widgets::tool_button(
-                "check-status",
-                palette,
-                IconName::RefreshCw,
-                app.checking,
-                false,
-            )
-            .tooltip(widgets::text_tooltip("检查状态"))
-            .disabled(check_disabled)
-            .on_click(cx.listener(|this, _, _, cx| this.check_status(cx))),
-            "check-status",
-        )
-    } else {
-        widgets::with_icon_probe(
-            widgets::icon_text_button(
-                "check-status",
-                "check-status",
-                IconName::RefreshCw,
-                "检查状态",
-                palette,
-                widgets::Tone::Plain,
-                app.checking,
-            )
-            .disabled(check_disabled)
-            .on_click(cx.listener(|this, _, _, cx| this.check_status(cx))),
-            "check-status",
-        )
-    };
-    let sync = if compact {
-        widgets::with_icon_probe(
-            widgets::tool_button(
-                "sync-selected",
-                palette,
-                IconName::GitFork,
-                app.syncing,
-                false,
-            )
-            .tooltip(widgets::text_tooltip(sync_label))
-            .disabled(app.checking || app.syncing || app.sync_selected.is_empty())
-            .on_click(cx.listener(|this, _, _, cx| this.request_sync(cx))),
-            "sync-selected",
-        )
-    } else {
-        widgets::with_icon_probe(
-            widgets::icon_text_button(
-                "sync-selected",
-                "sync-selected",
-                IconName::GitFork,
-                sync_label,
-                palette,
-                widgets::Tone::Accent,
-                app.syncing,
-            )
-            .disabled(app.checking || app.syncing || app.sync_selected.is_empty())
-            .on_click(cx.listener(|this, _, _, cx| this.request_sync(cx))),
-            "sync-selected",
-        )
-    };
-    div().flex().items_center().gap_2().child(check).child(sync)
 }
 
 #[cfg(test)]
@@ -449,7 +421,7 @@ mod tests {
     fn column_edge_line_is_vertically_centered() {
         let cell = Bounds::new(point(px(10.), px(20.)), size(px(130.), px(52.)));
         let line = column_edge_line(cell);
-        // 与 Argus 等长：52 - 12 = 40。
+        // 表头高度减 12：52 - 12 = 40。
         assert_eq!(line.size.height, px(40.));
         // 上下留白相同，垂直居中。
         assert_eq!(line.origin.y, px(26.));

@@ -17,6 +17,7 @@ use gfs_settings::TableLayout;
 use crate::{
     app::ForkSyncApp,
     theme::{self, Palette},
+    ui::widgets,
 };
 
 pub struct RepoDelegate {
@@ -127,16 +128,6 @@ impl RepoDelegate {
         self.layout.clone()
     }
 
-    /// 表头的两行汇总值：上行汇总，下行列名。汇总在数据安装时算好，滚动帧直接复用。
-    fn summary(&self, key: &str) -> Option<SharedString> {
-        match key {
-            "name" => Some(SharedString::from(self.data.name_summary.clone())),
-            "status" => Some(SharedString::from(self.data.behind_summary.clone())),
-            "updated" => Some(SharedString::from(self.data.updated_summary.clone())),
-            _ => None,
-        }
-    }
-
     /// 双击列右缘时按当前可见行测量列宽；返回值不含单元格左右内边距，
     /// 组件会加上 `Column::paddings` 并按 min/max 收口。
     fn fitted_width(&self, key: &str, window: &Window) -> f32 {
@@ -147,35 +138,27 @@ impl RepoDelegate {
             FontWeight::NORMAL,
         );
         if sort_key_for(key).is_some() {
-            // 可排序列的表头还画 12 px 的排序箭头和 2 px 间距。
-            width += 14.;
-        }
-        if let Some(summary) = self.summary(key) {
-            width = width.max(measure_text(
-                window,
-                &summary,
-                theme::font(15.),
-                FontWeight::NORMAL,
-            ));
+            // 可排序列的表头还画 12 px 的排序箭头和 3 px 间距。
+            width += 15.;
         }
         let mut widest: f32 = 0.;
         for cells in self.data.cells.iter() {
             let cell = match key {
                 "name" => {
                     let name =
-                        measure_text(window, &cells.name, theme::font(13.), theme::LABEL_WEIGHT);
+                        measure_text(window, &cells.name, theme::font(13.5), theme::LABEL_WEIGHT);
                     let owner =
                         measure_text(window, &cells.owner, theme::font(12.), FontWeight::NORMAL);
-                    // 图标 16 + 间距 8 + 名称 + 间距 6 + 用户。
-                    16. + 8. + name + 6. + owner
+                    // 图标 26 + 间距 9 + 名称 + 间距 6 + 用户。
+                    26. + 9. + name + 6. + owner
                 }
                 "status" => {
-                    // 状态点 7 + 间距 7 + 文字。
-                    7. + 7.
+                    // 状态符号 13 + 间距 6 + 文字。
+                    13. + 6.
                         + measure_text(
                             window,
                             &cells.status_text,
-                            theme::font(12.),
+                            theme::font(12.5),
                             FontWeight::NORMAL,
                         )
                 }
@@ -322,8 +305,7 @@ impl TableDelegate for RepoDelegate {
             return div().into_any_element();
         };
         let label = self.columns[col_ix].name.clone();
-        // Argus 进程列表的两行表头：上行是列汇总值，下行是列名。
-        let summary = self.summary(&key);
+        // Linear 式单行表头：12pt ink-3 列名，排序激活时转 ink 并带箭头。
         let right = matches!(key.as_str(), "status" | "updated");
         let sort_key = sort_key_for(&key);
         let (active, descending) = self
@@ -338,31 +320,16 @@ impl TableDelegate for RepoDelegate {
             .w_full()
             .h_full()
             .flex()
-            .flex_col()
-            .justify_end()
-            .gap(px(2.))
-            .pt(px(4.))
-            .pb(px(6.))
-            .when(right, |this| this.items_end());
-        if let Some(summary) = summary {
-            content = content.child(
-                div()
-                    .whitespace_nowrap()
-                    .font_family(theme::display())
-                    .text_size(theme::font(15.))
-                    .line_height(relative(1.25))
-                    .text_color(palette.ink)
-                    .child(summary),
-            );
-        }
+            .items_center()
+            .when(right, |this| this.justify_end());
         content = content.child(
             div()
                 .flex()
                 .items_center()
-                .gap(px(2.))
+                .gap(px(3.))
                 .whitespace_nowrap()
                 .text_size(theme::font(12.))
-                .text_color(if active { palette.ink } else { palette.muted })
+                .text_color(if active { palette.ink } else { palette.ink3 })
                 .font_weight(theme::LABEL_WEIGHT)
                 .child(label)
                 .when(active, |this| {
@@ -373,7 +340,7 @@ impl TableDelegate for RepoDelegate {
                             IconName::ChevronUp
                         })
                         .size(px(12.))
-                        .text_color(palette.ink),
+                        .text_color(palette.ink3),
                     )
                 }),
         );
@@ -395,10 +362,10 @@ impl TableDelegate for RepoDelegate {
             .right(px(-CELL_PADDING))
             .top(px(0.))
             .bottom(px(0.))
-            .rounded(px(4.))
+            .rounded(px(theme::CHIP_RADIUS))
             .cursor_pointer()
             .hover(move |style| style.bg(palette.hover))
-            .active(move |style| style.bg(palette.press));
+            .active(move |style| style.bg(palette.surface2));
         if !menu_open {
             hit = hit.tooltip(crate::ui::widgets::text_tooltip(description));
         }
@@ -479,10 +446,11 @@ impl TableDelegate for RepoDelegate {
         div()
             .id(SharedString::from(cells.row_id.clone()))
             .relative()
-            .rounded(px(4.))
-            .text_color(palette.ink)
+            .rounded(px(theme::CHIP_RADIUS))
+            .text_color(palette.ink2)
             .when(detail_selected, |this| {
-                this.bg(palette.accent.opacity(0.15))
+                this.bg(palette.accent.opacity(0.14))
+                    .text_color(palette.ink)
             })
             .when(!detail_selected && sync_selected, |this| {
                 this.bg(palette.hover)
@@ -492,10 +460,10 @@ impl TableDelegate for RepoDelegate {
                     div()
                         .absolute()
                         .left(px(0.))
-                        .top(px(8.))
-                        .bottom(px(8.))
-                        .w(px(3.))
-                        .rounded(px(2.))
+                        .top(px(10.))
+                        .bottom(px(10.))
+                        .w(px(2.))
+                        .rounded(px(1.))
                         .bg(palette.accent),
                 )
             })
@@ -562,20 +530,27 @@ impl TableDelegate for RepoDelegate {
                     .into_any_element()
             }
             "name" => name_cell(cells, &palette),
-            "status" => status_cell(cells, &palette),
+            "status" => {
+                let behind = self
+                    .owner
+                    .upgrade()
+                    .and_then(|app| app.read(cx).status_of(cells.id).map(|status| status.behind))
+                    .unwrap_or(0);
+                status_cell(cells, &palette, behind)
+            }
             "updated" => div()
                 .size_full()
                 .flex()
                 .items_center()
                 .justify_end()
                 .text_size(theme::font(12.))
-                .text_color(palette.muted)
+                .text_color(palette.ink3)
                 .child(SharedString::from(cells.updated.clone()))
                 .into_any_element(),
             "description" => {
                 let (text, color) = match &cells.description {
-                    Some(text) => (SharedString::from(text.clone()), palette.muted),
-                    None => (SharedString::from("—"), palette.faint),
+                    Some(text) => (SharedString::from(text.clone()), palette.ink2),
+                    None => (SharedString::from("—"), palette.ink3),
                 };
                 div()
                     .min_w_0()
@@ -626,6 +601,7 @@ impl TableDelegate for RepoDelegate {
 
 fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
     let active = checked || indeterminate;
+    let clear = palette.canvas.opacity(0.);
     div()
         .w(px(16.))
         .h(px(16.))
@@ -634,13 +610,9 @@ fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
         .border_color(if active {
             palette.accent
         } else {
-            palette.stroke_strong
+            palette.hairline_strong
         })
-        .bg(if active {
-            palette.accent
-        } else {
-            palette.background
-        })
+        .bg(if active { palette.accent } else { clear })
         .flex()
         .items_center()
         .justify_center()
@@ -709,20 +681,21 @@ fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
         .size_full()
         .flex()
         .items_center()
-        .gap(px(8.))
-        .child(
-            Icon::new(if cells.fork {
+        .gap(px(9.))
+        .child(widgets::row_icon(
+            palette,
+            if cells.fork {
                 IconName::GitFork
             } else {
                 IconName::Book
-            })
-            .size(px(16.))
-            .text_color(if cells.fork {
-                palette.accent
+            },
+            26.,
+            if cells.fork {
+                palette.ink2
             } else {
-                palette.faint
-            }),
-        )
+                palette.ink3
+            },
+        ))
         .child(
             div()
                 .min_w_0()
@@ -735,7 +708,8 @@ fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .text_size(theme::font(13.))
+                        .text_size(theme::font(13.5))
+                        .font_weight(theme::LABEL_WEIGHT)
                         .text_color(palette.ink)
                         .child(SharedString::from(cells.name.clone())),
                 )
@@ -747,24 +721,28 @@ fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .text_size(theme::font(12.))
-                        .text_color(palette.muted)
+                        .text_color(palette.ink3)
                         .child(SharedString::from(cells.owner.clone())),
                 ),
         )
         .into_any_element()
 }
 
-fn status_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
-    let color = palette.status(cells.status_kind);
+fn status_cell(cells: &RowCells, palette: &Palette, behind: u32) -> AnyElement {
     div()
         .size_full()
         .flex()
         .items_center()
         .justify_end()
-        .gap(px(7.))
-        .text_size(theme::font(12.))
-        .text_color(palette.ink)
-        .child(crate::ui::widgets::dot(color, 7.))
+        .gap(px(6.))
+        .text_size(theme::font(12.5))
+        .text_color(palette.ink2)
+        .child(widgets::status_symbol(
+            palette,
+            cells.status_kind,
+            behind,
+            13.,
+        ))
         .child(
             div()
                 .min_w_0()
@@ -784,7 +762,7 @@ fn homepage_cell(
     let Some((label, url)) = &cells.homepage else {
         return div()
             .text_size(theme::font(12.))
-            .text_color(palette.faint)
+            .text_color(palette.ink3)
             .child("—")
             .into_any_element();
     };
@@ -802,9 +780,9 @@ fn homepage_cell(
         .whitespace_nowrap()
         .text_ellipsis()
         .text_size(theme::font(12.))
-        .text_color(palette.accent)
+        .text_color(palette.accent_ink)
         .cursor_pointer()
-        .hover(|style| style.text_color(palette.ink))
+        .hover(move |style| style.text_color(palette.ink))
         .child(SharedString::from(label.clone()))
         .on_click(move |event, window, cx| {
             if !event.standard_click() {

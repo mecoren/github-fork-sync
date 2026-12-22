@@ -11,7 +11,7 @@ use crate::{
     ui::{icon_motion, widgets},
 };
 
-/// 与 Argus 相同的窗口按钮尺寸：46 × 32，贴窗口右上角。
+/// 窗口按钮尺寸：46 × 32，贴窗口右上角。
 const CAPTION_WIDTH: f32 = 46.;
 const CAPTION_HEIGHT: f32 = 32.;
 
@@ -53,28 +53,34 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 .flex_shrink_0()
                 .flex()
                 .items_center()
-                .gap(px(10.))
-                .pl(px(12.))
-                .pr(px(4.))
+                .gap(px(9.))
+                .pl(px(14.))
+                .pr(px(6.))
                 .window_control_area(WindowControlArea::Drag)
                 .child(
-                    Icon::new(IconName::GitFork)
-                        .size(px(24.))
-                        .text_color(palette.accent),
+                    div()
+                        .size(px(26.))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(theme::ROW_ICON_RADIUS))
+                        .border_1()
+                        .border_color(palette.hairline)
+                        .bg(palette.surface2)
+                        .child(
+                            Icon::new(IconName::GitFork)
+                                .size(px(14.))
+                                .text_color(palette.ink),
+                        ),
                 )
                 .child(
                     div()
                         .whitespace_nowrap()
-                        .text_size(theme::font(14.))
+                        .text_size(theme::font(13.5))
                         .font_weight(theme::LABEL_WEIGHT)
+                        .text_color(palette.ink)
                         .child("GitHub Fork 同步"),
-                )
-                .child(
-                    div()
-                        .whitespace_nowrap()
-                        .text_size(theme::font(12.))
-                        .text_color(palette.muted)
-                        .child(app.active_token_name().unwrap_or("未选择 Token").to_owned()),
                 ),
         )
         .child(center)
@@ -82,9 +88,8 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .into_any_element()
 }
 
-/// Argus 的搜索框：32px 高、4px 圆角；底态是 control 面 + 更强底边，
-/// 聚焦时换成白色层面并在底部画 2px accent 线，正在过滤时 accent 边框 +
-/// 淡 accent 面 + 1px accent 底边。空态再画 13px ink-3 的占位文字与 Ctrl+F 提示。
+/// 标题栏命令式搜索框：32px 高、8px 圆角，surface-1 底 + hairline 描边；
+/// 聚焦时 accent-ink 描边与细焦点环。空态显示 13px ink-3 占位与 Ctrl F 键帽。
 fn search_box(
     app: &ForkSyncApp,
     palette: &Palette,
@@ -103,7 +108,7 @@ fn search_box(
     };
 
     let fit = text_width(window, placeholder, theme::font(13.)) + 34. + 12. + 2.;
-    let hint_width = text_width(window, "Ctrl+F", theme::font(11.)) + 10. + 2. + 8.;
+    let hint_width = text_width(window, "Ctrl F", theme::font(10.5)) + 10. + 2. + 8.;
     // 空且未聚焦、宽度足够时，在右端显示 Ctrl+F 快捷键提示。
     let hint = empty && !focused && f32::from(width) >= fit + hint_width;
 
@@ -127,12 +132,8 @@ fn search_box(
             .aria_label(placeholder)
             .prefix(
                 Icon::new(IconName::Search)
-                    .size(px(16.))
-                    .text_color(if filled {
-                        palette.accent
-                    } else {
-                        palette.muted
-                    }),
+                    .size(px(15.))
+                    .text_color(if filled { palette.ink2 } else { palette.ink3 }),
             ),
     )
     .w(width)
@@ -145,16 +146,7 @@ fn search_box(
                 .right(px(7.))
                 .flex()
                 .items_center()
-                .child(
-                    div()
-                        .px(px(5.))
-                        .border_1()
-                        .border_color(palette.stroke_strong)
-                        .rounded(px(3.))
-                        .text_size(theme::font(11.))
-                        .text_color(palette.faint)
-                        .child("Ctrl+F"),
-                ),
+                .child(widgets::kbd(palette, "Ctrl F")),
         )
     })
 }
@@ -187,8 +179,8 @@ fn text_width(window: &Window, text: &str, size: Pixels) -> f32 {
     .ceil()
 }
 
-/// 右上角的按钮列：第一行是主题切换与三个窗口按钮（46 × 32，贴顶），
-/// 下面留出拖动窗口的空白，与 Argus 的 `title_row` 一致。
+/// 右上角按钮组：第一行是主题切换与三个窗口按钮（46 × 32，贴顶），
+/// 下面留出拖动窗口的空白。
 fn caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<ForkSyncApp>) -> Div {
     let toggle = div()
         .id("theme-toggle")
@@ -199,12 +191,12 @@ fn caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<ForkSync
         .flex()
         .items_center()
         .justify_center()
-        .text_color(palette.ink)
+        .text_color(palette.ink2)
         .cursor_pointer()
         .tooltip(widgets::text_tooltip("切换主题"))
         .hover({
             let palette = *palette;
-            move |style| style.bg(palette.control_hover)
+            move |style| style.bg(palette.hover).text_color(palette.ink)
         })
         .active({
             let palette = *palette;
@@ -282,8 +274,8 @@ fn caption_button(
         .flex()
         .items_center()
         .justify_center()
-        .text_color(palette.ink)
-        .hover(move |style| style.bg(palette.control_hover))
+        .text_color(palette.ink2)
+        .hover(move |style| style.bg(palette.hover).text_color(palette.ink))
         .active(move |style| style.bg(palette.press))
         .window_control_area(area)
         .child(Icon::new(icon).small())
@@ -299,9 +291,9 @@ fn close_button(palette: &Palette) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .text_color(palette.ink)
-        .hover(move |style| style.bg(palette.danger).text_color(palette.on_danger))
-        .active(move |style| style.bg(palette.danger).text_color(palette.on_danger))
+        .text_color(palette.ink2)
+        .hover(move |style| style.bg(palette.urgent).text_color(palette.on_urgent))
+        .active(move |style| style.bg(palette.urgent).text_color(palette.on_urgent))
         .window_control_area(WindowControlArea::Close)
         .child(Icon::new(IconName::WindowClose).small())
 }

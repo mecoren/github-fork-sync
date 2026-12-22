@@ -41,7 +41,6 @@ pub struct ForkSyncApp {
     pub browsers: Vec<gfs_platform::browser::Browser>,
     /// 链接“打开方式”菜单；与表格右键菜单互斥。
     pub link_menu: Option<LinkMenu>,
-    pub mica: bool,
     pub window_save_generation: u64,
     pub runtime: AppRuntime,
     _subscriptions: Vec<Subscription>,
@@ -108,7 +107,6 @@ impl ForkSyncApp {
             repo_edge_drag: None,
             browsers: gfs_platform::browser::installed().to_vec(),
             link_menu: None,
-            mica: gfs_platform::supports_mica(),
             window_save_generation: 0,
             runtime,
             _subscriptions: vec![search_subscription],
@@ -1015,11 +1013,8 @@ impl Render for ForkSyncApp {
             .text_size(theme::font(theme::BASE_FONT))
             .line_height(theme::line_height())
             .text_color(palette.ink)
-            .bg(if self.mica {
-                gpui_kit::gpui::transparent_black()
-            } else {
-                palette.background
-            })
+            // 始终铺暖灰近黑画布（#0E0E10），不由 Mica 透出桌面底色。
+            .bg(palette.canvas)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.handle_key(event, window, cx)
             }))

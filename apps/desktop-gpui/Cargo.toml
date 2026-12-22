@@ -26,7 +26,7 @@ gfs-vault.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true
 # GPUI 前端专属依赖：只在本应用声明，避免后端 crate 误引。
-gpui-kit = { version = "=0.11.0", features = ["profiler"] }
+gpui-kit = { version = "=1.1.0", features = ["profiler"] }
 log.workspace = true
 serde_json.workspace = true
 time.workspace = true

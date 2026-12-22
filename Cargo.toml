@@ -158,6 +158,18 @@ cpui = { path = "vendor/cpui" }
 # 升级 nsh 时需要重新应用此补丁。
 nsh-core = { path = "vendor/nsh-core" }
 
+# 官方 GPUI 0.3.0 的 wasm 平台给 unicode-properties 锁了 =0.1.3，而工作区里
+# cpui-render 要求 ^0.1.5，两者 semver 兼容但精确锁冲突，导致整个 workspace 无法
+# 解析。gpui_platform_web 只在 wasm 目标编译，这里仅把精确锁放宽为 ^0.1.3，
+# 让 Cargo 统一到 0.1.5；升级 gpui-kit 时需重新应用此补丁。
+gpui_platform_web = { path = "vendor/gpui_platform_web" }
+# gpui-kit 1.1.0 的可选依赖 gpui-fast 0.1.24 要求 icu_properties ^2.4.0，会把
+# icu_collections 拉到 2.4；而工作区 desktop-dioxus 的 parley 0.13 需要
+# icu_segmenter ~2.3.0（对应 icu_collections ~2.3.0），即使不启用 gpui-fast
+# 特性也会在锁文件解析阶段冲突。GPUI 端使用默认官方 GPUI 后端、不编译 gpui-fast，
+# 这里只把它的 icu_properties 收紧到 ~2.3.0 让解析通过；升级 gpui-kit 时重跑验证。
+gpui-fast = { path = "vendor/gpui-fast" }
+
 # Rune 的渲染/窗口/文本栈基于自家 fork（DX12 适配器选择、Windows 窗口启动优化、
 # parley 断行修正、UIA 补丁）。Cargo 不会继承依赖的 [patch.crates-io]，因此必须
 # 在工作区根逐项登记；所有条目必须与上方 rune 依赖使用同一 URL 与 rev。
