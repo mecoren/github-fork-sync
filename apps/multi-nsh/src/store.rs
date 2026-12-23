@@ -25,6 +25,13 @@ const ENTER_DURATION: f32 = 0.16;
 const DETAILS_DURATION: f32 = 0.2;
 const COLUMN_DRAG_THRESHOLD: f32 = 6.0;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsPicker {
+    Theme,
+    Scale,
+    Concurrency,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ColumnReorder {
     pub from: usize,
@@ -84,6 +91,7 @@ pub struct Store {
     pub token_value: Signal<String>,
     pub token_masked: Signal<bool>,
     pub editing: Signal<bool>,
+    pub settings_picker: Signal<Option<SettingsPicker>>,
     pub search_ref: ElementRef,
     pub table_ref: ElementRef,
     pub token_name_ref: ElementRef,
@@ -131,14 +139,8 @@ impl Store {
 
         let page = cli_page(settings.value.start_page);
         let mut state = AppState::new(settings, vault, vault_store, runtime, rx, page);
-        // gfs-state 按 184/48 估算导航宽度；nsh 的 miuix 侧栏实际占用 262。
-        // 这里把差值补给视口，让表格列宽/详情栏 clamp 与真实内容宽度一致。
-        let initial_nav = if state.nav_expanded {
-            crate::theme::NAV_WIDTH
-        } else {
-            crate::theme::NAV_RAIL
-        };
-        state.set_viewport_width(1180. - crate::theme::RAIL_WIDTH + initial_nav);
+        // 侧边栏宽度与共享布局基准一致（184/48），视口宽度无需额外补偿。
+        state.set_viewport_width(1180.);
         let details_width = if state.settings.value.details_shown {
             state.clamp_details_width(state.settings.value.details_width)
         } else {
@@ -177,6 +179,7 @@ impl Store {
             token_value: signal(String::new()),
             token_masked: signal(true),
             editing: signal(false),
+            settings_picker: signal(None),
             search_ref: element_ref(),
             table_ref: element_ref(),
             token_name_ref: element_ref(),
@@ -377,7 +380,11 @@ impl Store {
             crate::theme::NAV_RAIL
         };
         let actual_nav = if width >= crate::theme::RAIL_BREAKPOINT {
-            crate::theme::RAIL_WIDTH
+            if state.nav_expanded {
+                crate::theme::RAIL_WIDTH
+            } else {
+                crate::theme::NAV_RAIL
+            }
         } else {
             0.
         };
@@ -574,6 +581,14 @@ impl Store {
         self.mutate(|state| state.set_concurrency(amount));
     }
 
+    pub fn open_settings_picker(&self, picker: SettingsPicker) {
+        self.settings_picker.set(Some(picker));
+    }
+
+    pub fn close_settings_picker(&self) {
+        self.settings_picker.set(None);
+    }
+
     pub fn set_query(&self, query: String) {
         self.mutate(|state| {
             state.query = query;
@@ -633,12 +648,6 @@ impl Store {
 
     pub fn toggle_revealed_token(&self, id: &str) {
         self.mutate(|state| state.toggle_reveal_token(id));
-    }
-
-    pub fn close_token_menu(&self) {
-        if self.state.borrow().token_menu_open {
-            self.mutate(|state| state.close_token_menu());
-        }
     }
 
     pub fn activate_token(&self, id: &str) {
@@ -786,6 +795,10 @@ impl Store {
 
     pub fn handle_key(&self, event: &KeyEvent) -> bool {
         let key = normalize_key(event.key.as_str());
+        if key == "escape" && self.settings_picker.get_untracked().is_some() {
+            self.settings_picker.set(None);
+            return true;
+        }
         let typing = self.search_focused.get_untracked()
             || self.token_name_focused.get_untracked()
             || self.token_value_focused.get_untracked();
@@ -828,8 +841,8 @@ impl Store {
             attributes.min_size = Some(Some(size(px(980.), px(640.))));
             let mut title_bar = TitleBarOptions::default();
             title_bar.style = TitleBarStyle::Hidden;
-            // The native caption buttons are 46x32, exactly the console's row.
-            title_bar.height = Some(px(32.));
+            // 自绘标题条 48px；系统窗口按钮在整条高度内垂直居中，与右侧图标对齐。
+            title_bar.height = Some(px(crate::theme::TITLEBAR_HEIGHT));
             attributes.title_bar = Some(title_bar);
         }
         WindowSetup {

@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.97"
 name = "nsh-core"
-version = "0.9.0"
+version = "0.10.1"
 build = false
 autolib = false
 autobins = false
@@ -51,6 +51,7 @@ svg = [
     "dep:gif",
     "dep:simplecss",
 ]
+terminal-layout = []
 updater = ["dep:nsh-updater"]
 url-host = []
 web-page-layout = []
@@ -60,6 +61,7 @@ websocket = [
     "dep:rustls",
     "dep:rustls-platform-verifier",
 ]
+webview-no-downloads = []
 woff-gate = []
 
 [lib]
@@ -95,13 +97,13 @@ version = "0.15"
 version = "0.4"
 
 [dependencies.naga]
-version = "29"
+version = "30"
 features = ["wgsl-in"]
 optional = true
 default-features = false
 
 [dependencies.nsh-macros]
-version = "0.9.0"
+version = "0.10.1"
 
 [dependencies.ordered-float]
 version = "5"
@@ -220,7 +222,7 @@ optional = true
 version = "1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.nsh-updater]
-version = "0.9.0"
+version = "0.10.1"
 optional = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.rustls]

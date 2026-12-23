@@ -1,12 +1,12 @@
-//! The transient toast as a miuix snackbar.
+//! Transient feedback as a high-contrast paper capsule above the content.
 
 use nsh_core::prelude::*;
-use nsh_miuix::*;
 
 use crate::store::Store;
-use crate::theme::Palette;
+use crate::theme::{self, Palette, RADIUS_CAPSULE};
+use crate::ui::icons::{IconName, icon};
 
-pub fn render(store: Store, _palette: Palette) -> impl IntoElement {
+pub fn render(store: Store, palette: Palette) -> impl IntoElement {
     let Some((kind, message)) = ({
         let state = store.state.borrow();
         state
@@ -16,16 +16,41 @@ pub fn render(store: Store, _palette: Palette) -> impl IntoElement {
     }) else {
         return view().into_element();
     };
-    let variant = match kind {
-        gfs_state::ToastKind::Info => SnackbarVariant::Default,
-        gfs_state::ToastKind::Success => SnackbarVariant::Success,
-        gfs_state::ToastKind::Error => SnackbarVariant::Error,
+    let p = palette;
+    let icon_name = match kind {
+        gfs_state::ToastKind::Info => IconName::Info,
+        gfs_state::ToastKind::Success => IconName::Check,
+        gfs_state::ToastKind::Error => IconName::Alert,
     };
-    snackbar()
-        .open(true)
-        .message(SharedString::from(message))
-        .variant(variant)
-        .position(SnackbarPosition::Bottom)
-        .duration_ms(0)
+    view()
+        .absolute()
+        .left(px(0.))
+        .right(px(0.))
+        .bottom(px(14.))
+        .flex()
+        .justify_center()
+        .pointer_events(PointerEvents::BoxNone)
+        .child(
+            view()
+                .pointer_events(PointerEvents::Auto)
+                .max_w(px(420.))
+                .mx(px(16.))
+                .min_h(px(42.))
+                .px(px(16.))
+                .py(px(9.))
+                .rounded(px(RADIUS_CAPSULE))
+                .bg(p.paper)
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(icon(icon_name, 15., p.on_paper))
+                .child(
+                    text(message)
+                        .font_family(theme::SANS)
+                        .text_size(p.font(12.))
+                        .line_height(px(p.font(12.).0 * 1.4))
+                        .text_color(p.on_paper),
+                ),
+        )
         .into_element()
 }

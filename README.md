@@ -18,7 +18,7 @@
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync Compose 移动端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | `apps/mobile-cmp` | `ai.githubforksync.mobile` | `github-fork-sync-mobile-<version>-android.apk` / `.aab`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
-| GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.9.0 + nsh-miuix 0.1.5（纯 Rust root） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/github-fork-sync-nsh.apk`（Android）/ iOS App |
+| GitHub Fork Sync nsh 多端 | Rust + Native Shell (nsh) 0.10.1（纯 Rust root，自建 Nothing-inspired 设计系统） | `apps/multi-nsh` | `multi-nsh` | `github-fork-sync-nsh.exe`（Windows）/ `.nsh/out/github-fork-sync-nsh.apk`（Android）/ iOS App |
 
 Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
@@ -45,7 +45,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 原生组件与 OS4 玻璃顶栏/胶囊底栏、左右滑动切页、主题与外观设置；后台线程初始化 + 500 行 `LazyColumn` |
 | React Native 0.88.1 | 平台原生控件 | `gfs-ffi`（TurboModule + C ABI） | JS 只保存快照并渲染，业务状态全部在 Rust |
-| nsh 0.9.0 + nsh-miuix 0.1.5（Native Shell） | 平台原生视图（Win32 + Direct2D/DirectWrite；Android View + StaticLayout；iOS UIKit） | `gfs-state`（纯 Rust，无桥接） | 一份 Rust 代码覆盖 Windows / Android / iOS；UI 全部使用 nsh-miuix 的 `ThemeScope` / `Scaffold` / `NavigationRail` / `NavigationBar` 等 HyperOS 组件；布局用 Taffy，纯 Rust root；原生标题栏与 46×32 caption |
+| nsh 0.10.1（Native Shell） | 平台原生视图（Win32 + Direct2D/DirectWrite；Android View + StaticLayout；iOS UIKit） | `gfs-state`（纯 Rust，无桥接） | 一份 Rust 代码覆盖 Windows / Android / iOS；不使用 nsh-miuix，改用应用自有 Nothing-inspired 设计系统（纯黑/冷灰、单一红色点缀、代码绘制 5×7 点阵数字、26px widget 圆角、胶囊控件与发丝线；只借鉴设计语言，不使用 Nothing 商标、Logo 或业务素材）；布局用 Taffy，纯 Rust root；原生标题栏与 46×32 caption |
 
 ## 环境要求
 
@@ -61,7 +61,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
 - mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.9.4；使用 Miuix 0.9.5-rc06（`miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
-- nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` 0.9.0 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
+- nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` ≥ 0.10.1 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时；CLI、`nsh-core`/`nsh-base`/`nsh-platform-windows` 版本必须一致为 0.10.1）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
 
@@ -257,16 +257,21 @@ cargo run -- --fixture
 
 参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
-UI 层使用 **nsh-miuix 0.1.5**（HyperOS / Miuix 设计语言）：`ThemeScope` 提供明暗主题、
-语义色板与 MiSans 字体，`Scaffold` 组织桌面侧边栏与移动端底栏，设置页使用
-`SmallTitle` + `Card` + `SpinnerPreference`（对话框模式）等官方 preference 结构，按钮、输入框、菜单、
-对话框、Toast、开关、标签页、卡片、图标均为 nsh-miuix 原生组件。该端视觉基准因此从
-GPUI 像素对齐改为 miuix 设计规范；仓库表格是业务数据网格，用 miuix 的文本、分割线与
-菜单组合实现（miuix 无表格组件）。桌面窗口窄于 1080px 时侧栏自动切换为底部导航，
-仓库工具栏在表格宽度不足 940px 时把筛选页签折到第二行。
+UI 层基于 **nsh 0.10.1 原生控件 + `nsh-base` 行为组件**，不依赖 `nsh-miuix`，由
+`apps/multi-nsh/src/theme.rs` 与 `src/ui/widgets.rs` 构成应用自有的 Nothing-inspired
+设计系统（只借鉴设计语言，不使用 Nothing 的商标、Logo 或业务素材）：OLED 纯黑底、
+`#181818`/`#232323` widget 层级、冷灰文字、每屏最多一处 `#E5162F` 红色点缀、代码绘制
+5×7 点阵数字（未亮点保留）、中文 Light 标题（≥24pt 且不加粗）、26px widget 圆角、
+999px 胶囊按钮/分段/输入框、0.5–1px 发丝线，以及「全暗点阵圆盘 + 中心红点」空态。
+桌面端为 48px 标题条 + 184/48px 侧栏（<1080px 切底部导航）+ 仓库/详情三栏工作区；
+移动端为安全区头部 + 单列布局 + 底部胶囊导航 + 全屏详情。仓库表格是业务数据网格，
+用发丝线、自绘复选框与 nsh `list`/`Menu`/`dialog` 组合实现；设置项选择器、确认框与
+Toast 使用应用自有样式，全窗口覆盖层宿主保持 `pointer_events(BoxNone)`。
+桌面窗口窄于 1080px 时侧栏切换为底部导航，仓库工具栏在表格宽度不足 940px 时把筛选胶囊
+折到第二行。
 
 Android / iOS / macOS / Linux 由 nsh CLI 构建与打包（在 `apps/multi-nsh` 目录执行），
-CLI 版本需 ≥ 0.9.0（nsh-miuix 依赖 nsh-core / nsh-base 0.9）：
+CLI 版本需 ≥ 0.10.1，且与 `nsh-core`/`nsh-base`/`nsh-platform-windows` 的 0.10.1 对齐：
 
 ```powershell
 nsh check                         # Rust + TSX 检查
@@ -277,6 +282,13 @@ nsh package --target ios          # 需要 macOS + Xcode
 nsh package --target macos        # 需要 macOS
 nsh package --target linux        # 需要 GTK 4 开发依赖
 ```
+
+> 注：根 `Cargo.toml` 的 `[patch.crates-io] nsh-core` 指向 `vendor/nsh-core`，只用于修复
+> 同 workspace（Dioxus/Blitz 开启 `taffy/flexbox_balance` 时）的 `FlexWrap` 穷尽匹配。
+> 官方 nsh CLI 会拒绝指向非 nsh checkout 的 `nsh-core` 路径补丁（报
+> `which is in no nsh checkout`）；执行上述 `nsh` CLI 命令前需临时移除该 patch 并执行
+> `cargo update -p nsh-core`，跑完后恢复 `Cargo.toml` 与 `Cargo.lock`。纯 Cargo 启动/检查/
+> 构建命令不受此限制。
 
 ### Flutter（Windows / Android / iOS）
 
@@ -813,10 +825,10 @@ apps/               前端 UI 应用
     src/                应用外壳、仓库/令牌/设置页、主题、store/controller
     android/ ios/       原生 TurboModule 与 Rust 静态库构建
     specs/ scripts/     codegen 规格、交叉编译/截图/性能脚本
-  multi-nsh/          nsh 多端（Native Shell 0.9.0 + nsh-miuix 0.1.5，纯 Rust root）
-    src/                状态桥接、主题、Keystore、桌面/移动页面
+  multi-nsh/          nsh 多端（Native Shell 0.10.1，纯 Rust root，自建 Nothing-inspired 设计系统）
+    src/                状态桥接、主题令牌、Keystore、桌面/移动页面与自绘控件
     resources/          应用图标
-vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4、gpu-allocator 0.28、nsh-core 0.9.0）
+vendor/             第三方源码定向补丁（egui_glow 0.38、CPUI 0.1.4、gpu-allocator 0.28、nsh-core 0.10.1）
 prd/                需求与设计文档
   architecture-refactor/ 架构优化与结构梳理的需求与设计
   layout-parity/         非 GPUI 端布局对齐与框架特性补齐的需求与设计
@@ -832,7 +844,8 @@ prd/                需求与设计文档
   multi-compose/         Compose 多端的需求、设计与验证记录
   mobile-rn-parity/      React Native 移动端的需求、设计与验证记录
   multi-nsh/             nsh 多端早期需求与设计（nsh 0.8.1 历史记录）
-  multi-nsh-miuix/       nsh 0.9 + nsh-miuix 升级的需求、设计与验收记录
+  multi-nsh-miuix/       nsh 0.9 + nsh-miuix 升级的需求、设计与验收记录（历史）
+  multi-nsh-nothing/     nsh 0.10.1 + Nothing-inspired 界面重设计的需求、设计与验证记录
 ```
 
 结构约定见 [`AGENTS.md`](AGENTS.md)：后端逻辑一律放 `crates/`（`gfs-` 前缀），前端应用一律放 `apps/<app-name>/`，新增端复用 `crates/`，不要复制后端代码。

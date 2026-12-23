@@ -95,16 +95,23 @@ cargo build --release   # 或 --profile quick
 - `apps/desktop-cpui` 使用 CPUI 0.1.4 CPU 渲染；`vendor/cpui` 仅公开 `TextInput::bare`（自绘输入框外壳），升级 CPUI 时必须重新应用补丁并重跑视觉矩阵。自绘标题栏无法提供 Snap Layouts/系统标题栏菜单，Mica 以不透明 `window-bg` 近似，`tnum` 特性不可用。
 - `apps/desktop-rune` 使用 Rune pre-release，固定到 `dev` 提交 `62eb91342221d03f30280ffb2249132fde6822d1`（2026-12-22）。该版本已退役旧的 `winit`/`wgpu-hal`/`naga`/`parley_engine`/`accesskit_*`/`sctk-adwaita` `[patch.crates-io]` 条目，升级时只需同步根 `Cargo.toml` 的 `rune` rev 并重跑 `cargo check --workspace`。应用关闭了 Rune 默认特性，必须显式保留 `virtual-list`（否则 `virtual_rows` 编译为空桩、仓库表格不挂载行）；验证用 `--features rune-tooling` 开启 `--snap`/`--tree`/`--script`。界面采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（仅借鉴字体、圆角与排版规范，不使用 Apple 的商标、Logo 或业务素材），视觉上不再与 GPUI 逐像素对齐，但主题色沿用 GPUI 的 `resources/theme.json`：亮色 accent `#2B62EF`、暗色 accent `#497EF7`，画布/表面/文字/边框/成功/警告/危险色一一对齐；功能与信息架构仍以 GPUI 为基准。`vendor/gpu-allocator` 仍把 `windows` 收紧到 0.62。
 - Rune 端自绘标题栏使用 `Titlebar::new(60).controls(false)`：透明标题栏、悬浮玻璃侧栏、26pt 内容卡片；保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；`gfs-platform::window::Platform::install_snap_layouts` 通过 Win32 子类化把最大化按钮映射为 `HTMAXBUTTON` 并接管点击（右侧 inset 54、尺寸 36×36、顶部 12），Windows 11 Snap Layouts 可用。滚轮显式配置 `wheel_line(100.0)` + `WheelCurve::Chromium` 对齐 GPUI（175% DPI 下单格约少 1 帧，属量化差异）；滚动条轨道空白单击翻页，列换位有插入线。文本 `FontSmoothing::DirectWrite`，系统字体栈为 Segoe UI Variable / Microsoft YaHei UI。
-- `apps/multi-nsh` 使用 nsh 0.9.0 + nsh-miuix 0.1.5：`ThemeScope` / `Scaffold` /
-  `NavigationRail` / `NavigationBar` 等均为 miuix 组件；视觉基准是 miuix（HyperOS）而非 GPUI。
-  桌面窗口 <1080px 时侧栏切换为底部导航；侧栏使用 miuix 官方 262px 展开宽度，
-  `gfs-state` 仍按 184/48 推算表格宽度，Store 会补偿视口宽度差。
-  仓库表格是业务数据网格，用 miuix 文本、分割线、菜单与 nsh `list` 组合实现（miuix 无表格组件）。
-  全窗口覆盖层宿主必须 `pointer_events(BoxNone)`，否则会吞掉外壳点击。
-  Android/iOS 打包需 nsh CLI ≥ 0.9.0；本机已用 x86_64 APK 在 Android 17（API 37）模拟器验证
-  导航、Token 增删、对话框、主题切换与 Keystore 持久化；arm64 编译通过，armv7/iOS 未验证。
+- `apps/multi-nsh` 使用 nsh 0.10.1（纯 Rust root + `nsh-base` 行为组件），不依赖
+  `nsh-miuix`；视觉采用应用自有的 Nothing-inspired 设计系统（只借鉴色彩、字体、圆角与
+  排版语言，不使用 Nothing 商标、Logo 或业务素材）：纯黑底/冷灰阶、每屏最多一处红色点缀、
+  代码绘制 5×7 点阵数字与「全暗点阵圆盘 + 中心红点」空态、中文 Light 标题、26px widget
+  圆角、999px 胶囊控件与发丝线。
+  桌面端为 48px 标题条 + 184/48px 侧栏 + 表格/详情工作区；窗口 <1080px 时侧栏切换为底部
+  导航；移动端为安全区头部 + 单列列表 + 底部胶囊导航 + 全屏详情。侧栏宽度与 `gfs-state`
+  基准一致（184/48），Store 不再做宽度补偿。
+  仓库表格是业务数据网格，用 nsh `list`、发丝线、自绘复选框与 `nsh_base::Menu`/`dialog`
+  组合实现；全窗口覆盖层宿主必须 `pointer_events(BoxNone)`，否则会吞掉外壳点击。
+  Android/iOS 打包需 nsh CLI ≥ 0.10.1（与 `nsh-core`/`nsh-base`/`nsh-platform-windows`
+  版本一致）；nsh CLI 会拒绝非 checkout 的 `nsh-core` 路径补丁，执行 CLI 前需临时移除
+  根 `[patch.crates-io] nsh-core` 并恢复 `Cargo.lock`。本轮已在 Windows 1180×760、980×640、
+  1600×900 与强制移动端 420×860 上通过 fixture 截图核对明暗主题；Android/iOS 真机打包与
+  本轮键盘交互未重新验证。
 - `apps/mobile-rn` 通过 `crates/gfs-ffi` 的新 C ABI（camelCase JSON）复用 `gfs-state`；构建需要 JDK 17、Android SDK/NDK 27.1、CMake 3.22.1 与 Android Rust targets，iOS 需 macOS/Xcode/CocoaPods。RN 端不恢复桌面 `start_page`，使用独立应用沙盒与 Keystore/Keychain 密钥。
-- `vendor/nsh-core` 是 nsh-core 0.9.0 的定向副本：仅为 `FlexWrap` 匹配补通配兜底。
+- `vendor/nsh-core` 是 nsh-core 0.10.1 的定向副本：仅为 `FlexWrap` 匹配补通配兜底。
   taffy 0.16.1 的 `flexbox_balance` 特性（blitz/stylo_taffy 在同一 workspace 构建时
   开启）会新增 `Balance`/`BalanceReverse`，而 nsh 只使用 NoWrap/Wrap/WrapReverse；
   升级 nsh 时必须重新应用此补丁并重跑 `cargo check --workspace`。

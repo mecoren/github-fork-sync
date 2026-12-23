@@ -1,18 +1,34 @@
-//! The repositories page: vitals, the miuix filter/segment toolbar and the
-//! table/details workspace card.
+//! The repositories page (desktop): Nothing-style header, dot-matrix vitals,
+//! capsule toolbar and the hairline data grid/details workspace.
 
 use nsh_core::prelude::*;
-use nsh_miuix::theme::semantic::{DIVIDER_LINE, OUTLINE, SURFACE_VARIANT};
-use nsh_miuix::*;
 
 use gfs_model::StatusFilter;
 use gfs_settings::Page;
 
 use crate::store::Store;
-use crate::theme::{self, Palette};
+use crate::theme::{self, GUTTER, Palette, RADIUS_PANEL, WIDGET_GAP};
+use crate::ui::icons::IconName;
+use crate::ui::widgets::{
+    IconButtonKind, PillVariant, body_text, empty_disc, filter_chips, hairline, icon_button,
+    loading_state, page_header, pill_button, segmented,
+};
 use crate::ui::{details, metrics, repo_table};
 
 pub fn render(store: Store, palette: Palette) -> impl IntoElement {
+    let header_store = store.clone();
+    let header = dynamic(move || {
+        header_store.revision.get();
+        let count = header_store.state.borrow().repos.len();
+        page_header(
+            "REPOSITORIES",
+            "仓库",
+            Some(count),
+            "批量同步 Fork 到上游默认分支",
+            palette,
+            false,
+        )
+    });
     let metrics_store = store.clone();
     let metrics_view = dynamic(move || {
         metrics_store.revision.get();
@@ -21,35 +37,41 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
     let toolbar_store = store.clone();
     let toolbar = dynamic(move || {
         toolbar_store.revision.get();
-        toolbar(toolbar_store.clone())
+        toolbar(toolbar_store.clone(), palette)
     });
     let body_store = store.clone();
-    let body = body(body_store);
-    let content = view().flex_1().min_w(px(0.)).min_h(px(0.)).flex().child(
-        view()
-            .relative()
-            .flex_1()
-            .min_w(px(0.))
-            .min_h(px(0.))
-            .rounded(px(16.))
-            .overflow_hidden()
-            .bg(theme().color(SURFACE_VARIANT))
-            .child(
-                view()
-                    .size_full()
-                    .min_h(px(0.))
-                    .flex()
-                    .flex_col()
-                    .child(toolbar)
-                    .child(
-                        view()
-                            .h(px(1.))
-                            .flex_shrink_0()
-                            .bg(theme().color(DIVIDER_LINE)),
-                    )
-                    .child(body),
-            ),
-    );
+    let body = dynamic(move || {
+        body_store.revision.get();
+        body(body_store.clone(), palette)
+    });
+    let content = view()
+        .relative()
+        .flex_1()
+        .min_w(px(0.))
+        .min_h(px(0.))
+        .flex()
+        .child(
+            view()
+                .relative()
+                .flex_1()
+                .min_w(px(0.))
+                .min_h(px(0.))
+                .rounded(px(RADIUS_PANEL))
+                .overflow_hidden()
+                .bg(palette.tile)
+                .border(px(1.))
+                .border_color(palette.rule)
+                .child(
+                    view()
+                        .size_full()
+                        .min_h(px(0.))
+                        .flex()
+                        .flex_col()
+                        .child(toolbar)
+                        .child(hairline(palette))
+                        .child(body),
+                ),
+        );
     let detail_store = store.clone();
     let details_view = when(
         move || store.details_width.get() > 0.5,
@@ -59,6 +81,7 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
                 .w(move || Length::from(px(pane_store.details_width.get())))
                 .h_full()
                 .flex_shrink_0()
+                .ml(px(WIDGET_GAP))
                 .overflow_hidden()
                 .child(dynamic(move || {
                     pane_store.revision.get();
@@ -97,7 +120,7 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
                 .absolute()
                 .top(px(0.))
                 .bottom(px(0.))
-                .right(move || Length::from(px(splitter_pos.details_width.get() - 4.)))
+                .right(move || Length::from(px(splitter_pos.details_width.get() + WIDGET_GAP - 4.)))
                 .w(px(8.))
                 .cursor(Cursor::ColResize)
                 .on_press(move |event: &PressEvent| {
@@ -115,9 +138,9 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
                         .w(px(2.))
                         .h(px(32.))
                         .rounded(px(1.))
-                        .bg(theme().color(OUTLINE))
+                        .bg(palette.ink)
                         .opacity(0.)
-                        .group_hover(move |s| s.opacity(1.)),
+                        .group_hover(move |s| s.opacity(0.8)),
                 )
         },
     );
@@ -131,12 +154,16 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
         .min_h(px(0.))
         .flex()
         .flex_col()
-        .p(px(theme::PAGE_PADDING))
+        .bg(palette.background)
+        .px(px(GUTTER))
+        .pt(px(14.))
+        .pb(px(10.))
+        .child(header)
         .child(metrics_view)
         .child(content)
 }
 
-fn toolbar(store: Store) -> impl IntoElement {
+fn toolbar(store: Store, p: Palette) -> impl IntoElement {
     let (only_forks, filter, counts, checking, syncing, selected, table_width) = {
         let state = store.state.borrow();
         (
@@ -149,24 +176,49 @@ fn toolbar(store: Store) -> impl IntoElement {
             state.table_width,
         )
     };
-    // 表格窄于 940 时把筛选页签放到第二行：一行塞不下 5 个筛选页签
-    // 和一排操作按钮，会被裁成只剩半项。桌面最小窗口同样走这条分支。
+    // 表格窄于 940 时把筛选胶囊折到第二行，避免与操作按钮互相挤压。
     let compact = table_width < 940.;
     let scope_store = store.clone();
-    let scope = tab_row()
-        .value(if only_forks { "fork" } else { "all" })
-        .variant(TabRowVariant::GlassSegmented)
-        .on_change(move |value: &SharedString| {
-            scope_store.mutate(|state| state.set_only_forks(value.as_str() == "fork"));
-        })
-        .child(tab().value("fork").child("Fork"))
-        .child(tab().value("all").child("全部"));
+    let scope = segmented(
+        p,
+        vec![
+            ("fork".to_owned(), "Fork".to_owned()),
+            ("all".to_owned(), "全部".to_owned()),
+        ],
+        if only_forks { "fork" } else { "all" }.to_owned(),
+        move |value| {
+            scope_store.mutate(|state| state.set_only_forks(value == "fork"));
+        },
+        true,
+        false,
+    );
     let filters_store = store.clone();
-    let filters = tab_row()
-        .value(SharedString::from(filter_key(filter)))
-        .variant(TabRowVariant::GlassSegmented)
-        .scrollable(true)
-        .on_change(move |value: &SharedString| {
+    let filters = filter_chips(
+        p,
+        vec![
+            (
+                "all".to_owned(),
+                format!("全部 {}", counts.get(StatusFilter::All)),
+            ),
+            (
+                "behind".to_owned(),
+                format!("落后 {}", counts.get(StatusFilter::Behind)),
+            ),
+            (
+                "ahead".to_owned(),
+                format!("领先 {}", counts.get(StatusFilter::Ahead)),
+            ),
+            (
+                "latest".to_owned(),
+                format!("最新 {}", counts.get(StatusFilter::Latest)),
+            ),
+            (
+                "problem".to_owned(),
+                format!("异常 {}", counts.get(StatusFilter::Problem)),
+            ),
+        ],
+        filter_key(filter).to_owned(),
+        move |value| {
             let filter = match value.as_str() {
                 "behind" => StatusFilter::Behind,
                 "ahead" => StatusFilter::Ahead,
@@ -175,106 +227,96 @@ fn toolbar(store: Store) -> impl IntoElement {
                 _ => StatusFilter::All,
             };
             filters_store.mutate(|state| state.set_filter(filter));
-        })
-        .child(
-            tab()
-                .value("all")
-                .child(format!("全部 {}", counts.get(StatusFilter::All))),
-        )
-        .child(
-            tab()
-                .value("behind")
-                .child(format!("落后 {}", counts.get(StatusFilter::Behind))),
-        )
-        .child(
-            tab()
-                .value("ahead")
-                .child(format!("领先 {}", counts.get(StatusFilter::Ahead))),
-        )
-        .child(
-            tab()
-                .value("latest")
-                .child(format!("最新 {}", counts.get(StatusFilter::Latest))),
-        )
-        .child(
-            tab()
-                .value("problem")
-                .child(format!("异常 {}", counts.get(StatusFilter::Problem))),
-        );
+        },
+        false,
+    );
     let check_disabled = checking || syncing;
     let sync_disabled = checking || syncing || selected == 0;
     let check_store = store.clone();
     let sync_store = store.clone();
     let details_store = store.clone();
-    let size = if compact {
-        nsh_miuix::Size::Sm
-    } else {
-        nsh_miuix::Size::Md
-    };
-    let check = button()
-        .variant(ButtonVariant::Default)
-        .size(size)
-        .disabled(check_disabled)
-        .loading(checking)
-        .on_press(move || check_store.mutate(|state| state.check_status()))
-        .child("检查状态");
-    let sync = button()
-        .variant(ButtonVariant::Primary)
-        .size(size)
-        .disabled(sync_disabled)
-        .loading(syncing)
-        .on_press(move || sync_store.request_confirm_sync())
-        .child(format!("同步选中 ({selected})"));
-    let details = icon_button()
-        .icon(IconName::Sidebar)
-        .on_press(move || details_store.toggle_details());
+    let details_open = store.details_width.get() > 0.5;
     let actions = view()
         .flex()
         .items_center()
         .gap(px(8.))
-        .child(check)
-        .child(sync)
-        .child(details);
+        .child(pill_button(
+            "检查状态",
+            PillVariant::Secondary,
+            false,
+            check_disabled,
+            checking,
+            p,
+            move || check_store.mutate(|state| state.check_status()),
+        ))
+        .child(pill_button(
+            format!("同步选中 ({selected})"),
+            PillVariant::Primary,
+            false,
+            sync_disabled,
+            syncing,
+            p,
+            move || sync_store.request_confirm_sync(),
+        ))
+        .child(icon_button(
+            IconName::Sidebar,
+            if details_open {
+                "隐藏详情"
+            } else {
+                "显示详情"
+            },
+            34.,
+            if details_open {
+                IconButtonKind::Paper
+            } else {
+                IconButtonKind::Circle
+            },
+            false,
+            p,
+            move || details_store.toggle_details(),
+        ));
     if compact {
         view()
             .flex_shrink_0()
             .flex()
             .flex_col()
             .gap(px(8.))
-            .px(px(10.))
-            .py(px(6.))
+            .px(px(12.))
+            .py(px(10.))
             .child(
                 view()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .child(view().w(px(168.)).flex_shrink_0().child(scope))
+                    .gap(px(10.))
+                    .child(view().w(px(160.)).flex_shrink_0().child(scope))
                     .child(view().flex_1())
                     .child(actions),
             )
-            .child(view().w_full().min_w(px(0.)).child(filters))
+            .child(
+                scroll()
+                    .horizontal()
+                    .scrollbar(false)
+                    .w_full()
+                    .h(px(32.))
+                    .child(view().flex().items_center().child(filters)),
+            )
     } else {
         view()
-            .h(px(theme::TOOLBAR_HEIGHT))
+            .h(px(50.))
             .flex_shrink_0()
             .flex()
             .items_center()
             .gap(px(10.))
-            .px(px(10.))
-            .child(view().w(px(200.)).flex_shrink_0().child(scope))
+            .px(px(12.))
+            .child(view().w(px(160.)).flex_shrink_0().child(scope))
+            .child(view().w(px(1.)).h(px(20.)).flex_shrink_0().bg(p.rule))
             .child(
-                view()
-                    .w(px(1.))
-                    .h(px(20.))
-                    .flex_shrink_0()
-                    .bg(theme().color(DIVIDER_LINE)),
-            )
-            .child(
-                view()
+                scroll()
+                    .horizontal()
+                    .scrollbar(false)
                     .flex_1()
                     .min_w(px(0.))
-                    .overflow_hidden()
-                    .child(filters),
+                    .child(view().flex().items_center().child(filters)),
             )
             .child(actions)
     }
@@ -290,108 +332,70 @@ fn filter_key(filter: StatusFilter) -> &'static str {
     }
 }
 
-fn body(store: Store) -> impl IntoElement {
-    let empty_store = store.clone();
-    let empty = when(
-        move || {
-            empty_store.revision.get();
-            let state = empty_store.state.borrow();
-            state.active_token().is_none() && !state.fixture
-        },
-        {
-            let store = store.clone();
-            move || {
-                let page_store = store.clone();
-                view()
-                    .flex_1()
-                    .min_h(px(0.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(10.))
-                    .p(px(24.))
-                    .child(
-                        miuix_text()
-                            .text_type(MiuixTextType::Subtitle)
-                            .child("还没有可用的 Token"),
-                    )
-                    .child(
-                        miuix_text()
-                            .tone(MiuixTextTone::Secondary)
-                            .child("先添加一个 GitHub Personal Access Token，再加载仓库。"),
-                    )
-                    .child(
-                        button()
-                            .variant(ButtonVariant::Primary)
-                            .on_press(move || page_store.set_page(Page::Tokens))
-                            .child("添加 Token"),
-                    )
-            }
-        },
-    );
-    let loading_store = store.clone();
-    let loading = when(
-        move || {
-            loading_store.revision.get();
-            let state = loading_store.state.borrow();
-            !(state.active_token().is_none() && !state.fixture) && state.loading
-        },
-        {
-            let store = store.clone();
-            move || {
-                let _ = store;
-                view()
-                    .flex_1()
-                    .min_h(px(0.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(10.))
-                    .child(progress_indicator().indeterminate(true).looping(true))
-                    .child(
-                        miuix_text()
-                            .tone(MiuixTextTone::Secondary)
-                            .child("正在加载仓库…"),
-                    )
-                    .child(
-                        miuix_text()
-                            .text_type(MiuixTextType::Footnote1)
-                            .tone(MiuixTextTone::Muted)
-                            .child("正在从 api.github.com 读取仓库列表与默认分支最新提交。"),
-                    )
-            }
-        },
-    );
+fn body(store: Store, p: Palette) -> impl IntoElement {
+    let (no_token, loading) = {
+        let state = store.state.borrow();
+        (
+            state.active_token().is_none() && !state.fixture,
+            state.loading,
+        )
+    };
+    if no_token {
+        let page_store = store.clone();
+        return view()
+            .flex_1()
+            .min_h(px(0.))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(12.))
+            .p(px(24.))
+            .child(empty_disc(p, 1.15))
+            .child(
+                text("还没有可用的 Token")
+                    .font_family(theme::DISPLAY)
+                    .font_weight(FontWeight::LIGHT)
+                    .text_size(p.font(22.))
+                    .text_color(p.ink),
+            )
+            .child(body_text(
+                "先添加一个 GitHub Personal Access Token，再加载仓库。",
+                12.,
+                p.muted,
+                p,
+            ))
+            .child(view().mt(px(4.)).child(pill_button(
+                "添加 Token",
+                PillVariant::Primary,
+                false,
+                false,
+                false,
+                p,
+                move || page_store.set_page(Page::Tokens),
+            )))
+            .into_element();
+    }
+    if loading {
+        return loading_state(
+            p,
+            "正在加载仓库…",
+            "从 api.github.com 读取仓库列表与默认分支最新提交",
+        )
+        .into_element();
+    }
     let table_store = store.clone();
-    let table = when(
-        move || {
-            let _ = table_store.revision.get();
-            let state = table_store.state.borrow();
-            !(state.active_token().is_none() && !state.fixture) && !state.loading
-        },
-        {
-            let store = store.clone();
-            move || {
-                let table_store = store.clone();
-                view().flex_1().min_h(px(0.)).child(dynamic(move || {
-                    table_store.table_epoch.get();
-                    repo_table::render(
-                        table_store.clone(),
-                        Palette::new(table_store.dark.get(), table_store.scale.get()),
-                    )
-                }))
-            }
-        },
-    );
     view()
         .flex_1()
         .min_h(px(0.))
         .flex()
         .flex_col()
-        .bg(theme().color(SURFACE_VARIANT))
-        .child(empty)
-        .child(loading)
-        .child(table)
+        .child(dynamic(move || {
+            table_store.table_epoch.get();
+            repo_table::render(
+                table_store.clone(),
+                Palette::new(table_store.dark.get(), table_store.scale.get()),
+            )
+        }))
+        .into_element()
 }

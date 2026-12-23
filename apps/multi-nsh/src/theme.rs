@@ -1,97 +1,164 @@
-//! App palette derived from the miuix semantic tokens. The data grid and a
-//! few composed rows still read this palette; miuix components read the
-//! theme scope directly.
+//! Nothing-inspired design tokens for the nsh application.
+//!
+//! Only the visual language is borrowed: pure void/tile neutrals, a single
+//! red accent per screen, dot-matrix numerals, hairline rules and capsule
+//! shapes. No brand assets, logos or product names are used.
 
 use nsh_core::prelude::*;
-use nsh_miuix::theme::semantic::{
-    DIVIDER_LINE, ERROR, MIUIX_BACKGROUND, ON_ERROR, ON_PRIMARY, ON_SURFACE,
-    ON_SURFACE_VARIANT_SUMMARY, OUTLINE, PRIMARY, SUCCESS, SURFACE, SURFACE_CONTAINER_HIGH,
-    SURFACE_CONTAINER_HIGHEST, SURFACE_VARIANT,
-};
-use nsh_miuix::theme::{Token, kind, theme};
 
 pub use gfs_state::layout::*;
 
-/// nsh 端的侧边栏使用 miuix `NavigationRail` 的官方展开宽度（262）。
-/// `gfs-state` 仍按 GPUI 基准的 `NAV_WIDTH`（184）推算表格宽度，
-/// 因此 Store 在同步视口宽度时需要补偿两者之差。
-pub const RAIL_WIDTH: f32 = 262.;
+/// nsh 端侧边栏与共享布局基准一致（184），折叠态 48。
+pub const RAIL_WIDTH: f32 = NAV_WIDTH;
 /// 桌面窗口宽度低于该值时隐藏侧边栏、改用底部导航。
 pub const RAIL_BREAKPOINT: f32 = 1080.;
 
-/// The bundled miuix typeface.
-pub const SANS: &str = "MiSans";
-pub const DISPLAY: &str = "MiSans";
+/// Widget 网格外边距。
+pub const GUTTER: f32 = 16.;
+/// Widget 之间的间隙。
+pub const WIDGET_GAP: f32 = 10.;
+/// 圆角方块（指标、面板、卡片）。
+pub const RADIUS_WIDGET: f32 = 26.;
+/// 表格/列表所在的大面板圆角。
+pub const RADIUS_PANEL: f32 = 26.;
+/// 胶囊按钮、分段控件、输入框。
+pub const RADIUS_CAPSULE: f32 = 999.;
+/// 小件（复选框/菜单项/浮动层）。
+pub const RADIUS_SMALL: f32 = 8.;
 
-fn token_color(token: Token<kind::Color>, dark: bool) -> Hsla {
-    let color = theme().color(token);
-    if dark { color.dark } else { color.light }
+#[cfg(target_os = "windows")]
+pub const SANS: &str = "Segoe UI Variable Text";
+#[cfg(target_os = "windows")]
+pub const DISPLAY: &str = "Segoe UI Variable Display";
+#[cfg(target_os = "windows")]
+pub const MONO: &str = "Cascadia Mono";
+
+#[cfg(target_os = "macos")]
+pub const SANS: &str = "PingFang SC";
+#[cfg(target_os = "macos")]
+pub const DISPLAY: &str = "PingFang SC";
+#[cfg(target_os = "macos")]
+pub const MONO: &str = "SF Mono";
+
+#[cfg(target_os = "android")]
+pub const SANS: &str = "sans-serif";
+#[cfg(target_os = "android")]
+pub const DISPLAY: &str = "sans-serif";
+#[cfg(target_os = "android")]
+pub const MONO: &str = "monospace";
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
+pub const SANS: &str = "Noto Sans CJK SC";
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
+pub const DISPLAY: &str = "Noto Sans CJK SC";
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
+pub const MONO: &str = "monospace";
+
+/// 完全透明的颜色占位（避免未选控件绘制底色）。
+pub fn clear() -> Hsla {
+    Hsla::from(nsh_core::color::rgba(0x00000000))
+}
+
+fn hex(value: u32) -> Hsla {
+    Hsla::from(nsh_core::color::rgb(value))
+}
+
+fn with_alpha(value: u32, alpha: u32) -> Hsla {
+    Hsla::from(nsh_core::color::rgba((value << 8) | alpha))
 }
 
 #[derive(Clone, Copy, Debug)]
-#[allow(dead_code)] // the grid and composed rows read a subset
 pub struct Palette {
-    pub ink: Hsla,
-    pub muted: Hsla,
-    pub faint: Hsla,
+    pub dark: bool,
+    /// 页面底色：深色为 OLED 纯黑，浅色为纸白。
     pub background: Hsla,
-    pub layer: Hsla,
-    pub layer_strong: Hsla,
+    /// Widget 方块。
+    pub tile: Hsla,
+    /// 方块内的次级面、未选胶囊、输入框。
+    pub tile2: Hsla,
+    /// 发丝线。
+    pub rule: Hsla,
+    /// `rule` 的共享别名（表格沿用）。
     pub stroke: Hsla,
-    pub stroke_strong: Hsla,
+    /// 主文字与点阵亮点。
+    pub ink: Hsla,
+    /// 次要文字（官方 default 灰）。
+    pub muted: Hsla,
+    /// 注释、单位、编号。
+    pub faint: Hsla,
+    /// 未点亮的 LED 点。
+    pub dot_off: Hsla,
+    /// 每屏只出现一次的红。
+    pub red: Hsla,
+    /// 唯一的反白 widget（深色主题为浅纸，浅色主题为黑块）。
+    pub paper: Hsla,
+    pub on_paper: Hsla,
+    pub paper_dot_off: Hsla,
     pub hover: Hsla,
-    pub hover_strong: Hsla,
     pub press: Hsla,
-    pub control: Hsla,
-    pub control_hover: Hsla,
-    pub control_checked: Hsla,
-    pub control_edge: Hsla,
-    pub surface: Hsla,
-    pub accent: Hsla,
-    pub on_accent: Hsla,
-    pub success: Hsla,
-    pub warning: Hsla,
-    pub danger: Hsla,
-    pub on_danger: Hsla,
-    pub tip: Hsla,
-    pub flyout: Hsla,
+    pub scrim: Hsla,
     pub scroll_thumb: Hsla,
     pub scroll_thumb_hover: Hsla,
+    /// 文本链接/选中指示沿用单色语言。
+    pub accent: Hsla,
     /// The settings' font scale; layout constants stay at their design size.
     pub scale: f32,
 }
 
 impl Palette {
     pub fn new(dark: bool, scale: f32) -> Self {
-        let token = |name| token_color(name, dark);
-        Self {
-            ink: token(ON_SURFACE),
-            muted: token(ON_SURFACE_VARIANT_SUMMARY),
-            faint: token(OUTLINE),
-            background: token(MIUIX_BACKGROUND),
-            layer: token(SURFACE_VARIANT),
-            layer_strong: token(SURFACE_CONTAINER_HIGH),
-            stroke: token(DIVIDER_LINE),
-            stroke_strong: token(OUTLINE),
-            hover: token(SURFACE_CONTAINER_HIGH),
-            hover_strong: token(SURFACE_CONTAINER_HIGHEST),
-            press: token(SURFACE_CONTAINER_HIGHEST),
-            control: token(SURFACE_CONTAINER_HIGH),
-            control_hover: token(SURFACE_CONTAINER_HIGHEST),
-            control_checked: token(PRIMARY),
-            control_edge: token(OUTLINE),
-            surface: token(SURFACE),
-            accent: token(PRIMARY),
-            on_accent: token(ON_PRIMARY),
-            success: token(SUCCESS),
-            warning: Hsla::from(nsh_core::color::rgb(0xf0_a0_20)),
-            danger: token(ERROR),
-            on_danger: token(ON_ERROR),
-            tip: token(SURFACE_CONTAINER_HIGHEST),
-            flyout: token(SURFACE_VARIANT),
-            scroll_thumb: token(OUTLINE),
-            scroll_thumb_hover: token(ON_SURFACE_VARIANT_SUMMARY),
-            scale,
+        if dark {
+            let background = hex(0x000000);
+            let ink = hex(0xffffff);
+            Self {
+                dark,
+                background,
+                tile: hex(0x181818),
+                tile2: hex(0x232323),
+                rule: hex(0x2c2c2c),
+                stroke: hex(0x2c2c2c),
+                ink,
+                muted: hex(0xb1b3b3),
+                faint: hex(0x6f7070),
+                dot_off: hex(0x2a2a2a),
+                red: hex(0xe5162f),
+                paper: hex(0xf4f4f4),
+                on_paper: hex(0x000000),
+                paper_dot_off: hex(0xd8d9d9),
+                hover: hex(0x202020),
+                press: hex(0x2f2f2f),
+                scrim: with_alpha(0x000000, 0xc4),
+                scroll_thumb: hex(0x3c3c3c),
+                scroll_thumb_hover: hex(0x6f7070),
+                accent: ink,
+                scale,
+            }
+        } else {
+            let background = hex(0xf4f4f4);
+            let ink = hex(0x0a0a0a);
+            Self {
+                dark,
+                background,
+                tile: hex(0xffffff),
+                tile2: hex(0xededed),
+                rule: hex(0xd8d9d9),
+                stroke: hex(0xd8d9d9),
+                ink,
+                muted: hex(0x595a5a),
+                faint: hex(0x6f7070),
+                dot_off: hex(0xd8d9d9),
+                red: hex(0xc8102e),
+                paper: hex(0x181818),
+                on_paper: hex(0xf4f4f4),
+                paper_dot_off: hex(0x2a2a2a),
+                hover: hex(0xededed),
+                press: hex(0xdedede),
+                scrim: with_alpha(0x000000, 0x6e),
+                scroll_thumb: hex(0xb1b3b3),
+                scroll_thumb_hover: hex(0x6f7070),
+                accent: ink,
+                scale,
+            }
         }
     }
 
@@ -99,14 +166,14 @@ impl Palette {
         nsh_core::geometry::px(size * self.scale)
     }
 
+    /// Status colors stay monochrome: shape and ink weight carry meaning;
+    /// red is reserved for the screen's single accent.
     pub fn status(&self, kind: gfs_model::StatusKind) -> Hsla {
         use gfs_model::StatusKind::*;
         match kind {
-            Behind => self.warning,
-            Ahead => self.accent,
-            Latest | Synced => self.success,
-            Problem => self.danger,
-            Checking => self.accent,
+            Behind | Problem => self.ink,
+            Ahead | Checking => self.muted,
+            Latest | Synced => self.muted,
             Unknown => self.faint,
         }
     }

@@ -7,6 +7,8 @@ use nsh_core::prelude::*;
 
 use crate::store::{Store, column_reorder_target};
 use crate::theme::{self, Palette};
+use crate::ui::icons::{IconName, icon};
+use crate::ui::widgets::{checkbox as ui_checkbox, empty_disc};
 
 const ROW_HEIGHT: f32 = theme::ROW_HEIGHT;
 const HEADER_HEIGHT: f32 = theme::HEADER_HEIGHT;
@@ -31,6 +33,7 @@ pub fn render(store: Store, palette: Palette) -> View {
     let key_store = store.clone();
     let empty_store = store.clone();
     let offset_store = store.clone();
+    let body_wheel_store = store.clone();
     let list = list(
         move || {
             count_store.revision.get();
@@ -50,6 +53,19 @@ pub fn render(store: Store, palette: Palette) -> View {
     // 记录列表当前纵向偏移：表头不是滚动容器，滚轮在表头上时由
     // 表头把档位转发给列表（GPUI 的表格在表头上也能滚）。
     .on_scroll(move |event: &ScrollEvent| offset_store.list_offset.set(event.offset.y.0))
+    // 列表自身监听滚轮：滚动视图的监听只观察，不会拦截原生纵向滚动；
+    // 但 Shift + 滚轮 / 触控板横向滑动需要手动改成表格横向位移。
+    .on_wheel(move |event: &WheelEvent| {
+        let (dx, dy) = match event.delta {
+            nsh_core::WheelDelta::Points(point) => (point.x.0, point.y.0),
+            nsh_core::WheelDelta::Lines(point) => (point.x * 40., point.y * 40.),
+        };
+        if event.modifiers.shift {
+            body_wheel_store.scroll_table_x(dy);
+        } else if dx.abs() > 0.01 {
+            body_wheel_store.scroll_table_x(dx);
+        }
+    })
     .keys(move || {
         key_store.revision.get();
         key_store
@@ -69,16 +85,20 @@ pub fn render(store: Store, palette: Palette) -> View {
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(8.))
+            .gap(px(10.))
+            .child(empty_disc(palette, 1.05))
             .child(
-                nsh_miuix::miuix_text()
-                    .text_type(nsh_miuix::MiuixTextType::Subtitle)
-                    .child("暂无仓库"),
+                text("暂无仓库")
+                    .font_family(theme::DISPLAY)
+                    .font_weight(FontWeight::LIGHT)
+                    .text_size(palette.font(20.))
+                    .text_color(palette.ink),
             )
             .child(
-                nsh_miuix::miuix_text()
-                    .tone(nsh_miuix::MiuixTextTone::Secondary)
-                    .child("选择一个 Token 后加载仓库，或调整搜索与筛选条件。"),
+                text("选择一个 Token 后加载仓库，或调整搜索与筛选条件。")
+                    .font_family(theme::SANS)
+                    .text_size(palette.font(12.))
+                    .text_color(palette.muted),
             )
     });
     let scroll_store = store.clone();
@@ -101,29 +121,42 @@ pub fn render(store: Store, palette: Palette) -> View {
             return view().absolute().inset(px(0.)).h(px(0.));
         }
         let sole_store = bar_store.clone();
+        let move_store = bar_store.clone();
         let thumb_store = bar_store.clone();
-        let thumb_width = move || {
-            let thumb = (width / total * width).max(17.);
-            Length::from(px(thumb))
-        };
+        let drag_start = stored(0.0_f32);
+        let thumb = (width / total * width).max(24.);
+        let max = (total - width).max(1.);
+        let track = (width - thumb).max(1.);
+        let thumb_width = move || Length::from(px(thumb));
         let thumb_left = move || {
-            let thumb = (width / total * width).max(17.);
-            let max = (total - width).max(1.);
             let offset = thumb_store.table_offset.get().clamp(0., max);
-            Length::from(px(offset / max * (width - thumb)))
+            Length::from(px(offset / max * track))
         };
         view()
             .absolute()
             .left(px(0.))
             .right(px(0.))
             .bottom(px(0.))
-            .h(px(10.))
-            .on_press(move |event: &PressEvent| {
-                let thumb = (width / total * width).max(17.);
-                let max = (total - width).max(1.);
-                let x = event.position.x.0.clamp(thumb / 2., width - thumb / 2.);
-                let offset = ((x - thumb / 2.) / (width - thumb).max(1.)) * max;
-                sole_store.set_table_offset(offset);
+            .h(px(12.))
+            .cursor(Cursor::ColResize)
+            .claim_touches(TouchClaim::on_start())
+            .keep_touches(true)
+            .on_responder_grant(move |event: &ResponderEvent| {
+                let current = sole_store.table_offset.get_untracked().clamp(0., max);
+                let thumb_left = current / max * track;
+                let x = event.location.x.0;
+                let next = if x >= thumb_left && x <= thumb_left + thumb {
+                    current
+                } else {
+                    (((x - thumb / 2.).clamp(0., track)) / track) * max
+                };
+                drag_start.replace(next);
+                sole_store.set_table_offset(next);
+            })
+            .on_responder_move(move |event: &ResponderEvent| {
+                let next =
+                    (drag_start.get() + event.gesture.delta.x.0 * max / track).clamp(0., max);
+                move_store.set_table_offset(next);
             })
             .child(
                 view()
@@ -431,17 +464,15 @@ fn header_cell(
         .font_weight(FontWeight::NORMAL)
         .child(text(label));
     if active {
-        label_row = label_row.child(
-            view().text_color(palette.ink).child(
-                nsh_miuix::icon()
-                    .name(if sort.descending {
-                        nsh_miuix::IconName::ChevronDown
-                    } else {
-                        nsh_miuix::IconName::ChevronUp
-                    })
-                    .pixel_size(12.),
-            ),
-        );
+        label_row = label_row.child(icon(
+            if sort.descending {
+                IconName::ChevronDown
+            } else {
+                IconName::ChevronUp
+            },
+            11.,
+            palette.ink,
+        ));
     }
     cell = cell.child(label_row);
     cell
@@ -623,20 +654,22 @@ fn row_cell(store: Store, palette: &Palette, column: &gfs_state::ColumnSpec, at:
 }
 
 fn checkbox(
-    _palette: &Palette,
+    palette: &Palette,
     checked: bool,
     indeterminate: bool,
     on_click: impl Fn() + 'static,
 ) -> impl IntoElement {
-    nsh_miuix::checkbox()
-        .checked(checked)
-        .indeterminate(indeterminate)
-        .on_change(move |_: &bool| on_click())
+    ui_checkbox(
+        *palette,
+        move || checked,
+        move || indeterminate,
+        move |_| on_click(),
+    )
 }
 
 fn checkbox_for_row(
     store: Store,
-    _palette: Palette,
+    palette: Palette,
     at: Position,
     on_click: impl Fn() + 'static,
 ) -> impl IntoElement {
@@ -651,9 +684,7 @@ fn checkbox_for_row(
             .get(index)
             .is_some_and(|cells| state.is_sync_selected(cells.id))
     };
-    nsh_miuix::checkbox()
-        .checked(checked)
-        .on_change(move |_: &bool| on_click())
+    ui_checkbox(palette, checked, move || false, move |_| on_click())
 }
 
 fn name_cell(store: Store, palette: &Palette, at: Position) -> View {
@@ -687,17 +718,15 @@ fn name_cell(store: Store, palette: &Palette, at: Position) -> View {
                     view()
                         .absolute()
                         .inset(px(0.))
-                        .text_color(palette.accent)
                         .opacity(move || if fork_icon() { 1.0_f32 } else { 0.0_f32 })
-                        .child(nsh_miuix::icon().name(nsh_miuix::IconName::new_static("Share"))),
+                        .child(icon(IconName::Fork, 15., palette.ink)),
                 )
                 .child(
                     view()
                         .absolute()
                         .inset(px(0.))
-                        .text_color(palette.faint)
                         .opacity(move || if fork_icon_2() { 0.0_f32 } else { 1.0_f32 })
-                        .child(nsh_miuix::icon().name(nsh_miuix::IconName::Book)),
+                        .child(icon(IconName::Repos, 15., palette.faint)),
                 ),
         )
         .child(

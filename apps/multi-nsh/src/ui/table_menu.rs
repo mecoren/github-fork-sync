@@ -1,17 +1,14 @@
-//! The table context menus as miuix dropdown menus anchored at the pointer.
+//! Table/row context menus rendered with nsh/base Menu and styled as dark
+//! rounded capsules with hairline separators and cascading submenus.
 
+use nsh_base::{MenuEvent, menu, menu_item, menu_separator, submenu};
 use nsh_core::prelude::*;
 
-use nsh_miuix::components::dropdown_menu::{
-    DropdownMenuEvent, DropdownMenuSubEvent, dropdown_menu, dropdown_menu_item,
-    dropdown_menu_separator, dropdown_menu_sub, dropdown_menu_sub_trigger,
-};
-use nsh_miuix::foundation::icon::IconName;
-
 use crate::store::Store;
-use crate::theme::Palette;
+use crate::theme::{self, Palette};
+use crate::ui::icons::{IconName, icon};
 
-pub fn render(store: Store, _palette: Palette) -> impl IntoElement {
+pub fn render(store: Store, palette: Palette) -> impl IntoElement {
     let Some((items, position)) = ({
         let state = store.state.borrow();
         state
@@ -21,118 +18,202 @@ pub fn render(store: Store, _palette: Palette) -> impl IntoElement {
     }) else {
         return view().into_element();
     };
+    let p = palette;
     let viewport = store.viewport.get_untracked();
     let x = position.0.clamp(4., (viewport.0 - 260.).max(4.));
     let y = position.1.clamp(4., (viewport.1 - 40.).max(4.));
     let close_store = store.clone();
-    let mut menu = dropdown_menu()
+    let mut menu_element = menu()
         .trigger(view().w(px(1.)).h(px(1.)))
         .open(true)
         .placement(Placement::Bottom)
         .align(Align::Start)
-        .on_open_change(move |event: &DropdownMenuEvent| {
-            if let DropdownMenuEvent::OpenChange(false, _) = event {
+        .popup_style(move |s| {
+            s.p(px(6.))
+                .rounded(px(16.))
+                .bg(p.tile2)
+                .border(px(1.))
+                .border_color(p.rule)
+        })
+        .on_open_change(move |event: &MenuEvent| {
+            if let MenuEvent::OpenChange(false, _) = event {
                 close_store.close_table_menu();
             }
         });
-    menu = menu.children(menu_items(store.clone(), &items, false));
+    for element in menu_items(store.clone(), &items, false, p) {
+        menu_element = menu_element.child(element);
+    }
     view()
         .absolute()
         .left(px(x))
         .top(px(y))
-        .child(menu)
+        .child(menu_element)
         .into_element()
 }
 
-fn menu_items(store: Store, items: &[gfs_state::TableMenuItem], sub: bool) -> Vec<AnyElement> {
+fn menu_items(
+    store: Store,
+    items: &[gfs_state::TableMenuItem],
+    sub: bool,
+    p: Palette,
+) -> Vec<AnyElement> {
     let mut out = Vec::new();
     for (index, item) in items.iter().enumerate() {
         if item.separator {
-            out.push(dropdown_menu_separator().into_element());
-            continue;
-        }
-        if !item.children.is_empty() {
-            let sub_children = menu_items(store.clone(), &item.children, true);
-            let trigger = dropdown_menu_sub_trigger()
-                .icon(icon_for_optional(item.icon))
-                .child(item.label.clone());
             out.push(
-                dropdown_menu_sub()
-                    .trigger(trigger)
-                    .on_open_change(move |_: &DropdownMenuSubEvent| {})
-                    .children(sub_children)
+                menu_separator()
+                    .h(px(1.))
+                    .my(px(4.))
+                    .bg(p.rule)
                     .into_element(),
             );
             continue;
         }
+        if !item.children.is_empty() {
+            let sub_children = menu_items(store.clone(), &item.children, true, p);
+            let trigger = menu_item()
+                .disabled(item.disabled)
+                .h(px(32.))
+                .px(px(10.))
+                .rounded(px(8.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .hover(move |s| s.bg(p.tile))
+                .child(icon_slot(item.icon, p))
+                .child(
+                    text(item.label.clone())
+                        .flex_1()
+                        .font_family(theme::SANS)
+                        .text_size(p.font(12.5))
+                        .text_color(if item.disabled { p.faint } else { p.ink }),
+                )
+                .child(icon(IconName::ChevronRight, 12., p.faint));
+            let mut submenu_element = submenu().trigger(trigger);
+            // 父项本身也可能携带动作（例如切换列），子菜单触发器只负责展开。
+            for child in sub_children {
+                submenu_element = submenu_element.child(child);
+            }
+            out.push(submenu_element.into_element());
+            continue;
+        }
         let click_store = store.clone();
-        let mut entry = dropdown_menu_item()
-            .disabled(item.disabled)
-            .checked(item.checked);
-        if let Some(icon) = icon_for_optional(item.icon) {
-            entry = entry.icon(icon);
-        }
-        if let Some(hint) = &item.hint {
-            entry = entry.child(format!("{}  {}", item.label, hint));
+        let disabled = item.disabled;
+        let check_slot = if item.checked {
+            view()
+                .child(icon(IconName::Check, 12., p.ink))
+                .into_element()
         } else {
-            entry = entry.child(item.label.clone());
-        }
-        out.push(
-            entry
-                .on_select(move || click_store.table_menu_click(index, sub))
-                .into_element(),
+            view().into_element()
+        };
+        let mut row = view().flex().items_center().gap(px(8.)).child(
+            view()
+                .w(px(14.))
+                .h(px(14.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(check_slot),
         );
+        if let Some(icon_value) = item.icon {
+            row = row.child(icon(
+                icon_for(icon_value),
+                14.,
+                if disabled { p.faint } else { p.muted },
+            ));
+        }
+        row = row.child(
+            text(item.label.clone())
+                .flex_1()
+                .font_family(theme::SANS)
+                .text_size(p.font(12.5))
+                .text_color(if disabled { p.faint } else { p.ink })
+                .whitespace_nowrap(),
+        );
+        if let Some(hint) = &item.hint {
+            row = row.child(
+                text(hint.clone())
+                    .font_family(theme::MONO)
+                    .text_size(p.font(10.))
+                    .text_color(p.faint)
+                    .whitespace_nowrap(),
+            );
+        }
+        let checked = item.checked;
+        let entry = menu_item()
+            .disabled(disabled)
+            .checked(move || Some(checked))
+            .on_select(move || click_store.table_menu_click(index, sub))
+            .h(px(32.))
+            .px(px(10.))
+            .rounded(px(8.))
+            .flex()
+            .items_center()
+            .hover(move |s| s.bg(p.tile))
+            .child(row);
+        out.push(entry.into_element());
     }
     out
 }
 
-fn icon_for_optional(icon: Option<gfs_state::Icon>) -> Option<IconName> {
-    icon.map(icon_for)
+fn icon_slot(value: Option<gfs_state::Icon>, p: Palette) -> AnyElement {
+    if let Some(value) = value {
+        view()
+            .w(px(14.))
+            .h(px(14.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon(icon_for(value), 14., p.muted))
+            .into_element()
+    } else {
+        view().w(px(14.)).h(px(14.)).flex_shrink_0().into_element()
+    }
 }
 
-fn icon_for(icon: gfs_state::Icon) -> IconName {
+fn icon_for(value: gfs_state::Icon) -> IconName {
     use gfs_state::Icon;
-    match icon {
-        Icon::GitFork => IconName::new_static("Share"),
+    match value {
+        Icon::GitFork => IconName::Fork,
         Icon::Search => IconName::Search,
-        Icon::Contrast => IconName::Theme,
-        Icon::WindowMinimize => IconName::new_static("Remove1"),
-        Icon::WindowMaximize => IconName::new_static("FullScreen"),
-        Icon::WindowRestore => IconName::new_static("Window"),
-        Icon::WindowClose => IconName::Close1,
-        Icon::KeyRound => IconName::new_static("Key"),
+        Icon::Contrast => IconName::Sun,
+        Icon::WindowMinimize => IconName::Minus,
+        Icon::WindowMaximize => IconName::Columns,
+        Icon::WindowRestore => IconName::Sidebar,
+        Icon::WindowClose => IconName::Close,
+        Icon::KeyRound => IconName::Key,
         Icon::Settings => IconName::Settings,
-        Icon::Menu => IconName::new_static("Menu"),
-        Icon::List => IconName::new_static("List"),
-        Icon::ArrowDown => IconName::new_static("ArrowDown"),
-        Icon::ArrowUp => IconName::new_static("ArrowUp"),
-        Icon::Check => IconName::Ok,
-        Icon::CircleAlert => IconName::new_static("Info"),
-        Icon::PanelRight => IconName::new_static("Sidebar"),
-        Icon::Book => IconName::Book,
+        Icon::Menu => IconName::Columns,
+        Icon::List => IconName::FileText,
+        Icon::ArrowDown => IconName::ChevronDown,
+        Icon::ArrowUp => IconName::ChevronUp,
+        Icon::Check => IconName::Check,
+        Icon::CircleAlert => IconName::Alert,
+        Icon::PanelRight => IconName::Sidebar,
+        Icon::Book => IconName::Repos,
         Icon::ChevronDown => IconName::ChevronDown,
         Icon::ChevronUp => IconName::ChevronUp,
         Icon::ChevronRight => IconName::ChevronRight,
-        Icon::Inbox => IconName::new_static("Inbox"),
-        Icon::CheckCheck => IconName::new_static("SelectAll"),
-        Icon::SortAscending => IconName::new_static("SortAscending"),
-        Icon::SortDescending => IconName::new_static("SortDescending"),
-        Icon::MoveHorizontal => IconName::new_static("Swap"),
-        Icon::Columns3 => IconName::new_static("ViewColumn"),
+        Icon::Inbox => IconName::FileText,
+        Icon::CheckCheck => IconName::SelectAll,
+        Icon::SortAscending => IconName::SortAsc,
+        Icon::SortDescending => IconName::SortDesc,
+        Icon::MoveHorizontal => IconName::Columns,
+        Icon::Columns3 => IconName::Columns,
         Icon::RotateCcw => IconName::Refresh,
         Icon::Copy => IconName::Copy,
-        Icon::SquareArrowOutUpRight => IconName::new_static("OpenInNew"),
-        Icon::Eye => IconName::new_static("Show"),
-        Icon::EyeOff => IconName::new_static("Hide"),
-        Icon::TriangleAlert => IconName::new_static("Warning"),
+        Icon::SquareArrowOutUpRight => IconName::External,
+        Icon::Eye => IconName::Eye,
+        Icon::EyeOff => IconName::EyeOff,
+        Icon::TriangleAlert => IconName::Alert,
         Icon::Info => IconName::Info,
-        Icon::CircleCheck => IconName::Ok,
-        Icon::CircleX => IconName::Close1,
+        Icon::CircleCheck => IconName::Check,
+        Icon::CircleX => IconName::Close,
         Icon::Pencil => IconName::Edit,
-        Icon::Trash => IconName::Delete,
-        Icon::Monitor => IconName::Desktop,
-        Icon::Sun => IconName::DisplayBrightness,
-        Icon::Moon => IconName::Theme,
+        Icon::Trash => IconName::Trash,
+        Icon::Monitor => IconName::Monitor,
+        Icon::Sun => IconName::Sun,
+        Icon::Moon => IconName::Moon,
         Icon::RefreshCw => IconName::Refresh,
     }
 }

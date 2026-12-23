@@ -1,5 +1,5 @@
-//! `multi-nsh`: the Native Shell (nsh) port of the GPUI baseline, rebuilt on
-//! nsh 0.9 and the nsh-miuix component library.
+//! `multi-nsh`: the Native Shell (nsh) port of the GPUI baseline, built on
+//! nsh 0.10 with an app-owned Nothing-inspired design system.
 
 mod secure;
 mod store;
@@ -26,7 +26,16 @@ pub fn App() -> impl IntoElement {
     // system handles it (and closes the app on the list page).
     let back_store = store.clone();
     on_back_press(move || {
-        if back_store.mobile_detail.get_untracked() {
+        if back_store.settings_picker.get_untracked().is_some() {
+            back_store.close_settings_picker();
+            true
+        } else if back_store.state.borrow().dialog.is_some() {
+            back_store.close_dialog();
+            true
+        } else if back_store.state.borrow().table_menu.is_some() {
+            back_store.close_table_menu();
+            true
+        } else if back_store.mobile_detail.get_untracked() {
             back_store.close_mobile_detail();
             true
         } else {
@@ -75,7 +84,7 @@ fn root(store: Store) -> impl IntoElement {
         let ready = store.ui_ready.get();
         let palette = store.palette();
         let page_view = if !ready {
-            loading_view().into_element()
+            loading_view(store.clone(), palette).into_element()
         } else {
             match page {
                 gfs_settings::Page::Repos => {
@@ -138,17 +147,33 @@ fn root(store: Store) -> impl IntoElement {
                 })
             },
         );
+        let picker_store = store.clone();
+        let picker_cond = store.clone();
+        let settings_picker = when(
+            move || picker_cond.settings_picker.get().is_some(),
+            move || {
+                let store = picker_store.clone();
+                dynamic(move || {
+                    ui::settings_page::render_picker(
+                        store.clone(),
+                        palette,
+                        store.settings_picker.get(),
+                    )
+                })
+            },
+        );
         // 覆盖层宿主必须让空白区域点击穿透：铺满全窗的 view 默认会命中整窗，
         // 会把下面外壳的按钮全部挡掉；BoxNone 只命中实际子节点（对话框/菜单）。
         let overlays = view()
             .absolute()
             .inset(px(0.))
             .pointer_events(PointerEvents::BoxNone)
+            .child(settings_picker)
             .child(dialogs)
             .child(table_menu);
         let layout_store = store.clone();
         let key_store = store.clone();
-        let shell = ui::shell::root(store, page, page_view, toasts, overlays);
+        let shell = ui::shell::root(store, page, palette, page_view, toasts, overlays);
         view()
             .size_full()
             .on_key_down(move |event: &KeyEvent| {
@@ -161,16 +186,14 @@ fn root(store: Store) -> impl IntoElement {
     })
 }
 
-fn loading_view() -> impl IntoElement {
-    use nsh_miuix::MiuixTextTone;
+fn loading_view(store: Store, palette: crate::theme::Palette) -> impl IntoElement {
+    let _ = store;
     view()
         .size_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(
-            nsh_miuix::miuix_text()
-                .tone(MiuixTextTone::Secondary)
-                .child("正在加载界面…"),
-        )
+        .bg(palette.background)
+        .child(crate::ui::widgets::loading_state(
+            palette,
+            "正在加载界面…",
+            "GITHUB FORK SYNC",
+        ))
 }
