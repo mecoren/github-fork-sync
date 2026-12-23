@@ -18,7 +18,7 @@ use gfs_model::{
     visible_indices,
 };
 use gfs_runtime::{AppEvent, SyncOutcome};
-use gfs_settings::{Page, SavedWindow, SettingsStore, ThemePref};
+use gfs_settings::{Page, SavedWindow, SettingsStore, SkinPref, ThemePref};
 use gfs_vault::{TokenEntry, Vault, VaultStore};
 use time::OffsetDateTime;
 
@@ -971,6 +971,13 @@ impl Session {
         Vec::new()
     }
 
+    pub fn set_skin(&mut self, skin: SkinPref) -> Vec<Effect> {
+        self.settings.value.skin = skin;
+        let _ = self.settings.save();
+        self.mark(DirtyArea::Settings);
+        Vec::new()
+    }
+
     pub fn set_font_scale(&mut self, scale: f32) -> Vec<Effect> {
         self.settings.value.font_scale = scale.clamp(0.8, 1.5);
         let _ = self.settings.save();
@@ -1684,10 +1691,12 @@ mod tests {
         let mut session = Session::for_tests();
         session.take_dirty();
         session.set_theme(ThemePref::Dark);
+        session.set_skin(SkinPref::Mono);
         session.set_font_scale(1.25);
         let dirty = session.take_dirty();
         assert!(dirty.contains(&DirtyArea::Settings));
         assert!(dirty.contains(&DirtyArea::TableLayout));
         assert_eq!(session.settings.value.font_scale, 1.25);
+        assert_eq!(session.settings.value.skin, SkinPref::Mono);
     }
 }

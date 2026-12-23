@@ -2,6 +2,7 @@ use gpui_kit::component::{ThemeMode, TitleBar, table::TableState};
 use gpui_kit::*;
 
 pub mod app;
+pub mod skin;
 pub mod theme;
 pub mod ui;
 
@@ -65,8 +66,9 @@ pub fn run() -> anyhow::Result<()> {
 
             gpui_kit::open_window(opts, cx, move |window, cx| {
                 window.set_window_title("GitHub Fork 同步");
+                let skin_preference = settings_store.value.skin;
                 let mode: ThemeMode = resolve_theme(theme_preference, window);
-                theme::apply(mode, window, cx);
+                theme::apply(skin_preference, mode, window, cx);
                 let layout = settings_store.value.repo_table.clone();
                 let app = cx
                     .new(|cx| ForkSyncApp::new(window, cx, settings_store, app_runtime, event_rx));

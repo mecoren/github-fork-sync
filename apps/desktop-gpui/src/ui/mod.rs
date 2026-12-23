@@ -1,5 +1,6 @@
 pub mod details;
 pub mod dialogs;
+pub mod dot_matrix;
 pub mod icon_motion;
 pub mod metrics;
 pub mod nav;

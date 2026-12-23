@@ -2,14 +2,20 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::*;
+use std::cell::RefCell;
 
-use gfs_settings::ThemePref;
+use gfs_settings::{SkinPref, ThemePref};
 
 use crate::{
     app::ForkSyncApp,
     theme::{self, Palette},
     ui::widgets,
 };
+
+thread_local! {
+    /// 浏览器选择按钮的窗口坐标，绘制时回填，供下拉菜单贴按钮展开。
+    static BROWSER_CHOICE_BOUNDS: RefCell<Option<Bounds<Pixels>>> = const { RefCell::new(None) };
+}
 
 const DOCS_URL: &str =
     "https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository";
@@ -24,7 +30,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .p(px(theme::PAGE_PADDING))
         .child(widgets::page_header(
             &palette,
+            "SETTINGS",
             "设置",
+            None,
             "外观、字号、并发与关于信息",
             div(),
         ))
@@ -46,6 +54,12 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                         .child(settings_group(
                             &palette,
                             vec![
+                                setting_row(
+                                    &palette,
+                                    "皮肤",
+                                    "切换整套色彩、圆角与图形语言",
+                                    skin_choices(app, &palette, window, cx),
+                                ),
                                 setting_row(
                                     &palette,
                                     "外观",
@@ -102,7 +116,7 @@ fn settings_group(palette: &Palette, rows: Vec<AnyElement>) -> AnyElement {
         list = list.child(row);
     }
     div()
-        .rounded(px(theme::PANEL_RADIUS))
+        .rounded(px(palette.shape.panel_radius))
         .border_1()
         .border_color(palette.hairline)
         .bg(palette.surface1)
@@ -189,6 +203,31 @@ fn about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "open-docs",
         ))
         .into_any_element()
+}
+
+fn skin_choices(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    _window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let current = app.settings.value.skin;
+    let segments = [
+        (SkinPref::Default, "默认", "skin-seg-default"),
+        (SkinPref::Mono, "Nothing", "skin-seg-mono"),
+    ]
+    .into_iter()
+    .map(|(preference, label, id)| {
+        widgets::Segment::new(id, label, current == preference)
+            .on_click(cx.listener(move |this, _, window, cx| this.set_skin(preference, window, cx)))
+    })
+    .collect();
+    widgets::segmented(
+        "skin-choice",
+        palette,
+        widgets::SegmentStyle::Full,
+        segments,
+    )
 }
 
 fn theme_choices(
@@ -286,14 +325,14 @@ fn browser_choice(
                 .map(|browser| browser.name.clone())
         })
         .unwrap_or_else(|| "系统默认浏览器".into());
-    div()
+    let button = div()
         .id("browser-choice")
         .flex()
         .items_center()
         .gap(px(6.))
         .h(px(30.))
         .px(px(10.))
-        .rounded(px(theme::CONTROL_RADIUS))
+        .rounded(px(palette.shape.control_radius))
         .border_1()
         .border_color(palette.hairline_strong)
         .bg(palette.control)
@@ -312,8 +351,19 @@ fn browser_choice(
             MouseButton::Left,
             cx.listener(|this, event: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
-                this.open_link_menu(None, event.position, cx);
+                let anchor = BROWSER_CHOICE_BOUNDS.with(|slot| *slot.borrow());
+                match anchor {
+                    Some(anchor) => this.open_browser_menu(anchor, cx),
+                    None => this.open_link_menu(None, event.position, cx),
+                }
             }),
-        )
+        );
+    div()
+        .on_children_prepainted(|children, _, _| {
+            if let Some(bounds) = children.first() {
+                BROWSER_CHOICE_BOUNDS.with(|slot| *slot.borrow_mut() = Some(*bounds));
+            }
+        })
+        .child(button)
         .into_any_element()
 }

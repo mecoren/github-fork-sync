@@ -25,6 +25,8 @@ const SUB_GAP: f32 = 4.;
 pub struct LinkMenu {
     pub url: Option<String>,
     pub position: (f32, f32),
+    /// 下拉选择器触发按钮的窗口坐标；有值时菜单贴按钮展开而不是贴指针。
+    pub anchor: Option<Bounds<Pixels>>,
 }
 
 /// 同一个面板样式承担两种菜单：表格右键菜单与链接“打开方式”菜单。
@@ -48,7 +50,11 @@ pub fn render(
     let (surfaces, layer_id) = match (app.link_menu.as_ref(), app.table_menu.as_ref()) {
         (Some(menu), _) => {
             let items = browser_items(app);
-            let (x, y) = place(menu.position, menu_height(&items), viewport);
+            let height = menu_height(&items);
+            let (x, y) = match menu.anchor {
+                Some(bounds) => place_below(bounds, height, viewport),
+                None => place(menu.position, height, viewport),
+            };
             (
                 vec![surface(&items, x, y, false, Kind::Link, &palette, cx)],
                 "link-menu-layer",
@@ -121,6 +127,19 @@ fn place(position: (f32, f32), height: f32, viewport: (f32, f32)) -> (f32, f32) 
     (x, y)
 }
 
+/// 下拉菜单：右缘与触发按钮对齐，默认贴在按钮下方展开；下方放不下时翻到按钮上方。
+fn place_below(bounds: Bounds<Pixels>, height: f32, viewport: (f32, f32)) -> (f32, f32) {
+    const GAP: f32 = 4.;
+    let x = (f32::from(bounds.right()) - WIDTH).clamp(4., (viewport.0 - WIDTH - 4.).max(4.));
+    let below = f32::from(bounds.bottom()) + GAP;
+    let y = if below + height <= viewport.1 - 4. {
+        below
+    } else {
+        (f32::from(bounds.top()) - GAP - height).max(4.)
+    };
+    (x, y)
+}
+
 /// 浏览器菜单：第一项是系统默认，其后按探测顺序列出已安装浏览器。
 fn browser_items(app: &ForkSyncApp) -> Vec<TableMenuItem> {
     let configured = app.settings.value.open_browser.as_deref();
@@ -176,9 +195,13 @@ fn surface(
         .p(px(INSET))
         .border_1()
         .border_color(palette.hairline_strong)
-        .rounded(px(12.))
-        .bg(palette.surface1)
-        .shadow_lg()
+        .rounded(px(palette.shape.menu_radius))
+        .bg(if palette.shape.flat {
+            palette.flyout
+        } else {
+            palette.surface1
+        })
+        .when(!palette.shape.flat, |this| this.shadow_lg())
         .text_size(theme::font(13.))
         .line_height(relative(1.4))
         .whitespace_nowrap()
@@ -227,6 +250,11 @@ fn row(
     } else {
         "table-menu-row"
     };
+    let hover_bg = if palette.shape.flat {
+        palette.surface1
+    } else {
+        palette.surface2
+    };
     let mut row = div()
         .id((row_id, if sub { 1000 + index } else { index }))
         .flex()
@@ -235,11 +263,11 @@ fn row(
         .h(px(ROW))
         .px(px(8.))
         .gap(px(GAP))
-        .rounded(px(theme::CHIP_RADIUS))
+        .rounded(px(palette.shape.menu_item_radius))
         .text_color(color)
         .when(!item.disabled, |d| {
             d.cursor_pointer()
-                .hover(move |style| style.bg(palette.surface2).text_color(palette.ink))
+                .hover(move |style| style.bg(hover_bg).text_color(palette.ink))
         })
         .child(
             div()

@@ -19,6 +19,14 @@ pub enum ThemePref {
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
+pub enum SkinPref {
+    #[default]
+    Default,
+    Mono,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 pub enum Page {
     #[default]
     Repos,
@@ -128,6 +136,8 @@ impl TableLayout {
 #[serde(default)]
 pub struct Settings {
     pub theme: ThemePref,
+    /// 整套视觉皮肤；与明暗外观相互独立。缺失时回退默认皮肤。
+    pub skin: SkinPref,
     pub font_scale: f32,
     pub concurrency: usize,
     pub nav_expanded: bool,
@@ -144,6 +154,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: ThemePref::System,
+            skin: SkinPref::Default,
             font_scale: 1.0,
             concurrency: 4,
             nav_expanded: true,
@@ -288,6 +299,7 @@ mod tests {
         let settings = Settings::default();
         assert_eq!(settings.concurrency, 4);
         assert_eq!(settings.theme, ThemePref::System);
+        assert_eq!(settings.skin, SkinPref::Default);
         assert_eq!(settings.start_page, Page::Repos);
     }
 
@@ -316,15 +328,25 @@ mod tests {
     }
 
     #[test]
+    fn older_settings_without_skin_fall_back_to_default() {
+        let parsed: Settings = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+        assert_eq!(parsed.skin, SkinPref::Default);
+        assert_eq!(parsed.theme, ThemePref::Dark);
+    }
+
+    #[test]
     fn round_trips_settings_json() {
         let settings = Settings {
             theme: ThemePref::Dark,
+            skin: SkinPref::Mono,
             concurrency: 8,
             ..Settings::default()
         };
         let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains(r#""skin":"mono""#));
         let parsed: Settings = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.theme, ThemePref::Dark);
+        assert_eq!(parsed.skin, SkinPref::Mono);
         assert_eq!(parsed.concurrency, 8);
         assert!(!parsed.repo_table.full_width);
     }

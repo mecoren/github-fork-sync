@@ -60,7 +60,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .p(px(theme::PAGE_PADDING))
         .child(widgets::page_header(
             &palette,
+            "REPOSITORIES",
             "仓库",
+            Some(app.metrics().repos),
             "批量同步 Fork 到上游默认分支",
             page_actions(app, &palette, cx),
         ))
@@ -404,7 +406,7 @@ fn table_panel(
         .flex()
         .flex_col()
         .overflow_hidden()
-        .rounded(px(theme::PANEL_RADIUS))
+        .rounded(px(palette.shape.panel_radius))
         .border_1()
         .border_color(palette.hairline)
         .bg(palette.surface1)

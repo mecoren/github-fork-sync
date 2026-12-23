@@ -47,6 +47,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .flex_shrink_0()
         .flex()
         .items_center()
+        .when(palette.shape.flat, |this| {
+            this.border_b_1().border_color(palette.hairline)
+        })
         .child(
             div()
                 .h_full()
@@ -64,7 +67,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(theme::ROW_ICON_RADIUS))
+                        .rounded(px(palette.shape.row_icon_radius))
                         .border_1()
                         .border_color(palette.hairline)
                         .bg(palette.surface2)

@@ -14,6 +14,7 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    let dot_style = palette.motif.empty_state == crate::skin::EmptyStateStyle::DotDisc;
     let list = app
         .vault
         .tokens
@@ -29,7 +30,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .p(px(theme::PAGE_PADDING))
         .child(widgets::page_header(
             &palette,
+            "TOKENS",
             "令牌",
+            Some(app.vault.tokens.len()),
             "Token 使用当前 Windows 用户的 DPAPI 加密保存在本机",
             div(),
         ))
@@ -69,19 +72,34 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                                 .flex()
                                 .flex_col()
                                 .p(px(4.))
-                                .rounded(px(theme::PANEL_RADIUS))
+                                .rounded(px(palette.shape.panel_radius))
                                 .border_1()
                                 .border_color(palette.hairline)
                                 .bg(palette.surface1)
                                 .when(app.vault.tokens.is_empty(), |this| {
-                                    this.child(
-                                        div()
-                                            .py(px(26.))
-                                            .text_center()
-                                            .text_size(theme::font(13.))
-                                            .text_color(palette.ink3)
-                                            .child("还没有保存任何 Token。"),
-                                    )
+                                    if dot_style {
+                                        this.child(
+                                            div()
+                                                .h(px(190.))
+                                                .w_full()
+                                                .child(widgets::empty_state(
+                                                    &palette,
+                                                    IconName::KeyRound,
+                                                    "还没有保存任何 Token",
+                                                    "在上方添加一个 Token，开始加载与同步仓库。",
+                                                    None,
+                                                )),
+                                        )
+                                    } else {
+                                        this.child(
+                                            div()
+                                                .py(px(26.))
+                                                .text_center()
+                                                .text_size(theme::font(13.))
+                                                .text_color(palette.ink3)
+                                                .child("还没有保存任何 Token。"),
+                                        )
+                                    }
                                 })
                                 .children(list),
                         ),
@@ -160,7 +178,7 @@ fn add_panel(
     div()
         .px(px(16.))
         .py(px(14.))
-        .rounded(px(theme::PANEL_RADIUS))
+        .rounded(px(palette.shape.panel_radius))
         .border_1()
         .border_color(if editing {
             palette.accent_ink.opacity(0.45)
@@ -205,7 +223,7 @@ fn add_panel(
                                     .px(px(6.))
                                     .flex()
                                     .items_center()
-                                    .rounded(px(theme::CHIP_RADIUS))
+                                    .rounded(px(palette.shape.chip_radius))
                                     .border_1()
                                     .border_color(palette.hairline)
                                     .text_size(theme::font(11.))
@@ -313,6 +331,7 @@ fn token_row(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let active = app.vault.active_id.as_deref() == Some(token.id.as_str());
+    let dot_style = palette.motif.number_style == crate::skin::NumberStyle::DotMatrix;
     let revealed = app.revealed_token.as_deref() == Some(token.id.as_str());
     let shown = if revealed {
         token.value.clone()
@@ -327,13 +346,19 @@ fn token_row(
         .px(px(10.))
         .h(px(48.))
         .flex_shrink_0()
-        .rounded(px(theme::CONTROL_RADIUS))
+        .rounded(px(palette.shape.control_radius))
         .flex()
         .items_center()
         .gap(px(10.))
         .hover(move |style| style.bg(palette.hover))
         .child(widgets::dot(
-            if active { palette.ok } else { palette.ink3 },
+            if dot_style {
+                if active { palette.red } else { palette.dot_off }
+            } else if active {
+                palette.ok
+            } else {
+                palette.ink3
+            },
             6.,
         ))
         .child(widgets::row_icon(
@@ -367,22 +392,38 @@ fn token_row(
                 .child(shown),
         )
         .when(active, |this| {
-            this.child(
-                div()
-                    .h(px(22.))
-                    .px(px(7.))
-                    .flex()
-                    .items_center()
-                    .flex_shrink_0()
-                    .gap(px(5.))
-                    .rounded(px(theme::CHIP_RADIUS))
-                    .border_1()
-                    .border_color(palette.hairline)
-                    .text_size(theme::font(11.5))
-                    .text_color(palette.ink2)
-                    .child(widgets::dot(palette.ok, 5.))
-                    .child("当前"),
-            )
+            if dot_style {
+                this.child(
+                    div()
+                        .h(px(22.))
+                        .px(px(8.))
+                        .flex()
+                        .items_center()
+                        .flex_shrink_0()
+                        .rounded(px(palette.shape.chip_radius))
+                        .bg(palette.paper)
+                        .text_size(theme::font(11.))
+                        .text_color(palette.on_paper)
+                        .child("当前"),
+                )
+            } else {
+                this.child(
+                    div()
+                        .h(px(22.))
+                        .px(px(7.))
+                        .flex()
+                        .items_center()
+                        .flex_shrink_0()
+                        .gap(px(5.))
+                        .rounded(px(palette.shape.chip_radius))
+                        .border_1()
+                        .border_color(palette.hairline)
+                        .text_size(theme::font(11.5))
+                        .text_color(palette.ink2)
+                        .child(widgets::dot(palette.ok, 5.))
+                        .child("当前"),
+                )
+            }
         })
         .when(!active, |this| {
             this.child(

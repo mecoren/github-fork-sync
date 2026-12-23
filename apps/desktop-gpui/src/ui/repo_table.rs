@@ -362,7 +362,7 @@ impl TableDelegate for RepoDelegate {
             .right(px(-CELL_PADDING))
             .top(px(0.))
             .bottom(px(0.))
-            .rounded(px(theme::CHIP_RADIUS))
+            .rounded(px(palette.shape.table_radius))
             .cursor_pointer()
             .hover(move |style| style.bg(palette.hover))
             .active(move |style| style.bg(palette.surface2));
@@ -446,7 +446,7 @@ impl TableDelegate for RepoDelegate {
         div()
             .id(SharedString::from(cells.row_id.clone()))
             .relative()
-            .rounded(px(theme::CHIP_RADIUS))
+            .rounded(px(palette.shape.table_radius))
             .text_color(palette.ink2)
             .when(detail_selected, |this| {
                 this.bg(palette.accent.opacity(0.14))
@@ -605,7 +605,7 @@ fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
     div()
         .w(px(16.))
         .h(px(16.))
-        .rounded(px(4.))
+        .rounded(px(palette.shape.checkbox_radius))
         .border_1()
         .border_color(if active {
             palette.accent

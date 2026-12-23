@@ -1,8 +1,10 @@
 use gpui_kit::assets::IconName;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::{
     app::ForkSyncApp,
+    skin::PageHeaderStyle,
     theme::{self, Palette},
     ui::widgets,
 };
@@ -16,6 +18,7 @@ pub fn render(
 ) -> Option<AnyElement> {
     let dialog = app.dialog.as_ref()?;
     let palette = Palette::current(cx);
+    let labeled = palette.motif.page_header == PageHeaderStyle::Labeled;
     let title = dialog.title();
     let body = dialog.body();
     let confirm_label = dialog.confirm_label();
@@ -32,11 +35,11 @@ pub fn render(
             .child(
                 div()
                     .w(px(420.))
-                    .rounded(px(theme::PANEL_RADIUS))
+                    .rounded(px(palette.shape.panel_radius))
                     .border_1()
                     .border_color(palette.hairline_strong)
                     .bg(palette.surface1)
-                    .shadow_lg()
+                    .when(!palette.shape.flat, |this| this.shadow_lg())
                     .p(px(18.))
                     .flex()
                     .flex_col()
@@ -54,14 +57,26 @@ pub fn render(
                                     IconName::GitFork
                                 },
                                 28.,
-                                if danger { palette.urgent } else { palette.ink2 },
+                                if danger {
+                                    if labeled { palette.ink } else { palette.urgent }
+                                } else {
+                                    palette.ink2
+                                },
                             ))
                             .child(
                                 div()
                                     .min_w_0()
                                     .flex_1()
-                                    .text_size(theme::font(15.))
-                                    .font_weight(theme::LABEL_WEIGHT)
+                                    .when(labeled, |this| {
+                                        this.font_family(theme::display())
+                                            .font_weight(FontWeight::LIGHT)
+                                            .text_size(theme::font(20.))
+                                            .line_height(relative(1.2))
+                                    })
+                                    .when(!labeled, |this| {
+                                        this.text_size(theme::font(15.))
+                                            .font_weight(theme::LABEL_WEIGHT)
+                                    })
                                     .text_color(palette.ink)
                                     .child(title.to_owned()),
                             ),

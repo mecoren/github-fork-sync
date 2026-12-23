@@ -16,8 +16,9 @@ use gpui_kit::*;
 
 use gfs_model::StatusKind;
 
+use crate::skin::{PageHeaderStyle, StatusSymbolStyle};
 use crate::theme::{self, Palette};
-use crate::ui::icon_motion;
+use crate::ui::{dot_matrix, icon_motion};
 
 /// 按钮色调：主按钮（主题蓝）、次级、幽灵、危险。
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -39,19 +40,19 @@ fn brighter(color: Hsla) -> Hsla {
 impl Tone {
     fn foreground(self, palette: &Palette) -> Hsla {
         match self {
-            Tone::Primary => palette.on_accent,
+            Tone::Primary => palette.on_action,
             Tone::Secondary | Tone::Danger => palette.ink,
             Tone::Ghost => palette.ink2,
         }
     }
 }
 
-/// 30px 高、8px 圆角、13px 文字的紧凑按钮。
+/// 30px 高的紧凑按钮；默认皮肤 8px 圆角，单色皮肤胶囊。
 pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
     let palette = *palette;
     let clear = palette.canvas.opacity(0.);
     let (bg, border) = match tone {
-        Tone::Primary => (palette.accent, clear),
+        Tone::Primary => (palette.action, clear),
         Tone::Secondary => (palette.control, palette.hairline_strong),
         Tone::Ghost => (clear, clear),
         Tone::Danger => (palette.urgent, clear),
@@ -63,7 +64,7 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         .flex_shrink_0()
         .gap(px(6.))
         .justify_center()
-        .rounded(px(theme::CONTROL_RADIUS))
+        .rounded(px(palette.shape.control_radius))
         .border_1()
         .border_color(border)
         .bg(bg)
@@ -72,15 +73,29 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         .font_weight(theme::LABEL_WEIGHT)
         .whitespace_nowrap()
         .hover(move |style| match tone {
-            Tone::Primary => style.bg(brighter(palette.accent)),
+            Tone::Primary => style.bg(palette.action_hover),
             Tone::Secondary => style.bg(palette.control_hover),
             Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
-            Tone::Danger => style.bg(brighter(palette.urgent)),
+            Tone::Danger => {
+                let hover = if palette.shape.flat {
+                    palette.urgent.opacity(0.85)
+                } else {
+                    brighter(palette.urgent)
+                };
+                style.bg(hover)
+            }
         })
         .active(move |style| match tone {
-            Tone::Primary => style.bg(palette.accent.opacity(0.88)),
+            Tone::Primary => style.bg(palette.action_active),
             Tone::Secondary | Tone::Ghost => style.bg(palette.press),
-            Tone::Danger => style.bg(palette.urgent.opacity(0.88)),
+            Tone::Danger => {
+                let active = if palette.shape.flat {
+                    palette.urgent.opacity(0.76)
+                } else {
+                    palette.urgent.opacity(0.88)
+                };
+                style.bg(active)
+            }
         })
 }
 
@@ -169,7 +184,7 @@ pub fn text_tooltip(
 /// 数据面板（surface-1 + 14px 圆角 + hairline 描边）。
 pub fn panel(palette: &Palette) -> Div {
     div()
-        .rounded(px(theme::PANEL_RADIUS))
+        .rounded(px(palette.shape.panel_radius))
         .border_1()
         .border_color(palette.hairline)
         .bg(palette.surface1)
@@ -192,7 +207,7 @@ pub fn row_icon(palette: &Palette, icon: IconName, size: f32, icon_color: Hsla) 
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(theme::ROW_ICON_RADIUS))
+        .rounded(px(palette.shape.row_icon_radius))
         .border_1()
         .border_color(palette.hairline)
         .bg(palette.surface2)
@@ -217,7 +232,7 @@ pub fn chip(
         .items_center()
         .gap(px(5.))
         .flex_shrink_0()
-        .rounded(px(theme::CHIP_RADIUS))
+        .rounded(px(palette.shape.chip_radius))
         .border_1()
         .border_color(palette.hairline)
         .text_size(theme::font(13.))
@@ -267,6 +282,9 @@ pub fn kbd(palette: &Palette, label: impl Into<SharedString>) -> Div {
 /// - `Checking`：accent-ink 旋转环
 /// - `Unknown`：ink-3 空心环
 pub fn status_symbol(palette: &Palette, kind: StatusKind, behind: u32, size: f32) -> AnyElement {
+    if palette.motif.status_symbol == StatusSymbolStyle::Monochrome {
+        return mono_status_symbol(palette, kind, size);
+    }
     let body: AnyElement = match kind {
         StatusKind::Problem => div()
             .size(px(size))
@@ -342,51 +360,127 @@ pub fn status_symbol(palette: &Palette, kind: StatusKind, behind: u32, size: f32
         .into_any_element()
 }
 
-/// 页面标题栏：左侧 26px medium 标题，右侧 12px 元信息与操作（同一基线）。
+/// 单色状态符号：只用点、环、描边方块区分语义，不引入额外彩色。
+fn mono_status_symbol(palette: &Palette, kind: StatusKind, size: f32) -> AnyElement {
+    let mark: AnyElement = match kind {
+        StatusKind::Behind => dot(palette.ink, (size * 0.58).max(6.)).into_any_element(),
+        StatusKind::Ahead => div()
+            .size(px((size * 0.72).max(8.)))
+            .rounded_full()
+            .border_1()
+            .border_color(palette.ink)
+            .into_any_element(),
+        StatusKind::Latest | StatusKind::Synced => {
+            dot(palette.ink2, (size * 0.52).max(5.)).into_any_element()
+        }
+        StatusKind::Problem => div()
+            .size(px((size * 0.72).max(8.)))
+            .rounded(px((size * 0.2).max(2.)))
+            .border_1()
+            .border_color(palette.ink)
+            .into_any_element(),
+        StatusKind::Checking => div()
+            .size(px((size * 0.72).max(8.)))
+            .rounded_full()
+            .border_1()
+            .border_color(palette.ink2.opacity(0.75))
+            .into_any_element(),
+        StatusKind::Unknown => dot(palette.ink3, (size * 0.4).max(4.)).into_any_element(),
+    };
+    div()
+        .size(px(size))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(mark)
+        .into_any_element()
+}
+
+/// 页面标题栏：默认皮肤保留标题 + 元信息；单色皮肤增加等宽眉题与 `( N )` 计数。
 pub fn page_header(
     palette: &Palette,
+    eyebrow: &str,
     title: impl Into<SharedString>,
+    count: Option<usize>,
     meta: impl Into<SharedString>,
     actions: impl IntoElement,
 ) -> AnyElement {
-    div()
+    let labeled = palette.motif.page_header == PageHeaderStyle::Labeled;
+    let title: SharedString = title.into();
+    let meta: SharedString = meta.into();
+    let title_el = if labeled {
+        div()
+            .flex_shrink_0()
+            .whitespace_nowrap()
+            .font_family(theme::display())
+            .text_size(theme::font(28.))
+            .font_weight(FontWeight::LIGHT)
+            .line_height(relative(1.15))
+            .text_color(palette.ink)
+            .child(title)
+    } else {
+        div()
+            .flex_shrink_0()
+            .whitespace_nowrap()
+            .font_family(theme::sans())
+            .text_size(theme::font(26.))
+            .font_weight(theme::LABEL_WEIGHT)
+            .line_height(relative(1.15))
+            .text_color(palette.ink)
+            .child(title)
+    };
+    let mut info = div().min_w_0().flex().items_baseline().gap_2().pb(px(3.));
+    if labeled && let Some(count) = count {
+        info = info.child(
+            div()
+                .flex_shrink_0()
+                .whitespace_nowrap()
+                .font_family(theme::mono())
+                .text_size(theme::font(12.))
+                .text_color(palette.ink2)
+                .child(format!("( {count} )")),
+        );
+    }
+    info = info.child(
+        div()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .text_size(theme::font(12.))
+            .text_color(palette.ink3)
+            .child(meta),
+    );
+    let row = div()
         .h(px(44.))
         .flex_shrink_0()
         .flex()
         .items_center()
         .gap_3()
-        .child(
-            div()
-                .flex_shrink_0()
-                .whitespace_nowrap()
-                .font_family(theme::sans())
-                .text_size(theme::font(26.))
-                .font_weight(theme::LABEL_WEIGHT)
-                .line_height(relative(1.15))
-                .text_color(palette.ink)
-                .child(title.into()),
-        )
-        .child(
-            div()
-                .min_w_0()
-                .flex()
-                .items_baseline()
-                .gap_2()
-                .pb(px(3.))
-                .child(
-                    div()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .text_size(theme::font(12.))
-                        .text_color(palette.ink3)
-                        .child(meta.into()),
-                ),
-        )
+        .child(title_el)
+        .child(info)
         .child(div().flex_1())
-        .child(actions)
-        .into_any_element()
+        .child(actions);
+    if labeled {
+        div()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap(px(1.))
+            .child(
+                div()
+                    .whitespace_nowrap()
+                    .font_family(theme::mono())
+                    .text_size(theme::font(9.5))
+                    .text_color(palette.ink3)
+                    .child(eyebrow.to_owned()),
+            )
+            .child(row)
+            .into_any_element()
+    } else {
+        row.into_any_element()
+    }
 }
 
 /// 加载指示器的几何尺寸（描边 8%、绕行半径 42%、点半径 34%）。
@@ -459,18 +553,26 @@ fn push_circle(builder: &mut PathBuilder, center: Point<Pixels>, radius: Pixels)
     builder.close();
 }
 
-/// 加载中的占位状态：细环指示器 + 标题 + 提示。
+/// 加载中的占位状态：默认皮肤为细环指示器，单色皮肤为三点加载。
 pub fn loading_state(
     palette: &Palette,
     title: impl Into<SharedString>,
     hint: impl Into<SharedString>,
 ) -> AnyElement {
+    let dot_style = palette.motif.empty_state == crate::skin::EmptyStateStyle::DotDisc;
+    let leading = if dot_style {
+        dot_matrix::loading_dots(palette)
+    } else {
+        loading_spinner("page-loading", 28., palette.ink3)
+    };
     state_layout(
         palette,
-        loading_spinner("page-loading", 28., palette.ink3),
+        leading,
         title.into(),
         hint.into(),
         None,
+        dot_style,
+        if dot_style { 16. } else { 14.5 },
     )
 }
 
@@ -481,8 +583,10 @@ pub fn empty_state(
     hint: impl Into<SharedString>,
     action: Option<AnyElement>,
 ) -> AnyElement {
-    state_layout(
-        palette,
+    let dot_style = palette.motif.empty_state == crate::skin::EmptyStateStyle::DotDisc;
+    let leading = if dot_style {
+        dot_matrix::dot_disc(palette, 1.15)
+    } else {
         div()
             .size(px(44.))
             .flex()
@@ -493,10 +597,16 @@ pub fn empty_state(
             .border_color(palette.hairline)
             .bg(palette.surface1)
             .child(Icon::new(icon).size(px(20.)).text_color(palette.ink3))
-            .into_any_element(),
+            .into_any_element()
+    };
+    state_layout(
+        palette,
+        leading,
         title.into(),
         hint.into(),
         action,
+        dot_style,
+        if dot_style { 22. } else { 14.5 },
     )
 }
 
@@ -507,30 +617,40 @@ fn state_layout(
     title: SharedString,
     hint: SharedString,
     action: Option<AnyElement>,
+    display_title: bool,
+    title_size: f32,
 ) -> AnyElement {
+    let title_el = div()
+        .pt(px(2.))
+        .text_size(theme::font(title_size))
+        .when(display_title, |this| {
+            this.font_family(theme::display())
+                .font_weight(FontWeight::LIGHT)
+                .line_height(relative(1.18))
+        })
+        .when(!display_title, |this| this.font_weight(theme::LABEL_WEIGHT))
+        .text_color(palette.ink)
+        .child(title);
     div()
         .size_full()
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
-        .gap(px(9.))
+        .gap(px(if display_title { 10. } else { 9. }))
         .child(leading)
-        .child(
-            div()
-                .pt(px(2.))
-                .text_size(theme::font(14.5))
-                .font_weight(theme::LABEL_WEIGHT)
-                .text_color(palette.ink)
-                .child(title),
-        )
+        .child(title_el)
         .child(
             div()
                 .max_w(px(360.))
                 .text_center()
-                .text_size(theme::font(12.5))
+                .text_size(theme::font(if display_title { 12. } else { 12.5 }))
                 .line_height(relative(1.55))
-                .text_color(palette.ink3)
+                .text_color(if display_title {
+                    palette.ink2
+                } else {
+                    palette.ink3
+                })
                 .child(hint),
         )
         .when_some(action, |this, action| this.child(action))
@@ -661,6 +781,31 @@ pub fn segmented(
     segments: Vec<Segment>,
 ) -> AnyElement {
     let palette = *palette;
+    let flat = palette.shape.flat;
+    let track_bg = if flat {
+        palette.surface2
+    } else {
+        palette.surface1
+    };
+    let pill_bg = if flat {
+        palette.action
+    } else {
+        palette.surface2
+    };
+    let pill_border = if flat {
+        palette.action
+    } else {
+        palette.hairline
+    };
+    let selected_fg = if flat { palette.on_action } else { palette.ink };
+    let selected_muted = if flat {
+        palette.on_action.opacity(0.72)
+    } else {
+        palette.ink2
+    };
+    let unselected_fg = if flat { palette.ink2 } else { palette.ink3 };
+    let hover_bg = if flat { palette.press } else { palette.hover };
+    let hover_fg = if flat { palette.ink } else { palette.ink2 };
     let control: SharedString = control.into();
     let selected = segments
         .iter()
@@ -696,8 +841,8 @@ pub fn segmented(
         .gap(px(2.))
         .p(px(2.))
         .flex_shrink_0()
-        .rounded(px(9.))
-        .bg(palette.surface1)
+        .rounded(px(palette.shape.segment_track_radius))
+        .bg(track_bg)
         .on_prepaint(remember_segment_anchor(track_key.clone()));
     if let Some(to) = to {
         let pill = div()
@@ -706,10 +851,10 @@ pub fn segmented(
             .bottom(px(2.))
             .left(px(to.left))
             .w(px(to.width))
-            .rounded(px(7.))
-            .bg(palette.surface2)
+            .rounded(px(palette.shape.segment_pill_radius))
+            .bg(pill_bg)
             .border_1()
-            .border_color(palette.hairline);
+            .border_color(pill_border);
         let pill = match (from, generation > 0) {
             (Some(from), true) if !icon_motion::still() && from != to => pill
                 .with_animation(
@@ -758,15 +903,15 @@ pub fn segmented(
             .justify_center()
             .gap(px(5.))
             .px(px(if icon_only { 8. } else { 9. }))
-            .rounded(px(7.))
+            .rounded(px(palette.shape.segment_pill_radius))
             .cursor_pointer()
             .whitespace_nowrap()
             .text_size(theme::font(13.))
-            .text_color(if chosen { palette.ink } else { palette.ink3 })
+            .text_color(if chosen { selected_fg } else { unselected_fg })
             // 首帧还没有测量结果：由选中项自己先画胶囊面，下一帧换成真正的胶囊。
-            .when(chosen && to.is_none(), |this| this.bg(palette.surface2))
+            .when(chosen && to.is_none(), |this| this.bg(pill_bg))
             .when(!chosen, |this| {
-                this.hover(move |style| style.bg(palette.hover).text_color(palette.ink2))
+                this.hover(move |style| style.bg(hover_bg).text_color(hover_fg))
             })
             .when(style != SegmentStyle::Full, |this| {
                 this.tooltip(text_tooltip(tip.clone()))
@@ -780,7 +925,7 @@ pub fn segmented(
         if let Some((kind, behind)) = symbol {
             option = option.child(status_symbol(&palette, kind, behind, 13.));
         } else if let Some(icon) = icon {
-            let color = if chosen { palette.ink } else { palette.ink3 };
+            let color = if chosen { selected_fg } else { unselected_fg };
             option = option.child(icon_motion::moving_icon(
                 &option_control,
                 icon,
@@ -797,7 +942,11 @@ pub fn segmented(
             option = option.child(
                 div()
                     .text_size(theme::font(12.))
-                    .text_color(if chosen { palette.ink2 } else { palette.ink3 })
+                    .text_color(if chosen {
+                        selected_muted
+                    } else {
+                        unselected_fg
+                    })
                     .child(count.to_string()),
             );
         }
@@ -821,8 +970,13 @@ pub fn input_face(
     input: impl IntoElement,
 ) -> Stateful<Div> {
     let palette = *palette;
+    let flat = palette.shape.flat;
     let border = if focused {
-        palette.accent_ink.opacity(0.65)
+        if flat {
+            palette.accent_ink
+        } else {
+            palette.accent_ink.opacity(0.65)
+        }
     } else {
         palette.hairline_strong
     };
@@ -831,11 +985,15 @@ pub fn input_face(
         .size_full()
         .flex()
         .items_center()
-        .rounded(px(theme::CONTROL_RADIUS))
+        .rounded(px(palette.shape.control_radius))
         .border_1()
         .border_color(border)
-        .bg(palette.surface1)
-        .when(focused, |this| {
+        .bg(if flat {
+            palette.surface2
+        } else {
+            palette.surface1
+        })
+        .when(focused && !flat, |this| {
             this.shadow(vec![BoxShadow {
                 color: palette.accent_ink.opacity(0.16),
                 offset: point(px(0.), px(0.)),

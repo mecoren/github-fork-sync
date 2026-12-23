@@ -58,7 +58,7 @@ fn nav_header(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(theme::CHIP_RADIUS))
+            .rounded(px(palette.shape.control_radius))
             .cursor_pointer()
             .text_color(palette.ink3)
             .hover(move |style| style.bg(palette.hover).text_color(palette.ink2))
@@ -122,8 +122,23 @@ fn nav_item(
 ) -> AnyElement {
     let selected = app.page == page;
     let expanded = app.nav_expanded;
+    let flat = palette.shape.flat;
     let control = SharedString::from(format!("nav-{}", page_label(page)));
-    let foreground = if selected { palette.ink } else { palette.ink2 };
+    let foreground = if selected {
+        if flat { palette.on_action } else { palette.ink }
+    } else {
+        palette.ink2
+    };
+    let selected_bg = if flat {
+        palette.action
+    } else {
+        palette.surface2
+    };
+    let selected_border = if flat {
+        palette.action
+    } else {
+        palette.hairline
+    };
     let clear = palette.canvas.opacity(0.);
     div()
         .id(control.clone())
@@ -134,14 +149,14 @@ fn nav_item(
         .flex()
         .items_center()
         .gap(px(9.))
-        .rounded(px(theme::CHIP_RADIUS))
+        .rounded(px(palette.shape.control_radius))
         .border_1()
-        .border_color(if selected { palette.hairline } else { clear })
+        .border_color(if selected { selected_border } else { clear })
         .cursor_pointer()
         .text_color(foreground)
         .when(expanded, |this| this.px(px(8.)))
         .when(!expanded, |this| this.justify_center().px(px(0.)))
-        .when(selected, |this| this.bg(palette.surface2))
+        .when(selected, |this| this.bg(selected_bg))
         .when(!selected, |this| {
             this.hover(move |style| style.bg(palette.hover).text_color(palette.ink))
         })
@@ -185,7 +200,7 @@ fn token_footer(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncA
         .flex()
         .items_center()
         .gap(px(7.))
-        .rounded(px(theme::CONTROL_RADIUS))
+        .rounded(px(palette.shape.control_radius))
         .border_1()
         .border_color(palette.hairline)
         .bg(palette.surface1)
@@ -247,6 +262,18 @@ pub fn render_token_menu(
     const INSET: f32 = 4.;
     const GAP: f32 = 6.;
     let palette = Palette::current(cx);
+    let flat = palette.shape.flat;
+    let selected_bg = if flat {
+        palette.action
+    } else {
+        palette.surface2
+    };
+    let selected_fg = if flat { palette.on_action } else { palette.ink };
+    let row_hover = if flat {
+        palette.surface1
+    } else {
+        palette.hover
+    };
     let viewport = window.viewport_size();
     // 与 nav 布局一致：底部 8px 内边距 + 34px 入口，菜单贴在其上方 6px。
     let height = app.vault.tokens.len() as f32 * ROW + INSET * 2.;
@@ -274,12 +301,12 @@ pub fn render_token_menu(
                 .flex_shrink_0()
                 .items_center()
                 .gap(px(7.))
-                .rounded(px(theme::CHIP_RADIUS))
+                .rounded(px(palette.shape.menu_item_radius))
                 .whitespace_nowrap()
                 .text_size(theme::font(13.))
-                .text_color(if selected { palette.ink } else { palette.ink2 })
-                .when(selected, |this| this.bg(palette.surface2))
-                .hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+                .text_color(if selected { selected_fg } else { palette.ink2 })
+                .when(selected, |this| this.bg(selected_bg))
+                .hover(move |style| style.bg(row_hover).text_color(palette.ink))
                 .active(move |style| style.bg(palette.press))
                 .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx)))
                 .child(
@@ -294,7 +321,7 @@ pub fn render_token_menu(
                     this.child(
                         Icon::new(IconName::Check)
                             .size(px(13.))
-                            .text_color(palette.accent_ink),
+                            .text_color(selected_fg),
                     )
                 })
         })
@@ -309,10 +336,14 @@ pub fn render_token_menu(
         .p(px(INSET))
         .border_1()
         .border_color(palette.hairline_strong)
-        .rounded(px(12.))
+        .rounded(px(palette.shape.menu_radius))
         // 与菜单一致：不透明面板 + 阴影，避免盖在内容上时透底。
-        .bg(palette.surface1)
-        .shadow_lg()
+        .bg(if flat {
+            palette.flyout
+        } else {
+            palette.surface1
+        })
+        .when(!flat, |this| this.shadow_lg())
         .text_size(theme::font(13.))
         .text_color(palette.ink)
         .occlude()

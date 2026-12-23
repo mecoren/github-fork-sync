@@ -1,4 +1,5 @@
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -7,6 +8,7 @@ use gfs_model::{StatusKind, format};
 
 use crate::{
     app::ForkSyncApp,
+    skin::{EmptyStateStyle, PageHeaderStyle},
     theme::{self, Palette},
     ui::widgets,
 };
@@ -17,23 +19,70 @@ pub fn render(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let palette = Palette::current(cx);
+    let labeled = palette.motif.page_header == PageHeaderStyle::Labeled;
     let Some(row) = app.detail_repo() else {
-        return div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .overflow_hidden()
-            .rounded(px(theme::PANEL_RADIUS))
-            .border_1()
-            .border_color(palette.hairline)
-            .bg(palette.surface1)
-            .child(widgets::empty_state(
+        let body = if palette.motif.empty_state == EmptyStateStyle::DotDisc {
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(10.))
+                .child(
+                    div()
+                        .size(px(46.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(palette.hairline)
+                        .bg(palette.surface2)
+                        .child(
+                            Icon::new(IconName::Inbox)
+                                .size(px(20.))
+                                .text_color(palette.ink3),
+                        ),
+                )
+                .child(
+                    div()
+                        .font_family(theme::display())
+                        .text_size(theme::font(20.))
+                        .font_weight(FontWeight::LIGHT)
+                        .line_height(relative(1.2))
+                        .text_color(palette.ink)
+                        .child("选择仓库"),
+                )
+                .child(
+                    div()
+                        .max_w(px(240.))
+                        .text_center()
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.55))
+                        .text_color(palette.ink2)
+                        .child("单击列表中的仓库查看详细信息、上游状态与操作。"),
+                )
+                .into_any_element()
+        } else {
+            widgets::empty_state(
                 &palette,
                 IconName::Inbox,
                 "选择仓库",
                 "单击列表中的仓库查看详细信息、上游状态与操作。",
                 None,
-            ))
+            )
+        };
+        return div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.surface1)
+            .child(body)
             .into_any_element();
     };
     let status = app.status_of(row.id);
@@ -66,7 +115,7 @@ pub fn render(
         .flex()
         .flex_col()
         .overflow_hidden()
-        .rounded(px(theme::PANEL_RADIUS))
+        .rounded(px(palette.shape.panel_radius))
         .border_1()
         .border_color(palette.hairline)
         .bg(palette.surface1)
@@ -100,12 +149,34 @@ pub fn render(
                                 .flex()
                                 .flex_col()
                                 .gap(px(3.))
+                                .when(labeled, |this| {
+                                    this.child(
+                                        div()
+                                            .font_family(theme::mono())
+                                            .text_size(theme::font(9.5))
+                                            .text_color(palette.ink3)
+                                            .child("REPOSITORY"),
+                                    )
+                                })
                                 .child(
                                     div()
                                         .flex()
                                         .items_center()
                                         .gap(px(8.))
-                                        .child(
+                                        .child(if labeled {
+                                            div()
+                                                .min_w_0()
+                                                .flex_1()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .font_family(theme::display())
+                                                .text_size(theme::font(20.))
+                                                .font_weight(FontWeight::LIGHT)
+                                                .line_height(relative(1.2))
+                                                .text_color(palette.ink)
+                                                .child(row.full_name.to_string())
+                                        } else {
                                             div()
                                                 .min_w_0()
                                                 .flex_1()
@@ -116,20 +187,31 @@ pub fn render(
                                                 .font_weight(theme::LABEL_WEIGHT)
                                                 .line_height(relative(1.25))
                                                 .text_color(palette.ink)
-                                                .child(row.full_name.to_string()),
-                                        )
+                                                .child(row.full_name.to_string())
+                                        })
                                         .child(
                                             div()
                                                 .h(px(20.))
-                                                .px(px(6.))
+                                                .px(px(if labeled { 8. } else { 6. }))
                                                 .flex()
                                                 .items_center()
                                                 .flex_shrink_0()
-                                                .rounded(px(theme::CHIP_RADIUS))
+                                                .rounded(px(palette.shape.chip_radius))
                                                 .border_1()
-                                                .border_color(palette.hairline)
+                                                .border_color(if labeled && row.private {
+                                                    palette.paper
+                                                } else {
+                                                    palette.hairline
+                                                })
+                                                .when(labeled && row.private, |this| {
+                                                    this.bg(palette.paper)
+                                                })
                                                 .text_size(theme::font(11.))
-                                                .text_color(palette.ink3)
+                                                .text_color(if labeled && row.private {
+                                                    palette.on_paper
+                                                } else {
+                                                    palette.ink3
+                                                })
                                                 .child(if row.private {
                                                     "Private"
                                                 } else {

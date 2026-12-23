@@ -6,31 +6,24 @@
 
 use std::{cell::Cell, time::Duration};
 
+use gfs_settings::SkinPref;
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 use serde_json::Value;
+
+use crate::skin::{self, MotifTokens, ShapeTokens};
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
 pub use gfs_state::layout::{
     BASE_FONT, DETAILS_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, STATUS_HEIGHT, TITLEBAR_HEIGHT,
 };
 
-/// 面板（数据面板、详情栏、对话框）圆角。
-pub const PANEL_RADIUS: f32 = 14.;
-/// 属性 chip / 菜单项 / 行内小块的圆角。
-pub const CHIP_RADIUS: f32 = 6.;
-/// 列表行左侧图标的圆角。
-pub const ROW_ICON_RADIUS: f32 = 7.;
-/// 按钮、输入框、分段控件的圆角。
-pub const CONTROL_RADIUS: f32 = 8.;
 /// 表格行高（图标 28 + 上下各 6）。
 pub const ROW_HEIGHT: f32 = 40.;
 /// 表头高度。
 pub const HEADER_HEIGHT: f32 = 36.;
 /// 列表页工具栏高度。
 pub const TOOLBAR_HEIGHT: f32 = 44.;
-/// 概览数据面板高度。
-pub const METRICS_HEIGHT: f32 = 96.;
 
 /// 中文与通用标签的强调字重。
 ///
@@ -99,6 +92,19 @@ fn parse_css_color(value: &str) -> Hsla {
 /// 不透明化一个令牌色。
 fn opaque(color: Hsla) -> Hsla {
     Hsla { a: 1., ..color }
+}
+
+/// 与 `widgets::brighter` 保持一致的主按钮悬停提亮。
+fn brighter(color: Hsla) -> Hsla {
+    Hsla {
+        l: (color.l * 1.08).min(1.),
+        ..color
+    }
+}
+
+thread_local! {
+    /// 当前皮肤由 `apply` 写入；`Palette::current` 与缓存键都读取它。
+    static ACTIVE_SKIN: Cell<SkinPref> = const { Cell::new(SkinPref::Default) };
 }
 
 /// CSS cubic-bezier 曲线在 `t` 处的取值。
@@ -188,6 +194,21 @@ pub struct Palette {
     /// 可读的强调色文字（与原强调色同色）。
     pub accent_ink: Hsla,
     pub on_accent: Hsla,
+    /// 唯一主按钮底色与文字；单色皮肤为反白胶囊。
+    pub action: Hsla,
+    pub on_action: Hsla,
+    pub action_hover: Hsla,
+    pub action_active: Hsla,
+    /// 点阵未亮点与反白块（阶段二点阵/反白组件使用）。
+    pub dot_off: Hsla,
+    pub paper: Hsla,
+    pub on_paper: Hsla,
+    pub paper_dot_off: Hsla,
+    pub red: Hsla,
+    /// 当前解析的皮肤、形状与图形策略。
+    pub skin: SkinPref,
+    pub shape: ShapeTokens,
+    pub motif: MotifTokens,
     /// 健康/已同步（ok #4CB782）。
     pub ok: Hsla,
     /// 落后/警告（warn #F0BF4C）。
@@ -209,34 +230,45 @@ pub struct Palette {
 impl Palette {
     pub fn current(cx: &App) -> Self {
         thread_local! {
-            static CACHE: Cell<Option<(ThemeMode, Hsla, Palette)>> = const { Cell::new(None) };
+            static CACHE: Cell<Option<(SkinPref, ThemeMode, Palette)>> = const { Cell::new(None) };
         }
-        let theme = cx.theme();
-        let mode = theme.mode;
-        let primary = theme.colors.primary;
-        if let Some((cached_mode, cached_primary, palette)) = CACHE.get()
+        let skin = ACTIVE_SKIN.get();
+        let mode = cx.theme().mode;
+        if let Some((cached_skin, cached_mode, palette)) = CACHE.get()
+            && cached_skin == skin
             && cached_mode == mode
-            && cached_primary == primary
         {
             return palette;
         }
-        let palette = Self::build(cx);
-        CACHE.set(Some((mode, primary, palette)));
+        let palette = Self::resolve(skin, mode == ThemeMode::Dark);
+        CACHE.set(Some((skin, mode, palette)));
         palette
     }
 
-    fn build(cx: &App) -> Self {
-        let theme = cx.theme();
-        let dark = theme.mode == ThemeMode::Dark;
+    /// 纯函数解析：皮肤 × 明暗 → 完整令牌，供 `current`、`apply` 与单测共用。
+    pub fn resolve(skin: SkinPref, dark: bool) -> Self {
+        match skin {
+            SkinPref::Default => Self::default_palette(dark),
+            SkinPref::Mono => Self::mono_palette(dark),
+        }
+    }
+
+    fn default_palette(dark: bool) -> Self {
         let color = |name: &str| token(name, dark);
         let surface1 = opaque(color("surface-1"));
         let surface2 = opaque(color("surface-2"));
         let flyout = opaque(color("flyout"));
+        let accent = color("accent");
+        let on_accent = color("on-accent");
+        let ink = color("ink");
+        let ink3 = color("ink-3");
+        let canvas = color("window-bg");
+        let urgent = color("danger");
         Self {
-            ink: color("ink"),
+            ink,
             ink2: color("ink-2"),
-            ink3: color("ink-3"),
-            canvas: color("window-bg"),
+            ink3,
+            canvas,
             surface1,
             surface2,
             hairline: color("hairline"),
@@ -245,12 +277,24 @@ impl Palette {
             press: color("press"),
             control: color("control"),
             control_hover: color("control-hover"),
-            accent: color("accent"),
+            accent,
             accent_ink: color("accent-ink"),
-            on_accent: color("on-accent"),
+            on_accent,
+            action: accent,
+            on_action: on_accent,
+            action_hover: brighter(accent),
+            action_active: accent.opacity(0.88),
+            dot_off: ink3.opacity(0.35),
+            paper: ink,
+            on_paper: canvas,
+            paper_dot_off: canvas,
+            red: urgent,
+            skin: SkinPref::Default,
+            shape: skin::DEFAULT_SHAPE,
+            motif: skin::DEFAULT_MOTIFS,
             ok: color("success"),
             warn: color("warning"),
-            urgent: color("danger"),
+            urgent,
             on_urgent: color("on-danger"),
             flyout,
             tip: opaque(color("tip")),
@@ -261,16 +305,80 @@ impl Palette {
         }
     }
 
-    /// 状态语义色只出现在 ≤16pt 的状态符号里，不给整段文字染色。
+    fn mono_palette(dark: bool) -> Self {
+        let c = skin::mono_colors(dark);
+        let color = |value: &str| parse_css_color(value);
+        let ink = color(c.ink);
+        let ink2 = color(c.ink2);
+        let tile2 = color(c.tile2);
+        let paper = color(c.paper);
+        let on_paper = color(c.on_paper);
+        let red = color(c.red);
+        Self {
+            ink,
+            ink2,
+            ink3: color(c.ink3),
+            canvas: color(c.canvas),
+            surface1: color(c.tile),
+            surface2: tile2,
+            hairline: color(c.rule),
+            hairline_strong: color(c.rule),
+            hover: color(c.hover),
+            press: color(c.press),
+            control: tile2,
+            control_hover: color(c.press),
+            accent: ink,
+            accent_ink: ink,
+            on_accent: on_paper,
+            action: paper,
+            on_action: on_paper,
+            action_hover: paper.opacity(0.86),
+            action_active: paper.opacity(0.72),
+            dot_off: color(c.dot_off),
+            paper,
+            on_paper,
+            paper_dot_off: color(c.paper_dot_off),
+            red,
+            skin: SkinPref::Mono,
+            shape: skin::MONO_SHAPE,
+            motif: skin::MONO_MOTIFS,
+            ok: ink2,
+            warn: ink,
+            urgent: red,
+            on_urgent: on_paper,
+            flyout: tile2,
+            tip: paper,
+            scrim: gpui_kit::gpui::Rgba {
+                r: 0.,
+                g: 0.,
+                b: 0.,
+                a: if dark { 0.77 } else { 0.43 },
+            }
+            .into(),
+            scroll_thumb: color(c.scroll_thumb),
+            scroll_thumb_hover: color(c.scroll_thumb_hover),
+            dark,
+        }
+    }
+
+    /// 状态语义色。默认皮肤保留彩色；单色皮肤回到点/环/描边的单色语言。
     pub fn status(&self, kind: gfs_model::StatusKind) -> Hsla {
         use gfs_model::StatusKind::*;
-        match kind {
-            Behind => self.warn,
-            Ahead => self.ink2,
-            Latest | Synced => self.ok,
-            Problem => self.urgent,
-            Checking => self.accent_ink,
-            Unknown => self.ink3,
+        match self.motif.status_symbol {
+            skin::StatusSymbolStyle::Semantic => match kind {
+                Behind => self.warn,
+                Ahead => self.ink2,
+                Latest | Synced => self.ok,
+                Problem => self.urgent,
+                Checking => self.accent_ink,
+                Unknown => self.ink3,
+            },
+            skin::StatusSymbolStyle::Monochrome => match kind {
+                Behind | Problem => self.ink,
+                Ahead | Checking => self.ink2,
+                Latest | Synced => self.ink2,
+                Unknown => self.ink3,
+            },
         }
     }
 
@@ -280,34 +388,31 @@ impl Palette {
     }
 }
 
-pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
+pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App) {
+    ACTIVE_SKIN.set(skin);
     Theme::change(mode, Some(window), cx);
-    let dark = mode == ThemeMode::Dark;
-    let color = |name: &str| token(name, dark);
+    let p = Palette::resolve(skin, mode == ThemeMode::Dark);
     let clear = gpui_kit::gpui::transparent_black();
-    let surface1 = opaque(color("surface-1"));
-    let surface2 = opaque(color("surface-2"));
-    let flyout = opaque(color("flyout"));
     let theme = Theme::global_mut(cx);
     let mut tokens = theme.semantic_tokens();
-    tokens.colors.background = color("window-bg");
-    tokens.colors.foreground = color("ink");
-    tokens.colors.surface = surface1;
-    tokens.colors.surface_foreground = color("ink");
-    tokens.colors.primary = color("accent");
-    tokens.colors.primary_foreground = color("on-accent");
-    tokens.colors.secondary = color("control");
-    tokens.colors.secondary_foreground = color("ink");
-    tokens.colors.muted = surface1;
-    tokens.colors.muted_foreground = color("ink-2");
-    tokens.colors.accent = surface2;
-    tokens.colors.accent_foreground = color("ink");
-    tokens.colors.destructive = color("danger");
-    tokens.colors.destructive_foreground = color("on-danger");
-    tokens.colors.border = color("hairline");
-    tokens.colors.input = surface1;
-    tokens.colors.ring = color("accent-ink");
-    tokens.colors.selection = color("accent").opacity(0.28);
+    tokens.colors.background = p.canvas;
+    tokens.colors.foreground = p.ink;
+    tokens.colors.surface = p.surface1;
+    tokens.colors.surface_foreground = p.ink;
+    tokens.colors.primary = p.action;
+    tokens.colors.primary_foreground = p.on_action;
+    tokens.colors.secondary = p.control;
+    tokens.colors.secondary_foreground = p.ink;
+    tokens.colors.muted = p.surface1;
+    tokens.colors.muted_foreground = p.ink2;
+    tokens.colors.accent = p.surface2;
+    tokens.colors.accent_foreground = p.ink;
+    tokens.colors.destructive = p.urgent;
+    tokens.colors.destructive_foreground = p.on_urgent;
+    tokens.colors.border = p.hairline;
+    tokens.colors.input = p.surface1;
+    tokens.colors.ring = p.accent_ink;
+    tokens.colors.selection = p.accent.opacity(0.28);
     tokens.typography.md.size = px(BASE_FONT);
     tokens.typography.md.line_height = px(BASE_FONT * 1.4);
     tokens.typography.sans = sans();
@@ -315,50 +420,53 @@ pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     tokens.typography.mono_md.size = px(11.5);
     theme.apply_semantic_tokens(&tokens);
 
-    theme.colors.background = color("window-bg");
-    theme.colors.foreground = color("ink");
-    theme.colors.popover = flyout;
-    theme.colors.popover_foreground = color("ink");
-    theme.colors.input = surface1;
-    theme.colors.group_box = surface1;
-    theme.colors.list = surface1;
-    theme.colors.list_active = surface2;
-    theme.colors.list_hover = color("hover");
-    theme.colors.link = color("accent-ink");
-    theme.colors.link_hover = color("ink");
-    // Linear 的列表：表头透明、行无分隔线与斑马纹，只有悬停/选中着色。
+    theme.colors.background = p.canvas;
+    theme.colors.foreground = p.ink;
+    theme.colors.popover = p.flyout;
+    theme.colors.popover_foreground = p.ink;
+    theme.colors.input = p.surface1;
+    theme.colors.group_box = p.surface1;
+    theme.colors.list = p.surface1;
+    theme.colors.list_active = p.surface2;
+    theme.colors.list_hover = p.hover;
+    theme.colors.link = p.accent_ink;
+    theme.colors.link_hover = p.ink;
+    // 表头透明、无斑马纹；单色皮肤加发丝线行分隔，其余只靠悬停/选中着色。
     theme.colors.table = clear;
     theme.colors.table_head = clear;
-    theme.colors.table_head_foreground = color("ink-3");
-    theme.colors.table_hover = color("hover");
-    theme.colors.table_row_border = clear;
-    theme.colors.table_active = surface2;
+    theme.colors.table_head_foreground = p.ink3;
+    theme.colors.table_hover = p.hover;
+    theme.colors.table_row_border = if p.shape.flat { p.hairline } else { clear };
+    theme.colors.table_active = p.surface2;
     theme.colors.table_active_border = clear;
     theme.colors.table_even = clear;
     theme.list.active_highlight = true;
-    theme.colors.danger = color("danger");
-    theme.colors.danger_hover = color("danger");
-    theme.colors.danger_active = color("danger").opacity(0.9);
-    theme.colors.danger_foreground = color("on-danger");
-    theme.colors.title_bar = clear;
-    theme.colors.title_bar_border = clear;
-    theme.colors.overlay = color("scrim");
-    // 次级按钮：白 5% 底 + ink 文字；主色按钮走主题蓝。
-    theme.colors.button = color("control");
-    theme.colors.button_hover = color("control-hover");
-    theme.colors.button_active = color("press");
-    theme.colors.button_foreground = color("ink");
-    theme.radius = px(CONTROL_RADIUS);
-    theme.radius_lg = px(PANEL_RADIUS);
+    theme.colors.danger = p.urgent;
+    theme.colors.danger_hover = p.urgent;
+    theme.colors.danger_active = p.urgent.opacity(0.9);
+    theme.colors.danger_foreground = p.on_urgent;
+    theme.colors.title_bar = if p.shape.flat { p.canvas } else { clear };
+    theme.colors.title_bar_border = if p.shape.flat { p.hairline } else { clear };
+    theme.colors.overlay = p.scrim;
+    theme.colors.button = p.control;
+    theme.colors.button_hover = p.control_hover;
+    theme.colors.button_active = p.press;
+    theme.colors.button_foreground = p.ink;
+    theme.radius = px(p.shape.control_radius);
+    theme.radius_lg = px(p.shape.panel_radius);
+    theme.shadow = !p.shape.flat;
     theme.tokens = theme.colors.into();
     Theme::sync_base(cx);
-    install_scrollbar(dark, cx);
+    install_scrollbar(&p, cx);
+    // `Theme::change` 的刷新发生在上面这些令牌写入之前，这里补一次刷新，
+    // 让切换皮肤时自绘界面与内置组件都按新色板重绘。
+    cx.refresh_windows();
 }
 
 /// 细而安静的滚动条：透明轨道、4px 圆角滑块、悬停加宽到 6px 并始终可见。
-fn install_scrollbar(dark: bool, cx: &mut App) {
-    let normal = token("scroll-thumb", dark);
-    let active = token("scroll-thumb-hover", dark);
+fn install_scrollbar(palette: &Palette, cx: &mut App) {
+    let normal = palette.scroll_thumb;
+    let active = palette.scroll_thumb_hover;
     let none = gpui_kit::gpui::transparent_black();
     gpui_kit::base::Theme::global_mut(cx).scrollbar = gpui_kit::base::ScrollbarTheme::new()
         .with_mode(gpui_kit::base::ScrollbarMode::Always)
@@ -484,5 +592,38 @@ mod tests {
         assert_eq!(dark("accent"), super::parse_css_color("#497EF7"));
         assert_eq!(dark("ink"), super::parse_css_color("#EDEDEF"));
         assert!(dark("hairline").a < 0.1);
+    }
+
+    #[test]
+    fn mono_skin_resolves_oled_and_paper_palettes() {
+        let dark = super::Palette::resolve(super::SkinPref::Mono, true);
+        assert_eq!(dark.canvas, super::parse_css_color("#000000"));
+        assert_eq!(dark.surface1, super::parse_css_color("#181818"));
+        assert_eq!(dark.surface2, super::parse_css_color("#232323"));
+        assert_eq!(dark.ink, super::parse_css_color("#FFFFFF"));
+        assert_eq!(dark.action, super::parse_css_color("#F4F4F4"));
+        assert_eq!(dark.on_action, super::parse_css_color("#000000"));
+        assert_eq!(dark.accent, dark.ink);
+        assert_eq!(dark.red, super::parse_css_color("#E5162F"));
+        assert_eq!(dark.shape.panel_radius, 26.);
+        assert_eq!(dark.shape.control_radius, 999.);
+        assert!(dark.shape.flat);
+
+        let light = super::Palette::resolve(super::SkinPref::Mono, false);
+        assert_eq!(light.canvas, super::parse_css_color("#F4F4F4"));
+        assert_eq!(light.surface1, super::parse_css_color("#FFFFFF"));
+        assert_eq!(light.ink, super::parse_css_color("#0A0A0A"));
+        assert_eq!(light.action, super::parse_css_color("#181818"));
+        assert_eq!(light.red, super::parse_css_color("#C8102E"));
+    }
+
+    #[test]
+    fn default_skin_action_keeps_the_existing_accent_button() {
+        let dark = super::Palette::resolve(super::SkinPref::Default, true);
+        assert_eq!(dark.action, super::parse_css_color("#497EF7"));
+        assert_eq!(dark.on_action, dark.on_accent);
+        assert_eq!(dark.accent_ink, dark.accent);
+        assert!(!dark.shape.flat);
+        assert_eq!(dark.shape.panel_radius, 14.);
     }
 }

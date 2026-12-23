@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 use gfs_model::StatusFilter;
 use gfs_runtime::{AppEvent, AppRuntime};
 use gfs_session::{Cli, Effect, Session, TableData, ToastKind, TokenFormScript, table};
-use gfs_settings::{Page, SavedWindow, SettingsStore, ThemePref};
+use gfs_settings::{Page, SavedWindow, SettingsStore, SkinPref, ThemePref};
 use gfs_vault::VaultStore;
 
 use crate::{
@@ -644,6 +644,18 @@ impl ForkSyncApp {
         self.link_menu = Some(LinkMenu {
             url,
             position: (f32::from(position.x), f32::from(position.y)),
+            anchor: None,
+        });
+        self.after(effects, cx);
+    }
+
+    /// 在设置页触发按钮下方打开浏览器下拉菜单。
+    pub fn open_browser_menu(&mut self, anchor: Bounds<Pixels>, cx: &mut Context<Self>) {
+        let effects = self.session.close_table_menu();
+        self.link_menu = Some(LinkMenu {
+            url: None,
+            position: (f32::from(anchor.left()), f32::from(anchor.bottom())),
+            anchor: Some(anchor),
         });
         self.after(effects, cx);
     }
@@ -692,8 +704,36 @@ impl ForkSyncApp {
 
     pub fn set_theme(&mut self, theme: ThemePref, window: &mut Window, cx: &mut Context<Self>) {
         let effects = self.session.set_theme(theme);
-        theme::apply(resolve_theme(theme, window), window, cx);
+        theme::apply(
+            self.settings.value.skin,
+            resolve_theme(theme, window),
+            window,
+            cx,
+        );
+        self.refresh_theme_views(cx);
         self.after(effects, cx);
+    }
+
+    pub fn set_skin(&mut self, skin: SkinPref, window: &mut Window, cx: &mut Context<Self>) {
+        let effects = self.session.set_skin(skin);
+        theme::apply(
+            skin,
+            resolve_theme(self.settings.value.theme, window),
+            window,
+            cx,
+        );
+        self.refresh_theme_views(cx);
+        self.after(effects, cx);
+    }
+
+    /// 表格与输入框是独立实体，切换主题/皮肤后显式通知它们按新令牌重绘。
+    fn refresh_theme_views(&mut self, cx: &mut Context<Self>) {
+        if let Some(table) = self.table.clone() {
+            table.update(cx, |_, cx| cx.notify());
+        }
+        self.search_input.update(cx, |_, cx| cx.notify());
+        self.token_name_input.update(cx, |_, cx| cx.notify());
+        self.token_value_input.update(cx, |_, cx| cx.notify());
     }
 
     pub fn set_font_scale(&mut self, scale: f32, _window: &mut Window, cx: &mut Context<Self>) {
