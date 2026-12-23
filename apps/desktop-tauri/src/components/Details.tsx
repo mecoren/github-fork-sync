@@ -94,7 +94,7 @@ export function Details({
               <Button
                 control="details-sync"
                 full
-                tone="accent"
+                tone="select"
                 icon="git-fork"
                 label="同步"
                 busy={busySync}
@@ -108,11 +108,15 @@ export function Details({
           </div>
         </>
       ) : (
-        <div className="state">
-          <Icon name="inbox" size={40} color="var(--ink-3)" />
-          <div className="state-title">选择仓库</div>
-          <div className="state-hint">
-            单击列表中的仓库查看详细信息、上游状态与操作。
+        <div className="state state-canvas">
+          <div className="empty-frame">
+            <span className="state-tile tile-slate">
+              <Icon name="inbox" size={18} />
+            </span>
+            <div className="state-title">选择仓库</div>
+            <div className="state-hint">
+              单击列表中的仓库查看详细信息、上游状态与操作。
+            </div>
           </div>
         </div>
       )}
@@ -123,14 +127,15 @@ export function Details({
 function DetailsHeader({ detail }: { detail: DetailView }) {
   return (
     <div className="details-header">
+      <div className="frame-label">INSPECTOR</div>
       <div className="details-title-row">
-        <Icon
-          name={detail.fork ? "git-fork" : "book"}
-          size={20}
-          color="var(--accent)"
-        />
+        <span className={`repo-tile repo-tile-lg ${detail.fork ? "tile-blue" : "tile-slate"}`}>
+          <Icon name={detail.fork ? "git-fork" : "book"} size={15} />
+        </span>
         <span className="details-name">{detail.fullName}</span>
-        <span className="chip">{detail.private ? "Private" : "Public"}</span>
+        <span className={`chip${detail.private ? " chip-private" : ""}`}>
+          {detail.private ? "Private" : "Public"}
+        </span>
       </div>
       <div className="details-description">
         {detail.description.length > 0 ? detail.description : "暂无描述"}

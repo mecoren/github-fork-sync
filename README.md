@@ -7,7 +7,7 @@
 | 应用 | UI 框架 | 目录 | 包名 | 产物 |
 |---|---|---|---|---|
 | GitHub Fork Sync 桌面端（默认） | Rust + GPUI（GPUI Kit 1.1） | `apps/desktop-gpui` | `github-fork-sync-gpui` | `github-fork-sync.exe` |
-| GitHub Fork Sync Tauri 桌面端 | Rust + Tauri 2 + React 19 / TypeScript（WebView2） | `apps/desktop-tauri` | `github-fork-sync-tauri` | `github-fork-sync-tauri.exe` |
+| GitHub Fork Sync Tauri 桌面端 | Rust + Tauri 2.13 + React 19 / TypeScript（WebView2） | `apps/desktop-tauri` | `github-fork-sync-tauri` | `github-fork-sync-tauri.exe` |
 | GitHub Fork Sync iced 桌面端 | Rust + iced 0.14 | `apps/desktop-iced` | `github-fork-sync-iced` | `github-fork-sync-iced.exe` |
 | GitHub Fork Sync egui 桌面端 | Rust + egui / eframe 0.38 | `apps/desktop-egui` | `github-fork-sync-egui` | `github-fork-sync-egui.exe` |
 | GitHub Fork Sync Dioxus 桌面端 | Rust + Dioxus Native 0.8 alpha / Blitz 0.3 beta | `apps/desktop-dioxus` | `github-fork-sync-dioxus` | `github-fork-sync-dioxus.exe` |
@@ -34,7 +34,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
 | GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局 |
-| Tauri 2 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime |
+| Tauri 2.13 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（仅借鉴设计语言，不使用 Figma 商标、Logo 或业务素材） |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
 | Dioxus Native 0.8 alpha + Blitz 0.3 beta | vello-cpu-softbuffer | `gfs-state` | 原生渲染，不用 WebView；默认低内存 CPU 后端 |
@@ -164,6 +164,13 @@ target\quick\github-fork-sync-tauri.exe --fixture
 ```
 
 参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。Tauri 端与 GPUI 共用 `gfs-session` 状态机、设置与 Token；使用系统 WebView2，因此依赖 WebView2 运行时。
+
+Tauri 端当前使用最新稳定版 `tauri 2.13.1` / `tauri-build 2.8.1` / `@tauri-apps/cli 2.13.1`（`@tauri-apps/api 2.13.0`）。
+界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（只借鉴色彩、字体、圆角与排版语言，不使用 Figma 的商标、Logo 或业务素材）：
+亮色白底黑字、点阵画布带、蓝色选框与尺寸标签、紫色多人光标、彩色名牌、7 组产品图标块、UI3 分段控件、黑色胶囊主按钮、
+铺满点阵画布的令牌/设置页，以及白色检查器详情栏；暗色为同结构反相。中文页标题 34px Light、拉丁巨型数字 48px Regular，
+全界面只用 300/400/500 字重，等宽字体仅用于数字与拉丁字符串。功能、快捷键与信息架构仍以 GPUI 为基准，视觉不再与 GPUI
+逐像素对齐；详见 [`prd/desktop-tauri-figma/design.md`](prd/desktop-tauri-figma/design.md)。
 
 ### iced
 
@@ -675,6 +682,7 @@ iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Rel
 - 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵；`vendor/nsh-core` 为 `FlexWrap` 匹配补通配兜底，避免 taffy 0.16.1 的 `flexbox_balance` 变体在 workspace 构建时导致 nsh 编译失败（nsh 不使用该能力），升级 nsh 时同样需重新应用。
 - nsh：Windows 端使用 Win32 + Direct2D/DirectWrite 与 nsh 自绘标题栏，原生 46×32 caption 提供 Windows 11 贴靠布局；窗口始终使用不透明 `window-bg`（GPUI 的 Mica 被主题背景覆盖，两端亮/暗背景逐像素一致），`--opaque-window` 可共用启动脚本但对 nsh 无额外效果。表格列宽拖拽与列顺序拖拽均已实现，图标悬停动效与 GPUI 一致。Android 使用移动端布局（安全区顶栏、底部导航、单列仓库列表、全屏详情）与 Android Keystore 保护的 Token 存储；iOS 需 macOS + Xcode，本轮未构建验证。
 - Rune：自绘标题栏使用 `Titlebar::new(60).controls(false)` 并按「空气感玻璃」重排（透明标题栏、悬浮玻璃侧栏、26pt 内容卡片、主题蓝主操作与中性 surface-2 选中胶囊），保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；通过 Win32 子类化把最大化按钮命中为 `HTMAXBUTTON`（右侧 inset 54 = 右边距 12 + 关闭 36 + 间距 6），Windows 11 Snap Layouts 浮出与最大化/还原点击均可用。滚轮显式对齐 GPUI 的 100px/格、Chromium 曲线与 6–12 帧（175% DPI 下单格约少 1 帧）；滚动条轨道空白单击翻页，列换位显示插入线。文本使用 DirectWrite 模式，系统字体栈为 Segoe UI Variable / Microsoft YaHei UI。
+- Tauri：使用最新稳定版 Tauri 2.13.1 / tauri-build 2.8.1 / CLI 2.13.1；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（画布带、选框、尺寸标签、多人光标、产品图标块、UI3 分段、黑色胶囊主按钮、铺满画布页；只借鉴色彩、字体、圆角与排版语言，不使用 Figma 商标、Logo 或业务素材），视觉不再与 GPUI 逐像素对齐；功能、快捷键与信息架构仍与 GPUI 基准一致。
 - CI / Release：当前只构建 Windows 桌面与 Android APK；iOS 需 macOS + Xcode，未纳入本轮流水线，手动构建方式见上文「启动」「编译与检查」「构建（生产）」章节。
 - 签名：Windows 产物未做代码签名；Android APK 使用仓库内公开 debug keystore 签名，仅用于安装验证，正式分发需替换 release keystore。
 
@@ -840,6 +848,7 @@ prd/                需求与设计文档
   desktop-cpui-parity/   CPUI 桌面端的需求、设计与验证记录
   desktop-rune-parity/   Rune 桌面端的需求、设计与验收记录
   tauri-desktop/         Tauri 桌面端的需求与设计
+  desktop-tauri-figma/   Tauri 桌面端最新 Tauri + Figma-inspired 界面重设计的需求、设计与验证记录
   multi-flutter-parity/  Flutter 多端的需求、设计与验证记录
   multi-compose/         Compose 多端的需求、设计与验证记录
   mobile-rn-parity/      React Native 移动端的需求、设计与验证记录

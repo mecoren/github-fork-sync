@@ -11,6 +11,21 @@ const ROW_HEIGHT = 30;
 const HEADER_HEIGHT = 52;
 const EDGE_REACH = 4;
 
+/* 产品图标语言的 7 组浅底 / 饱和前景；按仓库 id 取色，保证同一行颜色稳定。 */
+const TILE_TONES = [
+  "tile-blue",
+  "tile-purple",
+  "tile-pink",
+  "tile-green",
+  "tile-orange",
+  "tile-indigo",
+  "tile-slate",
+];
+
+function repoTone(id: number): string {
+  return TILE_TONES[Math.abs(id) % TILE_TONES.length];
+}
+
 const measureContext = document.createElement("canvas").getContext("2d");
 
 export function statusColor(kind: StatusKind): string {
@@ -735,11 +750,9 @@ const Row = memo(function Row({
           />
         </div>
         <div className="cell cell-name" style={{ width: nameWidth }} data-column="name">
-          <Icon
-            name={cell.fork ? "git-fork" : "book"}
-            size={16}
-            color={cell.fork ? "var(--accent)" : "var(--ink-3)"}
-          />
+          <span className={`repo-tile ${repoTone(cell.id)}`}>
+            <Icon name={cell.fork ? "git-fork" : "book"} size={12} />
+          </span>
           <div className="cell-name-main">
             <span className="cell-name-text">{cell.name}</span>
             <span className="cell-owner">{cell.owner}</span>
@@ -810,10 +823,14 @@ function Cell({ column, cell, width }: { column: ColumnView; cell: CellView; wid
 
 function EmptyBody() {
   return (
-    <div className="state">
-      <Icon name="inbox" size={40} color="var(--ink-3)" />
-      <div className="state-title">暂无仓库</div>
-      <div className="state-hint">选择一个 Token 后加载仓库，或调整搜索与筛选条件。</div>
+    <div className="state state-canvas">
+      <div className="empty-frame">
+        <span className="state-tile tile-slate">
+          <Icon name="inbox" size={18} />
+        </span>
+        <div className="state-title">暂无仓库</div>
+        <div className="state-hint">选择一个 Token 后加载仓库，或调整搜索与筛选条件。</div>
+      </div>
     </div>
   );
 }

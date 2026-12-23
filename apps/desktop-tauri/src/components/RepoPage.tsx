@@ -40,9 +40,12 @@ export function RepoPage({ state }: { state: AppState }) {
   return (
     <div className="page">
       <div className="page-header">
-        <div className="page-title">
-          <span className="page-title-text">仓库</span>
-          <span className="page-subtitle">批量同步 Fork 到上游默认分支</span>
+        <div className="page-heading">
+          <div className="page-eyebrow">REPOSITORIES</div>
+          <div className="page-title">
+            <span className="page-title-text">仓库</span>
+            <span className="page-subtitle">批量同步 Fork 到上游默认分支</span>
+          </div>
         </div>
         <div className="spacer" />
         <Button
@@ -210,6 +213,7 @@ function Toolbar({ state }: { state: AppState }) {
         {state.compactActions ? (
           <Button
             control="sync-selected"
+            tone="accent"
             square
             icon="git-fork"
             busy={flags.syncing}
@@ -235,10 +239,15 @@ function Toolbar({ state }: { state: AppState }) {
       </div>
       <Button
         control="toggle-details"
+        tone="ghost"
         square
         icon="panel-right"
         tooltip={detailsTip}
-        style={{ color: state.settings.detailsShown ? "var(--accent)" : undefined }}
+        style={
+          state.settings.detailsShown
+            ? { color: "var(--select)", background: "var(--select-tint)" }
+            : undefined
+        }
         onClick={() => {
           void dispatch({ type: "toggleDetails" });
         }}
@@ -251,19 +260,23 @@ function RepoBody({ state }: { state: AppState }) {
   if (!state.activeTokenName && !state.fixture) {
     return (
       <div className="table-wrap">
-        <div className="state">
-          <Icon name="key-round" size={40} color="var(--ink-3)" />
-          <div className="state-title">还没有可用的 Token</div>
-          <div className="state-hint">
-            先添加一个 GitHub Personal Access Token，再加载仓库。
+        <div className="state state-canvas">
+          <div className="empty-frame">
+            <span className="state-tile tile-slate">
+              <Icon name="key-round" size={18} />
+            </span>
+            <div className="state-title">还没有可用的 Token</div>
+            <div className="state-hint">
+              先添加一个 GitHub Personal Access Token，再加载仓库。
+            </div>
+            <Button
+              tone="accent"
+              label="添加 Token"
+              onClick={() => {
+                void dispatch({ type: "setPage", page: "tokens" });
+              }}
+            />
           </div>
-          <Button
-            tone="accent"
-            label="添加 Token"
-            onClick={() => {
-              void dispatch({ type: "setPage", page: "tokens" });
-            }}
-          />
         </div>
       </div>
     );
@@ -271,13 +284,15 @@ function RepoBody({ state }: { state: AppState }) {
   if (state.flags.loading) {
     return (
       <div className="table-wrap">
-        <div className="state">
-          <span className="spin">
-            <Orbit size={40} color="var(--ink-3)" />
-          </span>
-          <div className="state-title">正在加载仓库…</div>
-          <div className="state-hint">
-            正在从 api.github.com 读取仓库列表与默认分支最新提交。
+        <div className="state state-canvas">
+          <div className="empty-frame">
+            <span className="spin">
+              <Orbit size={32} color="var(--ink-3)" />
+            </span>
+            <div className="state-title">正在加载仓库…</div>
+            <div className="state-hint">
+              正在从 api.github.com 读取仓库列表与默认分支最新提交。
+            </div>
           </div>
         </div>
       </div>

@@ -114,11 +114,11 @@ pub fn run() {
                     ThemePref::Light => false,
                     ThemePref::System => matches!(window.theme(), Ok(tauri::Theme::Dark)),
                 };
-                // 与 tokens.css 的 --window-bg 保持一致（亮 #fafcff / 暗 #0b0d12）。
+                // 与 tokens.css 的 --window-bg 保持一致（亮 #ffffff / 暗 #111111）。
                 let color = if dark {
-                    Color(11, 13, 18, 255)
+                    Color(17, 17, 17, 255)
                 } else {
-                    Color(250, 252, 255, 255)
+                    Color(255, 255, 255, 255)
                 };
                 let _ = window.set_background_color(Some(color));
             }

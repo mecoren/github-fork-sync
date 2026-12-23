@@ -17,6 +17,7 @@ export function Nav({ state }: { state: AppState }) {
   return (
     <nav className={`nav${expanded ? "" : " collapsed"}`} style={{ width }}>
       <NavToggle expanded={expanded} />
+      {expanded ? <div className="nav-label">PAGES</div> : null}
       <div className="nav-list">
         {PAGES.map((page) => (
           <NavItem key={page.page} item={page} state={state} expanded={expanded} />
@@ -93,13 +94,10 @@ function TokenFooter({ state, expanded }: { state: AppState; expanded: boolean }
       }}
     >
       <span
-        className="dot"
-        style={{
-          width: 7,
-          height: 7,
-          background: state.activeTokenName ? "var(--success)" : "var(--ink-3)",
-        }}
-      />
+        className={`token-tile ${state.activeTokenName ? "tile-indigo" : "tile-slate"}`}
+      >
+        <Icon name="key-round" size={11} />
+      </span>
       {expanded ? (
         <span className="nav-footer-name">{state.activeTokenName ?? "未选择 Token"}</span>
       ) : null}

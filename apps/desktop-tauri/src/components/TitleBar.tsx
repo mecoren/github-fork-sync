@@ -49,7 +49,9 @@ export function TitleBar({ state }: { state: AppState }) {
   return (
     <div className="titlebar">
       <div className="titlebar-left" data-tauri-drag-region>
-        <Icon name="git-fork" size={24} color="var(--accent)" className="brand-icon" />
+        <span className="brand-tile">
+          <Icon name="git-fork" size={14} color="var(--cta-ink)" />
+        </span>
         <span className="brand-title">GitHub Fork 同步</span>
         <span className="brand-token">{state.activeTokenName ?? "未选择 Token"}</span>
       </div>

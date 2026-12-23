@@ -173,7 +173,7 @@ export function Checkbox({
 
 /* ---------- 按钮 ---------- */
 
-export type Tone = "plain" | "accent" | "danger" | "ghost";
+export type Tone = "plain" | "accent" | "danger" | "ghost" | "select";
 
 export interface ButtonProps {
   id?: string;
