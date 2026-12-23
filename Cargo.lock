@@ -4541,11 +4541,11 @@ dependencies = [
  "gfs-platform",
  "gfs-runtime",
  "gfs-settings",
+ "gfs-skin",
  "gfs-state",
  "gfs-vault",
  "log",
  "rune",
- "serde_json",
  "time",
 ]
 

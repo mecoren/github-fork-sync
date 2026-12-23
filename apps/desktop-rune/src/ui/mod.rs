@@ -98,7 +98,7 @@ pub fn root(app: &ForkSyncApp, _cx: &mut Cx<ForkSyncApp>, t: &ThemeState, dark: 
                 .child(statusbar::render(app, &styles)),
         );
 
-    let base = if app.mica {
+    let base = if app.mica && palette.glass_effect {
         palette.background.alpha(0.82)
     } else {
         palette.background
@@ -108,7 +108,12 @@ pub fn root(app: &ForkSyncApp, _cx: &mut Cx<ForkSyncApp>, t: &ThemeState, dark: 
         .w_full()
         .h_full()
         .fill(base)
-        .linear_gradient(
+        .on_pointer_move_any(move |event, tx| {
+            pointer_cell.set([event.window_x, event.window_y]);
+            tx.live_only();
+        });
+    if palette.glass_effect {
+        root = root.linear_gradient(
             PI,
             [
                 (
@@ -122,13 +127,10 @@ pub fn root(app: &ForkSyncApp, _cx: &mut Cx<ForkSyncApp>, t: &ThemeState, dark: 
                     palette.air_silver.alpha(if app.mica { 0.42 } else { 0.62 }),
                 ),
             ],
-        )
-        .on_pointer_move_any(move |event, tx| {
-            pointer_cell.set([event.window_x, event.window_y]);
-            tx.live_only();
-        });
-    for mesh in air_mesh(&palette, app.mica) {
-        root = root.child(mesh);
+        );
+        for mesh in air_mesh(&palette, app.mica) {
+            root = root.child(mesh);
+        }
     }
     root = root.child(titlebar::render(app, &styles, dark)).child(body);
 

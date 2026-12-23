@@ -24,6 +24,7 @@ gfs-model.workspace = true
 gfs-platform.workspace = true
 gfs-runtime.workspace = true
 gfs-settings.workspace = true
+gfs-skin.workspace = true
 gfs-state.workspace = true
 gfs-vault.workspace = true
 anyhow.workspace = true
@@ -41,7 +42,6 @@ rune = { workspace = true, default-features = false, features = [
   "text-edit",
   "virtual-list",
 ] }
-serde_json.workspace = true
 time.workspace = true
 
 [build-dependencies]

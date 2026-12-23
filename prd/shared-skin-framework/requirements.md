@@ -6,7 +6,7 @@ GPUI 已有可切换皮肤（默认 / Nothing，存储 ID `nothing`），但皮�
 `apps/desktop-gpui/src/skin.rs` 与 `theme.rs` 中，nsh 的 Nothing 设计仍硬编码在
 `apps/multi-nsh/src/theme.rs`。后续还会增加多套皮肤，并希望 Rune、Compose 等端复用同一框架。
 
-本轮先把皮肤模型下沉为共享 crate，并完成 **GPUI + nsh** 两个消费者；其他端不改动。
+本轮先把皮肤模型下沉为共享 crate，并完成 **GPUI + nsh** 两个消费者；其他端不改动。后续追加 **Rune + Apple 皮肤**（见 `prd/desktop-rune-apple/`）。
 
 ## 2. 目标
 
@@ -26,7 +26,7 @@ GPUI 已有可切换皮肤（默认 / Nothing，存储 ID `nothing`），但皮�
    - 通用组件（按钮、分段、输入框、状态符号、页面头、空态、指标区、导航、Toast、菜单、对话框）
      按当前皮肤绘制；
    - 设置页新增「皮肤」选择项，直接写入共享 `settings.json`，桌面端与 GPUI 使用同一皮肤偏好。
-5. 不改其他 UI 端（Tauri、CPUI、Rune、Compose、Flutter、RN 等）的代码与视觉。
+5. 本轮不改 Tauri、CPUI、Compose、Flutter、RN 等其他端；Rune 已在后续任务接入共享皮肤与 Apple 皮肤。
 
 ## 3. 视觉与行为要求
 

@@ -179,7 +179,11 @@ pub fn button(
         .gap(6.)
         .center_y()
         .justify_center()
-        .radius(18.)
+        .radius(if palette.shape.control_radius >= 999. {
+            18.
+        } else {
+            palette.shape.control_radius
+        })
         .continuous_corners()
         .fill(colors.fill)
         .color(colors.fg)
@@ -337,7 +341,7 @@ pub fn input_face(
         .w_full()
         .h_full()
         .center_y()
-        .radius(theme::TILE_RADIUS)
+        .radius(palette.tile_radius())
         .continuous_corners()
         .border(if focused { 1.5 } else { 1. }, border)
         .fill(palette.tile);
@@ -370,36 +374,56 @@ pub fn input_placeholder(
 
 /// 近白内容卡片：26pt 连续圆角、顶部→底部受光描边、极轻的悬浮阴影，并裁剪子元素。
 pub fn card(root: El, palette: &Palette) -> El {
-    root.radius(theme::CARD_RADIUS)
+    let rounded = root
+        .radius(palette.card_radius())
         .continuous_corners()
-        .clip_soft(0.)
-        .fill(palette.layer)
-        .border_gradient(0.75, palette.rim_top, palette.rim_bottom)
-        .shadow(8., 36., palette.shadow)
+        .clip_soft(0.);
+    if palette.glass_effect {
+        rounded
+            .fill(palette.layer)
+            .border_gradient(0.75, palette.rim_top, palette.rim_bottom)
+            .shadow(8., 36., palette.shadow)
+    } else {
+        let surface = rounded.fill(palette.surface).border(1., palette.hair);
+        if palette.shape.flat {
+            surface
+        } else {
+            surface.shadow(8., 36., palette.shadow)
+        }
+    }
 }
 
 /// 悬浮玻璃条（标题栏/侧栏/底栏/详情操作栏）：模糊窗内内容 + 半透明玻璃染 + 受光描边。
 /// 只用于功能控制层，不用于内容卡片。
 pub fn glass_bar(root: El, palette: &Palette, radius: f32) -> El {
-    root.radius(radius)
-        .continuous_corners()
-        .clip_soft(0.)
-        .backdrop_blur(
-            BackdropBlur::new(16.)
-                .saturate(1.5)
-                .brightness(if palette.dark { 1.08 } else { 1.03 }),
-        )
-        .fill(palette.glass_strong)
-        .border_gradient(0.75, palette.glass_rim_top, palette.glass_rim_bottom)
-        .shadow(6., 24., palette.shadow)
+    let rounded = root.radius(radius).continuous_corners().clip_soft(0.);
+    if palette.glass_effect {
+        rounded
+            .backdrop_blur(
+                BackdropBlur::new(16.)
+                    .saturate(1.5)
+                    .brightness(if palette.dark { 1.08 } else { 1.03 }),
+            )
+            .fill(palette.glass_strong)
+            .border_gradient(0.75, palette.glass_rim_top, palette.glass_rim_bottom)
+            .shadow(6., 24., palette.shadow)
+    } else {
+        rounded.fill(palette.surface).border(1., palette.hair)
+    }
 }
 
 /// 玻璃面控件（不额外叠加背景模糊，避免玻璃叠玻璃）：半透明浅面 + 受光描边。
 pub fn glass_control(root: El, palette: &Palette, radius: f32) -> El {
-    root.radius(radius)
-        .continuous_corners()
-        .fill(palette.glass)
-        .border_gradient(0.75, palette.glass_rim_top, palette.glass_rim_bottom)
+    let rounded = root.radius(radius).continuous_corners();
+    if palette.glass_effect {
+        rounded.fill(palette.glass).border_gradient(
+            0.75,
+            palette.glass_rim_top,
+            palette.glass_rim_bottom,
+        )
+    } else {
+        rounded.fill(palette.control).border(1., palette.hair)
+    }
 }
 
 /// 卡片/列表内的细分割线。

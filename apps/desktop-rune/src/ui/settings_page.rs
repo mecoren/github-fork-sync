@@ -2,7 +2,7 @@
 
 use rune::{El, ScrollSpec, col, el, row, text};
 
-use gfs_settings::ThemePref;
+use gfs_settings::{SkinPref, ThemePref};
 
 use crate::{
     app::ForkSyncApp,
@@ -13,6 +13,16 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let p = styles.state.palette;
+    let current_skin = app.state.settings.value.skin.clone();
+    let mut skin_segments = Vec::new();
+    for spec in gfs_skin::skins() {
+        let preference = SkinPref::new(spec.id);
+        let selected = current_skin == preference;
+        skin_segments.push(
+            widgets::Segment::new(format!("skin-seg-{}", spec.id), spec.name, selected)
+                .on(move |app: &mut ForkSyncApp| app.set_skin(preference.clone())),
+        );
+    }
     let current_theme = app.theme_override.unwrap_or(app.state.settings.value.theme);
     let mut theme_segments = Vec::new();
     for (preference, label, glyph) in [
@@ -120,6 +130,20 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
                 .scroll(ScrollSpec::default())
                 .pt(4.)
                 .gap(12.)
+                .child(setting_card(
+                    app,
+                    styles,
+                    "皮肤",
+                    "切换整套色彩、圆角与图形语言",
+                    widgets::segmented(
+                        app,
+                        &p,
+                        styles,
+                        "skin-choice",
+                        widgets::SegmentStyle::Full,
+                        skin_segments,
+                    ),
+                ))
                 .child(setting_card(
                     app,
                     styles,

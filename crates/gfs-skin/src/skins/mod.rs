@@ -3,13 +3,14 @@
 //! 每套皮肤位于 `skins/<id>/` 目录，提供 `SPEC`；新增皮肤只需新增目录、在
 //! 本文件声明模块并把 `SPEC` 加入 `SKINS`。
 
+pub mod apple;
 pub mod default;
 pub mod nothing;
 
 use crate::color::ColorScheme;
-use crate::tokens::{DEFAULT_SKIN_ID, ResolvedSkin, SkinPref, SkinSpec};
+use crate::tokens::{DEFAULT_SKIN_ID, MaterialTokens, ResolvedSkin, SkinPref, SkinSpec};
 
-static SKINS: [SkinSpec; 2] = [default::SPEC, nothing::SPEC];
+static SKINS: [SkinSpec; 3] = [default::SPEC, nothing::SPEC, apple::SPEC];
 
 /// 所有内置皮肤，按显示顺序排列。
 pub fn skins() -> &'static [SkinSpec] {
@@ -26,15 +27,20 @@ pub fn find(id: &str) -> Option<&'static SkinSpec> {
 pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
     let spec = find(id).unwrap_or(&SKINS[0]);
     let index = scheme.index();
+    let palette = spec.palettes[index];
     ResolvedSkin {
         id: spec.id,
         name: spec.name,
         scheme,
-        palette: spec.palettes[index],
+        palette,
         components: spec.components[index],
         shape: spec.shape,
         motif: spec.motif,
         typography: spec.typography,
+        materials: spec
+            .materials
+            .map(|materials| materials[index])
+            .unwrap_or_else(|| MaterialTokens::from_palette(&palette, spec.shape.flat)),
     }
 }
 
@@ -53,7 +59,7 @@ mod tests {
     use super::*;
     use crate::color::ColorScheme::{Dark, Light};
     use crate::color::Rgba;
-    use crate::tokens::{NOTHING_SKIN_ID, NumberStyle, PageHeaderStyle};
+    use crate::tokens::{APPLE_SKIN_ID, NOTHING_SKIN_ID, NumberStyle, PageHeaderStyle};
 
     const fn c(hex: u32) -> Rgba {
         Rgba::rgb(hex)
@@ -62,7 +68,7 @@ mod tests {
     #[test]
     fn registry_ids_are_unique_and_ordered() {
         let ids: Vec<_> = skins().iter().map(|skin| skin.id).collect();
-        assert_eq!(ids, vec![DEFAULT_SKIN_ID, NOTHING_SKIN_ID]);
+        assert_eq!(ids, vec![DEFAULT_SKIN_ID, NOTHING_SKIN_ID, APPLE_SKIN_ID]);
         let mut names: Vec<_> = skins().iter().map(|skin| skin.name).collect();
         names.sort_unstable();
         names.dedup();
@@ -119,6 +125,35 @@ mod tests {
         assert_eq!(light.palette.red, c(0xc8102e));
         assert_eq!(light.palette.action, c(0x181818));
         assert_eq!(light.components.toast_bg, c(0x181818));
+    }
+
+    #[test]
+    fn apple_skin_matches_the_liquid_glass_baseline() {
+        let light = resolve(APPLE_SKIN_ID, Light);
+        assert_eq!(light.name, "Apple");
+        assert_eq!(light.palette.canvas, c(0xf3f4f6));
+        assert_eq!(light.palette.ink, c(0x111114));
+        assert_eq!(light.palette.ok, c(0x1a9e6f));
+        assert_eq!(light.palette.urgent, c(0xd9480f));
+        assert_eq!(light.shape.panel_radius, 26.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert!(light.materials.glass_effect);
+        assert_eq!(light.materials.air_ice, c(0xe4ecf4));
+        assert_eq!(light.materials.jade, c(0x1a9e6f));
+        assert_eq!(light.motif.number_style, NumberStyle::Text);
+
+        let dark = resolve(APPLE_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x0e0f12));
+        assert_eq!(dark.palette.ink, c(0xf2f3f5));
+        assert_eq!(
+            dark.materials.glass_strong,
+            Rgba::rgb_with_alpha(0x1e1f24, 209)
+        );
+        assert!(dark.materials.glass_effect);
+
+        let fallback = resolve(DEFAULT_SKIN_ID, Dark);
+        assert!(!fallback.materials.glass_effect);
+        assert_eq!(fallback.materials.layer, fallback.palette.surface1);
     }
 
     #[test]

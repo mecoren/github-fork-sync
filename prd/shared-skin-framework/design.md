@@ -16,6 +16,10 @@ crates/gfs-skin                 纯数据与解析，不依赖 UI 框架
     mod.rs
     tokens.rs
     palette.rs
+  skins/apple/                  Apple 皮肤配置目录（存储 ID apple）
+    mod.rs
+    tokens.rs
+    palette.rs                  含 MaterialTokens（空气/玻璃/暗影）
 
 apps/desktop-gpui/src/skin.rs   仅 re-export 共享类型
 apps/desktop-gpui/src/theme.rs  解析结果 -> Hsla / GPUI Kit Theme
@@ -158,3 +162,12 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin; // 未知 -> defa
 - Clippy：`cargo clippy -p gfs-skin -p gfs-settings -p gfs-session -p gfs-state -p github-fork-sync-gpui -p multi-nsh --all-targets` 通过（无 warning）。
 - 未验证：GPUI/nsh 设置页的鼠标点击切换仍受本机输入注入限制未自动化回归；两套皮肤的
   配置启动渲染已核对。其他端（Tauri/CPUI/Rune/Compose 等）本轮未迁移。
+
+
+## 9. 后续接入：Rune + Apple（2026-12-23）
+
+- Rune 已接入 `gfs-skin`，设置页皮肤选项遍历注册表：默认 / Nothing / Apple；
+  `settings.skin = "apple"` 时使用 Apple 皮肤，Default/Nothing 使用不透明材质回退。
+- Apple 皮肤包位于 `skins/apple/`，新增 `MaterialTokens`（空气网格、玻璃/受光描边、玉色/余烬 wash、shadow）；
+  其余皮肤 `materials: None`，解析时从色板派生 `glass_effect = false` 的不透明回退。
+- 详细规范与验证记录见 `prd/desktop-rune-apple/{requirements,design}.md`。

@@ -2,7 +2,7 @@
 
 use rune::{El, col, el, row, text};
 
-use crate::{app::ForkSyncApp, icons, theme, theme::TextStyles, ui::widgets};
+use crate::{app::ForkSyncApp, icons, theme::TextStyles, ui::widgets};
 
 pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> Option<El> {
     let dialog = app.state.dialog.as_ref()?;
@@ -57,7 +57,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> Option<El> {
                     .w(440.)
                     .padding(24.)
                     .gap(16.)
-                    .radius(theme::CARD_RADIUS)
+                    .radius(p.card_radius())
                     .continuous_corners()
                     .border_gradient(0.75, p.rim_top, p.rim_bottom)
                     .fill(p.surface)
@@ -74,7 +74,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> Option<El> {
                                     &icons::GIT_FORK
                                 },
                                 44.,
-                                theme::TILE_RADIUS,
+                                p.tile_radius(),
                                 20.,
                                 if danger { p.ember } else { p.ink },
                             ))

@@ -8,6 +8,7 @@ use crate::color::{ColorScheme, Rgba};
 
 pub const DEFAULT_SKIN_ID: &str = "default";
 pub const NOTHING_SKIN_ID: &str = "nothing";
+pub const APPLE_SKIN_ID: &str = "apple";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -21,6 +22,8 @@ impl SkinPref {
             DEFAULT_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(NOTHING_SKIN_ID) {
             NOTHING_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(APPLE_SKIN_ID) {
+            APPLE_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -223,6 +226,74 @@ pub struct ComponentColors {
     pub shadow: bool,
 }
 
+/// 玻璃 / 空气材质令牌；非玻璃皮肤使用不透明回退。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MaterialTokens {
+    /// 是否允许渲染空气渐变、背景模糊与玻璃高光。
+    pub glass_effect: bool,
+    pub air_ice: Rgba,
+    pub air_silver: Rgba,
+    pub air_mint: Rgba,
+    pub layer: Rgba,
+    pub layer_strong: Rgba,
+    pub rim_top: Rgba,
+    pub rim_bottom: Rgba,
+    pub glass: Rgba,
+    pub glass_strong: Rgba,
+    pub glass_hover: Rgba,
+    pub glass_press: Rgba,
+    pub glass_rim_top: Rgba,
+    pub glass_rim_bottom: Rgba,
+    pub ink_rim_top: Rgba,
+    pub ink_rim_bottom: Rgba,
+    pub jade: Rgba,
+    pub jade_wash: Rgba,
+    pub ember: Rgba,
+    pub ember_wash: Rgba,
+    pub shadow: Rgba,
+    pub shadow_strong: Rgba,
+}
+
+impl MaterialTokens {
+    /// 归档到不透明表面：没有空气材质与玻璃效果的皮肤仍可在 Rune 中渲染。
+    pub fn from_palette(p: &ResolvedPalette, flat: bool) -> Self {
+        let clear = p.canvas.with_alpha(0);
+        let shadow = if flat {
+            clear
+        } else {
+            Rgba::rgb_with_alpha(0x000000, 26)
+        };
+        Self {
+            glass_effect: false,
+            air_ice: p.canvas,
+            air_silver: p.canvas,
+            air_mint: p.canvas,
+            layer: p.surface1,
+            layer_strong: p.surface2,
+            rim_top: p.hairline,
+            rim_bottom: p.hairline_strong,
+            glass: p.surface1,
+            glass_strong: p.surface1,
+            glass_hover: p.control_hover,
+            glass_press: p.press,
+            glass_rim_top: p.hairline,
+            glass_rim_bottom: p.hairline_strong,
+            ink_rim_top: p.hairline_strong,
+            ink_rim_bottom: p.hairline,
+            jade: p.ok,
+            jade_wash: p.ok.with_alpha(31),
+            ember: p.urgent,
+            ember_wash: p.urgent.with_alpha(31),
+            shadow,
+            shadow_strong: if flat {
+                clear
+            } else {
+                Rgba::rgb_with_alpha(0x000000, 64)
+            },
+        }
+    }
+}
+
 /// 皮肤包规格：每套皮肤提供两套明暗色板与同一组视觉令牌。
 #[derive(Clone, Copy, Debug)]
 pub struct SkinSpec {
@@ -235,6 +306,8 @@ pub struct SkinSpec {
     /// 索引 = `ColorScheme::index()`：0 亮色、1 暗色。
     pub palettes: [ResolvedPalette; 2],
     pub components: [ComponentColors; 2],
+    /// 只有带空气/玻璃材质的皮肤（如 Apple）显式提供；其余由色板回退。
+    pub materials: Option<[MaterialTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -248,4 +321,5 @@ pub struct ResolvedSkin {
     pub shape: ShapeTokens,
     pub motif: MotifTokens,
     pub typography: TypographyTokens,
+    pub materials: MaterialTokens,
 }

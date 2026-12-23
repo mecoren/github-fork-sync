@@ -40,7 +40,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Dioxus Native 0.8 alpha + Blitz 0.3 beta | vello-cpu-softbuffer | `gfs-state` | 原生渲染，不用 WebView；默认低内存 CPU 后端 |
 | Slint 1.19.1 | femtovg / 软件渲染 | `gfs-state` | 声明式 UI；按 GPL-3.0 使用；无 OpenGL 时可用 `SLINT_BACKEND=winit-software` 兜底 |
 | CPUI 0.1.4 | CPU 软件渲染 | `gfs-state` | 立即模式，不依赖 GPU / WebView；vendor 补丁公开 `TextInput::bare` |
-| Rune（dev 62eb9134） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；视觉采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（仅借鉴色彩、字体、圆角与排版，不使用 Apple 商标/素材）；自绘标题栏支持 Windows 11 Snap Layouts，DWM Mica 可用 |
+| Rune（dev 62eb9134） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；接入共享 `gfs-skin`（默认 / Nothing / Apple），Apple 皮肤采用受 Apple iOS 26 启发的「空气感玻璃」设计语言；自绘标题栏支持 Windows 11 Snap Layouts，DWM Mica 可用 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 原生组件与 OS4 玻璃顶栏/胶囊底栏、左右滑动切页、主题与外观设置；后台线程初始化 + 500 行 `LazyColumn` |
@@ -121,10 +121,11 @@ cargo run
 Rune 端使用 Rune 自绘 GPU 渲染与原生 IME；自定义 60px 透明标题栏保留系统缩放边缘、Aero Snap、
 Alt+Space 与右键系统菜单。Windows 11 支持时使用 DWM Mica，`--opaque-window` 可关闭。
 与 GPUI 共用 `%APPDATA%\github-fork-sync\settings.json` 与 `tokens.dat`。
-界面采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（26pt 近白内容卡片、同心 12/16pt 内层 tile、
-玻璃侧栏与圆钮），只借鉴字体、圆角与排版规范，不使用 Apple 的商标、Logo 或业务素材；
-主题色与 GPUI 的 `resources/theme.json` 对齐：亮色 accent `#2B62EF`、暗色 accent `#497EF7`，
-画布 `#F6F6F7`/`#0E0E10`、内容面 `#FFFFFF`/`#161618`、文字与成功/警告/危险色均沿用 GPUI。
+Rune 已接入共享 `gfs-skin` 皮肤系统，设置页可切换「默认 / Nothing / Apple」；桌面端与
+GPUI / nsh 共用 `settings.json` 中的 `skin`。Apple 皮肤采用受 Apple iOS 26 启发的「空气感玻璃」
+设计语言（空气网格底、26pt 近白内容卡片、同心内层 tile、玻璃侧栏/圆钮、墨色玻璃主操作、
+玉色正向信号），只借鉴色彩、字体、圆角与排版规范，不使用 Apple 的商标、Logo 或业务素材；
+Default / Nothing 在 Rune 中使用不透明表面回退，Apple 才启用空气渐变与背景模糊材质。
 
 Rune 为 pre-release，依赖固定到 `dev` 提交 `62eb9134`（2026-12-22）。该版本已退役旧的
 `wgpu-hal`/`naga`/`winit`/`parley_engine`/`accesskit_*` 工作区补丁，升级时只需同步根

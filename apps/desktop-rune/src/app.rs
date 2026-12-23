@@ -7,7 +7,7 @@ use std::{
 
 use async_channel::Receiver;
 use gfs_runtime::AppEvent;
-use gfs_settings::{Page, SavedWindow, SettingsStore, ThemePref};
+use gfs_settings::{Page, SavedWindow, SettingsStore, SkinPref, ThemePref};
 use gfs_state::{AppOptions, AppState, Effect, KeyMods};
 use gfs_vault::VaultStore;
 use rune::{Cx, El, Key, KeyEvent, TextEdit, Tx, Waker};
@@ -390,11 +390,15 @@ impl ForkSyncApp {
     }
 
     pub fn palette(&self, dark: bool) -> theme::Palette {
-        theme::Palette::build(dark)
+        theme::Palette::build(dark, &self.state.settings.value.skin)
     }
 
     pub fn theme_state(&self, dark: bool) -> theme::ThemeState {
-        theme::ThemeState::new(dark, self.state.settings.value.font_scale)
+        theme::ThemeState::new(
+            dark,
+            self.state.settings.value.font_scale,
+            &self.state.settings.value.skin,
+        )
     }
 
     pub fn active_token_name(&self) -> Option<&str> {
@@ -554,6 +558,11 @@ impl ForkSyncApp {
         self.state.set_theme(theme);
     }
 
+    /// 切换共享皮肤；桌面端共用 settings.json，GPUI / nsh / Rune 读取同一份选择。
+    pub fn set_skin(&mut self, skin: SkinPref) {
+        self.state.set_skin(skin);
+    }
+
     /// 把窗口的原生明暗外观同步为应用主题：Mica 背景与系统标题栏菜单跟随应用
     /// 主题而不是系统主题（对应 GPUI 的 `Theme::change`）。
     pub fn sync_color_scheme(&self, dark: bool) {
@@ -628,6 +637,7 @@ impl ForkSyncApp {
         let style = theme::TextStyles::new(theme::ThemeState::new(
             false,
             self.state.settings.value.font_scale,
+            &self.state.settings.value.skin,
         ));
         let measure = |text: &str, style: rune::tok::TextStyle| {
             if text.is_empty() {

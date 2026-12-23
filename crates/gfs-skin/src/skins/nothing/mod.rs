@@ -14,4 +14,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     typography: tokens::TYPOGRAPHY,
     palettes: [palette::LIGHT, palette::DARK],
     components: [palette::COMPONENTS_LIGHT, palette::COMPONENTS_DARK],
+    materials: None,
 };

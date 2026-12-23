@@ -5,7 +5,7 @@ use rune::{El, Phase, ScrollSpec, col, el, icon, row, text};
 
 use gfs_model::{StatusKind, format};
 
-use crate::{app::ForkSyncApp, icons, theme, theme::TextStyles, ui::widgets};
+use crate::{app::ForkSyncApp, icons, theme::TextStyles, ui::widgets};
 
 pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let p = styles.state.palette;
@@ -57,7 +57,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
                         &icons::BOOK
                     },
                     40.,
-                    theme::TILE_RADIUS,
+                    p.tile_radius(),
                     20.,
                     p.ink,
                 ))
@@ -110,7 +110,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .gap(8.)
         .px(12.)
         .py(11.)
-        .radius(theme::TILE_RADIUS)
+        .radius(p.tile_radius())
         .continuous_corners()
         .fill(p.tile)
         .child(widgets::dot(status_color, 8.))
@@ -138,7 +138,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     if let Some(detail) = detail {
         body = body.child(
             col()
-                .radius(theme::TILE_RADIUS)
+                .radius(p.tile_radius())
                 .continuous_corners()
                 .border(1., p.ember.alpha(0.30))
                 .fill(p.ember_wash)
@@ -151,7 +151,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     }
 
     let mut info = col()
-        .radius(theme::TILE_RADIUS)
+        .radius(p.tile_radius())
         .continuous_corners()
         .fill(p.tile)
         .child(widgets::info_row(

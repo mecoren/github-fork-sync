@@ -59,7 +59,7 @@ fn metric(styles: &TextStyles, label: &str, value: String, hint: &str, color: ru
         .justify_center()
         .gap(1.)
         .px(14.)
-        .radius(theme::TILE_RADIUS_LG)
+        .radius(p.tile_radius_lg())
         .continuous_corners()
         .fill(p.tile)
         .child(

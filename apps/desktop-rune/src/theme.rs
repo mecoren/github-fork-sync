@@ -1,13 +1,11 @@
-//! Rune 端「空气感玻璃」设计令牌：空气底色、近白内容面、墨色文字、玉色正向信号、
-//! 同心圆角与系统字体排版。颜色值与 `resources/theme.json` 一一对应。
-
-use std::sync::OnceLock;
+//! Rune 端主题桥接：把 `gfs-skin` 的当前皮肤解析结果转换为 Rune 的 `Color` / 排版令牌。
+//! Apple 皮肤保留空气网格与玻璃材质；Default / Nothing 回退到不透明表面。
 
 use gfs_model::StatusKind;
-use gfs_settings::ThemePref;
+use gfs_settings::{SkinPref, ThemePref};
+use gfs_skin::{ColorScheme, Rgba, ShapeTokens};
 use rune::Color;
 use rune::tok::TextStyle;
-use serde_json::Value;
 
 // Rune 端保留与 gfs-state 相同的导航/详情宽度基准，表格可用宽度才能与状态机一致；
 // 圆角、行高、页面边距与字号层级按空气感玻璃语言单独定义。
@@ -32,13 +30,6 @@ pub const WEIGHT_NORMAL: f32 = 400.0;
 pub const WEIGHT_MEDIUM: f32 = 500.0;
 pub const WEIGHT_SEMIBOLD: f32 = 600.0;
 pub const WEIGHT_BOLD: f32 = 700.0;
-
-fn design() -> &'static Value {
-    static DESIGN: OnceLock<Value> = OnceLock::new();
-    DESIGN.get_or_init(|| {
-        serde_json::from_str(include_str!("../resources/theme.json")).expect("theme.json")
-    })
-}
 
 /// sRGB 0..1 → 线性 0..1（Rune 的 Color 存线性光）。
 pub fn srgb_decode(c: f32) -> f32 {
@@ -103,24 +94,12 @@ pub fn parse_css_color(value: &str) -> Color {
     Color::TRANSPARENT
 }
 
-pub fn token(name: &str, dark: bool) -> Color {
-    let design = design();
-    let value = design[if dark { "dark" } else { "light" }][name]
-        .as_str()
-        .or_else(|| design["light"][name].as_str())
-        .unwrap_or("#000000");
-    parse_css_color(value)
-}
-
-/// 同色不同强度（描边均为黑色/白色）时，叠出 `over` 所需的独立颜色。
-fn remainder(under: Color, over: Color) -> Color {
-    let uncovered = 1. - under.a;
-    if uncovered <= f32::EPSILON {
-        return over;
-    }
+fn to_color(value: Rgba) -> Color {
     Color {
-        a: 1. - (1. - over.a) / uncovered,
-        ..over
+        r: srgb_decode(value.r as f32 / 255.),
+        g: srgb_decode(value.g as f32 / 255.),
+        b: srgb_decode(value.b as f32 / 255.),
+        a: value.a as f32 / 255.,
     }
 }
 
@@ -259,69 +238,88 @@ pub struct Palette {
     pub scroll_thumb_hover: Color,
     pub shadow: Color,
     pub shadow_strong: Color,
+    pub shape: ShapeTokens,
+    /// 是否渲染空气网格、背景模糊与玻璃高光；非玻璃皮肤使用不透明回退。
+    pub glass_effect: bool,
     pub dark: bool,
 }
 
 impl Palette {
-    pub fn build(dark: bool) -> Self {
-        let background = token("window-bg", dark);
-        let layer = token("surface", dark);
-        let glass = token("glass", dark);
-        let control = token("control", dark);
+    pub fn build(dark: bool, skin: &SkinPref) -> Self {
+        let resolved = gfs_skin::resolve(skin.as_str(), ColorScheme::from_dark(dark));
+        let p = resolved.palette;
+        let m = resolved.materials;
+        let c = resolved.components;
+        let background = to_color(p.canvas);
+        let layer = to_color(m.layer);
         Self {
-            ink: token("ink", dark),
-            on_ink: token("on-ink", dark),
-            muted: token("titanium", dark),
-            faint: token("titanium-2", dark),
+            ink: to_color(p.ink),
+            on_ink: to_color(p.on_action),
+            muted: to_color(p.ink2),
+            faint: to_color(p.ink3),
             background,
-            air_ice: token("air-ice", dark),
-            air_silver: token("air-silver", dark),
-            air_mint: token("air-mint", dark),
+            air_ice: to_color(m.air_ice),
+            air_silver: to_color(m.air_silver),
+            air_mint: to_color(m.air_mint),
             layer,
-            layer_strong: token("surface-strong", dark),
+            layer_strong: to_color(m.layer_strong),
             surface: blend(background, layer).alpha(1.),
-            tile: token("tile", dark),
-            hair: token("hair", dark),
-            stroke: token("stroke", dark),
-            stroke_strong: token("stroke-strong", dark),
-            rim_top: token("rim-top", dark),
-            rim_bottom: token("rim-bottom", dark),
-            glass,
-            glass_strong: token("glass-strong", dark),
-            glass_hover: token("control-hover", dark),
-            glass_press: token("control-press", dark),
-            glass_rim_top: token("glass-rim-top", dark),
-            glass_rim_bottom: token("glass-rim-bottom", dark),
-            ink_rim_top: token("ink-rim-top", dark),
-            ink_rim_bottom: token("ink-rim-bottom", dark),
-            track: token("track", dark),
-            hover: token("hover", dark),
-            hover_strong: token("hover-strong", dark),
-            press: token("press", dark),
-            control,
-            control_hover: token("control-hover", dark),
-            control_press: token("control-press", dark),
-            control_checked: token("control-checked", dark),
-            control_edge: remainder(token("stroke", dark), token("stroke-strong", dark)),
-            accent: token("accent", dark),
-            on_accent: token("on-accent", dark),
-            jade: token("jade", dark),
-            jade_wash: token("jade-wash", dark),
-            success: token("success", dark),
-            warning: token("warning", dark),
-            ember: token("ember", dark),
-            ember_wash: token("ember-wash", dark),
-            danger: token("danger", dark),
-            on_danger: token("on-danger", dark),
-            tip: token("tip", dark),
-            flyout: token("flyout", dark),
-            scrim: token("scrim", dark),
-            scroll_thumb: token("scroll-thumb", dark),
-            scroll_thumb_hover: token("scroll-thumb-hover", dark),
-            shadow: token("shadow", dark),
-            shadow_strong: token("shadow-strong", dark),
+            tile: to_color(p.surface2),
+            hair: to_color(p.hairline),
+            stroke: to_color(p.hairline),
+            stroke_strong: to_color(p.hairline_strong),
+            rim_top: to_color(m.rim_top),
+            rim_bottom: to_color(m.rim_bottom),
+            glass: to_color(m.glass),
+            glass_strong: to_color(m.glass_strong),
+            glass_hover: to_color(m.glass_hover),
+            glass_press: to_color(m.glass_press),
+            glass_rim_top: to_color(m.glass_rim_top),
+            glass_rim_bottom: to_color(m.glass_rim_bottom),
+            ink_rim_top: to_color(m.ink_rim_top),
+            ink_rim_bottom: to_color(m.ink_rim_bottom),
+            track: to_color(c.choice_track),
+            hover: to_color(p.hover),
+            hover_strong: to_color(p.surface2),
+            press: to_color(p.press),
+            control: to_color(p.control),
+            control_hover: to_color(p.control_hover),
+            control_press: to_color(p.press),
+            control_checked: to_color(c.choice_pill),
+            control_edge: to_color(p.hairline_strong),
+            accent: to_color(p.accent),
+            on_accent: to_color(p.on_accent),
+            jade: to_color(m.jade),
+            jade_wash: to_color(m.jade_wash),
+            success: to_color(p.ok),
+            warning: to_color(p.warn),
+            ember: to_color(m.ember),
+            ember_wash: to_color(m.ember_wash),
+            danger: to_color(p.urgent),
+            on_danger: to_color(p.on_urgent),
+            tip: to_color(p.tip),
+            flyout: to_color(p.flyout),
+            scrim: to_color(p.scrim),
+            scroll_thumb: to_color(p.scroll_thumb),
+            scroll_thumb_hover: to_color(p.scroll_thumb_hover),
+            shadow: to_color(m.shadow),
+            shadow_strong: to_color(m.shadow_strong),
+            shape: resolved.shape,
+            glass_effect: m.glass_effect,
             dark,
         }
+    }
+
+    pub fn card_radius(&self) -> f32 {
+        self.shape.panel_radius
+    }
+
+    pub fn tile_radius(&self) -> f32 {
+        (self.shape.panel_radius - 14.).max(6.)
+    }
+
+    pub fn tile_radius_lg(&self) -> f32 {
+        (self.shape.panel_radius - 10.).max(8.)
     }
 
     /// 状态色与 GPUI 的 `Palette::status` 一致：落后用警告黄、异常用危险橙、
@@ -360,10 +358,10 @@ pub struct ThemeState {
 }
 
 impl ThemeState {
-    pub fn new(dark: bool, scale: f32) -> Self {
+    pub fn new(dark: bool, scale: f32, skin: &SkinPref) -> Self {
         Self {
             dark,
-            palette: Palette::build(dark),
+            palette: Palette::build(dark, skin),
             scale: scale.clamp(0.8, 1.5),
         }
     }
@@ -506,37 +504,41 @@ mod tests {
     }
 
     #[test]
-    fn palette_matches_gpui_theme_colors() {
+    fn apple_palette_matches_liquid_glass_tokens() {
         fn rgb(color: Color) -> (u8, u8, u8) {
             let byte = |c: f32| (srgb_encode(c) * 255.).round() as u8;
             (byte(color.r), byte(color.g), byte(color.b))
         }
-        let light = Palette::build(false);
-        assert_eq!(rgb(light.accent), (0x2b, 0x62, 0xef));
-        assert_eq!(rgb(light.background), (0xf6, 0xf6, 0xf7));
-        assert_eq!(rgb(light.ink), (0x1b, 0x1b, 0x1f));
-        assert_eq!(rgb(light.tile), (0xef, 0xef, 0xf2));
-        assert_eq!(rgb(light.jade), (0x2f, 0x9b, 0x6b));
-        assert_eq!(rgb(light.ember), (0xd9, 0x60, 0x3a));
-        assert_eq!(rgb(light.warning), (0xb5, 0x85, 0x1b));
-        let dark = Palette::build(true);
-        assert_eq!(rgb(dark.accent), (0x49, 0x7e, 0xf7));
-        assert_eq!(rgb(dark.background), (0x0e, 0x0e, 0x10));
-        assert_eq!(rgb(dark.ink), (0xed, 0xed, 0xef));
-        assert_eq!(rgb(dark.tile), (0x1d, 0x1d, 0x20));
-        assert_eq!(rgb(dark.jade), (0x4c, 0xb7, 0x82));
-        assert_eq!(rgb(dark.ember), (0xf2, 0x78, 0x4b));
-        assert_eq!(rgb(dark.warning), (0xf0, 0xbf, 0x4c));
-        for palette in [light, dark] {
-            assert!((palette.surface.a - 1.).abs() < 1e-5);
-            assert!((palette.jade.r - palette.success.r).abs() < 1e-5);
-            assert!((palette.ember.r - palette.danger.r).abs() < 1e-5);
-        }
+        let light = Palette::build(false, &SkinPref::new("apple"));
+        assert_eq!(rgb(light.background), (0xf3, 0xf4, 0xf6));
+        assert_eq!(rgb(light.ink), (0x11, 0x11, 0x14));
+        assert_eq!(rgb(light.muted), (0x63, 0x63, 0x6a));
+        assert_eq!(rgb(light.faint), (0x9c, 0x9c, 0xa3));
+        assert_eq!(rgb(light.jade), (0x1a, 0x9e, 0x6f));
+        assert_eq!(rgb(light.ember), (0xd9, 0x48, 0x0f));
+        assert_eq!(rgb(light.tile), (0xf4, 0xf4, 0xf6));
+        assert!((light.surface.a - 1.).abs() < 1e-5);
+        assert!(light.glass_effect);
+        assert!((light.card_radius() - 26.).abs() < 1e-4);
+        assert!((light.tile_radius() - 12.).abs() < 1e-4);
+        assert!((light.tile_radius_lg() - 16.).abs() < 1e-4);
+
+        let dark = Palette::build(true, &SkinPref::new("apple"));
+        assert_eq!(rgb(dark.background), (0x0e, 0x0f, 0x12));
+        assert_eq!(rgb(dark.ink), (0xf2, 0xf3, 0xf5));
+        assert_eq!(rgb(dark.jade), (0x3b, 0xcb, 0x96));
+        assert!(dark.glass_effect);
     }
 
     #[test]
-    fn radius_system_is_concentric() {
-        assert!((CARD_RADIUS - 14. - TILE_RADIUS).abs() < 1e-4);
-        assert!((CARD_RADIUS - 10. - TILE_RADIUS_LG).abs() < 1e-4);
+    fn default_and_nothing_use_opaque_fallbacks() {
+        let default = Palette::build(false, &SkinPref::default());
+        assert_eq!(default.background, to_color(Rgba::rgb(0xf6f6f7)));
+        assert!(!default.glass_effect);
+        assert!((default.card_radius() - 14.).abs() < 1e-4);
+        let nothing = Palette::build(true, &SkinPref::nothing());
+        assert_eq!(nothing.background, to_color(Rgba::rgb(0x000000)));
+        assert!(!nothing.glass_effect);
+        assert!((nothing.card_radius() - 26.).abs() < 1e-4);
     }
 }

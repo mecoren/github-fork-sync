@@ -53,7 +53,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .child(items)
         .child(el().grow(1.))
         .child(token_footer(app, styles));
-    let panel = widgets::glass_bar(content, &p, theme::CARD_RADIUS);
+    let panel = widgets::glass_bar(content, &p, p.card_radius());
 
     col()
         .w(width)
