@@ -21,19 +21,28 @@ const INSET: f32 = 4.;
 const WIDTH: f32 = 250.;
 const SUB_GAP: f32 = 4.;
 
-/// 链接“打开方式”菜单：位置与要打开的链接；`url` 为 `None` 表示在设置页选默认浏览器。
+/// 下拉菜单的来源：链接“打开方式”或设置页皮肤选择。
+pub enum LinkMenuMode {
+    /// `Some(url)` 表示右键打开链接；`None` 表示在设置页选默认浏览器。
+    Browser(Option<String>),
+    /// 在设置页切换皮肤。
+    Skin,
+}
+
+/// 下拉菜单：位置与要打开的内容。
 pub struct LinkMenu {
-    pub url: Option<String>,
+    pub mode: LinkMenuMode,
     pub position: (f32, f32),
     /// 下拉选择器触发按钮的窗口坐标；有值时菜单贴按钮展开而不是贴指针。
     pub anchor: Option<Bounds<Pixels>>,
 }
 
-/// 同一个面板样式承担两种菜单：表格右键菜单与链接“打开方式”菜单。
+/// 同一个面板样式承担三种菜单：表格右键菜单、链接“打开方式”与皮肤列表。
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Table,
     Link,
+    Skin,
 }
 
 /// 打开状态的菜单层与子菜单：surface-1 不透明面板、hairline 描边、
@@ -49,15 +58,18 @@ pub fn render(
     // 两个菜单互斥：同时存在时链接菜单优先，它总是最后打开的那个。
     let (surfaces, layer_id) = match (app.link_menu.as_ref(), app.table_menu.as_ref()) {
         (Some(menu), _) => {
-            let items = browser_items(app);
+            let (items, kind, layer_id) = match &menu.mode {
+                LinkMenuMode::Browser(_) => (browser_items(app), Kind::Link, "link-menu-layer"),
+                LinkMenuMode::Skin => (skin_items(app), Kind::Skin, "skin-menu-layer"),
+            };
             let height = menu_height(&items);
             let (x, y) = match menu.anchor {
                 Some(bounds) => place_below(bounds, height, viewport),
                 None => place(menu.position, height, viewport),
             };
             (
-                vec![surface(&items, x, y, false, Kind::Link, &palette, cx)],
-                "link-menu-layer",
+                vec![surface(&items, x, y, false, kind, &palette, cx)],
+                layer_id,
             )
         }
         (None, Some(menu)) => {
@@ -143,12 +155,12 @@ fn place_below(bounds: Bounds<Pixels>, height: f32, viewport: (f32, f32)) -> (f3
 /// 浏览器菜单：第一项是系统默认，其后按探测顺序列出已安装浏览器。
 fn browser_items(app: &ForkSyncApp) -> Vec<TableMenuItem> {
     let configured = app.settings.value.open_browser.as_deref();
-    let mut items = vec![browser_item(
+    let mut items = vec![checked_item(
         "系统默认浏览器".to_owned(),
         configured.is_none(),
     )];
     items.extend(app.browsers.iter().map(|browser| {
-        browser_item(
+        checked_item(
             browser.name.clone(),
             configured == Some(browser.exe.as_str()),
         )
@@ -156,8 +168,17 @@ fn browser_items(app: &ForkSyncApp) -> Vec<TableMenuItem> {
     items
 }
 
-/// 浏览器菜单的纯展示行：点击后由 `ForkSyncApp::browser_menu_click` 按索引处理。
-fn browser_item(label: String, checked: bool) -> TableMenuItem {
+/// 皮肤菜单：按共享注册表顺序列出皮肤，当前皮肤打勾。
+fn skin_items(app: &ForkSyncApp) -> Vec<TableMenuItem> {
+    let current = app.settings.value.skin.as_str();
+    gfs_skin::skins()
+        .iter()
+        .map(|spec| checked_item(spec.name.to_owned(), spec.id == current))
+        .collect()
+}
+
+/// 勾选菜单的纯展示行：点击后由 `ForkSyncApp` 按索引处理。
+fn checked_item(label: String, checked: bool) -> TableMenuItem {
     TableMenuItem {
         label,
         icon: None,
@@ -183,6 +204,7 @@ fn surface(
         (true, _) => "table-submenu",
         (false, Kind::Table) => "table-menu",
         (false, Kind::Link) => "link-menu",
+        (false, Kind::Skin) => "skin-menu",
     };
     div()
         .id(id)
@@ -245,10 +267,10 @@ fn row(
         item.icon.map(icon_name)
     };
     let has_children = !item.children.is_empty();
-    let row_id = if kind == Kind::Link {
-        "link-menu-row"
-    } else {
-        "table-menu-row"
+    let row_id = match kind {
+        Kind::Link => "link-menu-row",
+        Kind::Skin => "skin-menu-row",
+        Kind::Table => "table-menu-row",
     };
     let hover_bg = if palette.shape.flat {
         palette.surface1
@@ -309,6 +331,7 @@ fn row(
         row = row.on_click(cx.listener(move |this, _, window, cx| match kind {
             Kind::Table => this.table_menu_click(index, sub, window, cx),
             Kind::Link => this.browser_menu_click(index, cx),
+            Kind::Skin => this.skin_menu_click(index, window, cx),
         }));
     }
     row.into_any_element()

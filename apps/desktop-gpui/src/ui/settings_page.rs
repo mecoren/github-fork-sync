@@ -1,7 +1,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::select::Select;
 use gpui_kit::*;
 use std::cell::RefCell;
 
@@ -16,6 +15,8 @@ use crate::{
 thread_local! {
     /// 浏览器选择按钮的窗口坐标，绘制时回填，供下拉菜单贴按钮展开。
     static BROWSER_CHOICE_BOUNDS: RefCell<Option<Bounds<Pixels>>> = const { RefCell::new(None) };
+    /// 皮肤选择按钮的窗口坐标，绘制时回填，供下拉菜单贴按钮展开。
+    static SKIN_CHOICE_BOUNDS: RefCell<Option<Bounds<Pixels>>> = const { RefCell::new(None) };
 }
 
 const DOCS_URL: &str =
@@ -208,16 +209,24 @@ fn about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
 
 fn skin_choices(
     app: &ForkSyncApp,
-    _palette: &Palette,
+    palette: &Palette,
     _window: &mut Window,
-    _cx: &mut Context<ForkSyncApp>,
+    cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
-    Select::new(&app.skin_select)
-        .id("skin-choice")
-        .placeholder("选择皮肤")
-        .accessibility_label("皮肤")
-        .w(px(176.))
-        .into_any_element()
+    let label = gfs_skin::find(app.settings.value.skin.as_str())
+        .map(|spec| spec.name.to_owned())
+        .unwrap_or_else(|| "默认".to_owned());
+    picker_button(
+        "skin-choice",
+        label,
+        palette,
+        &SKIN_CHOICE_BOUNDS,
+        cx,
+        |this, position, _window, cx| {
+            let anchor = SKIN_CHOICE_BOUNDS.with(|slot| *slot.borrow());
+            this.open_skin_menu(anchor, position, cx);
+        },
+    )
 }
 
 fn theme_choices(
@@ -300,23 +309,17 @@ fn concurrency_choices(
     )
 }
 
-/// 默认浏览器：次级按钮显示当前选择，点击后在按钮位置弹出浏览器列表。
-fn browser_choice(
-    app: &ForkSyncApp,
+/// 设置页下拉按钮：与次级按钮同款外观，右对齐；点击后在按钮位置弹出对应菜单。
+fn picker_button(
+    id: &'static str,
+    label: String,
     palette: &Palette,
+    bounds_key: &'static std::thread::LocalKey<RefCell<Option<Bounds<Pixels>>>>,
     cx: &mut Context<ForkSyncApp>,
+    on_press: impl Fn(&mut ForkSyncApp, Point<Pixels>, &mut Window, &mut Context<ForkSyncApp>) + 'static,
 ) -> AnyElement {
-    let configured = app.settings.value.open_browser.as_deref();
-    let label = configured
-        .and_then(|exe| {
-            app.browsers
-                .iter()
-                .find(|browser| browser.exe == exe)
-                .map(|browser| browser.name.clone())
-        })
-        .unwrap_or_else(|| "系统默认浏览器".into());
     let button = div()
-        .id("browser-choice")
+        .id(id)
         .flex()
         .items_center()
         .gap(px(6.))
@@ -339,21 +342,48 @@ fn browser_choice(
         )
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(|this, event: &MouseDownEvent, _, cx| {
+            cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                 cx.stop_propagation();
-                let anchor = BROWSER_CHOICE_BOUNDS.with(|slot| *slot.borrow());
-                match anchor {
-                    Some(anchor) => this.open_browser_menu(anchor, cx),
-                    None => this.open_link_menu(None, event.position, cx),
-                }
+                on_press(this, event.position, window, cx);
             }),
         );
     div()
-        .on_children_prepainted(|children, _, _| {
+        .on_children_prepainted(move |children, _, _| {
             if let Some(bounds) = children.first() {
-                BROWSER_CHOICE_BOUNDS.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
             }
         })
         .child(button)
         .into_any_element()
+}
+
+/// 默认浏览器：次级按钮显示当前选择，点击后在按钮位置弹出浏览器列表。
+fn browser_choice(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let configured = app.settings.value.open_browser.as_deref();
+    let label = configured
+        .and_then(|exe| {
+            app.browsers
+                .iter()
+                .find(|browser| browser.exe == exe)
+                .map(|browser| browser.name.clone())
+        })
+        .unwrap_or_else(|| "系统默认浏览器".into());
+    picker_button(
+        "browser-choice",
+        label,
+        palette,
+        &BROWSER_CHOICE_BOUNDS,
+        cx,
+        |this, position, _window, cx| {
+            let anchor = BROWSER_CHOICE_BOUNDS.with(|slot| *slot.borrow());
+            match anchor {
+                Some(anchor) => this.open_browser_menu(anchor, cx),
+                None => this.open_link_menu(None, position, cx),
+            }
+        },
+    )
 }

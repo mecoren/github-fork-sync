@@ -8,10 +8,7 @@ use std::{
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    IndexPath,
     input::{InputEvent, InputState},
-    searchable_list::SearchableVec,
-    select::{SelectEvent, SelectState},
     table::{TableEvent, TableState},
 };
 use gpui_kit::*;
@@ -25,7 +22,10 @@ use gfs_vault::VaultStore;
 
 use crate::{
     theme::{self, Palette},
-    ui::{repo_table::RepoDelegate, table_menu::LinkMenu},
+    ui::{
+        repo_table::RepoDelegate,
+        table_menu::{LinkMenu, LinkMenuMode},
+    },
 };
 
 pub struct ForkSyncApp {
@@ -34,8 +34,6 @@ pub struct ForkSyncApp {
     pub search_input: gpui_kit::Entity<InputState>,
     pub token_name_input: gpui_kit::Entity<InputState>,
     pub token_value_input: gpui_kit::Entity<InputState>,
-    /// 皮肤选择器；选项来自共享皮肤注册表，可随皮肤数量增长。
-    pub skin_select: gpui_kit::Entity<SelectState<SearchableVec<String>>>,
     /// 每个表头格的窗口坐标（按列索引），表头绘制时回填，供列宽拖拽指示线使用。
     pub repo_header_bounds: Rc<RefCell<HashMap<usize, Bounds<Pixels>>>>,
     /// 指针停留的列右缘（列索引）；与 Argus 一样在边缘画主题色指示线。
@@ -101,43 +99,12 @@ impl ForkSyncApp {
             },
         );
 
-        let skin_labels: Vec<String> = gfs_skin::skins()
-            .iter()
-            .map(|spec| spec.name.to_owned())
-            .collect();
-        let skin_index = gfs_skin::skins()
-            .iter()
-            .position(|spec| spec.id == session.settings.value.skin.as_str())
-            .unwrap_or(0);
-        let skin_select = cx.new(|cx| {
-            SelectState::new(
-                SearchableVec::new(skin_labels),
-                Some(IndexPath::new(skin_index)),
-                window,
-                cx,
-            )
-        });
-        let skin_subscription = cx.subscribe_in(
-            &skin_select,
-            window,
-            move |this, _, event: &SelectEvent<SearchableVec<String>>, window, cx| {
-                if let SelectEvent::Confirm(Some(label)) = event
-                    && let Some(spec) = gfs_skin::skins()
-                        .iter()
-                        .find(|spec| spec.name == label.as_str())
-                {
-                    this.set_skin(SkinPref::new(spec.id), window, cx);
-                }
-            },
-        );
-
         let mut this = Self {
             session,
             table: None,
             search_input,
             token_name_input,
             token_value_input,
-            skin_select,
             repo_header_bounds: Rc::new(RefCell::new(HashMap::new())),
             repo_edge_hover: None,
             repo_edge_drag: None,
@@ -145,7 +112,7 @@ impl ForkSyncApp {
             link_menu: None,
             window_save_generation: 0,
             runtime,
-            _subscriptions: vec![search_subscription, skin_subscription],
+            _subscriptions: vec![search_subscription],
             pushed_table_revision: 0,
             pushed_selection_revision: 0,
         };
@@ -678,7 +645,7 @@ impl ForkSyncApp {
     ) {
         let effects = self.session.close_table_menu();
         self.link_menu = Some(LinkMenu {
-            url,
+            mode: LinkMenuMode::Browser(url),
             position: (f32::from(position.x), f32::from(position.y)),
             anchor: None,
         });
@@ -689,9 +656,32 @@ impl ForkSyncApp {
     pub fn open_browser_menu(&mut self, anchor: Bounds<Pixels>, cx: &mut Context<Self>) {
         let effects = self.session.close_table_menu();
         self.link_menu = Some(LinkMenu {
-            url: None,
+            mode: LinkMenuMode::Browser(None),
             position: (f32::from(anchor.left()), f32::from(anchor.bottom())),
             anchor: Some(anchor),
+        });
+        self.after(effects, cx);
+    }
+
+    /// 在设置页皮肤按钮下方打开皮肤下拉菜单；尚未拿到按钮坐标时退回指针位置。
+    pub fn open_skin_menu(
+        &mut self,
+        anchor: Option<Bounds<Pixels>>,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let effects = self.session.close_table_menu();
+        let (position, anchor) = match anchor {
+            Some(anchor) => (
+                (f32::from(anchor.left()), f32::from(anchor.bottom())),
+                Some(anchor),
+            ),
+            None => ((f32::from(position.x), f32::from(position.y)), None),
+        };
+        self.link_menu = Some(LinkMenu {
+            mode: LinkMenuMode::Skin,
+            position,
+            anchor,
         });
         self.after(effects, cx);
     }
@@ -708,11 +698,14 @@ impl ForkSyncApp {
         let Some(menu) = self.link_menu.take() else {
             return;
         };
+        let LinkMenuMode::Browser(url) = menu.mode else {
+            return;
+        };
         let browser = index
             .checked_sub(1)
             .and_then(|browser| self.browsers.get(browser))
             .map(|browser| browser.exe.clone());
-        match menu.url {
+        match url {
             Some(url) => {
                 self.open_url_with(browser.as_deref(), &url, cx);
                 cx.notify();
@@ -722,6 +715,18 @@ impl ForkSyncApp {
                 self.after(effects, cx);
             }
         }
+    }
+
+    /// 皮肤菜单按共享注册表顺序展示，点击后立即切换并保存。
+    pub fn skin_menu_click(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.link_menu.take().is_none() {
+            return;
+        }
+        let Some(spec) = gfs_skin::skins().get(index) else {
+            cx.notify();
+            return;
+        };
+        self.set_skin(SkinPref::new(spec.id), window, cx);
     }
 
     // ---- Token 快速切换 ----
@@ -752,11 +757,6 @@ impl ForkSyncApp {
 
     pub fn set_skin(&mut self, skin: SkinPref, window: &mut Window, cx: &mut Context<Self>) {
         let effects = self.session.set_skin(skin.clone());
-        let label = gfs_skin::find(skin.as_str())
-            .map(|spec| spec.name.to_owned())
-            .unwrap_or_else(|| "默认".to_owned());
-        self.skin_select
-            .update(cx, |state, cx| state.set_selected_value(&label, window, cx));
         theme::apply(
             skin,
             resolve_theme(self.settings.value.theme, window),
