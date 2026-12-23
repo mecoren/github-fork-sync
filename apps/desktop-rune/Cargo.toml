@@ -29,10 +29,17 @@ gfs-vault.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true
 log.workspace = true
-# 只用渲染/窗口/文本/无障碍；音频、视频、图片编解码、拼写检查等默认特性不需要。
+# 只用渲染/窗口/文本/无障碍/图标/毛玻璃/PNG 图标；音频、视频、拼写检查等默认特性不需要。
+# virtual-list 必须显式开启：升级到 62eb913 后它从默认特性拆出成独立开关，
+# 关闭时 virtual_rows 只编译空桩，仓库表格不会挂载任何行。
 rune = { workspace = true, default-features = false, features = [
   "accessibility",
   "embedded-fonts",
+  "icons",
+  "layer-effects",
+  "png",
+  "text-edit",
+  "virtual-list",
 ] }
 serde_json.workspace = true
 time.workspace = true

@@ -1,8 +1,8 @@
-//! 状态栏：Token、仓库计数、检查/同步进度与并发。
+//! 状态栏：Token、仓库计数、检查/同步进度与并发；12pt 钛色 2 级说明文字，安静地贴在底部。
 
 use rune::{El, el, row, text};
 
-use crate::{app::ForkSyncApp, theme::TextStyles, ui::widgets};
+use crate::{app::ForkSyncApp, theme, theme::TextStyles, ui::widgets};
 
 pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let p = styles.state.palette;
@@ -12,25 +12,21 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let selected = app.state.sync_selected.len();
     let concurrency = app.state.settings.value.concurrency;
     let mut bar = row()
-        .h(gfs_state::layout::status_bar_height(
-            app.state.settings.value.font_scale,
-        ))
+        .h(theme::STATUS_HEIGHT)
         .w_full()
         .px(16.)
-        .pt(6.)
-        .pb(8.)
-        .gap(12.)
+        .gap(10.)
         .center_y()
         .child(widgets::dot(
-            if token.is_some() { p.success } else { p.faint },
+            if token.is_some() { p.jade } else { p.faint },
             6.,
         ))
         .child(
             text(token.unwrap_or("未选择 Token").to_owned())
                 .font(styles.plain(12.))
-                .color(p.faint),
+                .color(p.muted),
         )
-        .child(text("·").font(styles.plain(12.)).color(p.faint))
+        .child(widgets::dot(p.faint, 3.))
         .child(
             text(format!("{} 个仓库 / {} 个 Fork", repos, forks))
                 .font(styles.plain(12.))
@@ -60,13 +56,13 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
             .child(
                 text(format!("{progress_text} {phase_label}"))
                     .font(styles.plain(12.))
-                    .color(p.faint),
+                    .color(p.muted),
             )
             .child(
                 el().w(120.)
                     .h(3.)
                     .radius(1.5)
-                    .fill(p.stroke)
+                    .fill(p.track)
                     .child(el().h_full().w(120. * share).radius(1.5).fill(p.accent)),
             );
     }

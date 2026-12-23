@@ -37,15 +37,14 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles, available: f32) -> El {
     let total: f32 = columns.iter().map(|column| column.width).sum();
     // scroll_xy 的内容按自然宽度布局（没有 scroll_x 的 min-width:100%）：
     // 列宽之和小于卡片可用宽度时显式铺满，更大时保留总宽横向滚动。
-    // 减去卡片自身的左右 1px 描边，避免 2px 溢出引出横向滚动条。
-    let width = total.max(available - 2.);
-    let header_fill = theme::blend(p.background, p.layer);
+    let width = total.max(available);
+    let header_fill = p.surface;
 
     let mut header = row()
         .key("table-header")
         .w(width)
         .h(theme::HEADER_HEIGHT)
-        .border_sides([0., 0., 1., 0.], p.stroke)
+        .border_sides([0., 0., 1., 0.], p.hair)
         .sticky_top(0.)
         .fill(header_fill);
     for (index, column) in columns.iter().enumerate() {
@@ -59,6 +58,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles, available: f32) -> El {
     let version = rows_version(app);
     let body = col().w(width).child(header).child(
         col()
+            .key("table-rows")
             .w(width)
             .growth(GrowthSpec::default())
             .virtual_rows_version(version)
@@ -95,7 +95,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles, available: f32) -> El {
         .pin(Some(0.), Some(0.), None, None)
         .live_rect(&cells.v_thumb)
         .live_fill(&cells.v_color)
-        .radius(2.)
+        .radius(3.)
         .cursor(rune::Cursor::Pointer);
     let (thumb, hover) = (p.scroll_thumb, p.scroll_thumb_hover);
     let vbar = el()
@@ -163,7 +163,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles, available: f32) -> El {
         .pin(Some(0.), Some(0.), None, None)
         .live_rect(&cells.h_thumb)
         .live_fill(&cells.h_color)
-        .radius(2.)
+        .radius(3.)
         .cursor(rune::Cursor::Pointer);
     let hbar = el()
         .key("h-scrollbar")
@@ -319,7 +319,7 @@ fn header_cell(
     let right = matches!(column.key.as_str(), "status" | "updated");
     let sort_key = sort_key_for(&column.key);
     let active = sort_key.is_some_and(|key| app.state.sort.key == key);
-    let mut content = col().h_full().w_full().justify_end().gap(2.).pt(4.).pb(6.);
+    let mut content = col().h_full().w_full().justify_end().gap(1.).pt(6.).pb(8.);
     if right {
         content = content.items_end();
     }
@@ -331,7 +331,7 @@ fn header_cell(
     };
     if let Some(summary) = summary {
         let mut summary_el = text(summary.to_owned())
-            .font(styles.display_line(15., 18.75))
+            .font(styles.display_line(16., 20.))
             .color(p.ink)
             .truncate();
         if right {
@@ -367,14 +367,18 @@ fn header_cell(
     let columns = app.state.columns();
     let movable: Vec<f32> = columns.iter().skip(2).map(|column| column.width).collect();
     let drag_key = column.key.clone();
+    // 固定表头列必须始终是不透明底：横向滑动或行滚入表头下方时遮住后面的列/行；
+    // hover/press 也预合成成不透明色，避免悬停时变半透明透出下层文字。
+    let header_hover = theme::blend(header_fill, p.hover);
+    let header_press = theme::blend(header_fill, p.press);
     let mut cell = row()
         .key(format!("th-{}", column.key))
         .w(width)
         .h_full()
-        .px(10.)
+        .px(12.)
         .cursor(rune::Cursor::Pointer)
-        .hover_fill(p.hover)
-        .press_fill(p.press)
+        .hover_fill(header_hover)
+        .press_fill(header_press)
         .cursor(if app.edge_hover.as_deref() == Some(column.key.as_str()) {
             rune::Cursor::ResizeColumn
         } else {
@@ -484,7 +488,7 @@ fn header_cell(
             }
         });
     if column.key == "name" {
-        cell = cell.sticky_left(SELECT_WIDTH);
+        cell = cell.sticky_left(SELECT_WIDTH).fill(header_fill);
     }
     if let Some(sort_key) = sort_key {
         cell = cell.on_press(move |app: &mut ForkSyncApp| {
@@ -537,10 +541,12 @@ fn row_el(
     let detail = app.state.detail_id == Some(id) && app.state.settings.value.details_shown;
     let sync = app.state.sync_selected.contains(&id);
     let hover = app.hover_row == Some(id);
+    // 行底用不透明预合成色，固定列/表头滚动时不会透出下层内容；
+    // 详情选中行用主题蓝 14% 浅底 + 3px 蓝条，与 GPUI 一致。
     let row_bg = if detail {
-        theme::blend(header_fill, p.accent.alpha(0.15))
+        theme::blend(header_fill, p.accent.alpha(0.14))
     } else if sync || hover {
-        p.hover
+        theme::blend(header_fill, p.hover)
     } else {
         header_fill
     };
@@ -548,7 +554,6 @@ fn row_el(
         .key(format!("row-{id}"))
         .w_full()
         .h(theme::ROW_HEIGHT)
-        .radius(4.)
         .fill(row_bg)
         .on_hover_change(move |app: &mut ForkSyncApp, inside, _tx| {
             if inside {
@@ -564,9 +569,15 @@ fn row_el(
     for column in columns {
         row_el = row_el.child(cell(styles, cells, column, row_bg, sync));
     }
+    // 行间发丝线：与卡片内部分隔线一致，最后一行多出一条也被卡片圆角裁掉。
+    row_el = row_el.child(
+        el().pin(Some(0.), None, Some(0.), Some(0.))
+            .h(1.)
+            .fill(p.hair),
+    );
     if detail {
         row_el = row_el.child(
-            el().pin(Some(0.), Some(8.), None, Some(8.))
+            el().pin(Some(0.), Some(9.), None, Some(9.))
                 .w(3.)
                 .radius(2.)
                 .fill(p.accent),
@@ -583,7 +594,7 @@ fn cell(
     sync: bool,
 ) -> El {
     let p = styles.state.palette;
-    let base = row().h_full().min_w(0.).center_y().px(10.);
+    let base = row().h_full().min_w(0.).center_y().px(12.);
     match column.key.as_str() {
         "select" => {
             let id = cells.id;
@@ -606,21 +617,22 @@ fn cell(
             .h_full()
             .min_w(0.)
             .center_y()
-            .px(10.)
+            .px(12.)
             .gap(8.)
             .sticky_left(SELECT_WIDTH)
             .fill(row_bg)
-            .child(
-                icon(
-                    if cells.fork {
-                        &icons::GIT_FORK
-                    } else {
-                        &icons::BOOK
-                    },
-                    16.,
-                )
-                .color(if cells.fork { p.accent } else { p.faint }),
-            )
+            .child(widgets::icon_well(
+                &p,
+                if cells.fork {
+                    &icons::GIT_FORK
+                } else {
+                    &icons::BOOK
+                },
+                24.,
+                8.,
+                14.,
+                if cells.fork { p.ink } else { p.muted },
+            ))
             .child(
                 row()
                     .min_w(0.)
@@ -628,7 +640,7 @@ fn cell(
                     .gap(6.)
                     .child(
                         text(cells.name.to_string())
-                            .font(styles.plain(13.))
+                            .font(styles.medium(13.))
                             .color(p.ink)
                             .truncate(),
                     )
@@ -640,17 +652,20 @@ fn cell(
                             .truncate(),
                     ),
             ),
-        "status" => base
-            .justify_end()
-            .gap(7.)
-            .child(widgets::dot(p.status(cells.status_kind), 7.))
-            .child(
-                text(cells.status_text.to_string())
-                    .font(styles.plain(12.))
-                    .color(p.ink)
-                    .truncate(),
-            )
-            .w(column.width),
+        "status" => {
+            // 状态颜色只出现在状态点上（GPUI：语义色只染 ≤16pt 符号，不给整段文字染色）。
+            let kind = cells.status_kind;
+            base.justify_end()
+                .gap(7.)
+                .child(widgets::dot(p.status(kind), 7.))
+                .child(
+                    text(cells.status_text.to_string())
+                        .font(styles.medium(12.))
+                        .color(p.ink)
+                        .truncate(),
+                )
+                .w(column.width)
+        }
         "updated" => base
             .justify_end()
             .child(
@@ -678,7 +693,7 @@ fn cell(
                         })
                         .child(
                             text(label.to_string())
-                                .font(styles.plain(12.))
+                                .font(styles.medium(12.))
                                 .color(p.accent)
                                 .truncate(),
                         ),

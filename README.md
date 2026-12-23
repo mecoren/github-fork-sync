@@ -14,7 +14,7 @@
 | GitHub Fork Sync 多端 | Flutter 3.50.2 / Dart 3.14.2 | `apps/multi-flutter` | `github_fork_sync` | `github-fork-sync-flutter.exe`（Windows）/ `app-release.apk`（Android）/ iOS App |
 | GitHub Fork Sync Slint 桌面端 | Rust + Slint 1.19.1 | `apps/desktop-slint` | `github-fork-sync-slint` | `github-fork-sync-slint.exe` |
 | GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
-| GitHub Fork Sync Rune 桌面端 | Rust + Rune（dev `3510090c`，GPU 自绘） | `apps/desktop-rune` | `github-fork-sync-rune` | `github-fork-sync-rune.exe` |
+| GitHub Fork Sync Rune 桌面端 | Rust + Rune（dev `62eb9134`，GPU 自绘） | `apps/desktop-rune` | `github-fork-sync-rune` | `github-fork-sync-rune.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync Compose 移动端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | `apps/mobile-cmp` | `ai.githubforksync.mobile` | `github-fork-sync-mobile-<version>-android.apk` / `.aab`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
@@ -40,7 +40,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Dioxus Native 0.8 alpha + Blitz 0.3 beta | vello-cpu-softbuffer | `gfs-state` | 原生渲染，不用 WebView；默认低内存 CPU 后端 |
 | Slint 1.19.1 | femtovg / 软件渲染 | `gfs-state` | 声明式 UI；按 GPL-3.0 使用；无 OpenGL 时可用 `SLINT_BACKEND=winit-software` 兜底 |
 | CPUI 0.1.4 | CPU 软件渲染 | `gfs-state` | 立即模式，不依赖 GPU / WebView；vendor 补丁公开 `TextInput::bare` |
-| Rune（dev 3510090c） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；自绘标题栏保留 Aero Snap / Alt+Space，但不触发 Windows 11 贴靠布局浮出；DWM Mica 可用 |
+| Rune（dev 62eb9134） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；视觉采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（仅借鉴色彩、字体、圆角与排版，不使用 Apple 商标/素材）；自绘标题栏支持 Windows 11 Snap Layouts，DWM Mica 可用 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 原生组件与 OS4 玻璃顶栏/胶囊底栏、左右滑动切页、主题与外观设置；后台线程初始化 + 500 行 `LazyColumn` |
@@ -57,7 +57,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - iOS 构建需要 macOS + Xcode（本仓库只在 Windows 上验证了工程配置）
 - Tauri 端：Node.js ≥ 20.19 + pnpm（本仓库使用 pnpm 11），以及 WebView2 Runtime（Windows 11 自带；Windows 10 需安装 Evergreen Runtime）
 - CPUI 端：无额外运行时依赖；CPU 软件渲染，不需要 GPU、WebView2 或 Node.js
-- Rune 端：Rust 1.100 + MSVC；需要支持 D3D12 的 GPU（无 GPU 时 Rune 会回退 CPU 绘制）；不需要 WebView2、Node.js；首次构建需联网拉取 Rune 的 git 依赖与工作区补丁
+- Rune 端：Rust 1.100 + MSVC；需要支持 D3D12 的 GPU（无 GPU 时 Rune 会回退 CPU 绘制）；不需要 WebView2、Node.js；首次构建需联网拉取 Rune 的 git 依赖
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
 - mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.9.4；使用 Miuix 0.9.5-rc06（`miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
@@ -118,13 +118,19 @@ cargo run
 ```
 
 参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
-Rune 端使用 Rune 自绘 GPU 渲染与原生 IME；自定义标题栏保留系统缩放边缘、Aero Snap、
+Rune 端使用 Rune 自绘 GPU 渲染与原生 IME；自定义 60px 透明标题栏保留系统缩放边缘、Aero Snap、
 Alt+Space 与右键系统菜单。Windows 11 支持时使用 DWM Mica，`--opaque-window` 可关闭。
 与 GPUI 共用 `%APPDATA%\github-fork-sync\settings.json` 与 `tokens.dat`。
+界面采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（26pt 近白内容卡片、同心 12/16pt 内层 tile、
+玻璃侧栏与圆钮），只借鉴字体、圆角与排版规范，不使用 Apple 的商标、Logo 或业务素材；
+主题色与 GPUI 的 `resources/theme.json` 对齐：亮色 accent `#2B62EF`、暗色 accent `#497EF7`，
+画布 `#F6F6F7`/`#0E0E10`、内容面 `#FFFFFF`/`#161618`、文字与成功/警告/危险色均沿用 GPUI。
 
-Rune 为 pre-release，依赖固定到 `dev` 提交 `3510090c`；根 `Cargo.toml` 的
-`[patch.crates-io]` 必须与它使用同一 rev（`winit`/`wgpu-hal`/`naga`/`parley_engine`/
-`accesskit_*` 等）。升级 Rune 时需同步全部补丁并重跑 `cargo check --workspace`。
+Rune 为 pre-release，依赖固定到 `dev` 提交 `62eb9134`（2026-12-22）。该版本已退役旧的
+`wgpu-hal`/`naga`/`winit`/`parley_engine`/`accesskit_*` 工作区补丁，升级时只需同步根
+`Cargo.toml` 的 `rune` rev 并重跑 `cargo check --workspace`。`apps/desktop-rune` 关闭了
+Rune 默认特性，必须显式保留 `virtual-list`（否则 `virtual_rows` 编译为空桩、表格不显示行）；
+验证用 `--features rune-tooling` 重新开启 `--snap`/`--tree`/`--script`。
 
 ### Tauri
 
@@ -656,7 +662,7 @@ iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Rel
 - 外部链接：GPUI 端可选择本机注册表登记的浏览器打开仓库地址、主页与文档（右键链接临时选择，或在设置页「外部链接」里设默认），选择写入共享 `settings.json` 的 `open_browser`；其余端当前仍使用系统默认浏览器。
 - 补丁维护：`vendor/cpui` 与 `apps/desktop-iced/vendor/iced_graphics` 是定向补丁，升级对应框架时必须重新应用并重跑视觉矩阵；`vendor/nsh-core` 为 `FlexWrap` 匹配补通配兜底，避免 taffy 0.16.1 的 `flexbox_balance` 变体在 workspace 构建时导致 nsh 编译失败（nsh 不使用该能力），升级 nsh 时同样需重新应用。
 - nsh：Windows 端使用 Win32 + Direct2D/DirectWrite 与 nsh 自绘标题栏，原生 46×32 caption 提供 Windows 11 贴靠布局；窗口始终使用不透明 `window-bg`（GPUI 的 Mica 被主题背景覆盖，两端亮/暗背景逐像素一致），`--opaque-window` 可共用启动脚本但对 nsh 无额外效果。表格列宽拖拽与列顺序拖拽均已实现，图标悬停动效与 GPUI 一致。Android 使用移动端布局（安全区顶栏、底部导航、单列仓库列表、全屏详情）与 Android Keystore 保护的 Token 存储；iOS 需 macOS + Xcode，本轮未构建验证。
-- Rune：自绘标题栏使用 `Titlebar::new(48).controls(false)`，保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；通过 Win32 子类化把最大化按钮命中为 `HTMAXBUTTON`，Windows 11 Snap Layouts 浮出与最大化/还原点击均可用。滚轮显式对齐 GPUI 的 100px/格、Chromium 曲线与 6–12 帧（175% DPI 下单格约少 1 帧）；滚动条轨道空白单击翻页，列换位显示插入线。文本使用 DirectWrite 模式，字形亚像素仍与 GPUI 存在不可消除差异。
+- Rune：自绘标题栏使用 `Titlebar::new(60).controls(false)` 并按「空气感玻璃」重排（透明标题栏、悬浮玻璃侧栏、26pt 内容卡片、主题蓝主操作与中性 surface-2 选中胶囊），保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；通过 Win32 子类化把最大化按钮命中为 `HTMAXBUTTON`（右侧 inset 54 = 右边距 12 + 关闭 36 + 间距 6），Windows 11 Snap Layouts 浮出与最大化/还原点击均可用。滚轮显式对齐 GPUI 的 100px/格、Chromium 曲线与 6–12 帧（175% DPI 下单格约少 1 帧）；滚动条轨道空白单击翻页，列换位显示插入线。文本使用 DirectWrite 模式，系统字体栈为 Segoe UI Variable / Microsoft YaHei UI。
 - CI / Release：当前只构建 Windows 桌面与 Android APK；iOS 需 macOS + Xcode，未纳入本轮流水线，手动构建方式见上文「启动」「编译与检查」「构建（生产）」章节。
 - 签名：Windows 产物未做代码签名；Android APK 使用仓库内公开 debug keystore 签名，仅用于安装验证，正式分发需替换 release keystore。
 
@@ -733,10 +739,12 @@ Rune 端脚本位于 `apps/desktop-rune/scripts/`，并提供无头截图/元素
 Start-Process target\quick\github-fork-sync-rune.exe -ArgumentList '--fixture','--opaque-window','--theme','dark'
 powershell -File apps/desktop-rune/scripts/capture-window.ps1 -ProcessName github-fork-sync-rune -Out .screenshots/rune-dark.png
 
-# 无头截图 + 元素树（debug 构建；可配合 --script/--tree 驱动交互）
+# 无头截图 + 元素树（需先执行 cargo build -p github-fork-sync-rune --features rune-tooling；
+# 该特性打开 --snap/--tree/--script，生产构建默认不带）
+cargo build -p github-fork-sync-rune --features rune-tooling
 target\debug\github-fork-sync-rune.exe --fixture --opaque-window --theme light `
   --snap .screenshots/rune-repos.png --tree .screenshots/rune-repos.json `
-  --size 1180x760 --scale 1.75 --at 0.8
+  --size 1180x760 --scale 1.5 --at 0.5 --settle
 
 # 启动/内存
 powershell -File apps/desktop-rune/scripts/measure-performance.ps1 `

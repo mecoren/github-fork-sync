@@ -1,12 +1,14 @@
-# 需求文档：GPUI 桌面端的 Rune 1:1 复刻
+# 需求文档：Rune 桌面端（功能对等 + 空气感玻璃设计）
 
 ## 1. 需求理解
 
-在现有 `apps/desktop-gpui`（Rust + GPUI / GPUI Kit 0.11，功能与视觉基准）之外，新增一个基于
-**Rune**（`https://github.com/anomalyco/rune`，dev 分支固定提交 `3510090c`）的原生桌面端：
+在现有 `apps/desktop-gpui`（Rust + GPUI，功能与信息架构基准）之外，维护一个基于
+**Rune**（`https://github.com/anomalyco/rune`，dev 分支固定提交 `62eb9134`）的原生桌面端：
 
 - 不使用 WebView、不引入 HTML/CSS/JS 构建链；Rune 自绘 GPU 渲染。
-- 功能、视觉、交互逻辑与 GPUI 端完全对等。
+- 功能、交互逻辑、快捷键与信息架构与 GPUI 端对等；视觉采用受 Apple iOS 26 启发的
+  「空气感玻璃」设计语言（色彩、字体、圆角与排版规范），**只借鉴设计语言，不使用 Apple
+  的商标、Logo 或业务素材**；视觉不再与 GPUI 逐像素对齐。
 - 启动、渲染、交互延迟、内存等指标不低于 GPUI 端。
 - 遵循 `crates/` + `apps/` 架构与 AGENTS.md 约定，复用 `gfs-*` 后端与 `gfs-state` 状态机。
 
@@ -15,26 +17,32 @@
 
 ## 2. 目标
 
-1. **视觉对等**：配色、字体族/字号/字重、组件尺寸、间距、圆角、描边、阴影、动效时长/曲线与
-   GPUI 一致；同 DPI、同窗口尺寸下并排检查无感知差异。
+1. **视觉规范**：沿用「空气感玻璃」的 26pt 卡片、同心 12/16pt 内层 tile、玻璃层与系统字体排版；
+   **主题色与 GPUI 的 `resources/theme.json` 完全一致**：亮色 accent `#2B62EF` / 暗色 accent
+   `#497EF7`，画布 `#F6F6F7`/`#0E0E10`、内容面 `#FFFFFF`/`#161618`、内层 tile `#EFEFF2`/`#1D1D20`、
+   文字 `#1B1B1F`/`#5D5D67`/`#8B8B94`（暗色 `#EDEDEF`/`#A0A0A8`/`#75757D`）、成功 `#2F9B6B`/`#4CB782`、
+   警告 `#B5851B`/`#F0BF4C`、危险 `#D9603A`/`#F2784B` 均与 GPUI 对齐；主题蓝只用于主按钮、复选框、
+   链接、焦点描边、进度与选中行，导航/分段/菜单选中态使用中性 surface-2 胶囊。
 2. **功能对等**：仓库加载/搜索/筛选/排序、状态检查、批量/单个同步、Token 管理、设置、主题、
-   字号、窗口与列布局持久化、全部弹层与快捷键一致。
+   字号、窗口与列布局持久化、全部弹层与快捷键与 GPUI 一致。
 3. **性能不降**：启动时间、500 行列表滚动帧率、交互到重绘延迟、内存占用不低于 GPUI；
    允许并鼓励更优。
 4. **工程兼容**：新增独立应用目录；复用 `crates/gfs-*`；不修改 GPUI 应用与资源；遵循命名、
    注释、README、PRD 与构建约定。
-5. **可验证**：样式、功能、性能三个维度逐项对比，保留截图、差异图、测量数据。
+5. **可验证**：视觉按 DESIGN.md 逐项对照并用无头/真实窗口截图校验；功能与性能沿用脚本与测量。
 
 ## 3. 技术基线
 
-- Rune：`dev` 分支提交 `3510090ceca50458afdf2a1166d36712862a558e`，通过 git 依赖固定；
-  Rune 处于 pre-release，稳定版不存在。
-- Rune 要求的工作区级补丁：`winit`、`wgpu-hal`、`naga`、`parley_engine`、
-  `accesskit_windows` / `accesskit_macos` / `accesskit_atspi_common` / `accesskit_unix`、
-  `sctk-adwaita`，全部固定同一 URL/rev。
-- `gpu-allocator 0.28` 的 `windows` 依赖范围放宽到 0.53–0.62，Cargo 会复用图里已有的
-  0.57，与 Rune 的 `wgpu-hal` fork 需要的 0.62 冲突；仓库内 vendor 该 crate 并收紧到
-  `windows = "0.62"`。
+- Rune：`dev` 分支提交 `62eb91342221d03f30280ffb2249132fde6822d1`（2026-12-22），通过 git
+  依赖固定；Rune 处于 pre-release，稳定版不存在。
+- 该版本已退役旧的 `winit` / `wgpu-hal` / `naga` / `parley_engine` / `accesskit_*` /
+  `sctk-adwaita` 工作区补丁；根 `Cargo.toml` 不再需要这些 `[patch.crates-io]`，升级时只需同步
+  `rune` rev。
+- `apps/desktop-rune` 使用 `default-features = false`，必须显式启用 `virtual-list`（否则
+  `virtual_rows` 编译为空桩，仓库表格不挂载任何行）；验证构建使用 `--features rune-tooling`
+  打开 `--snap`/`--tree`/`--script`。
+- `gpu-allocator 0.28` 仍通过 `vendor/gpu-allocator` 把 `windows` 收紧到 0.62，避免其它端
+  的 wgpu 解析到旧版 windows。
 - Rust 1.100.0（仓库 `rust-toolchain.toml`），MSVC 工具链，Windows 10/11。
 - 普通 Cargo 二进制；不引入 Node/pnpm、不依赖 WebView2。
 
@@ -44,31 +52,40 @@
 
 - CLI：`--theme dark|light`、`--fixture`、`--opaque-window`、`--page repos|tokens|settings`。
 - 默认窗口 1180×760，最小 980×640；恢复上次位置/尺寸/最大化状态。
-- 无边框标题栏（48px）：应用图标、标题、当前 Token 名、搜索框（仅仓库页）、主题切换、
-  最小化/最大化(还原)/关闭；拖动、双击最大化、边缘缩放。
+- 无边框标题栏（60px，透明浮在空气网格上）：应用标识（30pt tile 图标井）、标题、当前 Token 名、
+  玻璃搜索胶囊（仅仓库页）、36px 玻璃圆钮（主题切换）、最小化/最大化(还原)/关闭；拖动、
+  双击最大化、边缘缩放。
 - Windows 11 支持时使用 DWM Mica；`--opaque-window` 或系统不支持时使用不透明背景。
-- 跟随系统减少动态效果（页面切换、导航指示条、详情栏宽度、图标动效）。
+- 跟随系统减少动态效果（页面切换、详情栏宽度、图标动效）。
 - 窗口 bounds 400ms 防抖保存；关闭时立即保存。
 
 ### 4.2 导航与页面
 
-- 侧边导航展开 184px / 收起 48px；三页：仓库、令牌、设置。
-- 选中项 3×16px 指示条滑动（220ms）、折叠按钮、底部 Token 入口与向上展开的 Token 列表。
+- 悬浮玻璃侧栏：展开 184px / 收起 48px；三页：仓库、令牌、设置。
+- 选中项为 surface-2 (tile) 胶囊 + 发丝描边（墨色图标与 13pt 半粗文字），未选中为钛色图标/文字；
+  无滑动指示条。
+- 折叠按钮、底部 Token 入口（玻璃胶囊，展开态显示成功绿状态点、名称与 chevron；收起态为圆形）；
+  向上展开 18pt 圆角 Token 菜单，当前项为 surface-2 胶囊 + 对勾。
 - 页面切换 160ms 淡入上浮；减少动态效果时瞬时。
 - 导航折叠、当前页写入 settings，重启恢复。
 
 ### 4.3 仓库页
 
-- 页头标题/副标题/重新加载仓库。
-- 指标带：仓库总数、Fork 数、落后上游、已选 Fork。
-- 工具栏：Fork/全部、全部/落后/领先/最新/异常（带计数）、检查状态、同步选中（N）、详情栏开关；
-  窄宽度逐级降级为图标。
-- 表格：固定选择列与名称列，其余列可水平滚动；表头两行汇总/列名+排序；行高 30；复选框与
-  全选/半选；状态点与文本；最新提交相对时间；描述与主页链接；选中详情高亮；右键菜单；
+- 页头标题（30pt 粗体）/副标题（13pt 钛色）/重新加载仓库（玻璃胶囊）。
+- 指标带：26pt 内容卡片内置四块 16pt 同心 tile（tile 底），12pt 钛色标题（前置语义状态点：总数 ink-3、
+  Fork ink-2、落后 warning、已选 accent）+ 28pt 半粗等宽墨色数字 + 12pt 钛色 2 说明。
+- 工具栏：Fork/全部、全部/落后/领先/最新/异常（带计数，中性 surface-2 选中胶囊）、检查状态（玻璃胶囊）、
+  同步选中（N）（主题蓝主胶囊，与 GPUI Primary 一致）、详情栏开关（tile 圆形次要选中态）；窄宽度逐级降级为图标。
+- 表格：26pt 内容卡片；固定选择列与名称列，其余列可水平滚动；表头两行汇总/列名+排序（表头 56px）；
+  行高 38px，行间发丝线；复选框与全选/半选为主题蓝；名称列 24pt tile 图标井 + 13pt 墨色名称 + 12pt 钛色 owner；
+  状态点与 12pt 墨色文本（落后=warning、已是/已同步=成功绿、异常=危险橙、未检查=ink-3、检查中=主题蓝）；
+  最新提交相对时间；描述与主题蓝主页链接；选中详情行主题蓝 14% 浅底 + 3px 主题蓝左条；右键菜单；
   列宽拖动/双击自适应；列拖动换位；上下/左右滚动条与滚轮滚动。
-- 详情栏：仓库地址、描述、状态、错误详情、信息行、主页、打开/检查/同步；可拖动宽度、
-  双击恢复。
-- 空 Token、加载中、暂无仓库三种空态。
+- 详情栏：默认 348px；头部 40pt tile 图标井 + 16pt 半粗标题 + 中性胶囊徽章、13pt 钛色描述与主题蓝地址；
+  正文含 tile 状态条（状态点为 GPUI 语义色）、错误详情危险浅底卡、12pt 圆角 tile 信息分组（发丝线分隔）；
+  底部悬浮玻璃操作条：两枚玻璃圆钮（打开/检查）+ 主题蓝主操作胶囊（同步，与 GPUI 详情栏同色）；
+  可拖动宽度、双击恢复。
+- 空 Token、加载中、暂无仓库三种空态：64pt 玻璃圆球 + 墨色线性图标 + air-mint 微光。
 
 ### 4.4 检查与同步
 
@@ -104,9 +121,10 @@
 - 表头菜单：升序/降序、隐藏列、自动调整列宽、选择列子菜单、自动宽度、全宽、恢复默认列。
 - 行菜单：查看详情、浏览器打开、复制子菜单、检查、加入/移出同步选择、同步此仓库、
   全选/清除。
-- 同步确认、删除 Token 确认对话框；440px 宽、20px 内边距、无入场动画。
-- 单槽 Toast，5s 自动消失，右下 360px，无动画。
-- Token 下拉菜单向上展开，覆盖层点击关闭。
+- 同步确认、删除 Token 确认对话框；440px 宽、26pt 连续圆角、24px 内边距、无入场动画；
+  确认主操作使用主题蓝主胶囊，删除为危险橙实心胶囊；背景为 `scrim` 遮罩。
+- 单槽 Toast，5s 自动消失（到期前按 ≤250ms 间隔唤醒重绘），右下 360px，20pt 圆角玻璃浮层，无动画。
+- Token 下拉菜单向上展开（18pt 圆角、36px 行高、当前项 surface-2 胶囊 + 对勾），覆盖层点击关闭。
 
 ### 4.9 持久化与互操作
 
@@ -118,20 +136,37 @@
 
 ## 5. 视觉规格
 
-以 `apps/desktop-gpui/src/theme.rs`、`src/ui/*`、`resources/theme.json` 的实际代码为准。
+以 `apps/desktop-rune/src/theme.rs`、`resources/theme.json` 与 `src/ui/*` 的实际代码为准；
+设计规范来源为受 Apple iOS 26 启发的 DESIGN.md（只借鉴设计语言，不使用 Apple 商标/Logo/业务素材）。
 
-- 窗口/标题栏/页面内边距/状态栏：1180×760 / 48 / 12 / ≈31。
-- 导航：184/48px，条目 36px、间距 4px，指示条 3×16、220ms。
-- 指标带 78px（上下外边距 12），卡片圆角 8px。
-- 表格：表头 52px、行高 30px、选择列 36px、名称列默认 280（180–900）。
-- 详情栏默认 348px（300–560，room floor 280），200ms 过渡。
-- 基础字号 13px，缩放 0.8–1.5；字体 Segoe UI Variable Text/Display、Cascadia Mono、
-  Microsoft YaHei UI 回退；行高 1.4；标签统一常规字重。
-- 滚动条轨道 10px 透明、滑块 4px（悬停 6px）、最小 17px、常显。
-- 动效：页面 160ms、导航 220ms、详情宽度 200ms、分段胶囊 250ms、图标 240–620ms、
-  Spinner 1200ms。
-- 色值、阴影、菜单/对话框/Toast 尺寸与内边距完全照搬 GPUI；图标直接复用 GPUI Kit 资产中
-  同一批 Lucide SVG（相同路径与 2px 描边）。
+- 色彩：主题色直接沿用 `apps/desktop-gpui/resources/theme.json`，不再自定色板。
+  - 亮色：画布 `#F6F6F7`；内容面 `#FFFFFF`；tile / surface-2 `#EFEFF2`；文字 `#1B1B1F` /
+    `#5D5D67` / `#8B8B94`；强调蓝 `#2B62EF`、`#FAFAFF` 前景；发丝线 `#00000012`、强描边 `#0000001F`；
+    hover `rgb(0 0 0 / 0.04)`、press `#E5E5EA`、control `rgb(0 0 0 / 0.035)`；成功 `#2F9B6B`、
+    警告 `#B5851B`、危险 `#D9603A`；浮层 `rgb(255 255 255 / 0.98)`、scrim `rgb(15 15 20 / 0.32)`。
+  - 暗色：画布 `#0E0E10`；内容面 `#161618`；tile / surface-2 `#1D1D20`；文字 `#EDEDEF` /
+    `#A0A0A8` / `#75757D`；强调蓝 `#497EF7`、`#F5F5FA` 前景；发丝线 `#FFFFFF12`、强描边 `#FFFFFF20`；
+    成功 `#4CB782`、警告 `#F0BF4C`、危险 `#F2784B`；浮层 `rgb(22 22 25 / 0.98)`、scrim
+    `rgb(0 0 0 / 0.55)`。
+  - 强调蓝使用范围与 GPUI 一致：主按钮、复选框、链接、输入框焦点描边、进度环/进度条、Toast Info 图标、
+    详情选中行浅底与左侧条、列宽/换位指示线、指标带「已选 Fork」状态点；导航/分段/菜单选中态使用中性
+    surface-2 胶囊，不给整段状态文字染色（状态色只出现在状态点/符号上）。
+  - 空气网格光晕仅作为画布上的极低对比装饰，取 GPUI 强调蓝/中性/成功色的浅淡派生色
+    （亮色 `air-ice #E9EFFC`、`air-silver #F4F3F1`、`air-mint #EBF4EF`；暗色 `#101724` / `#141416` / `#0F1714`）。
+- 层级：内容卡片 `fill=surface`（不透明 `#FFFFFF`/`#161618`）+ 顶部→底部受光描边 + 柔和阴影，
+  26pt 连续圆角；玻璃控制层（标题栏搜索、侧栏/底栏、玻璃圆钮、主操作胶囊、Toast）使用
+  `glass`/`glass-strong` 半透明面 + 受光描边 (+ `backdrop_blur 16`)；**内容永不使用玻璃**。
+- 圆角同心：卡片 26 → 卡片内边距 14 的 tile 12、内边距 10 的 tile 16 → 图标井 8/9/10/12；
+  圆形按钮 36（直径）；徽章/分段胶囊全圆角。
+- 排版：系统字体栈 Segoe UI Variable Display/Text + Microsoft YaHei UI 回退；字重 400/500/600/700；
+  标题 30 bold、区块/卡片标题 14–17 semibold、正文 13、说明 12 medium/regular（中文不低于 12pt）；
+  数字使用 `tnum` 等宽并给数字主视觉 28 semibold；中文与拉丁/数字间留半角空格。
+- 尺寸：窗口标题栏 60；页面内边距 16；卡片间距 12；指标带 112；卡片工具栏 56；表头 56；行高 38；
+  状态栏 36；导航展开 184 / 收起 48（悬浮玻璃面板：展开 inset 10 / 收起 inset 3）；详情栏默认 348
+  （300–560，room floor 280），200ms 过渡；分段胶囊轨道 40、选项 34、选中 surface-2 胶囊 250ms 滑动。
+- 滚动条：10px 透明轨道、4px（悬停 6px）圆角 3 滑块、最小 17px、常显。
+- 动效：页面 160ms、详情宽度 200ms、分段胶囊 250ms、图标 240–620ms、Spinner 1200ms。
+- 图标：Lucide SVG（2px 描边），仅作为功能性图标；不使用 emoji/插图/Apple 素材。
 
 ## 6. 性能目标
 
@@ -145,15 +180,18 @@
 
 ## 7. 约束与已知偏离
 
-- Rune 为 pre-release：只支持固定 `dev` rev；升级需同步全部 `[patch.crates-io]`。
-- 工作区级补丁会同时替换其他端使用的 `winit`/`wgpu-hal`/`naga` 等；已用
-  `cargo check --workspace` 验证 egui / iced / Slint / CPUI / Dioxus 仍可构建。
-- 自绘标题栏使用 Rune 的 `Titlebar::new(48).controls(false)`，保留系统缩放边缘、Aero Snap、
-  Alt+Space 与右键系统菜单。最大化按钮通过 Win32 子类化把客户区命中改为 `HTMAXBUTTON`：
-  Windows 11 Snap Layouts 浮出可用，最大化/还原点击由应用在该子类中接管；Windows 10 保持
-  普通按钮行为。
-- 文本栅格由 Rune（Parley + DirectWrite 后端）完成，字形亚像素与 GPUI 的 DirectWrite 结果
-  存在不可消除的差异；字号、行高、列宽与换行规则一致。
+- Rune 为 pre-release：只支持固定 `dev` rev；2026-12-22 起升级到 `62eb9134`，旧版工作区级
+  `[patch.crates-io]` 已退役，升级时只需同步 `rune` rev 并重跑 `cargo check --workspace`。
+- `apps/desktop-rune` 关闭了默认特性，必须显式启用 `virtual-list`；验证构建额外启用
+  `rune-tooling`（打开 `--snap`/`--tree`/`--script`）。
+- 自绘标题栏使用 Rune 的 `Titlebar::new(60).controls(false)` 并按「空气感玻璃」重排，保留系统
+  缩放边缘、Aero Snap、Alt+Space 与右键系统菜单。最大化按钮通过 Win32 子类化把客户区命中改为
+  `HTMAXBUTTON`（右侧 inset 54 = 右边距 12 + 关闭 36 + 间距 6、尺寸 36×36、顶部 12）：
+  Windows 11 Snap Layouts 浮出可用，最大化/还原点击由应用在该子类中接管；Windows 10 保持普通按钮行为。
+- 视觉设计语言采用受 Apple iOS 26 启发的「空气感玻璃」规范，因此不再与 GPUI 逐像素对齐；
+  功能、状态机、信息架构、键盘与持久化仍以 GPUI 为基准。
+- 文本栅格由 Rune 的 DirectWrite 模式完成；字体族/字号/字重/换行由同一套 `TextStyles` 管理，
+  字形亚像素与其他桌面端存在不可消除的差异。
 - 滚轮显式配置为 `wheel_line(100.0)`、`wheel_glide(true)`、`WheelCurve::Chromium`，与 GPUI
   的每格 100px、`cubic-bezier(0.42, 0, 0.58, 1)`、6–12 帧时长使用同一组常量；触摸板像素
   滚动与 Shift+滚轮横向滚动一致。Rune 的时长按设备像素归一，175% DPI 下单格比 GPUI 少约
@@ -161,9 +199,8 @@
 - 自绘滚动条轨道空白单击按 90% 视口翻页（与 Rune `scroll_page` 一致），滑块拖动行为不变。
 - 列换位拖动显示 2px 插入位置指示线，落点与松手后实际换位一致；列宽拖拽指示线、悬停边缘线
   保持原样。
-- Rune 的滚动条为应用自绘（10px 轨道、4/6px 滑块、Live 绑定零提交滚动帧），与 GPUI
-  的 `ScrollbarTheme` 配置同参数。
-- Rune 的 tooltip（`El::help`）延迟/动画由框架控制，内容与 GPUI 一致。
+- Rune 的滚动条为应用自绘（10px 轨道、4/6px 滑块、Live 绑定零提交滚动帧）。
+- Rune 的 tooltip（`El::help`）延迟/动画由框架控制，内容与其他端一致。
 - 内存：Rune 在 Windows/175% DPI 下的 wgpu + 文本/渲染栈固定开销明显高于 GPUI；同机实测
   500 行 Working Set 约 201 MB（quick 202.7 / release 201.6；GPUI 85.2 MB），Private 约
   199 MB（quick 198.5 / release 199.1；GPUI 73.4 MB），裁剪特性、字体链、GPU 子分配与

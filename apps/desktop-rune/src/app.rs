@@ -324,7 +324,6 @@ pub struct ForkSyncApp {
     pub mica: bool,
     pub window_save_due: Option<Instant>,
     pub last_saved: Option<SavedWindow>,
-    pub toast_deadline: Option<Instant>,
 }
 
 impl ForkSyncApp {
@@ -370,7 +369,6 @@ impl ForkSyncApp {
             mica: boot.mica,
             window_save_due: None,
             last_saved: None,
-            toast_deadline: None,
         };
         if app.state.fixture {
             app.state.install_fixture();
@@ -595,7 +593,7 @@ impl ForkSyncApp {
     }
 
     pub fn scroll_to_row(&mut self, index: usize, tx: &mut Tx) {
-        let row_height = gfs_state::layout::ROW_HEIGHT;
+        let row_height = crate::theme::ROW_HEIGHT;
         let height = self.scroll_cells.viewport.get()[1].max(120.);
         let rows = self.state.table.cells.len();
         let max = (rows as f32 * row_height - height).max(0.);
@@ -791,12 +789,13 @@ impl ForkSyncApp {
             self.scroll_to_row(index, tx);
             dirty = true;
         }
-        let toast_wake = self.state.toast.as_ref().map(|toast| toast.deadline);
-        if toast_wake != self.toast_deadline {
-            self.toast_deadline = toast_wake;
-            if toast_wake.is_some() {
-                tx.wake_after(Duration::from_millis(250));
-            }
+        // Toast 到期前持续以 ≤250ms 的间隔唤醒，空闲时也能按时自动消失。
+        if let Some(deadline) = self.state.toast.as_ref().map(|toast| toast.deadline) {
+            let wait = deadline
+                .saturating_duration_since(now)
+                .min(Duration::from_millis(250))
+                .max(Duration::from_millis(16));
+            tx.wake_after(wait);
         }
         if self.state.loading || self.state.checking || self.state.syncing {
             tx.wake_after(Duration::from_millis(16));

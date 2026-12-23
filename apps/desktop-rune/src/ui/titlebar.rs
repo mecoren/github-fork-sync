@@ -1,24 +1,34 @@
-//! 48px 自定义标题栏：应用标识、搜索框、主题切换与窗口按钮。
+//! 60px 透明标题栏：左侧应用标识与 Token，中间玻璃搜索胶囊，右侧 36px 玻璃圆钮
+//! （主题切换 + 最小化/最大化/关闭）。圆钮直接浮在空气网格上，不加深色栏底。
 
 use rune::{Color, El, col, el, icon, row, text};
 
 use crate::{
     app::ForkSyncApp,
     icons,
-    theme::{self, TextStyles},
+    theme::{self, Palette, TextStyles},
     ui::widgets,
 };
 
-pub(crate) const CAPTION_WIDTH: f32 = 46.;
-pub(crate) const CAPTION_HEIGHT: f32 = 32.;
+/// 标题栏右侧圆形窗口按钮：36×36，间距 6，右边距 12。
+pub(crate) const CAPTION_WIDTH: f32 = 36.;
+pub(crate) const CAPTION_HEIGHT: f32 = 36.;
+pub(crate) const CAPTION_GAP: f32 = 6.;
+pub(crate) const CAPTION_RIGHT_MARGIN: f32 = 12.;
+/// 最大化按钮右缘到窗口右缘的距离（关闭按钮 36 + 间距 6 + 右边距 12）。
+pub(crate) const CAPTION_MAX_RIGHT_INSET: f32 = CAPTION_RIGHT_MARGIN + CAPTION_WIDTH + CAPTION_GAP;
+/// 最大化按钮顶缘（垂直居中于 60px 标题栏）。
+pub(crate) const CAPTION_TOP: f32 = (theme::TITLEBAR_HEIGHT - CAPTION_HEIGHT) / 2.;
 
 pub fn render(app: &ForkSyncApp, styles: &TextStyles, _dark: bool) -> El {
     let p = styles.state.palette;
     let center = if app.state.page == gfs_settings::Page::Repos {
+        // center_y 让 36px 搜索胶囊与右侧 36px 窗口圆钮共用同一条水平中轴。
         row()
             .grow(1.)
             .h_full()
             .min_w(0.)
+            .center_y()
             .child(el().grow(1.).h_full().window_drag())
             .child(search_box(app, styles))
             .child(el().grow(1.).h_full().window_drag())
@@ -38,21 +48,30 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles, _dark: bool) -> El {
         .child(
             row()
                 .h_full()
-                .pl(12.)
-                .pr(4.)
+                .pl(16.)
                 .gap(10.)
                 .center_y()
                 .window_drag()
-                .child(icon(&icons::GIT_FORK, 24.).color(p.accent))
+                .child(widgets::icon_well(
+                    &p,
+                    &icons::GIT_FORK,
+                    30.,
+                    9.,
+                    16.,
+                    p.ink,
+                ))
                 .child(
                     text("GitHub Fork 同步")
-                        .font(styles.plain(14.))
+                        .font(styles.semibold(15.))
                         .color(p.ink),
                 )
+                .child(widgets::dot(p.faint, 3.))
                 .child(
                     text(app.active_token_name().unwrap_or("未选择 Token").to_owned())
-                        .font(styles.plain(12.))
-                        .color(p.muted),
+                        .font(styles.medium(12.))
+                        .color(p.muted)
+                        .max_w(170.)
+                        .truncate(),
                 ),
         )
         .child(center)
@@ -61,20 +80,16 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles, _dark: bool) -> El {
 
 fn search_box(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let p = styles.state.palette;
-    let width = (app.window_size.get()[0] * 0.3).clamp(180., 480.);
+    let width = (app.window_size.get()[0] * 0.32).clamp(220., 480.);
     let placeholder = "搜索仓库…";
     let filled = !app.state.query.trim().is_empty();
     let empty = app.search.text.is_empty();
     let focused = app.search_focused;
-    let (border, background) = if filled {
-        (p.accent.alpha(0.55), theme::mix(p.control, p.accent, 0.09))
-    } else {
-        (p.stroke, p.layer_strong)
-    };
-    let hint_width = rune::text::measure("Ctrl+F", &[], styles.plain(11.), None).0 + 10. + 2. + 8.;
-    let hint = empty && !focused && width >= 220.;
+    let hint_width = rune::text::measure("Ctrl+F", &[], styles.medium(12.), None).0 + 12. + 2. + 8.;
+    let hint = empty && !focused && width >= 260.;
     let input = rune::text_input(&app.search, styles.plain(13.))
         .key("search")
+        .label("搜索仓库")
         .single_line()
         .on_edit(|app: &mut ForkSyncApp| &mut app.search)
         .on_input_change(|app: &mut ForkSyncApp, _tx| {
@@ -88,28 +103,36 @@ fn search_box(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .min_w(0.)
         // 不设 h_full：拉伸高度会让文字贴顶；由外层 row 的 center_y 垂直居中。
         .color(p.ink)
-        .caret(p.ink, p.accent.alpha(0.25));
+        .caret(p.accent, p.accent.alpha(0.16));
 
     let mut face = row()
-        .h_full()
-        .radius(4.)
-        .border(1., border)
-        .fill(background)
-        .pl(9.)
-        .pr(7.)
-        .gap(9.)
+        .key("toolbar-search")
+        .w(width)
+        .h(36.)
+        .radius(18.)
+        .continuous_corners()
+        .fill(if focused { p.glass_hover } else { p.control })
+        .pl(12.)
+        .pr(8.)
+        .gap(8.)
         .center_y()
         .no_window_drag();
-    if !filled && !focused {
-        face = face.hover_fill(theme::mix(p.layer_strong, p.accent, 0.05));
+    if focused {
+        face = face
+            .border(1.25, p.accent.alpha(0.65))
+            .shadow(2., 10., p.shadow);
+    } else {
+        face = face
+            .border_gradient(0.75, p.glass_rim_top, p.glass_rim_bottom)
+            .hover_fill(p.glass_hover);
     }
     if empty {
         face = face.child(
             row()
                 .pin(
-                    Some(34.),
+                    Some(36.),
                     Some(0.),
-                    Some(if hint { hint_width } else { 12. }),
+                    Some(if hint { hint_width } else { 10. }),
                     Some(0.),
                 )
                 .items_center()
@@ -122,70 +145,81 @@ fn search_box(app: &ForkSyncApp, styles: &TextStyles) -> El {
         );
     }
     face = face
-        .child(icon(&icons::SEARCH, 16.).color(if filled { p.accent } else { p.muted }))
+        .child(icon(&icons::SEARCH, 16.).color(if filled || focused { p.accent } else { p.muted }))
         .child(input);
     if filled {
         face = face.child(
             el().key("search-clear")
-                .size(20., 20.)
+                .size(24., 24.)
                 .center()
-                .radius(3.)
+                .radius(12.)
                 .cursor(rune::Cursor::Pointer)
                 .hover_fill(p.hover)
                 .on_press(|app: &mut ForkSyncApp| {
                     app.search.replace_text("");
                     app.state.clear_search();
                 })
-                .child(icon(&icons::CIRCLE_X, 14.).color(p.faint)),
+                .child(icon(&icons::CIRCLE_X, 14.).color(p.muted)),
         );
     }
     if hint {
         face = face.child(
             el().key("search-hint")
-                .px(5.)
-                .border(1., p.stroke_strong)
-                .radius(3.)
+                .h(22.)
+                .px(6.)
                 .center_y()
-                .child(text("Ctrl+F").font(styles.plain(11.)).color(p.faint)),
+                .border(1., p.stroke)
+                .radius(6.)
+                .fill(p.tile)
+                .child(text("Ctrl+F").font(styles.medium(12.)).color(p.muted)),
         );
     }
+    face
+}
 
-    let edge = if focused {
-        Some(2.)
-    } else if filled {
-        Some(1.)
-    } else {
-        None
-    };
-    let mut outer = col().key("toolbar-search").w(width).h(32.).child(face);
-    if edge.is_none() {
-        outer = outer.child(widgets::control_edge(&p));
-    } else {
-        outer = outer.child(widgets::accent_edge(p.accent, edge.unwrap_or(1.)));
-    }
-    outer
+/// 36px 玻璃圆钮外壳：悬浮在空气网格上，带顶部受光描边与极轻阴影。
+fn glass_circle(palette: &Palette) -> El {
+    col()
+        .w(CAPTION_WIDTH)
+        .h(CAPTION_HEIGHT)
+        .radius(18.)
+        .continuous_corners()
+        .center()
+        .fill(palette.control)
+        .border_gradient(0.75, palette.glass_rim_top, palette.glass_rim_bottom)
+        .shadow(2., 10., palette.shadow)
+        .no_window_drag()
+        .hover_fill(palette.glass_hover)
+        .press_fill(palette.glass_press)
 }
 
 fn caption_cluster(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let p = styles.state.palette;
-    let theme_toggle = caption_face("theme-toggle", app, styles)
+    let theme_toggle = glass_circle(&p)
+        .key("theme-toggle")
+        .cursor(rune::Cursor::Pointer)
         .on_press(|app: &mut ForkSyncApp| app.toggle_theme())
         .help("切换主题")
+        .on_hover(|app: &mut ForkSyncApp| app.start_icon("theme-toggle", false))
         .child(widgets::moving_icon_drawn(
             app,
             "theme-toggle",
             &icons::CONTRAST,
             p.ink,
-            16.,
+            17.,
         ));
-    let minimize = caption_face("caption-min", app, styles)
+    let minimize = glass_circle(&p)
+        .key("caption-min")
+        .cursor(rune::Cursor::Pointer)
         .on_press(|_app: &mut ForkSyncApp, tx: &mut rune::Tx| tx.minimize())
         .child(
-            icon(&icons::WINDOW_MINIMIZE, 14.)
+            icon(&icons::WINDOW_MINIMIZE, 15.)
                 .color(p.ink)
                 .icon_one_color(),
         );
-    let maximize = caption_face("caption-max", app, styles)
+    let maximize = glass_circle(&p)
+        .key("caption-max")
+        .cursor(rune::Cursor::Pointer)
         .on_press(|_app: &mut ForkSyncApp, tx: &mut rune::Tx| tx.toggle_maximized())
         .child(
             icon(
@@ -194,31 +228,28 @@ fn caption_cluster(app: &ForkSyncApp, styles: &TextStyles) -> El {
                 } else {
                     &icons::WINDOW_MAXIMIZE
                 },
-                14.,
+                15.,
             )
             .color(p.ink)
             .icon_one_color(),
         );
-    let close = col()
+    let close = glass_circle(&p)
         .key("caption-close")
-        .w(CAPTION_WIDTH)
-        .h(CAPTION_HEIGHT)
-        .center()
-        .no_window_drag()
+        .cursor(rune::Cursor::Pointer)
+        .hover_fill(p.ember)
+        .press_fill(theme::mix(p.ember, p.on_danger, 0.12))
         .hover_group()
-        .hover_fill(p.danger)
-        .press_fill(p.danger.alpha(0.9))
         .on_press(|_app: &mut ForkSyncApp, tx: &mut rune::Tx| tx.close_window())
         .child(
-            el().size(14., 14.)
+            el().size(15., 15.)
                 .child(
-                    icon(&icons::WINDOW_CLOSE, 14.)
+                    icon(&icons::WINDOW_CLOSE, 15.)
                         .color(p.ink)
                         .icon_one_color()
                         .group_opacity(1., 0.),
                 )
                 .child(
-                    icon(&icons::WINDOW_CLOSE, 14.)
+                    icon(&icons::WINDOW_CLOSE, 15.)
                         .pin(Some(0.), Some(0.), Some(0.), Some(0.))
                         .color(p.on_danger)
                         .icon_one_color()
@@ -226,39 +257,27 @@ fn caption_cluster(app: &ForkSyncApp, styles: &TextStyles) -> El {
                 ),
         );
 
-    col()
-        .h_full()
+    row()
+        .pr(CAPTION_RIGHT_MARGIN)
+        .gap(10.)
+        .center_y()
+        .child(theme_toggle)
         .child(
             row()
-                .h(CAPTION_HEIGHT)
-                .child(theme_toggle)
+                .gap(CAPTION_GAP)
+                .center_y()
                 .child(minimize)
                 .child(maximize)
                 .child(close),
         )
-        .child(el().w_full().grow(1.).window_drag())
 }
 
-fn caption_face(key: &'static str, app: &ForkSyncApp, styles: &TextStyles) -> El {
-    let p = styles.state.palette;
-    let control = match key {
-        "theme-toggle" => "theme-toggle",
-        "caption-min" => "caption-min",
-        _ => "caption-max",
-    };
-    let _ = app;
-    col()
-        .key(key)
-        .w(CAPTION_WIDTH)
-        .h(CAPTION_HEIGHT)
-        .center()
-        .no_window_drag()
-        .hover_fill(p.control_hover)
-        .press_fill(p.press)
-        .on_hover(move |app: &mut ForkSyncApp| app.start_icon(control, false))
-}
-
+/// 透明的窗口拖拽热区：供调试或覆盖层复用。
 #[allow(dead_code)]
 fn transparent() -> Color {
     Color::TRANSPARENT
 }
+
+/// 让 `el()` 的未使用告警保持安静（本文件只在需要时用 col/row 组合）。
+#[allow(dead_code)]
+fn _unused(_: El) {}

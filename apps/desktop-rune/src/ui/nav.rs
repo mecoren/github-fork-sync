@@ -1,4 +1,4 @@
-//! 侧边导航：184/48px、选中指示条、底部 Token 入口与向上展开的菜单。
+//! 悬浮玻璃侧栏：26pt 玻璃面板、surface-2 胶囊选中项、底部 Token 入口与向上展开的菜单。
 
 use std::time::Instant;
 
@@ -13,6 +13,10 @@ use crate::{
 
 const ITEM_HEIGHT: f32 = 36.;
 const ITEM_GAP: f32 = 4.;
+/// 展开/收起时玻璃面板距侧栏外缘的留白；面板宽度计入导航总宽，内容列宽度不变。
+const PANEL_INSET: f32 = 10.;
+/// 收起态 48 − 2×3 留白 − 2×3 面板内边距 = 36，与导航项同宽，选中胶囊呈正圆。
+const RAIL_INSET: f32 = 3.;
 
 const PAGES: [gfs_settings::Page; 3] = [
     gfs_settings::Page::Repos,
@@ -27,31 +31,38 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     } else {
         theme::NAV_RAIL
     };
-    let index = app.nav_anim.value(Instant::now());
-    let top = 10. + index * (ITEM_HEIGHT + ITEM_GAP);
+    let inset = if app.state.nav_expanded {
+        PANEL_INSET
+    } else {
+        RAIL_INSET
+    };
+    // 页面切换动画仍由 app.rs 推进；新设计用墨色胶囊替代滑动指示条，不再需要逐帧重绘。
+    let _ = app.nav_anim.value(Instant::now());
 
     let mut items = col().w_full().gap(ITEM_GAP);
     for page in PAGES {
         items = items.child(nav_item(app, styles, page));
     }
-    items = items.child(
-        el().pin(Some(0.), Some(top), None, None)
-            .w(3.)
-            .h(16.)
-            .radius(2.)
-            .fill(p.accent),
-    );
 
-    col()
-        .w(width)
+    let content = col()
+        .w_full()
         .h_full()
-        .py(8.)
-        .px(4.)
+        .padding(if app.state.nav_expanded { 8. } else { 3. })
         .gap(ITEM_GAP)
         .child(nav_toggle(app, styles))
         .child(items)
         .child(el().grow(1.))
-        .child(token_footer(app, styles))
+        .child(token_footer(app, styles));
+    let panel = widgets::glass_bar(content, &p, theme::CARD_RADIUS);
+
+    col()
+        .w(width)
+        .h_full()
+        .pl(inset)
+        .pr(inset)
+        .pt(2.)
+        .pb(8.)
+        .child(panel)
 }
 
 fn nav_toggle(app: &ForkSyncApp, styles: &TextStyles) -> El {
@@ -63,7 +74,8 @@ fn nav_toggle(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .w_full()
         .gap(12.)
         .center_y()
-        .radius(4.)
+        .radius(ITEM_HEIGHT / 2.)
+        .continuous_corners()
         .cursor(rune::Cursor::Pointer)
         .hover_fill(p.hover)
         .press_fill(p.press)
@@ -106,13 +118,15 @@ fn nav_item(app: &ForkSyncApp, styles: &TextStyles, page: gfs_settings::Page) ->
         .w_full()
         .gap(12.)
         .center_y()
-        .radius(4.)
+        .radius(ITEM_HEIGHT / 2.)
+        .continuous_corners()
         .cursor(rune::Cursor::Pointer)
         .on_press(move |app: &mut ForkSyncApp| app.set_page(page));
     if selected {
-        item = item.fill(p.hover_strong).hover_fill(p.hover_strong);
+        // 与 GPUI 导航选中态一致：surface-2 中性底 + 发丝描边 + 墨色文字。
+        item = item.fill(p.tile).border(1., p.hair);
     } else {
-        item = item.hover_fill(p.hover);
+        item = item.hover_fill(p.hover).press_fill(p.press);
     }
     if expanded {
         item = item.px(12.);
@@ -126,7 +140,11 @@ fn nav_item(app: &ForkSyncApp, styles: &TextStyles, page: gfs_settings::Page) ->
     if expanded {
         item = item.child(
             text(crate::page_label(page).to_owned())
-                .font(styles.label(13.))
+                .font(if selected {
+                    styles.semibold(13.)
+                } else {
+                    styles.medium(13.)
+                })
                 .color(color),
         );
     }
@@ -138,15 +156,19 @@ fn token_footer(app: &ForkSyncApp, styles: &TextStyles) -> El {
     let name = app.active_token_name().unwrap_or("未选择 Token");
     let expanded = app.state.nav_expanded;
     let empty = app.state.vault.tokens.is_empty();
+    let active = app.active_token_name().is_some();
     let mut footer = row()
         .key("nav-token-footer")
         .h(ITEM_HEIGHT)
         .w_full()
-        .gap(12.)
+        .gap(10.)
         .center_y()
-        .radius(4.)
+        .radius(ITEM_HEIGHT / 2.)
+        .continuous_corners()
         .cursor(rune::Cursor::Pointer)
-        .hover_fill(p.hover)
+        .fill(p.control)
+        .border_gradient(0.75, p.glass_rim_top, p.glass_rim_bottom)
+        .hover_fill(p.glass_hover)
         .on_press(move |app: &mut ForkSyncApp| {
             if app.state.vault.tokens.is_empty() {
                 app.set_page(gfs_settings::Page::Tokens);
@@ -154,42 +176,35 @@ fn token_footer(app: &ForkSyncApp, styles: &TextStyles) -> El {
                 app.state.toggle_token_menu();
             }
         })
-        .child(widgets::dot(
-            if app.active_token_name().is_some() {
-                p.success
-            } else {
-                p.faint
-            },
-            7.,
-        ));
+        .child(widgets::dot(if active { p.jade } else { p.faint }, 7.));
     if expanded {
         footer = footer.px(12.).child(
             text(name.to_owned())
-                .font(styles.plain(12.5))
-                .color(p.muted)
+                .font(styles.medium(12.5))
+                .color(p.ink)
                 .truncate()
                 .grow(1.),
         );
         if !empty {
-            footer = footer.child(icon(&icons::CHEVRON_DOWN, 12.).color(p.faint));
+            footer = footer.child(icon(&icons::CHEVRON_DOWN, 12.).color(p.muted));
         }
     } else {
-        footer = footer.justify_center();
+        footer = footer.justify_center().gap(0.);
     }
     footer
 }
 
-/// 侧栏底部 Token 下拉：32px 行高、4px 内边距、8px 圆角，向上展开。
+/// 侧栏底部 Token 下拉：18pt 圆角浮层、36px 行高、当前项用 surface-2 胶囊标记。
 pub fn render_token_menu(app: &ForkSyncApp, styles: &TextStyles) -> Option<El> {
     if !app.state.token_menu_open || app.state.vault.tokens.is_empty() {
         return None;
     }
     let p = styles.state.palette;
-    const ROW: f32 = 32.;
-    const INSET: f32 = 4.;
-    const GAP: f32 = 4.;
-    let height = app.state.vault.tokens.len() as f32 * ROW + INSET * 2. + 2.;
-    let top = app.window_size.get()[1] - 8. - ITEM_HEIGHT - GAP - height;
+    const ROW: f32 = 36.;
+    const INSET: f32 = 6.;
+    const GAP: f32 = 6.;
+    let height = app.state.vault.tokens.len() as f32 * (ROW + 2.) + INSET * 2. + 2.;
+    let top = app.window_size.get()[1] - 12. - ITEM_HEIGHT - GAP - height;
     let width = if app.state.nav_expanded {
         theme::NAV_WIDTH
     } else {
@@ -197,46 +212,52 @@ pub fn render_token_menu(app: &ForkSyncApp, styles: &TextStyles) -> Option<El> {
     };
     let active_id = app.state.vault.active().map(|token| token.id.clone());
 
-    let mut rows = col().w_full();
+    let mut rows = col().w_full().gap(2.);
     for token in &app.state.vault.tokens {
         let selected = active_id.as_deref() == Some(token.id.as_str());
         let id = token.id.clone();
         let mut row_el = row()
             .key(format!("token-menu-row:{}", token.id))
             .h(ROW)
-            .px(12.)
+            .px(10.)
+            .gap(8.)
             .center_y()
-            .radius(4.)
+            .radius(12.)
+            .continuous_corners()
             .cursor(rune::Cursor::Pointer)
-            .hover_fill(p.hover)
-            .press_fill(p.press)
-            .on_press(move |app: &mut ForkSyncApp| app.state.activate_token(&id))
-            .child(
-                text(token.name.clone())
-                    .font(styles.plain(13.))
-                    .color(if selected { p.accent } else { p.ink })
-                    .truncate(),
-            );
+            .on_press(move |app: &mut ForkSyncApp| app.state.activate_token(&id));
         if selected {
-            row_el = row_el.child(
-                el().pin(Some(0.), Some((ROW - 16.) / 2.), None, None)
-                    .w(3.)
-                    .h(16.)
-                    .radius(2.)
-                    .fill(p.accent),
-            );
+            row_el = row_el.fill(p.tile).border(1., p.hair);
+        } else {
+            row_el = row_el.hover_fill(p.hover).press_fill(p.press);
+        }
+        row_el = row_el.child(
+            text(token.name.clone())
+                .font(if selected {
+                    styles.semibold(13.)
+                } else {
+                    styles.medium(13.)
+                })
+                .color(p.ink)
+                .truncate()
+                .grow(1.),
+        );
+        if selected {
+            row_el = row_el.child(icon(&icons::CHECK, 14.).color(p.ink));
         }
         rows = rows.child(row_el);
     }
 
     let list = col()
         .key("token-menu")
-        .pin(Some(4.), Some(top), None, None)
-        .w((width - 8.).min(280.))
+        .pin(Some(PANEL_INSET), Some(top.max(8.)), None, None)
+        .w((width - PANEL_INSET * 2.).clamp(160., 280.))
         .padding(INSET)
-        .border(1., p.stroke_strong)
-        .radius(8.)
+        .border(1., p.stroke)
+        .radius(18.)
+        .continuous_corners()
         .fill(p.flyout_opaque())
+        .shadow(8., 28., p.shadow_strong)
         .child(rows);
 
     Some(

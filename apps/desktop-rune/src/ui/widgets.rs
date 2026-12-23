@@ -1,8 +1,9 @@
-//! GPUI 基准的通用控件：按钮、输入框面、分段控件、复选框、加载与空态。
+//! 空气感玻璃通用控件：内容卡片、悬浮玻璃条、胶囊按钮/图标按钮、
+//! 输入框面、中性分段胶囊、徽章、复选框、加载与空态；主题色与 GPUI 一致。
 
 use std::{rc::Rc, time::Instant};
 
-use rune::{Align, Color, El, Icon, col, el, icon, row, text};
+use rune::{Align, BackdropBlur, Color, El, Icon, col, el, icon, row, text};
 
 use crate::{
     app::ForkSyncApp,
@@ -12,10 +13,22 @@ use crate::{
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
+    /// 次级玻璃胶囊：GPUI `control` 浅面 + 受光描边。
     Plain,
+    /// 主题蓝主操作胶囊（GPUI Primary）。
     Accent,
+    /// 余烬/危险实心胶囊（GPUI Danger），只用于删除等破坏性操作。
     Danger,
+    /// 透明幽灵按钮：仅悬停时出现浅墨洗。
     Ghost,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BadgeTone {
+    Neutral,
+    Positive,
+    Alert,
+    Ink,
 }
 
 fn hsl(color: Color) -> (f32, f32, f32) {
@@ -67,7 +80,7 @@ fn hsl_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
     (hue(h + 1. / 3.), hue(h), hue(h - 1. / 3.))
 }
 
-/// GPUI 的 `filter: brightness(1.08)`：HSL 亮度乘以 1.08。
+/// 亮度提亮 1.08，仅保留给旧调用点（新界面用调色板里的 hover/press 令牌）。
 pub fn brighter(color: Color) -> Color {
     let srgb = Color {
         r: theme::srgb_encode(color.r),
@@ -85,59 +98,100 @@ pub fn brighter(color: Color) -> Color {
     }
 }
 
+struct ToneColors {
+    fill: Color,
+    fg: Color,
+    hover: Color,
+    press: Color,
+    rim_top: Color,
+    rim_bottom: Color,
+    rimmed: bool,
+}
+
 impl Tone {
-    fn colors(self, palette: &Palette) -> (Color, Color, Color) {
-        let clear = palette.background.alpha(0.);
+    fn colors(self, palette: &Palette, enabled: bool) -> ToneColors {
+        let clear = Color::TRANSPARENT;
         match self {
-            Tone::Plain => (palette.control, palette.ink, palette.stroke),
-            Tone::Accent => (palette.accent, palette.on_accent, clear),
-            Tone::Danger => (palette.danger, palette.on_danger, clear),
-            Tone::Ghost => (clear, palette.ink, clear),
-        }
-    }
-
-    fn hover(self, palette: &Palette) -> Color {
-        match self {
-            Tone::Plain => palette.control_hover,
-            Tone::Ghost => palette.hover,
-            Tone::Accent => brighter(palette.accent),
-            Tone::Danger => brighter(palette.danger),
-        }
-    }
-
-    fn press(self, palette: &Palette) -> Color {
-        match self {
-            Tone::Plain | Tone::Ghost => palette.press,
-            Tone::Accent => palette.accent.alpha(0.9),
-            Tone::Danger => palette.danger.alpha(0.9),
+            Tone::Plain => ToneColors {
+                fill: if enabled {
+                    palette.control
+                } else {
+                    palette.control.alpha(0.5)
+                },
+                fg: if enabled { palette.ink } else { palette.faint },
+                hover: palette.glass_hover,
+                press: palette.glass_press,
+                rim_top: palette.glass_rim_top,
+                rim_bottom: palette.glass_rim_bottom,
+                rimmed: true,
+            },
+            Tone::Accent => ToneColors {
+                fill: if enabled {
+                    palette.accent
+                } else {
+                    palette.accent.alpha(0.38)
+                },
+                fg: palette.on_accent,
+                hover: theme::mix(palette.accent, palette.on_accent, 0.10),
+                press: theme::mix(palette.accent, palette.on_accent, 0.18),
+                rim_top: palette.ink_rim_top,
+                rim_bottom: palette.ink_rim_bottom,
+                rimmed: enabled,
+            },
+            Tone::Danger => ToneColors {
+                fill: if enabled {
+                    palette.ember
+                } else {
+                    palette.ember.alpha(0.38)
+                },
+                fg: palette.on_danger,
+                hover: theme::mix(palette.ember, palette.on_danger, 0.10),
+                press: theme::mix(palette.ember, palette.on_danger, 0.18),
+                rim_top: palette.ink_rim_top,
+                rim_bottom: palette.ink_rim_bottom,
+                rimmed: enabled,
+            },
+            Tone::Ghost => ToneColors {
+                fill: clear,
+                fg: if enabled { palette.ink } else { palette.faint },
+                hover: palette.hover,
+                press: palette.press,
+                rim_top: clear,
+                rim_bottom: clear,
+                rimmed: false,
+            },
         }
     }
 }
 
-/// Argus 的 `.btn` 外壳：调用方追加图标/文字。
-pub fn button(key: impl Into<String>, palette: &Palette, tone: Tone, enabled: bool) -> El {
-    let (bg, fg, border) = tone.colors(palette);
-    let bg = if enabled { bg } else { palette.control };
-    let fg = if enabled { fg } else { palette.faint };
+/// 胶囊按钮外壳：36px 高、18px 全圆角、玻璃/主题蓝/危险三种语义。
+pub fn button(
+    key: impl Into<String> + rune::IntoMemoKey,
+    palette: &Palette,
+    tone: Tone,
+    enabled: bool,
+) -> El {
+    let colors = tone.colors(palette, enabled);
     let mut face = row()
         .key(key)
-        .h(32.)
-        .px(12.)
+        .h(36.)
+        .px(14.)
         .gap(6.)
         .center_y()
         .justify_center()
-        .radius(4.)
-        .border(1., border)
-        .fill(bg)
-        .color(fg)
+        .radius(18.)
+        .continuous_corners()
+        .fill(colors.fill)
+        .color(colors.fg)
         .disabled(!enabled);
+    if colors.rimmed {
+        face = face.border_gradient(0.75, colors.rim_top, colors.rim_bottom);
+    }
     if enabled {
         face = face
-            .hover_fill(tone.hover(palette))
-            .press_fill(tone.press(palette));
-    }
-    if tone == Tone::Plain {
-        face = face.child(control_edge(palette));
+            .cursor(rune::Cursor::Pointer)
+            .hover_fill(colors.hover)
+            .press_fill(colors.press);
     }
     face
 }
@@ -145,7 +199,7 @@ pub fn button(key: impl Into<String>, palette: &Palette, tone: Tone, enabled: bo
 #[allow(clippy::too_many_arguments)]
 pub fn icon_text_button(
     app: &ForkSyncApp,
-    key: impl Into<String>,
+    key: impl Into<String> + rune::IntoMemoKey,
     control: &str,
     glyph: &'static Icon,
     label: impl Into<String>,
@@ -155,19 +209,20 @@ pub fn icon_text_button(
     busy: bool,
     enabled: bool,
 ) -> El {
-    let (_, fg, _) = tone.colors(palette);
-    let fg = if enabled { fg } else { palette.faint };
+    let color = tone.colors(palette, enabled).fg;
     let leading = if busy {
-        loading_spinner(&format!("button:{control}"), 16., fg)
+        loading_spinner(&format!("button:{control}"), 16., color)
     } else {
-        moving_icon_drawn(app, control, glyph, fg, 16.)
+        moving_icon_drawn(app, control, glyph, color, 16.)
     };
-    let face = button(key, palette, tone, enabled).child(leading).child(
-        text(label.into())
-            .font(styles.label(13.))
-            .color(fg)
-            .truncate(),
-    );
+    let font = if tone == Tone::Accent {
+        styles.semibold(13.)
+    } else {
+        styles.medium(13.)
+    };
+    let face = button(key, palette, tone, enabled)
+        .child(leading)
+        .child(text(label.into()).font(font).color(color).truncate());
     if enabled {
         let control = control.to_owned();
         face.on_hover(move |app: &mut ForkSyncApp| app.start_icon(&control, false))
@@ -178,7 +233,7 @@ pub fn icon_text_button(
 
 pub fn icon_button(
     app: &ForkSyncApp,
-    key: impl Into<String>,
+    key: impl Into<String> + rune::IntoMemoKey,
     control: &str,
     glyph: &'static Icon,
     palette: &Palette,
@@ -188,11 +243,11 @@ pub fn icon_button(
     icon_button_tinted(app, key, control, glyph, palette, tone, enabled, None)
 }
 
-/// 图标按钮，可指定图标色（详情栏开关打开时用主题色）。
+/// 圆形图标按钮（36×36）；`tint` 可覆盖图标色。
 #[allow(clippy::too_many_arguments)]
 pub fn icon_button_tinted(
     app: &ForkSyncApp,
-    key: impl Into<String>,
+    key: impl Into<String> + rune::IntoMemoKey,
     control: &str,
     glyph: &'static Icon,
     palette: &Palette,
@@ -200,18 +255,52 @@ pub fn icon_button_tinted(
     enabled: bool,
     tint: Option<Color>,
 ) -> El {
-    let (_, fg, _) = tone.colors(palette);
-    let fg = tint.unwrap_or(if enabled { fg } else { palette.faint });
+    let fg = tint.unwrap_or_else(|| tone.colors(palette, enabled).fg);
     let face = button(key, palette, tone, enabled)
-        .w(32.)
+        .w(36.)
+        .h(36.)
         .px(0.)
+        .gap(0.)
+        .radius(18.)
         .justify_center()
-        .child(moving_icon_drawn(app, control, glyph, fg, 16.));
+        .child(moving_icon_drawn(app, control, glyph, fg, 17.));
     if enabled {
         let control = control.to_owned();
         face.on_hover(move |app: &mut ForkSyncApp| app.start_icon(&control, false))
     } else {
         face
+    }
+}
+
+/// 可切换的圆形图标按钮：激活态用 surface-2 (tile) 底 + 墨色图标（GPUI 的中性选中态）。
+pub fn icon_toggle_button(
+    app: &ForkSyncApp,
+    key: impl Into<String> + rune::IntoMemoKey,
+    control: &str,
+    glyph: &'static Icon,
+    palette: &Palette,
+    active: bool,
+    enabled: bool,
+) -> El {
+    if active {
+        let face = button(key, palette, Tone::Plain, enabled)
+            .w(36.)
+            .h(36.)
+            .px(0.)
+            .gap(0.)
+            .radius(18.)
+            .justify_center()
+            .fill(palette.tile)
+            .border(1., palette.hair)
+            .child(moving_icon_drawn(app, control, glyph, palette.ink, 17.));
+        if enabled {
+            let control = control.to_owned();
+            face.on_hover(move |app: &mut ForkSyncApp| app.start_icon(&control, false))
+        } else {
+            face
+        }
+    } else {
+        icon_button(app, key, control, glyph, palette, Tone::Plain, enabled)
     }
 }
 
@@ -227,53 +316,38 @@ pub fn accent_edge(color: Color, width: f32) -> El {
         .fill(color)
 }
 
-/// Argus 的输入框面：32px、4px 圆角。
+/// 输入框面：40px 高、12px 同心圆角（内容卡片 26 − 14 内边距）、tile 底。
+/// 聚焦时用主题蓝描边（与 GPUI 输入框焦点口径一致）。
 #[allow(clippy::too_many_arguments)]
 pub fn input_face(
-    key: impl Into<String>,
+    key: impl Into<String> + rune::IntoMemoKey,
     palette: &Palette,
     styles: &TextStyles,
     focused: bool,
-    filled: bool,
+    _filled: bool,
     placeholder: Option<(&str, f32, f32)>,
     input: El,
 ) -> El {
-    let (border, background) = if filled {
-        (
-            palette.accent.alpha(0.55),
-            theme::mix(palette.control, palette.accent, 0.09),
-        )
+    let border = if focused {
+        palette.accent.alpha(0.72)
     } else {
-        (palette.stroke, palette.layer_strong)
-    };
-    let edge = if focused {
-        Some(2.)
-    } else if filled {
-        Some(1.)
-    } else {
-        None
+        palette.stroke
     };
     let mut face = row()
         .w_full()
         .h_full()
         .center_y()
-        .radius(4.)
-        .border(1., border)
-        .fill(background);
-    if !filled && !focused {
-        face = face.hover_fill(theme::mix(palette.layer_strong, palette.accent, 0.05));
-    }
-    if edge.is_none() {
-        face = face.child(control_edge(palette));
+        .radius(theme::TILE_RADIUS)
+        .continuous_corners()
+        .border(if focused { 1.5 } else { 1. }, border)
+        .fill(palette.tile);
+    if !focused {
+        face = face.hover_fill(theme::mix(palette.tile, palette.ink, 0.035));
     }
     if let Some((text, left, right)) = placeholder {
         face = face.child(input_placeholder(text, left, right, palette, styles));
     }
-    let outer = col().key(key).h(32.).w_full().child(face.child(input));
-    match edge {
-        Some(width) => outer.child(accent_edge(palette.accent, width)),
-        None => outer,
-    }
+    col().key(key).h(40.).w_full().child(face.child(input))
 }
 
 pub fn input_placeholder(
@@ -294,17 +368,78 @@ pub fn input_placeholder(
         )
 }
 
-pub fn card(palette: &Palette) -> El {
-    col()
-        .radius(theme::CARD_RADIUS)
-        .border(1., palette.stroke)
+/// 近白内容卡片：26pt 连续圆角、顶部→底部受光描边、极轻的悬浮阴影，并裁剪子元素。
+pub fn card(root: El, palette: &Palette) -> El {
+    root.radius(theme::CARD_RADIUS)
+        .continuous_corners()
+        .clip_soft(0.)
         .fill(palette.layer)
+        .border_gradient(0.75, palette.rim_top, palette.rim_bottom)
+        .shadow(8., 36., palette.shadow)
+}
+
+/// 悬浮玻璃条（标题栏/侧栏/底栏/详情操作栏）：模糊窗内内容 + 半透明玻璃染 + 受光描边。
+/// 只用于功能控制层，不用于内容卡片。
+pub fn glass_bar(root: El, palette: &Palette, radius: f32) -> El {
+    root.radius(radius)
+        .continuous_corners()
+        .clip_soft(0.)
+        .backdrop_blur(
+            BackdropBlur::new(16.)
+                .saturate(1.5)
+                .brightness(if palette.dark { 1.08 } else { 1.03 }),
+        )
+        .fill(palette.glass_strong)
+        .border_gradient(0.75, palette.glass_rim_top, palette.glass_rim_bottom)
+        .shadow(6., 24., palette.shadow)
+}
+
+/// 玻璃面控件（不额外叠加背景模糊，避免玻璃叠玻璃）：半透明浅面 + 受光描边。
+pub fn glass_control(root: El, palette: &Palette, radius: f32) -> El {
+    root.radius(radius)
+        .continuous_corners()
+        .fill(palette.glass)
+        .border_gradient(0.75, palette.glass_rim_top, palette.glass_rim_bottom)
+}
+
+/// 卡片/列表内的细分割线。
+pub fn hairline(palette: &Palette) -> El {
+    el().w_full().h(1.).fill(palette.hair)
 }
 
 pub fn dot(color: Color, size: f32) -> El {
     el().w(size).h(size).radius(size / 2.).fill(color)
 }
 
+/// 胶囊徽章：中性（tile/钛色）、正向（玉色浅底）、错误（余烬浅底）、选中（墨色）。
+pub fn badge(
+    styles: &TextStyles,
+    palette: &Palette,
+    label: impl Into<String>,
+    tone: BadgeTone,
+) -> El {
+    let (bg, fg) = match tone {
+        BadgeTone::Neutral => (palette.tile, palette.muted),
+        BadgeTone::Positive => (palette.jade_wash, palette.jade),
+        BadgeTone::Alert => (palette.ember_wash, palette.ember),
+        BadgeTone::Ink => (palette.ink, palette.on_ink),
+    };
+    row()
+        .h(24.)
+        .px(10.)
+        .center_y()
+        .radius(12.)
+        .continuous_corners()
+        .fill(bg)
+        .child(
+            text(label.into())
+                .font(styles.medium(12.))
+                .color(fg)
+                .truncate(),
+        )
+}
+
+/// 页面标题：大号系统字体标题 + 钛色副标题，右侧放玻璃圆钮/胶囊。
 pub fn page_header(
     palette: &Palette,
     styles: &TextStyles,
@@ -313,24 +448,22 @@ pub fn page_header(
     actions: El,
 ) -> El {
     row()
-        .h(32.)
         .w_full()
-        .center_y()
+        .items_center()
         .gap(16.)
         .child(
-            row()
+            col()
                 .min_w(0.)
-                .items_baseline()
-                .gap(8.)
+                .gap(2.)
                 .child(
                     text(title.to_owned())
-                        .font(styles.display_line(20., 24.))
+                        .font(styles.display(30.))
                         .color(palette.ink)
                         .truncate(),
                 )
                 .child(
                     text(subtitle.to_owned())
-                        .font(styles.plain(12.))
+                        .font(styles.plain(13.))
                         .color(palette.muted)
                         .truncate(),
                 ),
@@ -339,7 +472,32 @@ pub fn page_header(
         .child(actions)
 }
 
-/// Orbit 加载指示器：细轨道环 + 12 点方向的实心点，1.2 秒一圈。
+/// 卡片/列表行的图标井：tile 底、发丝描边、同心圆角（卡片 26 − 内边距 14/16 ≈ 10–12）。
+pub fn icon_well(
+    palette: &Palette,
+    glyph: &'static Icon,
+    side: f32,
+    radius: f32,
+    glyph_side: f32,
+    color: Color,
+) -> El {
+    el().size(side, side)
+        .radius(radius)
+        .continuous_corners()
+        .fill(palette.tile)
+        .border(1., palette.hair)
+        .center()
+        .child(icon(glyph, glyph_side).color(color))
+}
+
+/// 分组标题：12pt 中字重钛色，用于内容卡片之间的节标题。
+pub fn section_caption(styles: &TextStyles, palette: &Palette, label: &str) -> El {
+    text(label.to_owned())
+        .font(styles.medium(12.))
+        .color(palette.muted)
+}
+
+/// 加载指示器：细轨道环 + 12 点方向的实心点，1.2 秒一圈。
 pub fn loading_spinner(control: &str, side: f32, color: Color) -> El {
     static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
     let start = START.get_or_init(Instant::now);
@@ -353,7 +511,7 @@ pub fn loading_spinner(control: &str, side: f32, color: Color) -> El {
         .child(
             el().pin(Some(0.), Some(0.), Some(0.), Some(0.))
                 .radius(radius)
-                .border(stroke, color.alpha(0.28)),
+                .border(stroke, color.alpha(0.2)),
         )
         .child(
             el().absolute(side / 2. - dot_radius, side / 2. - orbit - dot_radius)
@@ -368,7 +526,10 @@ pub fn loading_state(palette: &Palette, styles: &TextStyles, title: &str, hint: 
     state_layout(
         palette,
         styles,
-        loading_spinner("page-loading", 40., palette.faint),
+        glass_orb(
+            palette,
+            loading_spinner("page-loading", 26., palette.accent),
+        ),
         title,
         hint,
         None,
@@ -386,11 +547,19 @@ pub fn empty_state(
     state_layout(
         palette,
         styles,
-        icon(glyph, 40.).color(palette.faint),
+        glass_orb(palette, icon(glyph, 26.).color(palette.ink)),
         title,
         hint,
         action,
     )
+}
+
+/// 空态/加载态的 64pt 玻璃圆球：唯一允许的「插图」，内部只放墨色线性图标。
+fn glass_orb(palette: &Palette, glyph: El) -> El {
+    glass_control(el().size(64., 64.), palette, 32.)
+        .center()
+        .shadow(4., 16., palette.shadow)
+        .child(glyph)
 }
 
 fn state_layout(
@@ -406,18 +575,27 @@ fn state_layout(
         .h_full()
         .items_center()
         .justify_center()
-        .gap(10.)
+        .gap(12.)
+        // 空态上方的一团空气微光（air-mint @ 0.5），只作氛围，不承载语义。
+        .radial_gradient(
+            [0.5, 0.32],
+            300.,
+            [
+                (0.0, palette.air_mint.alpha(0.55)),
+                (1.0, palette.air_mint.alpha(0.0)),
+            ],
+        )
         .child(leading)
         .child(
             text(title.to_owned())
-                .font(styles.plain(13.5))
+                .font(styles.title(20.))
                 .color(palette.ink),
         )
         .child(
             text(hint.to_owned())
-                .font(styles.plain(12.5))
+                .font(styles.body(14.))
                 .color(palette.muted)
-                .max_w(360.)
+                .max_w(400.)
                 .wrap()
                 .align(Align::Center),
         );
@@ -495,7 +673,8 @@ impl Segment {
     }
 }
 
-/// Argus 分段控件：轨道 + 可滑动的描边胶囊 + 图标/文字选项。
+/// 胶囊分段控件：40px 高轨道（surface 底 + 发丝描边），选中项为 surface-2 (tile)
+/// 胶囊 + 发丝描边与墨色文字，未选项为钛色中字（与 GPUI 的分段配色一致）。
 pub fn segmented(
     app: &ForkSyncApp,
     palette: &Palette,
@@ -538,12 +717,14 @@ pub fn segmented(
 
     let mut track = row()
         .key(format!("segmented:{control}"))
+        .h(40.)
         .items_center()
         .gap(2.)
-        .padding(2.)
-        .radius(6.)
-        .border(1., palette.stroke)
-        .fill(palette.layer)
+        .padding(3.)
+        .radius(20.)
+        .continuous_corners()
+        .border(1., palette.hair)
+        .fill(palette.surface)
         .on_layout_tx({
             let key = track_key.clone();
             move |app: &mut ForkSyncApp, rect, tx| {
@@ -553,20 +734,13 @@ pub fn segmented(
             }
         });
     if let Some((left, width)) = pill {
-        let mut pill = el()
-            .pin(Some(left - 1.), Some(1.), None, Some(1.))
-            .w(width + 2.)
-            .radius(5.)
-            .border(1., palette.stroke)
-            .child(
-                el().w_full()
-                    .h_full()
-                    .radius(4.)
-                    .fill(palette.control_checked),
-            );
-        if palette.control_checked.a >= 1. {
-            pill = pill.shadow(1., 2., Color::BLACK.alpha(0.08));
-        }
+        let pill = el()
+            .pin(Some(left), Some(3.), None, Some(3.))
+            .w(width)
+            .radius(17.)
+            .continuous_corners()
+            .fill(palette.tile)
+            .border(1., palette.hair);
         track = track.child(pill);
     }
 
@@ -576,18 +750,22 @@ pub fn segmented(
         let color = if chosen { palette.ink } else { palette.muted };
         let mut option = row()
             .key(segment.id.clone())
-            .h(26.)
+            .h(34.)
             .center_y()
             .justify_center()
             .gap(6.)
-            .px(if icon_only { 8. } else { 10. })
-            .radius(4.)
+            .px(if icon_only { 0. } else { 12. })
+            .radius(17.)
+            .continuous_corners()
             .cursor(rune::Cursor::Pointer);
+        if icon_only {
+            option = option.w(34.);
+        }
         if chosen && pill.is_none() {
-            option = option.fill(palette.control_checked);
+            option = option.fill(palette.tile).border(1., palette.hair);
         }
         if !chosen {
-            option = option.hover_group().hover_fill(palette.hover);
+            option = option.hover_fill(palette.hover);
         }
         let tip = match segment.count {
             Some(count) if !style.shows_count() => format!("{} {}", segment.label, count),
@@ -625,22 +803,26 @@ pub fn segmented(
             ));
         }
         if style.shows_label() {
-            let mut label = text(segment.label.clone())
-                .font(styles.plain(13.))
-                .color(color)
-                .truncate();
-            if !chosen {
-                label = label.group_color(palette.ink);
-            }
-            option = option.child(label);
+            let font = if chosen {
+                styles.semibold(13.)
+            } else {
+                styles.medium(13.)
+            };
+            option = option.child(
+                text(segment.label.clone())
+                    .font(font)
+                    .color(color)
+                    .truncate(),
+            );
         }
         if let Some(count) = segment.count
             && style.shows_count()
         {
+            let count_color = if chosen { palette.muted } else { palette.faint };
             option = option.child(
                 text(count.to_string())
-                    .font(styles.plain(13.))
-                    .color(palette.faint),
+                    .font(styles.medium(13.))
+                    .color(count_color),
             );
         }
         track = track.child(option);
@@ -652,10 +834,11 @@ pub fn info_row(palette: &Palette, styles: &TextStyles, label: &str, value: El) 
     row()
         .items_start()
         .gap(12.)
-        .py(5.)
+        .px(12.)
+        .py(9.)
         .child(
             text(label.to_owned())
-                .font(styles.plain(12.))
+                .font(styles.medium(12.))
                 .color(palette.muted)
                 .w(76.),
         )
@@ -681,32 +864,29 @@ pub fn moving_icon_drawn(
         .opacity(alpha)
 }
 
-/// 复选框：16×16、4px 圆角、1px 描边；选中为 accent 面 + 11px 对勾。
+/// 复选框：18×18、6px 连续圆角、1.25px 描边；选中为主题蓝面 + 12px 对勾。
 pub fn checkbox(palette: &Palette, checked: bool, indeterminate: bool) -> El {
     let active = checked || indeterminate;
     let mut face = el()
-        .w(16.)
-        .h(16.)
-        .radius(4.)
+        .w(18.)
+        .h(18.)
+        .radius(6.)
+        .continuous_corners()
         .border(
-            1.,
+            1.25,
             if active {
                 palette.accent
             } else {
                 palette.stroke_strong
             },
         )
-        .fill(if active {
-            palette.accent
-        } else {
-            palette.background
-        })
+        .fill(if active { palette.accent } else { palette.tile })
         .items_center()
         .justify_center();
     if checked {
-        face = face.child(icon(&icons::CHECK, 11.).color(palette.on_accent));
+        face = face.child(icon(&icons::CHECK, 12.).color(palette.on_accent));
     } else if indeterminate {
-        face = face.child(el().w(8.).h(1.5).fill(palette.on_accent));
+        face = face.child(el().w(9.).h(2.).radius(1.).fill(palette.on_accent));
     }
     face
 }

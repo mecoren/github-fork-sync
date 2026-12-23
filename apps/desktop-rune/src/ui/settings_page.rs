@@ -1,6 +1,6 @@
-//! 设置页：外观、字号缩放、并发数与关于信息。
+//! 设置页：26pt 内容卡片分组（外观、字号缩放、并发数）与关于信息。
 
-use rune::{El, ScrollSpec, col, el, icon, row, text};
+use rune::{El, ScrollSpec, col, el, row, text};
 
 use gfs_settings::ThemePref;
 
@@ -56,54 +56,56 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
         );
     }
 
-    let about = row()
-        .padding(16.)
-        .gap(12.)
-        .center_y()
-        .radius(6.)
-        .border(1., p.stroke)
-        .fill(p.layer)
-        .child(icon(&icons::INFO, 20.).color(p.accent))
-        .child(
-            col()
-                .gap(4.)
-                .child(
-                    text(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION")))
-                        .font(styles.label(13.))
-                        .color(p.ink),
-                )
-                .child(
-                    text("Rust + Rune · Windows 原生单文件应用")
-                        .font(styles.plain(12.))
-                        .color(p.muted),
-                ),
-        )
-        .child(el().grow(1.))
-        .child(
-            widgets::icon_text_button(
-                app,
-                "open-docs",
-                "open-docs",
-                &icons::SQUARE_ARROW_OUT_UP_RIGHT,
-                "GitHub API 文档",
-                &p,
-                styles,
-                widgets::Tone::Plain,
-                false,
-                true,
-            )
-            .on_press(|_app: &mut ForkSyncApp, tx: &mut rune::Tx| {
-                let _ = tx.open_url(
-                    "https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository",
-                );
-            }),
+    let docs_button = widgets::icon_text_button(
+        app,
+        "open-docs",
+        "open-docs",
+        &icons::SQUARE_ARROW_OUT_UP_RIGHT,
+        "GitHub API 文档",
+        &p,
+        styles,
+        widgets::Tone::Plain,
+        false,
+        true,
+    )
+    .on_press(|_app: &mut ForkSyncApp, tx: &mut rune::Tx| {
+        let _ = tx.open_url(
+            "https://docs.github.com/en/rest/repos/repos#sync-a-fork-branch-with-the-upstream-repository",
         );
+    });
+
+    let about = widgets::card(
+        row()
+            .padding(20.)
+            .gap(14.)
+            .center_y()
+            .child(widgets::icon_well(&p, &icons::INFO, 36., 10., 18., p.ink))
+            .child(
+                col()
+                    .min_w(0.)
+                    .gap(3.)
+                    .child(
+                        text(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION")))
+                            .font(styles.semibold(14.))
+                            .color(p.ink),
+                    )
+                    .child(
+                        text("Rust + Rune · Windows 原生单文件应用")
+                            .font(styles.plain(12.5))
+                            .color(p.muted),
+                    ),
+            )
+            .child(el().grow(1.))
+            .child(docs_button),
+        &p,
+    );
 
     col()
         .w_full()
         .h_full()
         .min_h(0.)
         .padding(theme::PAGE_PADDING)
+        .gap(12.)
         .child(widgets::page_header(
             &p,
             styles,
@@ -116,7 +118,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
                 .grow(1.)
                 .min_h(0.)
                 .scroll(ScrollSpec::default())
-                .mt(12.)
+                .pt(4.)
                 .gap(12.)
                 .child(setting_card(
                     app,
@@ -173,19 +175,29 @@ fn setting_card(
 ) -> El {
     let _ = app;
     let p = styles.state.palette;
-    row()
-        .padding(16.)
-        .gap(16.)
-        .center_y()
-        .radius(6.)
-        .border(1., p.stroke)
-        .fill(p.layer)
-        .child(
-            col()
-                .w(220.)
-                .gap(4.)
-                .child(text(title.to_owned()).font(styles.label(13.)).color(p.ink))
-                .child(text(hint.to_owned()).font(styles.plain(12.)).color(p.muted)),
-        )
-        .child(el().grow(1.).justify_end().child(control))
+    widgets::card(
+        row()
+            .padding(20.)
+            .gap(16.)
+            .center_y()
+            .child(
+                col()
+                    .min_w(0.)
+                    .w(240.)
+                    .gap(3.)
+                    .child(
+                        text(title.to_owned())
+                            .font(styles.semibold(14.))
+                            .color(p.ink),
+                    )
+                    .child(
+                        text(hint.to_owned())
+                            .font(styles.plain(12.5))
+                            .color(p.muted),
+                    ),
+            )
+            .child(el().grow(1.))
+            .child(control),
+        &p,
+    )
 }

@@ -42,14 +42,12 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
     )
     .on_press(|app: &mut ForkSyncApp| app.state.load_repos());
 
-    let mut content = row()
-        .grow(1.)
-        .min_h(0.)
-        .clip_soft(theme::CARD_RADIUS)
-        .radius(theme::CARD_RADIUS)
-        .border(1., p.stroke)
-        .fill(p.layer)
-        .child(table_card(app, styles, table_width, compact_actions));
+    let mut content = widgets::card(row().grow(1.).min_h(0.), &p).child(table_card(
+        app,
+        styles,
+        table_width,
+        compact_actions,
+    ));
     if pane > 0.5 {
         content = content.child(
             el().w(pane)
@@ -65,6 +63,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .h_full()
         .min_h(0.)
         .padding(theme::PAGE_PADDING)
+        .gap(12.)
         .child(widgets::page_header(
             &p,
             styles,
@@ -148,7 +147,7 @@ fn table_card(app: &ForkSyncApp, styles: &TextStyles, table_width: f32, compact:
             "sync-selected",
             &icons::GIT_FORK,
             &p,
-            widgets::Tone::Plain,
+            widgets::Tone::Accent,
             !sync_disabled,
         )
         .help(sync_label);
@@ -197,10 +196,10 @@ fn table_card(app: &ForkSyncApp, styles: &TextStyles, table_width: f32, compact:
     }
 
     let toolbar = row()
-        .h(48.)
+        .h(theme::TOOLBAR_HEIGHT)
         .w_full()
-        .gap(12.)
-        .px(12.)
+        .gap(10.)
+        .px(14.)
         .center_y()
         .child(widgets::segmented(
             app,
@@ -210,7 +209,6 @@ fn table_card(app: &ForkSyncApp, styles: &TextStyles, table_width: f32, compact:
             filter_style,
             scope_segments,
         ))
-        .child(el().w(1.).h(20.).fill(p.stroke))
         .child(widgets::segmented(
             app,
             &p,
@@ -222,19 +220,14 @@ fn table_card(app: &ForkSyncApp, styles: &TextStyles, table_width: f32, compact:
         .child(el().grow(1.))
         .child(actions)
         .child(
-            widgets::icon_button_tinted(
+            widgets::icon_toggle_button(
                 app,
                 "toggle-details",
                 "toggle-details",
                 &icons::PANEL_RIGHT,
                 &p,
-                widgets::Tone::Plain,
+                app.state.settings.value.details_shown,
                 true,
-                Some(if app.state.settings.value.details_shown {
-                    p.accent
-                } else {
-                    p.ink
-                }),
             )
             .help("显示或隐藏详情栏")
             .on_press(|app: &mut ForkSyncApp| app.toggle_details()),
@@ -274,6 +267,7 @@ fn table_card(app: &ForkSyncApp, styles: &TextStyles, table_width: f32, compact:
         .min_h(0.)
         .clip_soft(0.)
         .child(toolbar)
+        .child(el().w_full().h(1.).fill(p.hair))
         .child(col().grow(1.).min_w(0.).min_h(0.).child(body))
 }
 

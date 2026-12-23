@@ -108,9 +108,9 @@ pub fn run() -> anyhow::Result<()> {
             // 映射成 HTMAXBUTTON，Windows 11 才会浮出 Snap Layouts 并接管点击。
             if gfs_platform::supports_snap_layouts() {
                 let button = gfs_platform::window::SnapButton {
-                    right_inset: ui::titlebar::CAPTION_WIDTH,
+                    right_inset: ui::titlebar::CAPTION_MAX_RIGHT_INSET,
                     width: ui::titlebar::CAPTION_WIDTH,
-                    top: (theme::TITLEBAR_HEIGHT - ui::titlebar::CAPTION_HEIGHT) / 2.,
+                    top: ui::titlebar::CAPTION_TOP,
                     height: ui::titlebar::CAPTION_HEIGHT,
                 };
                 let _ = handle.with_raw_handle(|raw| {

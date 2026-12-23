@@ -1,4 +1,4 @@
-//! 令牌页：添加/编辑 Token、当前 Token 列表与显隐、删除确认。
+//! 令牌页：添加/编辑 Token 卡片、26pt 分组的已保存 Token 列表与显隐/删除确认。
 
 use rune::{El, ScrollSpec, col, el, icon, row, text};
 
@@ -17,51 +17,63 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .grow(1.)
         .min_h(0.)
         .scroll(ScrollSpec::default())
-        .mt(12.)
+        .pt(4.)
         .gap(12.)
         .child(add_card(app, styles));
     if app.state.vault.tokens.is_empty() {
         body = body
             .child(
-                text("已保存的 Token（0）")
-                    .font(styles.label(12.))
-                    .color(p.muted)
-                    .my(4.),
+                row()
+                    .px(4.)
+                    .center_y()
+                    .gap(8.)
+                    .child(widgets::section_caption(styles, &p, "已保存的 Token"))
+                    .child(widgets::badge(styles, &p, "0", widgets::BadgeTone::Neutral)),
             )
-            .child(
-                text("还没有保存任何 Token。")
-                    .font(styles.plain(12.5))
-                    .color(p.faint)
-                    .py(28.)
-                    .w_full()
-                    .align(rune::Align::Center),
-            );
+            .child(widgets::card(
+                col().w_full().py(36.).items_center().child(
+                    text("还没有保存任何 Token。")
+                        .font(styles.body(13.))
+                        .color(p.muted),
+                ),
+                &p,
+            ));
     } else {
         body = body.child(
-            text(format!(
-                "已保存的 Token（{}）",
-                app.state.vault.tokens.len()
-            ))
-            .font(styles.label(12.))
-            .color(p.muted)
-            .my(4.),
+            row()
+                .px(4.)
+                .center_y()
+                .gap(8.)
+                .child(widgets::section_caption(styles, &p, "已保存的 Token"))
+                .child(widgets::badge(
+                    styles,
+                    &p,
+                    app.state.vault.tokens.len().to_string(),
+                    widgets::BadgeTone::Neutral,
+                )),
         );
-        for token in &app.state.vault.tokens {
-            body = body.child(token_card(app, styles, token));
+        let mut rows = col().w_full();
+        for (index, token) in app.state.vault.tokens.iter().enumerate() {
+            if index > 0 {
+                rows = rows.child(el().mx(16.).h(1.).fill(p.hair));
+            }
+            rows = rows.child(token_card(app, styles, token));
         }
+        body = body.child(widgets::card(rows, &p));
     }
     body = body.child(
-        col()
-            .mt(8.)
-            .padding(12.)
-            .radius(6.)
-            .fill(p.layer)
-            .border(1., p.stroke)
+        row()
+            .px(4.)
+            .gap(8.)
+            .items_start()
+            .child(icon(&icons::INFO, 14.).color(p.faint))
             .child(
                 text("Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。")
-                    .font(styles.plain(11.5))
-                    .color(p.muted)
-                    .wrap(),
+                    .font(styles.plain(12.))
+                    .color(p.faint)
+                    .wrap()
+                    .grow(1.)
+                    .min_w(0.),
             ),
     );
 
@@ -70,6 +82,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .h_full()
         .min_h(0.)
         .padding(theme::PAGE_PADDING)
+        .gap(12.)
         .child(widgets::page_header(
             &p,
             styles,
@@ -80,7 +93,7 @@ pub fn render(app: &ForkSyncApp, styles: &TextStyles) -> El {
         .child(body)
 }
 
-/// 文本输入框：与标题栏搜索框同一套 32px 面。
+/// 文本输入框：与内容卡片同光的 40px 圆角面、tile 底、聚焦墨色描边。
 fn text_field(
     app: &ForkSyncApp,
     styles: &TextStyles,
@@ -108,7 +121,7 @@ fn text_field(
         .min_w(0.)
         // 不设 h_full：拉伸高度会让文字贴顶；由外层 row 的 center_y 垂直居中。
         .color(p.ink)
-        .caret(p.ink, p.accent.alpha(0.25));
+        .caret(p.accent, p.accent.alpha(0.16));
     input = match focus_kind {
         0 => input
             .on_edit(|app: &mut ForkSyncApp| &mut app.token_name)
@@ -123,13 +136,20 @@ fn text_field(
                 app.token_value_focused = focused;
             }),
     };
-    let mut inner = row().grow(1.).h_full().min_w(0.).center_y().child(input);
+    let mut inner = row()
+        .grow(1.)
+        .h_full()
+        .min_w(0.)
+        .px(12.)
+        .center_y()
+        .child(input);
     if focus_kind != 0 {
         inner = inner.child(
             el().key("token-reveal")
-                .size(22., 22.)
+                .size(28., 28.)
                 .center()
-                .radius(3.)
+                .radius(14.)
+                .continuous_corners()
                 .cursor(rune::Cursor::Pointer)
                 .hover_fill(p.hover)
                 .on_press(|app: &mut ForkSyncApp| {
@@ -149,15 +169,16 @@ fn text_field(
         );
         inner = inner.child(
             el().key("token-clear")
-                .size(22., 22.)
+                .size(28., 28.)
                 .center()
-                .radius(3.)
+                .radius(14.)
+                .continuous_corners()
                 .cursor(rune::Cursor::Pointer)
                 .hover_fill(p.hover)
                 .on_press(|app: &mut ForkSyncApp| {
                     app.token_value.replace_text("");
                 })
-                .child(icon(&icons::CIRCLE_X, 14.).color(p.faint)),
+                .child(icon(&icons::CIRCLE_X, 14.).color(p.muted)),
         );
     }
     widgets::input_face(
@@ -166,7 +187,7 @@ fn text_field(
         styles,
         focused,
         filled,
-        (!filled).then_some((placeholder, 10., 10.)),
+        (!filled).then_some((placeholder, 12., 12.)),
         inner,
     )
 }
@@ -210,71 +231,81 @@ fn add_card(app: &ForkSyncApp, styles: &TextStyles) -> El {
                     app.token_value.replace_text("");
                     app.token_value_revealed = false;
                 })
-                .child(text("取消").font(styles.label(13.)).color(p.ink)),
+                .child(text("取消").font(styles.medium(13.)).color(p.ink)),
         );
     }
 
-    col()
-        .padding(16.)
-        .radius(6.)
-        .border(
-            1.,
-            if editing {
-                p.accent.alpha(0.6)
+    let mut title = row()
+        .center_y()
+        .gap(10.)
+        .child(widgets::icon_well(
+            &p,
+            &icons::KEY_ROUND,
+            32.,
+            9.,
+            16.,
+            p.ink,
+        ))
+        .child(
+            text(if editing {
+                "编辑 Token"
             } else {
-                p.stroke
-            },
-        )
-        .fill(p.layer)
-        .gap(12.)
-        .child(
-            row()
-                .center_y()
-                .gap(8.)
-                .child(icon(&icons::KEY_ROUND, 20.).color(p.accent))
-                .child(
-                    text(if editing {
-                        "编辑 Token"
-                    } else {
-                        "添加 Token"
-                    })
-                    .font(styles.label(13.))
-                    .color(p.ink),
-                ),
-        )
-        .child(
-            row()
-                .items_start()
-                .gap(12.)
-                .child(
-                    col()
-                        .w(240.)
-                        .gap(4.)
-                        .child(text("名称").font(styles.plain(11.5)).color(p.muted))
-                        .child(text_field(app, styles, "token-name", "名称", 0)),
-                )
-                .child(
-                    col()
-                        .grow(1.)
-                        .min_w(0.)
-                        .gap(4.)
-                        .child(text("Token").font(styles.plain(11.5)).color(p.muted))
-                        .child(text_field(app, styles, "token-value", "Token（ghp_…）", 1)),
-                ),
-        )
-        .child(
-            row()
-                .center_y()
-                .gap(12.)
-                .child(
-                    text("建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。")
-                        .font(styles.plain(11.5))
+                "添加 Token"
+            })
+            .font(styles.semibold(15.))
+            .color(p.ink),
+        );
+    if editing {
+        title = title.child(widgets::badge(
+            styles,
+            &p,
+            "编辑中",
+            widgets::BadgeTone::Ink,
+        ));
+    }
+
+    widgets::card(
+        col()
+            .padding(20.)
+            .gap(14.)
+            .child(title)
+            .child(
+                row()
+                    .items_start()
+                    .gap(12.)
+                    .child(
+                        col()
+                            .w(220.)
+                            .gap(6.)
+                            .child(text("名称").font(styles.medium(12.)).color(p.muted))
+                            .child(text_field(app, styles, "token-name", "名称", 0)),
+                    )
+                    .child(
+                        col()
+                            .grow(1.)
+                            .min_w(0.)
+                            .gap(6.)
+                            .child(text("Token").font(styles.medium(12.)).color(p.muted))
+                            .child(text_field(app, styles, "token-value", "Token（ghp_…）", 1)),
+                    ),
+            )
+            .child(
+                row()
+                    .center_y()
+                    .gap(12.)
+                    .child(
+                        text(
+                            "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。",
+                        )
+                        .font(styles.plain(12.))
                         .color(p.faint)
                         .truncate()
                         .grow(1.),
-                )
-                .child(actions),
-        )
+                    )
+                    .child(actions),
+            ),
+        &p,
+    )
 }
 
 fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEntry) -> El {
@@ -292,54 +323,59 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
     let id_use = token.id.clone();
 
     let mut card = row()
-        .padding(16.)
+        .w_full()
+        .px(16.)
+        .py(11.)
         .gap(12.)
         .center_y()
-        .radius(6.)
-        .border(
-            1.,
-            if active {
-                p.accent.alpha(0.55)
-            } else {
-                p.stroke
-            },
-        )
-        .fill(p.layer)
-        .child(widgets::dot(if active { p.success } else { p.faint }, 8.))
+        .child(widgets::icon_well(
+            &p,
+            &icons::KEY_ROUND,
+            34.,
+            10.,
+            16.,
+            p.ink,
+        ))
         .child(
             text(token.name.clone())
-                .font(styles.label(12.5))
+                .font(styles.semibold(14.))
                 .color(p.ink)
-                .w(160.)
+                .w(150.)
                 .truncate(),
         )
         .child(
-            el().grow(1.).min_w(0.).child(
-                text(shown)
-                    .font(styles.mono(11.5))
-                    .color(p.muted)
-                    .truncate(),
-            ),
+            el().grow(1.)
+                .min_w(0.)
+                .child(text(shown).font(styles.mono(12.)).color(p.muted).truncate()),
         );
     if active {
+        // 与 GPUI 的当前 Token 徽章一致：中性胶囊 + 成功绿状态点 + 次级文字。
         card = card.child(
-            el().px(7.)
-                .h(18.)
+            row()
+                .h(24.)
+                .px(10.)
+                .gap(6.)
                 .center_y()
-                .radius(9.)
-                .fill(p.accent.alpha(0.14))
-                .child(text("当前").font(styles.plain(10.5)).color(p.accent)),
+                .radius(12.)
+                .continuous_corners()
+                .fill(p.tile)
+                .border(1., p.hair)
+                .child(widgets::dot(p.jade, 5.))
+                .child(text("当前").font(styles.medium(12.)).color(p.muted)),
         );
     } else {
         card = card.child(
             widgets::button(format!("use-{id_use}"), &p, widgets::Tone::Plain, true)
+                .h(32.)
+                .radius(16.)
+                .px(12.)
                 .on_press(move |app: &mut ForkSyncApp| app.state.activate_token(&id_use))
-                .child(text("设为当前").font(styles.label(12.)).color(p.ink)),
+                .child(text("设为当前").font(styles.medium(12.)).color(p.ink)),
         );
     }
     card = card
         .child(
-            widgets::icon_button(
+            widgets::icon_button_tinted(
                 app,
                 format!("reveal-{id_reveal}"),
                 &format!("reveal-{id_reveal}"),
@@ -351,11 +387,12 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
                 &p,
                 widgets::Tone::Ghost,
                 true,
+                Some(p.muted),
             )
             .on_press(move |app: &mut ForkSyncApp| app.state.toggle_reveal_token(&id_reveal)),
         )
         .child(
-            widgets::icon_button(
+            widgets::icon_button_tinted(
                 app,
                 format!("edit-{id_edit}"),
                 &format!("edit-{id_edit}"),
@@ -363,6 +400,7 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
                 &p,
                 widgets::Tone::Ghost,
                 true,
+                Some(p.muted),
             )
             .help("编辑")
             .on_press(move |app: &mut ForkSyncApp| {
@@ -373,7 +411,7 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
             }),
         )
         .child(
-            widgets::icon_button(
+            widgets::icon_button_tinted(
                 app,
                 format!("delete-{id_delete}"),
                 &format!("delete-{id_delete}"),
@@ -381,6 +419,7 @@ fn token_card(app: &ForkSyncApp, styles: &TextStyles, token: &gfs_vault::TokenEn
                 &p,
                 widgets::Tone::Ghost,
                 true,
+                Some(p.muted),
             )
             .help("删除")
             .on_press(move |app: &mut ForkSyncApp| app.state.open_delete_token(&id_delete)),

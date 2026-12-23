@@ -1,4 +1,4 @@
-# 设计文档：Rune 桌面端
+# 设计文档：Rune 桌面端（空气感玻璃）
 
 ## 1. 总体结构
 
@@ -13,23 +13,23 @@ apps/desktop-rune/
     main.rs             windows_subsystem 入口
     lib.rs              CLI、Boot、窗口选项、App 构建
     app.rs              状态接线、事件泵、效果、键盘、窗口 bounds、动画状态
-    theme.rs            GPUI 设计令牌、线性/sRGB 转换、TextStyles
+    theme.rs            空气感玻璃设计令牌、线性/sRGB 转换、TextStyles
     icons.rs            内嵌 Lucide SVG 的静态 Icon 表
     ui/
-      mod.rs            根视图与覆盖层顺序
-      widgets.rs        按钮、图标按钮、输入框面、分段控件、复选框、Spinner、空态
-      titlebar.rs       48px 标题栏、搜索框、窗口按钮
-      nav.rs            导航、指示条、Token 菜单
-      metrics.rs        指标带
-      repo_page.rs      仓库页、工具栏、卡片布局
+      mod.rs            空气网格底 + 内容层 + 玻璃层，根视图与覆盖层顺序
+      widgets.rs        玻璃/主题蓝胶囊按钮、圆形图标按钮、输入框面、中性分段胶囊、卡片/玻璃条/tile、徽章、空态
+      titlebar.rs       60px 透明标题栏、玻璃搜索胶囊、36px 玻璃圆钮
+      nav.rs            悬浮玻璃侧栏、surface-2 胶囊选中项、Token 菜单
+      metrics.rs        26pt 卡片 + 四块 16pt tile 指标带
+      repo_page.rs      仓库页、工具栏、内容卡片布局
       repo_table.rs     虚拟表格、表头、列拖拽、菜单、滚动条
-      details.rs        详情栏与宽度拖拽
-      tokens_page.rs    令牌页
-      settings_page.rs  设置页
+      details.rs        详情栏、信息分组与悬浮玻璃操作条
+      tokens_page.rs    令牌页（添加/编辑卡片 + 分组列表）
+      settings_page.rs  设置页（26pt 卡片分组）
       statusbar.rs      状态栏
       table_menu.rs     表头/行右键菜单
-      dialogs.rs        同步/删除确认
-      toasts.rs         单槽 Toast
+      dialogs.rs        同步/删除确认（26pt 卡片对话框）
+      toasts.rs         单槽 Toast（20pt 悬浮玻璃浮层）
 ```
 
 ### 1.1 复用边界
@@ -42,20 +42,25 @@ apps/desktop-rune/
 
 ## 2. 依赖与工作区
 
-Rune 的渲染/窗口/文本栈依赖其自家 fork。根 `Cargo.toml` 增加：
+Rune 固定到 `dev` 提交 `62eb91342221d03f30280ffb2249132fde6822d1`（2026-12-22）。根
+`Cargo.toml`：
 
 ```toml
-rune = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "62eb91342221d03f30280ffb2249132fde6822d1" }
 ```
 
-`[patch.crates-io]` 同步固定同一 rev 的 `winit`、`wgpu-hal`、`naga`、`parley_engine`、
-`accesskit_windows/macos/atspi_common/unix`、`sctk-adwaita`。
+该版本已退役旧的 `winit` / `wgpu-hal` / `naga` / `parley_engine` / `accesskit_*` /
+`sctk-adwaita` 工作区补丁，窗口与 GPU 栈改为仓内 `rune-window` / `rune-gpu`，因此根
+`Cargo.toml` 不再登记这些 `[patch.crates-io]`。
 
-`gpu-allocator 0.28` 的 `windows` 依赖是 `>=0.53, <=0.62`；Cargo 在图里已有 0.57 时会
-复用 0.57，而 Rune 的 `wgpu-hal` fork 会把 `wgpu` 的 `ID3D12Device` 直接交给
-`gpu-allocator`，两边必须是同一个 `windows 0.62`。仓库 `vendor/gpu-allocator/` 只把该依赖
-收紧为 `0.62`，通过 `[patch.crates-io] gpu-allocator = { path = ... }` 接入；受影响面仅限
-使用 `gpu-allocator 0.28` 的 Rune 与 egui（wgpu 30）。
+`apps/desktop-rune` 使用 `default-features = false`，显式启用 `accessibility`、`embedded-fonts`、
+`icons`、`layer-effects`、`png`、`text-edit`、**`virtual-list`**。`virtual-list` 在新版从默认
+特性拆出，遗漏时 `virtual_rows` 编译为空桩，仓库表格会空白且不报错；`rune-tooling` feature
+启用 `rune/tooling`，供 `--snap`/`--tree`/`--script` 验证使用。
+
+`gpu-allocator 0.28` 的 `windows` 依赖是 `>=0.53, <=0.62`；为避免其他端的 wgpu 解析到旧版
+windows，仓库 `vendor/gpu-allocator/` 仍把该依赖收紧为 `0.62`，通过
+`[patch.crates-io] gpu-allocator = { path = ... }` 接入。
 
 ## 3. 应用状态
 
@@ -97,61 +102,86 @@ pub struct ForkSyncApp {
 
 ## 5. 根视图与窗口
 
-- `App::new(spec).titlebar(Titlebar::new(48).controls(false))`：
+- `App::new(spec).titlebar(Titlebar::new(60).controls(false))`：
   - Rune 的 Win32 `CustomFrame` 去掉原生标题栏，保留侧/底缩放边、Aero Snap、Alt+Space、
     系统菜单；最小化/关闭走 `Tx::minimize/close_window`。
   - `on_window` 取得原生 HWND 后安装 `gfs_platform::window::Platform::install_snap_layouts`：
-    `WM_NCHITTEST` 在右上角 46×32 的最大化按钮内返回 `HTMAXBUTTON`，Windows 11 因此浮出
-    Snap Layouts；`WM_NCLBUTTONDOWN/UP` 由子类直接 `ShowWindow(SW_MAXIMIZE/SW_RESTORE)`，
-    避免系统与 Rune 双重处理。窗口跨 DPI 移动时按 `GetDpiForWindow` 重新换算命中矩形。
+    `WM_NCHITTEST` 在右上角 36×36 的最大化按钮内返回 `HTMAXBUTTON`（右侧 inset 54 = 右边距
+    12 + 关闭 36 + 间距 6、顶部 12），Windows 11 因此浮出 Snap Layouts；
+    `WM_NCLBUTTONDOWN/UP` 由子类直接 `ShowWindow(SW_MAXIMIZE/SW_RESTORE)`，避免系统与 Rune
+    双重处理。窗口跨 DPI 移动时按 `GetDpiForWindow` 重新换算命中矩形。
 - 窗口 1180×760、最小 980×640；恢复保存的逻辑位置/尺寸/最大化。最大化时保存
   `placement.restore` 的还原框而非铺满工作区的当前尺寸，避免还原尺寸被覆盖。
 - `WindowBackdrop::Mica` + 透明窗口 + 根透明背景，仅在 `gfs_platform::supports_mica()` 且
   未传 `--opaque-window` 时启用；其余情况根填充 `window-bg`。
-- 根布局：
-  - 48px 标题栏；
-  - `row`（导航 + `col`(页面 + 状态栏)）；
+- 根布局（空气感玻璃两层）：
+  - 空气网格底：`background #F6F6F7`（暗色 `#0E0E10`）+ 低对比线性渐变 + 三团极淡径向光晕
+    （`air-ice` 上、`air-silver` 左下、`air-mint` 右下，均为 GPUI 主题色的浅淡派生）；内容层永不变玻璃。
+  - 内容层：页面内容（26pt 近白卡片、12/16pt 内层 tile）与 36px 状态栏。
+  - 玻璃层：60px 透明标题栏（玻璃搜索胶囊 + 36px 玻璃圆钮）、悬浮玻璃侧栏、详情操作条、
+    对话框/菜单/Toast 浮层。
   - 覆盖层顺序：页面 → 对话框 → Toast → Token 菜单 → 表菜单。
 - 页面入场：160ms，`opacity 0.4→1`、向上 6px；`reduce motion` 时直接落位。
 
 ## 6. 视觉实现
 
-### 6.1 颜色
+### 6.1 颜色与材质
 
-`theme.json` 的 sRGB 颜色解析后转换为 **线性 RGB**（Rune `Color` 存线性光）；混色/叠色/
-提亮在 sRGB 空间计算后再转回线性，与 GPUI 的 `mix/blend/brightness` 口径一致。
+`resources/theme.json` 与 `theme.rs::Palette` 一一对应；sRGB 解析后转换为线性 RGB（Rune
+`Color` 存线性光），混色/叠色在 sRGB 空间计算后再转回线性。
 
-- `remainder` 生成控制面更强底边；`control_edge` 用 `pin(3,None,3,-1)` 1px 线。
-- 输入框：空闲 `layer_strong` + `stroke` + 更强底边；聚焦 2px accent 底边；有内容
-  accent 55% 描边 + 淡 accent 面 + 1px accent 底边。
-- 表格固定表头/固定列使用不透明预合成色（`blend(window-bg, layer)`），保证滚动时行不
-  透底。
+- 主题色与 `apps/desktop-gpui/resources/theme.json` 逐项一致（2026-12-23 起）：
+  - 亮色：`accent #2B62EF`、`accent-ink #2B62EF`、`on-accent #FAFAFF`、`ink #1B1B1F`、
+    `titanium #5D5D67`、`titanium-2 #8B8B94`、`window-bg #F6F6F7`、`surface #FFFFFF`、
+    `tile #EFEFF2`、`hair/stroke #00000012`、`stroke-strong #0000001F`、
+    `hover rgb(0 0 0 / 0.04)`、`press #E5E5EA`、`control rgb(0 0 0 / 0.035)`、
+    `success/jade #2F9B6B`、`warning #B5851B`、`danger/ember #D9603A`、
+    `scrim rgb(15 15 20 / 0.32)`、`flyout/tip rgb(255 255 255 / 0.98)`。
+  - 暗色：`accent #497EF7`、`on-accent #F5F5FA`、`ink #EDEDEF`、`titanium #A0A0A8`、
+    `titanium-2 #75757D`、`window-bg #0E0E10`、`surface #161618`、`tile #1D1D20`、
+    `hair/stroke #FFFFFF12`、`stroke-strong #FFFFFF20`、`hover rgb(255 255 255 / 0.045)`、
+    `press #252529`、`control rgb(255 255 255 / 0.05)`、`success/jade #4CB782`、
+    `warning #F0BF4C`、`danger/ember #F2784B`、`scrim rgb(0 0 0 / 0.55)`、
+    `flyout rgb(22 22 25 / 0.98)`、`tip rgb(27 27 30 / 0.98)`。
+  - 解析器支持 `#rrggbbaa`（GPUI 的 `#00000012` 等发丝线写法），`Palette` 单元测试断言亮/暗
+    accent、画布、ink、tile、success/warning/danger 与 GPUI 色值一致。
+  - 强调蓝用途与 GPUI 一致：主按钮（Tone::Accent 填充 `accent`）、复选框、输入框焦点描边、
+    链接（地址/主页）、进度环与进度条、Toast Info 图标、详情选中行 14% 浅底 + 3px 左条、
+    列指示线、指标带「已选 Fork」状态点、Checking 状态点/Spinner。删除等破坏性操作为危险橙实心胶囊。
+  - 中性选中态（导航/分段/Token 菜单/详情栏开关）使用 `tile` (surface-2) 胶囊 + 发丝描边 + 墨色文字，
+    不给整段状态文字染色（状态色只出现在状态点/符号上，`Palette::status` 映射与 GPUI 相同：
+    Behind→warning、Ahead→titanium、Latest/Synced→jade/success、Problem→ember/danger、
+    Checking→accent、Unknown→faint）。
+- 内容卡片 `widgets::card`：26pt 连续圆角 + `surface` 填充 + 顶部→底部 `rim` 受光描边
+  + `shadow(8, 36, shadow@0.06)`，并裁切子元素。玻璃条 `widgets::glass_bar`：`backdrop_blur(16)`
+  + `glass-strong` 半透明染 + 玻璃受光描边 + 柔和阴影；玻璃面控件不叠第二层模糊。
+- 表格固定表头/固定列使用不透明预合成色 `Palette::surface = blend(background, surface)`。
 
 ### 6.2 字体与图标
 
-- `AppSpec::families = (SANS, MONO)`，SANS 为与 GPUI 相同的 CSS 回退链。
-- `TextStyles` 统一 400 字重；正文 13、标签 12、表头汇总 15、页标题 20、指标数字 22/330。
-- `display_*` 使用 `TextStyle::optical_size(size)` 取 Segoe UI Variable 的 display 光学尺寸。
-- 文本栅格使用 `FontSmoothing::DirectWrite`（Rune 为 Windows/Chromium 提供的 DirectWrite
-  + Skia gamma 模式）。实测 DirectWrite / WindfoilChromium / ClearType / WindfoilRgb / Off
-  五种模式，头部整体差异相差 ≤0.2%、文本区域相差 ≤2%，没有一种能消除与 GPUI 的字形差异；
-  保留语义最匹配的 DirectWrite。
-- 图标直接使用 GPUI Kit 资产中的 Lucide SVG（同路径/描边），`Icon::svg` 静态内嵌；
-  窗口按钮的黑色填充图标通过 `icon_one_color()` 着色。
+- `AppSpec::families = (SANS, MONO)`；SANS 为 `Segoe UI Variable Text / Segoe UI /
+  Microsoft YaHei UI / Yu Gothic UI`，DISPLAY 优先 `Segoe UI Variable Display`。
+- `TextStyles` 提供 400/500/600/700 四档：中文不低于 12pt；标题 30 bold；数字 `hero` 28
+  semibold 且带 `tnum`；正文行高 1.4–1.45；`display_*` 使用 `optical_size`。
+- 中文与拉丁/数字间保留半角空格（如「500 个仓库」「1 小时前」）。
+- 文本栅格使用 `FontSmoothing::DirectWrite`。
+- 图标直接使用 GPUI Kit 资产中的 Lucide SVG，`Icon::svg` 静态内嵌；窗口按钮使用
+  `icon_one_color()` 着色。
 
 ### 6.3 分段控件
 
-- 轨道 2px 内边距、2px 间隔、6px 圆角、1px 描边、layer 底。
-- 选项 26px 高、4px 圆角、图标/文字/计数；选中胶囊 5px 圆角、control_checked 面、
-  1px 描边、亮色不透明面加 1px 阴影。
-- 选中项几何通过 `El::on_layout` 回填，切换时以 250ms 的 Fluent 曲线滑动；首次布局不滑动。
+- 轨道 40px 高、全圆角、3px 内边距、`surface` 底 + 发丝描边；选项 34px 高、全圆角。
+- 选中项为 `tile` (surface-2) 胶囊 + 发丝描边 + 墨色文字/图标，未选中为钛色图标/文字；
+  图标模式 34×34 圆形。与 GPUI 的 surface-1 轨道 / surface-2 胶囊配色一致。
+- 选中项几何通过 `El::on_layout` 回填，切换时以 250ms 曲线滑动；首次布局不滑动。
 
 ### 6.4 动效与图标动作
 
-- 导航指示条 220ms、详情栏 200ms、页面 160ms、分段 250ms，均使用 GPUI 的 cubic-bezier。
+- 详情栏 200ms、页面 160ms、分段 250ms，均使用 cubic-bezier；导航选中为中性 surface-2 胶囊，无滑动指示条。
 - 图标悬浮动效按图标语义选择 Spin/Swing/Nudge/Pop/Blink，时长 240–620ms，结束后精确
   回到静止姿态；`cx.is_reduced_motion()` 时禁用。
-- Spinner：10 点方向实心点 + 细环，1.2s/圈；由 Live/帧唤醒驱动。
+- Spinner：细轨道环 + 12 点方向实心点，1.2s/圈；由 Live/帧唤醒驱动。
+- Toast 到期前在 `poll` 中按 ≤250ms 剩余时间调度 `wake_after`，空闲时也能按时消失。
 
 ## 7. 表格
 
@@ -160,46 +190,47 @@ pub struct ForkSyncApp {
 ```
 col#table-body [scroll_xy, on_scroll_offset]
   col [width = 全部列宽]
-    row#table-header [sticky_top(0), 底边 1px]
+    row#table-header [sticky_top(0), 底边 1px hair]
       select 36px [sticky_left(0)]
       name   280px [sticky_left(36)]
       status / updated / description / homepage
-    col [growth(GrowthSpec), virtual_rows(500, 30)]
-      row#row-{id} [fill = 普通/悬停/同步选中/详情选中]
+    col#table-rows [growth(GrowthSpec), virtual_rows(500, 38)]
+      row#row-{id} [fill = 普通/悬停/同步选中/详情选中，发丝线分隔]
         select / name / …
 ```
 
-- 垂直虚拟化只挂载可视区 + 2 个视口 overscan；`virtual_rows_version` 由表格数据指针、
-  详情 id、同步选中集合、悬停行、详情栏开关构成，保证同步/详情变化时已挂载行重绘。
+- 垂直虚拟化依赖 Rune 的 `virtual-list` 特性（必须显式启用）；只挂载可视区 + 2 个视口 overscan；
+  `virtual_rows_version` 由表格数据指针、详情 id、同步选中集合、悬停行、详情栏开关构成，
+  保证同步/详情变化时已挂载行重绘。
 - 固定表头与固定列使用 `sticky_top/sticky_left`，并填不透明行底色，滚动内容从下方穿过。
-- 行高 30px、表头 52px；表头两行：15px 汇总 + 12px 列名 + 排序箭头。
-- 选中行 3px accent 左条绘制在单元格之后，避免被固定列覆盖。
+- 行高 38px、表头 56px；表头两行：16px 半粗汇总 + 12pt 列名 + 排序箭头；行内 24pt tile 图标井
+  （radius 8）+ 13pt 名称 + 12pt owner；选中行主题蓝 14% 浅底 + 3px 主题蓝左条（与 GPUI 一致）。
+- 行高常量统一取 `theme::ROW_HEIGHT`（`app::scroll_to_row` 不再引用共享的 30px 常量）。
 
 ### 7.2 滚动条
 
 不使用框架滚动条包装（它会把 viewport 高度变成 0）。应用自绘：
 
-- 10px 透明轨道；滑块 4px（悬停 6px），圆角 2px，最小 17px，常显。
+- 10px 透明轨道；滑块 4px（悬停 6px），圆角 3px，最小 17px，常显。
 - 位置/长度由 `ScrollPos` 计算，写入 `Live<[f32;4]>`，滚动帧只走 Live 更新，不重建视图。
 - 滑块可拖动：`Tx::scroll_bar_to` 按指针位置滚动，源标记为 Direct；竖向/横向在右下角
   互让 10px。
 - 轨道空白处按下不再定位滑块，而是翻一页：竖向使用 `Tx::scroll_page`（90% 视口、夹紧），
   横向按 90% 视口计算后 `scroll_to_x`；本次手势内的后续移动不转成拖动。
 - 滚轮/触摸板/Shift+滚轮由 Rune 的 scroll viewport 原生处理；启动时显式配置
-  `wheel_line(100.0)`、`wheel_glide(true)`、`WheelCurve::Chromium`，与 GPUI 的每格
-  100px/6–12 帧/`cubic-bezier(0.42, 0, 0.58, 1)` 对齐。
+  `wheel_line(100.0)`、`wheel_glide(true)`、`WheelCurve::Chromium`。
 
 ### 7.3 列交互
 
 - 表头按下位置距右缘 ≤4px 判定为列宽拖拽；否则为换位拖拽。
 - 列宽拖拽直接写 `settings.repo_table.widths` 并按 min/max 收口，松手后保存；拖动期间
-  在列右缘画 2px accent 指示线。
+  在列右缘画 2px 主题蓝指示线。
 - 换位先把单元格内指针坐标换算到固定列右缘，再与可移动列的累计宽度比较得出目标下标，
   松手调用 `state.move_column`；修正了此前直接与全局坐标比较导致落点偏右的问题。
-- 目标下标与起始列不同时，在表头绘制 2px accent 插入线：右移画在被跨过列的右缘，
+- 目标下标与起始列不同时，在表头绘制 2px 主题蓝插入线：右移画在被跨过列的右缘，
   左移画在目标列左缘；起始列本身不画，避免拖动一开始就出现误导线。
-- 悬停列右缘时绘制 40px 高的 accent 指示线并把光标改为 `ResizeColumn`；双击同位置按
-  可见行测量并自适应列宽（`Effect::FitColumn`）。
+- 悬停列右缘时绘制指示线并把光标改为 `ResizeColumn`；双击同位置按可见行测量并自适应列宽
+  （`Effect::FitColumn`）。
 - 表头左键排序（同列切换升/降序），右键打开列菜单；行右键先选中详情再打开菜单。
 
 ## 8. 输入
@@ -215,11 +246,14 @@ col#table-body [scroll_xy, on_scroll_offset]
 
 ## 9. 覆盖层
 
-- 菜单：250px 面板、4px 内边距、1px 更强描边、8px 圆角、不透明 flyout、30px 行高、
-  10px 图标/间距，子菜单左右翻转并夹在窗口内。
-- 对话框：全窗口 0.28 黑色遮罩（吸收点击）、440px 面板、20px 内边距、16px 间距。
-- Toast：右下 20/42px、360px、8px 圆角、tip 面、阴影、12px 文本、5s。
-- Token 菜单：导航底部向上展开，32px 行高、当前项 3px accent 指示条。
+- 表菜单：250px 面板、6px 内边距、1px 发丝描边、18pt 连续圆角、不透明 flyout、34px 行高、
+  10px 图标/间距、10pt 行圆角；子菜单左右翻转并夹在窗口内。
+- 对话框：全窗口 `scrim` 遮罩（吸收点击）、440px 面板、26pt 连续圆角、24px 内边距、16px 间距、
+  `surface` 填充 + 受光描边与柔和阴影；图标井 44pt，取消为玻璃胶囊，确认为主题蓝主胶囊
+  （删除为危险橙实心胶囊 + `on-danger` 文字）。
+- Toast：右下 20/42px、360px、20pt 圆角、tip 面 + 玻璃受光描边、阴影、13px 文本、5s；
+  到期前按 ≤250ms 间隔调度唤醒；Info 图标用主题蓝、Success 用成功绿、Error 用危险橙。
+- Token 菜单：侧栏底部向上展开，18pt 圆角、6px 内边距、36px 行高、当前项 surface-2 胶囊 + 对勾。
 
 ## 10. 持久化与互操作
 
@@ -231,16 +265,22 @@ col#table-body [scroll_xy, on_scroll_offset]
 
 ## 11. 验证方法
 
-- **元素树/截图**：Rune 无头渲染（`--snap`、`--tree`）在 1180×760、scale 1/1.75 下输出
-  PNG 与 JSON；对照 GPUI 真实窗口的 DPI-aware `PrintWindow` 截图做并排与像素差。
-- **脚本输入**：`--script` 驱动点击、右键、拖拽、滚轮、键盘、IME，验证排序、菜单、
-  列宽/换位、详情拖拽、搜索过滤、检查/同步、Token 保存、主题切换。
+- **元素树/截图**：`cargo build -p github-fork-sync-rune --features rune-tooling` 后，用无头
+  `--snap`/`--tree`（1180×760、scale 1/1.5）输出 PNG 与元素树；真实窗口用
+  `apps/desktop-rune/scripts/capture-window.ps1` 截取。截图写入本地被忽略的 `/.screenshots/`。
+- **脚本输入**：`--script` 驱动点击/右键/键盘等，验证导航折叠、Token 菜单、表头/行菜单、
+  同步对话框、行挂载、主题切换等；业务行为仍由 `gfs-state` 单元测试覆盖。
+- **视觉核对**：对照 DESIGN.md 的色彩/字体/圆角/排版/玻璃层规则逐项检查，不再与 GPUI 做
+  像素差（视觉语言已独立）。
 - **性能**：quick/release 二进制，外部 PowerShell 采样启动到窗口可见、5s/10s Working Set
   与 Private；无头 `--script` 记录帧 CPU p50/p95；空闲 10s 检查无持续重绘。
 - **回归**：`cargo fmt --check`、`cargo clippy --workspace --all-targets`、
   `cargo test --workspace`、`cargo build --release`。
 
 ## 12. 验证结果
+
+> 12.1–12.5 为旧版（Rune `3510090c`、与 GPUI 1:1 对齐阶段）的历史记录，保留作性能与功能基线；
+> 视觉对齐结论已被 2026-12-22 的「空气感玻璃」改版取代，见 12.6。
 
 ### 12.1 视觉
 
@@ -330,4 +370,50 @@ quick + `rune/tooling`、500 行 fixture、1180×760 @175%、滚动 5 次 + 折�
 - 内存：见 12.3。Rune 的 wgpu/文本/渲染栈在 Windows 上的固定开销使空白应用即约
   114 MB；本项目已做特性裁剪、虚拟行、Live 滚动条与空闲零重绘，仍无法达到 GPUI 的 85 MB。
   该差距不随数据量显著增长（设置页 178 MB、500 行 203 MB），不属于泄漏或业务数据占用。
+
+### 12.7 2026-12-22 空气感玻璃改版验证
+
+- **Rune 升级**：`rune` rev 更新到 `62eb9134`（2026-12-22），移除根 `Cargo.toml` 中已退役的
+  8 条 `[patch.crates-io]`；`apps/desktop-rune` 显式启用 `virtual-list`。未启用时表格
+  `table-rows` 高度为 0、不挂载行；启用后元素树确认 `table-rows` 高度 15808（416 行 × 38px），
+  `repo-row-*` 每行 38px。
+- **改动范围**：`theme.json` / `theme.rs`（空气感玻璃令牌、圆角、排版；2026-12-23 起主题色与 GPUI
+  `theme.json` 对齐）、`ui/mod.rs`（空气网格与玻璃层）、`widgets.rs`（卡片/玻璃条/主题蓝主按钮/
+  中性分段/输入面/复选框）、`titlebar.rs`（60px 透明标题栏 + 玻璃搜索胶囊 + 36px 圆钮）、`nav.rs`
+  （悬浮玻璃侧栏 + surface-2 选中胶囊）、`metrics.rs`（26pt 卡片 + 16pt tile + 语义状态点）、
+  `repo_page.rs` / `repo_table.rs`（26pt 内容卡片、56px 表头、38px 行、tile 图标井、发丝线、主题蓝
+  选中行/链接/复选框）、`details.rs`（tile 信息分组 + 悬浮玻璃操作条 + 主题蓝同步）、`tokens_page.rs` /
+  `settings_page.rs`（26pt 卡片分组与 40px 输入面）、`statusbar.rs`、`dialogs.rs`（26pt 对话框）、
+  `table_menu.rs`、`toasts.rs`（20pt 浮层）。
+- **截图校验**（`.screenshots/`，本地忽略）：
+  - `final-repos-light.png` / `final-repos-dark.png`（改色前记录）、`theme-light.png` / `theme-dark.png`
+    （2026-12-23 对齐 GPUI 主题色后）：26pt 内容卡片、四块 16pt 指标 tile、主题蓝主按钮/复选框/
+    选中行/链接、中性 surface-2 导航与分段选中胶囊、38px 行与 24pt tile 图标井。
+  - `final-tokens-light.png`、`theme-tokens.png`：40px tile 输入框、26pt 添加卡片、当前 Token
+    中性胶囊 + 成功绿点、主题蓝「保存 Token」。
+  - `final-settings-light.png`、`theme-settings.png`：26pt 卡片分组 + 中性分段胶囊 + 36pt 图标井。
+  - `final-rail-light.png`：收起侧栏为 36×36 圆形 surface-2 选中胶囊与圆形 Token 入口。
+  - `final-row-menu.png` / `rune-ui-token-menu.png` / `rune-ui-sync-dialog.png`：18pt 菜单、
+    中性当前 Token 项、26pt 对话框。
+  - `final-compact2.png`：980×640 紧凑布局；详情栏 300px 下两枚 36px 玻璃圆钮 + 主题蓝「同步」
+    胶囊完整显示。
+  - `final-quick-light.png`：`--profile quick` 生产二进制真实窗口（1196×768，PrintWindow）
+    在 8 秒后 Toast 已自动消失，详情操作条、表格虚拟行与空气网格底正常。
+- **回归**：`cargo fmt --check -p github-fork-sync-rune`、`cargo clippy -p
+  github-fork-sync-rune --all-targets --features rune-tooling -- -D warnings`、`cargo test -p
+  github-fork-sync-rune`（8 个单元测试通过）与 `cargo build -p github-fork-sync-rune --profile
+  quick` 均通过；验证产物只写入 `/.screenshots/` 与 `/.tmp/`。
+
+### 12.8 2026-12-23 主题色与 GPUI 对齐
+
+- `theme.json` 的亮/暗主题改为 GPUI `resources/theme.json` 的同名令牌值：accent 亮 `#2B62EF` /
+  暗 `#497EF7`，画布/内容面/tile/文字/边框/成功/警告/危险/hover/control/flyout/scrim 逐项一致；
+  `theme.rs` 解析器新增 `#rrggbbaa` 支持，`Palette::status` 与 GPUI 同映射。
+- UI 强调色用途与 GPUI 对齐：主按钮/保存/同步/对话框确认改主题蓝，复选框、选中行 14% 浅底 +
+  3px 左条、地址/主页链接、输入框焦点描边与 caret、进度环/条、Toast Info 图标、列指示线、
+  指标带「已选 Fork」状态点使用主题蓝；导航/分段/Token 菜单/详情开关改为中性 surface-2 胶囊；
+  状态文本统一墨色，语义色只染状态点/错误卡；删除按钮与关闭按钮 hover 使用危险橙实心。
+- 单元测试 `palette_matches_gpui_theme_colors` 断言亮/暗 accent、画布、ink、tile、
+  success/warning/danger 的 sRGB 值；截图 `theme-light.png` / `theme-dark.png` /
+  `theme-tokens.png` / `theme-settings.png` 对照检查通过。
 

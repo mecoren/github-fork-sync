@@ -86,8 +86,7 @@ raw-window-handle = "0.6"
 # CPUI 前端依赖：0.1.4 是 2026-12-06 发布的最新版，CPU 渲染、无 GPU/WebView。
 cpui = "=0.1.4"
 # Rune 前端依赖：预发布框架，只支持按 dev 提交固定（dev 分支永不改写）。
-# 升级时必须同时同步下方 [patch.crates-io] 的所有 rev。
-rune = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "62eb91342221d03f30280ffb2249132fde6822d1" }
 
 [profile.release]
 codegen-units = 1
@@ -170,20 +169,9 @@ gpui_platform_web = { path = "vendor/gpui_platform_web" }
 # 这里只把它的 icu_properties 收紧到 ~2.3.0 让解析通过；升级 gpui-kit 时重跑验证。
 gpui-fast = { path = "vendor/gpui-fast" }
 
-# Rune 的渲染/窗口/文本栈基于自家 fork（DX12 适配器选择、Windows 窗口启动优化、
-# parley 断行修正、UIA 补丁）。Cargo 不会继承依赖的 [patch.crates-io]，因此必须
-# 在工作区根逐项登记；所有条目必须与上方 rune 依赖使用同一 URL 与 rev。
-# 这些 fork 与被替换版本同源兼容，egui/Slint/iced/CPUI 仍可正常构建。
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-# gpu-allocator 0.28 允许 windows 0.53–0.62，Cargo 会复用图里已有的 0.57；
-# 但 Rune 的 wgpu-hal fork 会把 wgpu 的 ID3D12Device 直接交给 gpu-allocator，
-# 两边必须使用同一个 windows 0.62。这里只收紧该 crate 的版本范围。
+# Rune（dev 62eb9134 起）已退役 wgpu-hal / naga / winit / parley_engine / accesskit
+# 等自家 fork 补丁，窗口与 GPU 栈改为仓内 rune-window / rune-gpu；旧 [patch.crates-io]
+# 条目不再存在，升级时只需同步上方 rune 依赖的 rev 并重跑 cargo check --workspace。
+# gpu-allocator 0.28 允许 windows 0.53–0.62，crate 图里仍有旧版 windows（0.57）；
+# 这里继续收紧到 windows 0.62，避免 egui 等其它端的 wgpu 解析到旧版 windows。
 gpu-allocator = { path = "vendor/gpu-allocator" }
-winit = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
-accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "3510090ceca50458afdf2a1166d36712862a558e" }
