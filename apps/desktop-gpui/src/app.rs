@@ -11,6 +11,7 @@ use gpui_kit::component::{
     input::{InputEvent, InputState},
     table::{TableEvent, TableState},
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use time::OffsetDateTime;
 
@@ -1094,8 +1095,11 @@ impl Render for ForkSyncApp {
             .text_size(theme::font(theme::BASE_FONT))
             .line_height(theme::line_height())
             .text_color(palette.ink)
-            // 始终铺暖灰近黑画布（#0E0E10），不由 Mica 透出桌面底色。
+            // 始终铺画布底色，不由 Mica 透出桌面底色；Apple 在其上叠加空气网格光晕。
             .bg(palette.canvas)
+            .when(palette.glass_effect, |this| {
+                this.child(crate::ui::widgets::air_mesh(&palette))
+            })
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.handle_key(event, window, cx)
             }))

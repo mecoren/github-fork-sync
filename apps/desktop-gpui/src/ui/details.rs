@@ -19,6 +19,7 @@ pub fn render(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let palette = Palette::current(cx);
+    let glass = palette.glass_effect;
     let labeled = palette.typography.detail_eyebrow;
     let Some(row) = app.detail_repo() else {
         let body = if palette.motif.empty_state == EmptyStateStyle::DotDisc {
@@ -73,15 +74,8 @@ pub fn render(
                 None,
             )
         };
-        return div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .overflow_hidden()
-            .rounded(px(palette.shape.panel_radius))
-            .border_1()
-            .border_color(palette.hairline)
-            .bg(palette.surface1)
+        return palette
+            .card(div().size_full().flex().flex_col().overflow_hidden())
             .child(body)
             .into_any_element();
     };
@@ -109,21 +103,23 @@ pub fn render(
         .as_ref()
         .map(|name| format!("https://github.com/{name}"));
 
-    div()
-        .relative()
-        .size_full()
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .rounded(px(palette.shape.panel_radius))
-        .border_1()
-        .border_color(palette.hairline)
-        .bg(palette.surface1)
+    palette
+        .card(
+            div()
+                .relative()
+                .size_full()
+                .flex()
+                .flex_col()
+                .overflow_hidden(),
+        )
         .child(
             div()
-                .px(px(16.))
-                .pt(px(14.))
-                .pb(px(12.))
+                .px(px(if glass { 18. } else { 16. }))
+                .pt(px(if glass { 16. } else { 14. }))
+                .pb(px(if glass { 14. } else { 12. }))
+                .when(glass, |this| {
+                    this.border_b_1().border_color(palette.hairline)
+                })
                 .flex()
                 .flex_col()
                 .gap(px(10.))
@@ -139,8 +135,14 @@ pub fn render(
                             } else {
                                 IconName::Book
                             },
-                            30.,
-                            if row.fork { palette.ink2 } else { palette.ink3 },
+                            if glass { 40. } else { 30. },
+                            if glass {
+                                palette.ink
+                            } else if row.fork {
+                                palette.ink2
+                            } else {
+                                palette.ink3
+                            },
                         ))
                         .child(
                             div()
@@ -182,9 +184,22 @@ pub fn render(
                                                 .line_height(relative(1.2))
                                                 .text_color(palette.ink)
                                                 .child(row.full_name.to_string())
+                                        } else if glass {
+                                            div()
+                                                .min_w(px(0.))
+                                                .flex_1()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .font_family(theme::display())
+                                                .text_size(theme::font(18.))
+                                                .font_weight(FontWeight::BOLD)
+                                                .line_height(relative(1.2))
+                                                .text_color(palette.ink)
+                                                .child(row.full_name.to_string())
                                         } else {
                                             div()
-                                                .min_w_0()
+                                                .min_w(px(0.))
                                                 .flex_1()
                                                 .overflow_hidden()
                                                 .whitespace_nowrap()
@@ -195,35 +210,37 @@ pub fn render(
                                                 .text_color(palette.ink)
                                                 .child(row.full_name.to_string())
                                         })
-                                        .child(
-                                            div()
-                                                .h(px(20.))
-                                                .px(px(if labeled { 8. } else { 6. }))
-                                                .flex()
-                                                .items_center()
-                                                .flex_shrink_0()
-                                                .rounded(px(palette.shape.chip_radius))
-                                                .border_1()
-                                                .border_color(if labeled && row.private {
-                                                    palette.paper
-                                                } else {
-                                                    palette.hairline
-                                                })
-                                                .when(labeled && row.private, |this| {
-                                                    this.bg(palette.paper)
-                                                })
-                                                .text_size(theme::font(11.))
-                                                .text_color(if labeled && row.private {
-                                                    palette.on_paper
-                                                } else {
-                                                    palette.ink3
-                                                })
-                                                .child(if row.private {
-                                                    "Private"
-                                                } else {
-                                                    "Public"
-                                                }),
-                                        ),
+                                        .when(!glass, |this| {
+                                            this.child(
+                                                div()
+                                                    .h(px(20.))
+                                                    .px(px(if labeled { 8. } else { 6. }))
+                                                    .flex()
+                                                    .items_center()
+                                                    .flex_shrink_0()
+                                                    .rounded(px(palette.shape.chip_radius))
+                                                    .border_1()
+                                                    .border_color(if labeled && row.private {
+                                                        palette.paper
+                                                    } else {
+                                                        palette.hairline
+                                                    })
+                                                    .when(labeled && row.private, |this| {
+                                                        this.bg(palette.paper)
+                                                    })
+                                                    .text_size(theme::font(11.))
+                                                    .text_color(if labeled && row.private {
+                                                        palette.on_paper
+                                                    } else {
+                                                        palette.ink3
+                                                    })
+                                                    .child(if row.private {
+                                                        "Private"
+                                                    } else {
+                                                        "Public"
+                                                    }),
+                                            )
+                                        }),
                                 )
                                 .child(
                                     div()
@@ -254,6 +271,13 @@ pub fn render(
                         .flex()
                         .flex_wrap()
                         .gap(px(6.))
+                        .when(glass, |this| {
+                            this.child(widgets::chip(
+                                &palette,
+                                None,
+                                if row.private { "Private" } else { "Public" },
+                            ))
+                        })
                         .child(widgets::chip(
                             &palette,
                             Some(IconName::GitBranch),
@@ -281,7 +305,7 @@ pub fn render(
                 )
                 .child(
                     div()
-                        .text_size(theme::font(13.))
+                        .text_size(theme::font(if glass { 13.5 } else { 13. }))
                         .line_height(relative(1.55))
                         .text_color(if row.description.is_empty() {
                             palette.ink3
@@ -300,11 +324,11 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scrollbar()
-                .px(px(16.))
-                .pb(px(16.))
+                .px(px(if glass { 18. } else { 16. }))
+                .pb(px(if glass { 18. } else { 16. }))
                 .flex()
                 .flex_col()
-                .gap(px(18.))
+                .gap(px(if glass { 16. } else { 18. }))
                 .when_some(detail, |this, detail| {
                     this.child(
                         div()
@@ -314,13 +338,17 @@ pub fn render(
                             .child(widgets::section_label(&palette, "状态详情"))
                             .child(
                                 div()
-                                    .p(px(10.))
+                                    .p(px(if glass { 12. } else { 10. }))
                                     .flex()
                                     .items_start()
                                     .gap(px(8.))
-                                    .rounded(px(10.))
+                                    .rounded(px(if glass { palette.tile_radius_lg() } else { 10. }))
                                     .border_1()
-                                    .border_color(palette.hairline)
+                                    .border_color(if glass {
+                                        palette.canvas.opacity(0.)
+                                    } else {
+                                        palette.hairline
+                                    })
                                     .bg(palette.surface2)
                                     .child(widgets::status_symbol(
                                         &palette,
@@ -330,7 +358,7 @@ pub fn render(
                                     ))
                                     .child(
                                         div()
-                                            .min_w_0()
+                                            .min_w(px(0.))
                                             .flex_1()
                                             .text_size(theme::font(12.5))
                                             .line_height(relative(1.5))
@@ -346,11 +374,11 @@ pub fn render(
                         .flex_col()
                         .gap(px(8.))
                         .child(widgets::section_label(&palette, "链接"))
-                        .child(
-                            div()
+                        .child({
+                            let links = div()
                                 .flex()
                                 .flex_col()
-                                .gap(px(6.))
+                                .gap(px(if glass { 8. } else { 6. }))
                                 .child(address_row(
                                     &palette,
                                     "上游仓库",
@@ -379,19 +407,23 @@ pub fn render(
                                         format!("details-homepage-{id}"),
                                         cx,
                                     ))
-                                }),
-                        ),
+                                });
+                            if glass {
+                                links
+                                    .p(px(12.))
+                                    .rounded(px(palette.tile_radius_lg()))
+                                    .bg(palette.surface2)
+                            } else {
+                                links
+                            }
+                        }),
                 ),
         )
-        .child(
-            div()
-                .px(px(12.))
-                .py(px(10.))
+        .child({
+            let actions = div()
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .border_t_1()
-                .border_color(palette.hairline)
                 .child(
                     div().flex_1().min_w_0().child(widgets::with_icon_probe(
                         widgets::icon_text_button(
@@ -453,8 +485,19 @@ pub fn render(
                         .on_click(cx.listener(move |this, _, _, cx| this.sync_single(id, cx))),
                         "details-sync",
                     )),
-                ),
-        )
+                );
+            if glass {
+                div().p(px(12.)).flex().items_center().child(
+                    palette.glass_bar(actions.w_full().p(px(6.)), palette.shape.control_radius),
+                )
+            } else {
+                actions
+                    .px(px(12.))
+                    .py(px(10.))
+                    .border_t_1()
+                    .border_color(palette.hairline)
+            }
+        })
         .child(details_splitter(app, &palette, cx))
         .into_any_element()
 }
@@ -502,10 +545,17 @@ fn address_row(
         .gap(px(8.))
         .child(
             div()
-                .w(px(60.))
+                .w(px(if palette.glass_effect { 64. } else { 60. }))
                 .flex_shrink_0()
                 .text_size(theme::font(12.))
-                .text_color(palette.ink3)
+                .when(palette.glass_effect, |this| {
+                    this.font_weight(FontWeight::MEDIUM)
+                })
+                .text_color(if palette.glass_effect {
+                    palette.ink2
+                } else {
+                    palette.ink3
+                })
                 .child(label),
         )
         .child(value)

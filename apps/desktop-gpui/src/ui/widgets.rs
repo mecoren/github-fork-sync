@@ -37,6 +37,22 @@ fn brighter(color: Hsla) -> Hsla {
     }
 }
 
+/// 控件高度：Apple 玻璃胶囊 34px，其余皮肤保持 30px 紧凑桌面密度。
+pub fn control_height(palette: &Palette) -> f32 {
+    if palette.glass_effect { 34. } else { 30. }
+}
+
+/// 顶部受光描边：1px 顶部内高光，玻璃控件与墨色胶囊共用。
+fn rim_shadow(color: Hsla) -> BoxShadow {
+    BoxShadow {
+        color,
+        offset: point(px(0.), px(1.)),
+        blur_radius: px(0.),
+        spread_radius: px(0.),
+        inset: true,
+    }
+}
+
 impl Tone {
     fn foreground(self, palette: &Palette) -> Hsla {
         match self {
@@ -47,20 +63,28 @@ impl Tone {
     }
 }
 
-/// 30px 高的紧凑按钮；默认皮肤 8px 圆角，单色皮肤胶囊。
+/// 紧凑胶囊按钮；Apple 皮肤为 34px 玻璃/墨色玻璃胶囊，其余皮肤保持原样式。
 pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
     let palette = *palette;
+    let glass = palette.glass_effect;
     let clear = palette.canvas.opacity(0.);
     let (bg, border) = match tone {
         Tone::Primary => (palette.action, clear),
-        Tone::Secondary => (palette.control, palette.hairline_strong),
+        Tone::Secondary => {
+            if glass {
+                (palette.glass, palette.glass_rim_bottom)
+            } else {
+                (palette.control, palette.hairline_strong)
+            }
+        }
         Tone::Ghost => (clear, clear),
         Tone::Danger => (palette.urgent, clear),
     };
-    Button::new(id)
+    let height = control_height(&palette);
+    let face = Button::new(id)
         .relative()
-        .h(px(30.))
-        .px(px(11.))
+        .h(px(height))
+        .px(px(if glass { 14. } else { 11. }))
         .flex_shrink_0()
         .gap(px(6.))
         .justify_center()
@@ -70,33 +94,61 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         .bg(bg)
         .text_color(tone.foreground(&palette))
         .text_size(theme::font(13.))
-        .font_weight(theme::LABEL_WEIGHT)
-        .whitespace_nowrap()
-        .hover(move |style| match tone {
-            Tone::Primary => style.bg(palette.action_hover),
-            Tone::Secondary => style.bg(palette.control_hover),
-            Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
-            Tone::Danger => {
-                let hover = if palette.shape.flat {
-                    palette.urgent.opacity(0.85)
-                } else {
-                    brighter(palette.urgent)
-                };
-                style.bg(hover)
-            }
+        .font_weight(if glass {
+            FontWeight::MEDIUM
+        } else {
+            theme::LABEL_WEIGHT
         })
-        .active(move |style| match tone {
-            Tone::Primary => style.bg(palette.action_active),
-            Tone::Secondary | Tone::Ghost => style.bg(palette.press),
-            Tone::Danger => {
-                let active = if palette.shape.flat {
-                    palette.urgent.opacity(0.76)
-                } else {
-                    palette.urgent.opacity(0.88)
-                };
-                style.bg(active)
-            }
-        })
+        .whitespace_nowrap();
+    // 墨色玻璃主操作与危险按钮带顶部受光描边；次级玻璃胶囊由浅面与受光描边承担。
+    let face = if glass {
+        match tone {
+            Tone::Primary | Tone::Danger => face.shadow(vec![rim_shadow(palette.ink_rim_top)]),
+            Tone::Secondary => face.shadow(vec![rim_shadow(palette.glass_rim_top)]),
+            Tone::Ghost => face,
+        }
+    } else {
+        face
+    };
+    face.hover(move |style| match tone {
+        Tone::Primary => style.bg(palette.action_hover),
+        Tone::Secondary => style.bg(if glass {
+            palette.glass_hover
+        } else {
+            palette.control_hover
+        }),
+        Tone::Ghost => style
+            .bg(if glass {
+                palette.glass_hover
+            } else {
+                palette.hover
+            })
+            .text_color(palette.ink),
+        Tone::Danger => {
+            let hover = if palette.shape.flat {
+                palette.urgent.opacity(0.85)
+            } else {
+                brighter(palette.urgent)
+            };
+            style.bg(hover)
+        }
+    })
+    .active(move |style| match tone {
+        Tone::Primary => style.bg(palette.action_active),
+        Tone::Secondary | Tone::Ghost => style.bg(if glass {
+            palette.glass_press
+        } else {
+            palette.press
+        }),
+        Tone::Danger => {
+            let active = if palette.shape.flat {
+                palette.urgent.opacity(0.76)
+            } else {
+                palette.urgent.opacity(0.88)
+            };
+            style.bg(active)
+        }
+    })
 }
 
 /// 带图标与文字的按钮：图标在前、文字在后，图标可播放悬浮动效。
@@ -141,8 +193,9 @@ pub fn icon_button(
     tone: Tone,
 ) -> Button {
     let control: SharedString = control.into();
+    let side = control_height(palette);
     button(control.clone(), palette, tone)
-        .w(px(30.))
+        .w(px(side))
         .px(px(0.))
         .child(icon_motion::moving_icon(&control, icon, None, None))
 }
@@ -158,8 +211,9 @@ pub fn tool_button(
 ) -> Button {
     let control: SharedString = control.into();
     let palette = *palette;
+    let side = control_height(&palette);
     let face = button(control.clone(), &palette, Tone::Ghost)
-        .w(px(30.))
+        .w(px(side))
         .px(px(0.))
         .when(toggled, |this| {
             this.bg(palette.surface2)
@@ -179,6 +233,32 @@ pub fn text_tooltip(
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let text: SharedString = text.into();
     move |window, cx| gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
+}
+
+/// Apple 空气网格底：冰蓝（上）、暖银（左下）、薄荷（右下）三团极低对比的斜向光晕，
+/// 让空气底有微弱色温变化，为玻璃控件提供可折射的底色（ΔL < 6）。
+pub fn air_mesh(palette: &Palette) -> Div {
+    let p = *palette;
+    let stop = |color: Hsla, alpha: f32, at: f32| linear_color_stop(color.opacity(alpha), at);
+    div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .child(div().absolute().inset_0().bg(linear_gradient(
+            180.,
+            stop(p.air_ice, 0.82, 0.),
+            stop(p.air_ice, 0.0, 0.62),
+        )))
+        .child(div().absolute().inset_0().bg(linear_gradient(
+            135.,
+            stop(p.air_mint, 0.0, 0.42),
+            stop(p.air_mint, 0.78, 1.),
+        )))
+        .child(div().absolute().inset_0().bg(linear_gradient(
+            225.,
+            stop(p.air_silver, 0.0, 0.42),
+            stop(p.air_silver, 0.84, 1.),
+        )))
 }
 
 /// 数据面板（surface-1 + 14px 圆角 + hairline 描边）。
@@ -219,23 +299,31 @@ pub fn row_icon(palette: &Palette, icon: IconName, size: f32, icon_color: Hsla) 
         .into_any_element()
 }
 
-/// 详情页属性 chip：高 26、radius 6、hairline 描边、12pt 图标 + 13pt 文字。
+/// 详情页属性 chip：默认皮肤高 26、radius 6、hairline 描边；Apple 皮肤为 tile 胶囊。
 pub fn chip(
     palette: &Palette,
     icon: Option<IconName>,
     text: impl Into<SharedString>,
 ) -> AnyElement {
+    let glass = palette.glass_effect;
+    let clear = palette.canvas.opacity(0.);
     div()
-        .h(px(26.))
-        .px(px(8.))
+        .h(px(if glass { 28. } else { 26. }))
+        .px(px(if glass { 10. } else { 8. }))
         .flex()
         .items_center()
         .gap(px(5.))
         .flex_shrink_0()
         .rounded(px(palette.shape.chip_radius))
         .border_1()
-        .border_color(palette.hairline)
-        .text_size(theme::font(13.))
+        .border_color(if glass { clear } else { palette.hairline })
+        .when(glass, |this| this.bg(palette.surface2))
+        .text_size(theme::font(if glass { 12. } else { 13. }))
+        .font_weight(if glass {
+            FontWeight::MEDIUM
+        } else {
+            theme::LABEL_WEIGHT
+        })
         .text_color(palette.ink2)
         .whitespace_nowrap()
         .when_some(icon, |this, icon| {
@@ -245,31 +333,45 @@ pub fn chip(
         .into_any_element()
 }
 
-/// 分区标签：13 medium ink-3，放在区块上方 10pt（由调用方留白实现）。
+/// 分区标签：默认 13 ink-3；Apple 为 12.5 medium 钛色说明文字。
 pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(theme::font(13.))
-        .font_weight(theme::LABEL_WEIGHT)
-        .text_color(palette.ink3)
-        .child(text.into())
+    if palette.glass_effect {
+        div()
+            .text_size(theme::font(12.5))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(palette.ink2)
+            .child(text.into())
+    } else {
+        div()
+            .text_size(theme::font(13.))
+            .font_weight(theme::LABEL_WEIGHT)
+            .text_color(palette.ink3)
+            .child(text.into())
+    }
 }
 
-/// 键帽提示：单行 mono 10.5，白 5% 底 + hairline 描边。
+/// 键帽提示：单行 mono 10.5，白 5% 底 + hairline 描边；Apple 为 tile 小胶囊。
 pub fn kbd(palette: &Palette, label: impl Into<SharedString>) -> Div {
+    let glass = palette.glass_effect;
     div()
-        .h(px(18.))
-        .px(px(5.))
+        .h(px(if glass { 20. } else { 18. }))
+        .px(px(if glass { 7. } else { 5. }))
         .flex()
         .items_center()
         .flex_shrink_0()
-        .rounded(px(4.))
+        .rounded(px(if glass { 6. } else { 4. }))
         .border_1()
-        .border_color(palette.hairline)
-        .bg(palette.control)
+        .border_color(if glass {
+            palette.canvas.opacity(0.)
+        } else {
+            palette.hairline
+        })
+        .when(glass, |this| this.bg(palette.surface2))
+        .when(!glass, |this| this.bg(palette.control))
         .font_family(theme::mono())
         .text_size(theme::font(10.5))
         .line_height(relative(1.))
-        .text_color(palette.ink3)
+        .text_color(if glass { palette.ink2 } else { palette.ink3 })
         .child(label.into())
 }
 
@@ -397,7 +499,8 @@ fn mono_status_symbol(palette: &Palette, kind: StatusKind, size: f32) -> AnyElem
         .into_any_element()
 }
 
-/// 页面标题栏：默认皮肤保留标题 + 元信息；单色皮肤增加等宽眉题与 `( N )` 计数。
+/// 页面标题栏：默认皮肤保留标题 + 元信息；单色皮肤增加等宽眉题与 `( N )` 计数；
+/// Apple 皮肤为大号 Bold 标题 + 钛色副标题的纵向组合，右侧放玻璃胶囊操作。
 pub fn page_header(
     palette: &Palette,
     eyebrow: &str,
@@ -406,9 +509,50 @@ pub fn page_header(
     meta: impl Into<SharedString>,
     actions: impl IntoElement,
 ) -> AnyElement {
-    let labeled = palette.motif.page_header == PageHeaderStyle::Labeled;
     let title: SharedString = title.into();
     let meta: SharedString = meta.into();
+    if palette.glass_effect {
+        return div()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(16.))
+            .child(
+                div()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_family(theme::display())
+                            .text_size(theme::font(palette.typography.page_title_size))
+                            .font_weight(palette.weight(palette.typography.page_title_weight))
+                            .line_height(relative(1.15))
+                            .text_color(palette.ink)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(13.))
+                            .line_height(relative(1.35))
+                            .text_color(palette.ink2)
+                            .child(meta),
+                    ),
+            )
+            .child(div().flex_1())
+            .child(actions)
+            .into_any_element();
+    }
+    let labeled = palette.motif.page_header == PageHeaderStyle::Labeled;
     let title_el = if labeled {
         div()
             .flex_shrink_0()
@@ -553,12 +697,16 @@ fn push_circle(builder: &mut PathBuilder, center: Point<Pixels>, radius: Pixels)
     builder.close();
 }
 
-/// 加载中的占位状态：默认皮肤为细环指示器，单色皮肤为三点加载。
+/// 加载中的占位状态：默认皮肤为细环指示器，单色皮肤为三点加载，Apple 为玻璃圆球。
 pub fn loading_state(
     palette: &Palette,
     title: impl Into<SharedString>,
     hint: impl Into<SharedString>,
 ) -> AnyElement {
+    if palette.glass_effect {
+        let orb = glass_orb(palette, loading_spinner("page-loading", 26., palette.ink2));
+        return apple_state_layout(palette, orb, title.into(), hint.into(), None);
+    }
     let dot_style = palette.motif.empty_state == crate::skin::EmptyStateStyle::DotDisc;
     let leading = if dot_style {
         dot_matrix::loading_dots(palette)
@@ -583,6 +731,13 @@ pub fn empty_state(
     hint: impl Into<SharedString>,
     action: Option<AnyElement>,
 ) -> AnyElement {
+    if palette.glass_effect {
+        let orb = glass_orb(
+            palette,
+            Icon::new(icon).size(px(26.)).text_color(palette.ink),
+        );
+        return apple_state_layout(palette, orb, title.into(), hint.into(), action);
+    }
     let dot_style = palette.motif.empty_state == crate::skin::EmptyStateStyle::DotDisc;
     let leading = if dot_style {
         dot_matrix::dot_disc(palette, 1.15)
@@ -612,6 +767,59 @@ pub fn empty_state(
             14.5
         },
     )
+}
+
+/// Apple 空态/加载态的 64px 玻璃圆球：全屏唯一允许的「插图」，内部只放墨色线性图标。
+fn glass_orb(palette: &Palette, glyph: impl IntoElement) -> AnyElement {
+    palette
+        .glass_control(
+            div().size(px(64.)).flex().items_center().justify_center(),
+            999.,
+        )
+        .shadow(vec![
+            BoxShadow::new(px(0.), px(4.), palette.shadow).blur_radius(px(16.)),
+        ])
+        .child(glyph)
+        .into_any_element()
+}
+
+/// Apple 占位状态布局：玻璃圆球 + Bold 标题 + 钛色说明。
+fn apple_state_layout(
+    palette: &Palette,
+    leading: AnyElement,
+    title: SharedString,
+    hint: SharedString,
+    action: Option<AnyElement>,
+) -> AnyElement {
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(12.))
+        .child(leading)
+        .child(
+            div()
+                .pt(px(2.))
+                .font_family(theme::display())
+                .text_size(theme::font(23.))
+                .font_weight(FontWeight::BOLD)
+                .line_height(relative(1.2))
+                .text_color(palette.ink)
+                .child(title),
+        )
+        .child(
+            div()
+                .max_w(px(400.))
+                .text_center()
+                .text_size(theme::font(13.))
+                .line_height(relative(1.55))
+                .text_color(palette.ink2)
+                .child(hint),
+        )
+        .when_some(action, |this, action| this.child(action))
+        .into_any_element()
 }
 
 /// 占位状态的公共布局：指示器、标题、提示与可选操作。
@@ -777,7 +985,8 @@ pub fn segment_style(table_width: f32) -> SegmentStyle {
     SegmentStyle::for_width(table_width, scale)
 }
 
-/// 分段控件：surface-1 轨道 + 可滑动的 surface-2 胶囊 + 图标/状态符号/计数。
+/// 分段控件：默认皮肤 surface-1 轨道 + 可滑动 surface-2 胶囊；Apple 皮肤为
+/// 玻璃胶囊轨道 + 墨色玻璃选中胶囊（白字 semibold）+ 钛色未选项。
 pub fn segmented(
     control: impl Into<SharedString>,
     palette: &Palette,
@@ -786,30 +995,51 @@ pub fn segmented(
 ) -> AnyElement {
     let palette = *palette;
     let flat = palette.shape.flat;
-    let track_bg = if flat {
-        palette.surface2
+    let glass = palette.glass_effect;
+    let (track_bg, pill_bg, pill_border, selected_fg, selected_muted, unselected_fg) = if glass {
+        let cp = palette.components;
+        (
+            palette.surface2,
+            cp.choice_pill,
+            cp.choice_pill_border,
+            cp.choice_pill_text,
+            cp.choice_pill_text.opacity(0.72),
+            cp.choice_text,
+        )
     } else {
-        palette.surface1
+        (
+            if flat {
+                palette.surface2
+            } else {
+                palette.surface1
+            },
+            if flat {
+                palette.action
+            } else {
+                palette.surface2
+            },
+            if flat {
+                palette.action
+            } else {
+                palette.hairline
+            },
+            if flat { palette.on_action } else { palette.ink },
+            if flat {
+                palette.on_action.opacity(0.72)
+            } else {
+                palette.ink2
+            },
+            if flat { palette.ink2 } else { palette.ink3 },
+        )
     };
-    let pill_bg = if flat {
-        palette.action
-    } else {
-        palette.surface2
-    };
-    let pill_border = if flat {
-        palette.action
-    } else {
-        palette.hairline
-    };
-    let selected_fg = if flat { palette.on_action } else { palette.ink };
-    let selected_muted = if flat {
-        palette.on_action.opacity(0.72)
+    let hover_bg = if flat { palette.press } else { palette.hover };
+    let hover_fg = if flat || glass {
+        palette.ink
     } else {
         palette.ink2
     };
-    let unselected_fg = if flat { palette.ink2 } else { palette.ink3 };
-    let hover_bg = if flat { palette.press } else { palette.hover };
-    let hover_fg = if flat { palette.ink } else { palette.ink2 };
+    let pad = if glass { 3. } else { 2. };
+    let option_h = if glass { 34. } else { 26. };
     let control: SharedString = control.into();
     let selected = segments
         .iter()
@@ -843,22 +1073,31 @@ pub fn segmented(
         .flex()
         .items_center()
         .gap(px(2.))
-        .p(px(2.))
+        .p(px(pad))
         .flex_shrink_0()
         .rounded(px(palette.shape.segment_track_radius))
         .bg(track_bg)
+        .when(glass, |this| {
+            this.h(px(40.))
+                .border_1()
+                .border_color(palette.hairline)
+                .shadow(vec![rim_shadow(palette.glass_rim_top)])
+        })
         .on_prepaint(remember_segment_anchor(track_key.clone()));
     if let Some(to) = to {
         let pill = div()
             .absolute()
-            .top(px(2.))
-            .bottom(px(2.))
+            .top(px(pad))
+            .bottom(px(pad))
             .left(px(to.left))
             .w(px(to.width))
             .rounded(px(palette.shape.segment_pill_radius))
             .bg(pill_bg)
             .border_1()
-            .border_color(pill_border);
+            .border_color(pill_border)
+            .when(glass, |this| {
+                this.shadow(vec![rim_shadow(palette.ink_rim_top)])
+            });
         let pill = match (from, generation > 0) {
             (Some(from), true) if !icon_motion::still() && from != to => pill
                 .with_animation(
@@ -900,17 +1139,31 @@ pub fn segmented(
         let mut option = div()
             .id(id)
             .relative()
-            .h(px(26.))
+            .h(px(option_h))
             .flex_shrink_0()
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(5.))
-            .px(px(if icon_only { 8. } else { 9. }))
+            .gap(px(if glass { 6. } else { 5. }))
+            .px(px(if icon_only {
+                if glass { 0. } else { 8. }
+            } else if glass {
+                12.
+            } else {
+                9.
+            }))
+            .when(glass && icon_only, |this| this.w(px(34.)))
             .rounded(px(palette.shape.segment_pill_radius))
             .cursor_pointer()
             .whitespace_nowrap()
             .text_size(theme::font(13.))
+            .when(glass, |this| {
+                this.font_weight(if chosen {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                })
+            })
             .text_color(if chosen { selected_fg } else { unselected_fg })
             // 首帧还没有测量结果：由选中项自己先画胶囊面，下一帧换成真正的胶囊。
             .when(chosen && to.is_none(), |this| this.bg(pill_bg))
@@ -963,8 +1216,8 @@ pub fn segmented(
     track.into_any_element()
 }
 
-/// 输入框面：32px 高、8px 圆角、surface-1 底 + hairline 描边；
-/// 悬停提亮描边，聚焦换成 accent-ink 描边与细焦点环；占位文字 13px ink-3。
+/// 输入框面：默认皮肤 32px 高、8px 圆角、surface-1 底 + hairline 描边；
+/// Apple 皮肤为 36px 高的玻璃胶囊（顶部受光描边，聚焦改为墨色描边与细焦点环）。
 pub fn input_face(
     id: impl Into<ElementId>,
     palette: &Palette,
@@ -975,12 +1228,18 @@ pub fn input_face(
 ) -> Stateful<Div> {
     let palette = *palette;
     let flat = palette.shape.flat;
+    let glass = palette.glass_effect;
+    let height = if glass { 36. } else { 32. };
     let border = if focused {
         if flat {
             palette.accent_ink
+        } else if glass {
+            palette.components.input_focus_border
         } else {
             palette.accent_ink.opacity(0.65)
         }
+    } else if glass {
+        palette.glass_rim_bottom
     } else {
         palette.hairline_strong
     };
@@ -994,10 +1253,17 @@ pub fn input_face(
         .border_color(border)
         .bg(if flat {
             palette.surface2
+        } else if glass {
+            if focused {
+                palette.glass_hover
+            } else {
+                palette.glass
+            }
         } else {
             palette.surface1
         })
-        .when(focused && !flat, |this| {
+        .text_color(palette.ink)
+        .when(focused && !flat && !glass, |this| {
             this.shadow(vec![BoxShadow {
                 color: palette.accent_ink.opacity(0.16),
                 offset: point(px(0.), px(0.)),
@@ -1006,7 +1272,22 @@ pub fn input_face(
                 inset: false,
             }])
         })
-        .when(!focused, |this| {
+        .when(glass && focused, |this| {
+            this.shadow(vec![BoxShadow {
+                color: palette.accent_ink.opacity(0.14),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(2.),
+                inset: false,
+            }])
+        })
+        .when(glass && !focused, |this| {
+            this.shadow(vec![rim_shadow(palette.glass_rim_top)])
+        })
+        .when(glass, |this| {
+            this.hover(move |style| style.bg(palette.glass_hover))
+        })
+        .when(!glass && !focused, |this| {
             this.hover(move |style| style.border_color(palette.hairline_strong))
         })
         .when_some(placeholder, |this, (text, left, right)| {
@@ -1028,7 +1309,7 @@ pub fn input_face(
             )
         })
         .child(input);
-    div().id(id).relative().h(px(32.)).child(face)
+    div().id(id).relative().h(px(height)).child(face)
 }
 
 #[cfg(test)]

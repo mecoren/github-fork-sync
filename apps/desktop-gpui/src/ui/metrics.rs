@@ -16,6 +16,9 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     if palette.motif.metric_layout == MetricLayout::WidgetTiles {
         return widget_tiles(app, &palette, metrics);
     }
+    if palette.glass_effect {
+        return apple_metrics(&palette, metrics);
+    }
     div()
         .h(px(palette.shape.metrics_height))
         .flex_shrink_0()
@@ -54,6 +57,104 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "将参与批量同步",
             palette.accent_ink,
         ))
+        .into_any_element()
+}
+
+/// Apple 指标带：26pt 内容卡片内嵌四块 16pt 同心 tile，数字为 28 Semibold 等宽墨色。
+fn apple_metrics(palette: &Palette, metrics: Metrics) -> AnyElement {
+    let card = palette.card(
+        div()
+            .h(px(palette.shape.metrics_height))
+            .flex_shrink_0()
+            .my(px(14.))
+            .flex()
+            .p(px(10.))
+            .gap(px(8.)),
+    );
+    card.child(apple_metric(
+        palette,
+        "仓库总数",
+        metrics.repos.to_string(),
+        "已加载到本地的仓库",
+        palette.ink3,
+    ))
+    .child(apple_metric(
+        palette,
+        "Fork 数",
+        metrics.forks.to_string(),
+        "可检查与同步的 Fork",
+        palette.ink2,
+    ))
+    .child(apple_metric(
+        palette,
+        "落后上游",
+        metrics.behind.to_string(),
+        "默认分支落后于上游",
+        palette.warn,
+    ))
+    .child(apple_metric(
+        palette,
+        "已选 Fork",
+        metrics.selected.to_string(),
+        "将参与批量同步",
+        palette.accent_ink,
+    ))
+    .into_any_element()
+}
+
+/// 指标卡片内的同心 tile：tile 底、label 前的语义点、28 Semibold 大数字与说明。
+fn apple_metric(
+    palette: &Palette,
+    label: &str,
+    value: String,
+    hint: &str,
+    color: Hsla,
+) -> AnyElement {
+    div()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(px(3.))
+        .px(px(14.))
+        .rounded(px(palette.tile_radius_lg()))
+        .bg(palette.surface2)
+        .child(
+            div()
+                .h(theme::font(12.) * 1.4)
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_size(theme::font(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.ink2)
+                .child(widgets::dot(color, 6.))
+                .child(label.to_owned()),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .font_family(theme::display())
+                .text_size(theme::font(28.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .line_height(relative(1.1))
+                .text_color(palette.ink)
+                .child(value),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::font(12.))
+                .text_color(palette.ink3)
+                .child(hint.to_owned()),
+        )
         .into_any_element()
 }
 

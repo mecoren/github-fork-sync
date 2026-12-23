@@ -171,3 +171,17 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin; // 未知 -> defa
 - Apple 皮肤包位于 `skins/apple/`，新增 `MaterialTokens`（空气网格、玻璃/受光描边、玉色/余烬 wash、shadow）；
   其余皮肤 `materials: None`，解析时从色板派生 `glass_effect = false` 的不透明回退。
 - 详细规范与验证记录见 `prd/desktop-rune-apple/{requirements,design}.md`。
+
+## 10. 后续接入：GPUI Apple 材质（2026-12-23）
+
+- GPUI `theme.rs` 的 `Palette` 增加 `MaterialTokens` 与 `ComponentColors` 映射、`glass_effect`、
+  空气底合成面 `surface`，以及 `card()` / `glass_bar()` / `glass_control()` 样式方法；
+  `Palette::resolve` 读取 `resolved.materials` 与 `resolved.components`，非 Apple 回退不透明。
+- 根视图仅在 `glass_effect` 时叠加 `widgets::air_mesh`；标题栏透明并改为 36px 玻璃搜索胶囊与
+  玻璃圆钮；侧栏改为悬浮玻璃面板（墨色选中胶囊、玻璃 Token 入口）；指标带内嵌 tile；
+  表格/详情/令牌/设置面板使用 `card()`；分段控件使用共享 `choice` 组件令牌（墨色选中胶囊、
+  40px 轨道/34px 选项）；输入框、按钮、对话框、Toast、菜单按玻璃材质渲染。
+- 排版：页头 30 Bold Display + 钛色副标题，指标数字 28 Semibold，详情名称 18 Bold，
+  分段选中 semibold；非 Apple 皮肤保留原有字号/字重/高度（Apple 局部：工具栏 54、表头 44、
+  控件 34、输入框 36；共享布局常量仍为 48/184/48/40）。
+- 详细规范与验证记录见 `prd/desktop-gpui-apple/{requirements,design}.md`。

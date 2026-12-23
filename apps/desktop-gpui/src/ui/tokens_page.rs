@@ -14,6 +14,7 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    let glass = palette.glass_effect;
     let dot_style = palette.motif.empty_state == crate::skin::EmptyStateStyle::DotDisc;
     let list = app
         .vault
@@ -68,14 +69,13 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                                 ),
                         )
                         .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .p(px(4.))
-                                .rounded(px(palette.shape.panel_radius))
-                                .border_1()
-                                .border_color(palette.hairline)
-                                .bg(palette.surface1)
+                            palette
+                                .card(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .p(px(if glass { 6. } else { 4. })),
+                                )
                                 .when(app.vault.tokens.is_empty(), |this| {
                                     if dot_style {
                                         this.child(
@@ -133,6 +133,7 @@ fn add_panel(
     window: &Window,
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
+    let glass = palette.glass_effect;
     let editing = app.editing_token.is_some();
     let (name_empty, name_focused, token_empty, token_focused) = {
         let name = app.token_name_input.read(cx);
@@ -175,20 +176,18 @@ fn add_panel(
             "save-token",
         ));
 
-    div()
-        .px(px(16.))
-        .py(px(14.))
-        .rounded(px(palette.shape.panel_radius))
-        .border_1()
-        .border_color(if editing {
-            palette.accent_ink.opacity(0.45)
-        } else {
-            palette.hairline
+    let panel = palette.card(
+        div()
+            .px(px(if palette.glass_effect { 18. } else { 16. }))
+            .py(px(if palette.glass_effect { 16. } else { 14. }))
+            .flex()
+            .flex_col()
+            .gap(px(12.)),
+    );
+    panel
+        .when(editing, |this| {
+            this.border_color(palette.accent_ink.opacity(0.45))
         })
-        .bg(palette.surface1)
-        .flex()
-        .flex_col()
-        .gap(px(12.))
         .child(
             div()
                 .flex()
@@ -197,8 +196,12 @@ fn add_panel(
                 .child(widgets::row_icon(
                     palette,
                     IconName::KeyRound,
-                    28.,
-                    palette.ink2,
+                    if palette.glass_effect { 34. } else { 28. },
+                    if palette.glass_effect {
+                        palette.ink
+                    } else {
+                        palette.ink2
+                    },
                 ))
                 .child(
                     div()
@@ -207,8 +210,19 @@ fn add_panel(
                         .gap(px(8.))
                         .child(
                             div()
-                                .text_size(theme::font(15.))
-                                .font_weight(theme::LABEL_WEIGHT)
+                                .text_size(theme::font(if palette.glass_effect {
+                                    16.
+                                } else {
+                                    15.
+                                }))
+                                .when(palette.glass_effect, |this| {
+                                    this.font_weight(FontWeight::MEDIUM)
+                                })
+                                .font_family(if palette.glass_effect {
+                                    theme::display()
+                                } else {
+                                    theme::sans()
+                                })
                                 .text_color(palette.ink)
                                 .child(if editing {
                                     "编辑 Token"
@@ -219,14 +233,20 @@ fn add_panel(
                         .when(editing, |this| {
                             this.child(
                                 div()
-                                    .h(px(20.))
-                                    .px(px(6.))
+                                    .h(px(if glass { 24. } else { 20. }))
+                                    .px(px(if glass { 10. } else { 6. }))
                                     .flex()
                                     .items_center()
                                     .rounded(px(palette.shape.chip_radius))
                                     .border_1()
-                                    .border_color(palette.hairline)
-                                    .text_size(theme::font(11.))
+                                    .border_color(if glass {
+                                        palette.canvas.opacity(0.)
+                                    } else {
+                                        palette.hairline
+                                    })
+                                    .when(glass, |this| this.bg(palette.surface2))
+                                    .text_size(theme::font(if glass { 11.5 } else { 11. }))
+                                    .when(glass, |this| this.font_weight(FontWeight::MEDIUM))
                                     .text_color(palette.ink2)
                                     .child("编辑中"),
                             )
@@ -254,12 +274,16 @@ fn add_panel(
                                 palette,
                                 name_focused,
                                 !name_empty,
-                                name_empty.then_some(("名称", px(10.), px(10.))),
+                                name_empty.then_some((
+                                    "名称",
+                                    px(if glass { 14. } else { 10. }),
+                                    px(if glass { 14. } else { 10. }),
+                                )),
                                 Input::new(&app.token_name_input)
                                     .appearance(false)
                                     .cleanable(true)
                                     .h_full()
-                                    .pl(px(10.))
+                                    .pl(px(if glass { 14. } else { 10. }))
                                     .text_size(theme::font(13.))
                                     .aria_label("名称"),
                             )
@@ -281,13 +305,17 @@ fn add_panel(
                                 palette,
                                 token_focused,
                                 !token_empty,
-                                token_empty.then_some(("Token（ghp_…）", px(10.), px(34.))),
+                                token_empty.then_some((
+                                    "Token（ghp_…）",
+                                    px(if glass { 14. } else { 10. }),
+                                    px(34.),
+                                )),
                                 Input::new(&app.token_value_input)
                                     .appearance(false)
                                     .mask_toggle()
                                     .cleanable(true)
                                     .h_full()
-                                    .pl(px(10.))
+                                    .pl(px(if glass { 14. } else { 10. }))
                                     .text_size(theme::font(13.))
                                     .aria_label("Token"),
                             )
@@ -318,7 +346,10 @@ fn add_panel(
 
 fn field_label(palette: &Palette, text: &str) -> Div {
     div()
-        .text_size(theme::font(12.))
+        .text_size(theme::font(if palette.glass_effect { 12.5 } else { 12. }))
+        .when(palette.glass_effect, |this| {
+            this.font_weight(FontWeight::MEDIUM)
+        })
         .text_color(palette.ink2)
         .child(text.to_owned())
 }
@@ -330,6 +361,7 @@ fn token_row(
     token: &gfs_vault::TokenEntry,
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
+    let glass = palette.glass_effect;
     let active = app.vault.active_id.as_deref() == Some(token.id.as_str());
     let dot_style = palette.motif.number_style == crate::skin::NumberStyle::DotMatrix;
     let revealed = app.revealed_token.as_deref() == Some(token.id.as_str());
@@ -343,7 +375,7 @@ fn token_row(
     let id_delete = token.id.clone();
     let id_reveal = token.id.clone();
     div()
-        .px(px(10.))
+        .px(px(if glass { 12. } else { 10. }))
         .h(px(48.))
         .flex_shrink_0()
         .rounded(px(palette.shape.control_radius))
@@ -364,8 +396,8 @@ fn token_row(
         .child(widgets::row_icon(
             palette,
             IconName::KeyRound,
-            26.,
-            palette.ink3,
+            if glass { 28. } else { 26. },
+            if glass { palette.ink2 } else { palette.ink3 },
         ))
         .child(
             div()
@@ -374,8 +406,12 @@ fn token_row(
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_size(theme::font(13.5))
-                .font_weight(theme::LABEL_WEIGHT)
+                .text_size(theme::font(if glass { 14. } else { 13.5 }))
+                .font_weight(if glass {
+                    FontWeight::MEDIUM
+                } else {
+                    theme::LABEL_WEIGHT
+                })
                 .text_color(palette.ink)
                 .child(token.name.clone()),
         )
@@ -409,16 +445,22 @@ fn token_row(
             } else {
                 this.child(
                     div()
-                        .h(px(22.))
-                        .px(px(7.))
+                        .h(px(if glass { 24. } else { 22. }))
+                        .px(px(if glass { 10. } else { 7. }))
                         .flex()
                         .items_center()
                         .flex_shrink_0()
                         .gap(px(5.))
                         .rounded(px(palette.shape.chip_radius))
                         .border_1()
-                        .border_color(palette.hairline)
+                        .border_color(if glass {
+                            palette.canvas.opacity(0.)
+                        } else {
+                            palette.hairline
+                        })
+                        .when(glass, |this| this.bg(palette.surface2))
                         .text_size(theme::font(11.5))
+                        .when(glass, |this| this.font_weight(FontWeight::MEDIUM))
                         .text_color(palette.ink2)
                         .child(widgets::dot(palette.ok, 5.))
                         .child("当前"),

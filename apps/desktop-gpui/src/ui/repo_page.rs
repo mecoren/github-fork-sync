@@ -218,7 +218,7 @@ fn column_edge_overlay(cx: &mut Context<ForkSyncApp>) -> AnyElement {
                     point(x, cell.top()),
                     size(px(2.), cell.size.height - px(1.)),
                 ),
-                palette.surface1,
+                palette.surface,
             ));
             window.paint_quad(fill(column_edge_line(cell), color));
         },
@@ -258,13 +258,14 @@ fn table_panel(
     let table_width =
         f32::from(window.viewport_size().width) - nav - 2. * theme::PAGE_PADDING - pane_width - gap;
     let filter_style = widgets::segment_style(table_width);
+    let header_height = theme::header_height(&palette);
     let toolbar = div()
-        .h(px(theme::TOOLBAR_HEIGHT))
+        .h(px(theme::toolbar_height(&palette)))
         .flex_shrink_0()
         .flex()
         .items_center()
         .gap(px(8.))
-        .px(px(10.))
+        .px(px(if palette.glass_effect { 12. } else { 10. }))
         .child(widgets::segmented(
             "repo-scope",
             &palette,
@@ -355,7 +356,7 @@ fn table_panel(
             .child(
                 DataTable::new(table)
                     .with_size(px(theme::ROW_HEIGHT))
-                    .header_row_height(px(theme::HEADER_HEIGHT))
+                    .header_row_height(px(header_height))
                     .bordered(false)
                     .fixed_cols_border(false)
                     .stripe(false)
@@ -364,7 +365,7 @@ fn table_panel(
             .child(
                 div()
                     .absolute()
-                    .top(px(theme::HEADER_HEIGHT - 1.))
+                    .top(px(header_height - 1.))
                     .left_0()
                     .right_0()
                     .h(px(1.))
@@ -399,17 +400,16 @@ fn table_panel(
         table
     };
 
-    div()
-        .flex_1()
-        .min_w_0()
-        .min_h_0()
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .rounded(px(palette.shape.panel_radius))
-        .border_1()
-        .border_color(palette.hairline)
-        .bg(palette.surface1)
+    palette
+        .card(
+            div()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .overflow_hidden(),
+        )
         .child(toolbar)
         .child(div().flex_1().min_h_0().child(body))
 }

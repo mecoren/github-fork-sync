@@ -328,9 +328,19 @@ impl TableDelegate for RepoDelegate {
                 .items_center()
                 .gap(px(3.))
                 .whitespace_nowrap()
-                .text_size(theme::font(12.))
-                .text_color(if active { palette.ink } else { palette.ink3 })
-                .font_weight(theme::LABEL_WEIGHT)
+                .text_size(theme::font(if palette.glass_effect { 12.5 } else { 12. }))
+                .text_color(if active {
+                    palette.ink
+                } else if palette.glass_effect {
+                    palette.ink2
+                } else {
+                    palette.ink3
+                })
+                .font_weight(if palette.glass_effect {
+                    FontWeight::MEDIUM
+                } else {
+                    theme::LABEL_WEIGHT
+                })
                 .child(label)
                 .when(active, |this| {
                     this.child(
@@ -708,8 +718,12 @@ fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .text_size(theme::font(13.5))
-                        .font_weight(theme::LABEL_WEIGHT)
+                        .text_size(theme::font(if palette.glass_effect { 14. } else { 13.5 }))
+                        .font_weight(if palette.glass_effect {
+                            FontWeight::MEDIUM
+                        } else {
+                            theme::LABEL_WEIGHT
+                        })
                         .text_color(palette.ink)
                         .child(SharedString::from(cells.name.clone())),
                 )

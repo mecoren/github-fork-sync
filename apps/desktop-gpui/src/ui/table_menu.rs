@@ -206,7 +206,15 @@ fn surface(
         (false, Kind::Link) => "link-menu",
         (false, Kind::Skin) => "skin-menu",
     };
-    div()
+    let glass = palette.glass_effect;
+    let surface = if glass {
+        palette.components.menu_bg
+    } else if palette.shape.flat {
+        palette.flyout
+    } else {
+        palette.surface1
+    };
+    let mut panel = div()
         .id(id)
         .absolute()
         .left(px(x))
@@ -216,20 +224,33 @@ fn surface(
         .flex_col()
         .p(px(INSET))
         .border_1()
-        .border_color(palette.hairline_strong)
-        .rounded(px(palette.shape.menu_radius))
-        .bg(if palette.shape.flat {
-            palette.flyout
+        .border_color(if glass {
+            palette.glass_rim_bottom
         } else {
-            palette.surface1
+            palette.hairline_strong
         })
+        .rounded(px(palette.shape.menu_radius))
+        .bg(surface)
         .when(!palette.shape.flat, |this| this.shadow_lg())
         .text_size(theme::font(13.))
         .line_height(relative(1.4))
         .whitespace_nowrap()
         .occlude()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation());
+    if glass {
+        panel = panel.border_color(palette.glass_rim_bottom).shadow(vec![
+            BoxShadow::new(px(0.), px(8.), palette.shadow_strong).blur_radius(px(24.)),
+            BoxShadow {
+                color: palette.glass_rim_top,
+                offset: point(px(0.), px(1.)),
+                blur_radius: px(0.),
+                spread_radius: px(0.),
+                inset: true,
+            },
+        ]);
+    }
+    panel
         .children(
             items
                 .iter()
@@ -272,7 +293,9 @@ fn row(
         Kind::Skin => "skin-menu-row",
         Kind::Table => "table-menu-row",
     };
-    let hover_bg = if palette.shape.flat {
+    let hover_bg = if palette.glass_effect {
+        palette.components.menu_hover
+    } else if palette.shape.flat {
         palette.surface1
     } else {
         palette.surface2
@@ -287,6 +310,9 @@ fn row(
         .gap(px(GAP))
         .rounded(px(palette.shape.menu_item_radius))
         .text_color(color)
+        .when(palette.glass_effect, |this| {
+            this.font_weight(FontWeight::MEDIUM)
+        })
         .when(!item.disabled, |d| {
             d.cursor_pointer()
                 .hover(move |style| style.bg(hover_bg).text_color(palette.ink))

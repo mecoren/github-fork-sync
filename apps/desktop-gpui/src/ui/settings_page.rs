@@ -1,6 +1,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::cell::RefCell;
 
@@ -101,35 +102,31 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .into_any_element()
 }
 
-/// 设置分组面板：surface-1 底、14px 圆角、hairline 描边；行间用从文字起点开始的
-/// inset hairline 分隔。
+/// 设置分组面板：surface-1 底、panel_radius 圆角、hairline 描边；行间用从文字起点开始的
+/// inset hairline 分隔。Apple 皮肤通过 `Palette::card` 使用近白卡片 + 受光描边 + 柔影。
 fn settings_group(palette: &Palette, rows: Vec<AnyElement>) -> AnyElement {
+    let glass = palette.glass_effect;
     let mut list = div().flex().flex_col();
     for (index, row) in rows.into_iter().enumerate() {
         if index > 0 {
             list = list.child(
                 div()
                     .h(px(1.))
-                    .mx(px(16.))
+                    .mx(px(if glass { 18. } else { 16. }))
                     .flex_shrink_0()
                     .bg(palette.hairline),
             );
         }
         list = list.child(row);
     }
-    div()
-        .rounded(px(palette.shape.panel_radius))
-        .border_1()
-        .border_color(palette.hairline)
-        .bg(palette.surface1)
-        .child(list)
-        .into_any_element()
+    palette.card(div()).child(list).into_any_element()
 }
 
 fn setting_row(palette: &Palette, title: &str, hint: &str, control: AnyElement) -> AnyElement {
+    let glass = palette.glass_effect;
     div()
-        .px(px(16.))
-        .py(px(12.))
+        .px(px(if glass { 18. } else { 16. }))
+        .py(px(if glass { 14. } else { 12. }))
         .flex()
         .items_center()
         .gap(px(16.))
@@ -142,15 +139,19 @@ fn setting_row(palette: &Palette, title: &str, hint: &str, control: AnyElement) 
                 .gap(px(2.))
                 .child(
                     div()
-                        .text_size(theme::font(13.5))
-                        .font_weight(theme::LABEL_WEIGHT)
+                        .text_size(theme::font(if glass { 14.5 } else { 13.5 }))
+                        .font_weight(if glass {
+                            FontWeight::MEDIUM
+                        } else {
+                            theme::LABEL_WEIGHT
+                        })
                         .text_color(palette.ink)
                         .child(title.to_owned()),
                 )
                 .child(
                     div()
-                        .text_size(theme::font(12.))
-                        .text_color(palette.ink3)
+                        .text_size(theme::font(if glass { 12.5 } else { 12. }))
+                        .text_color(if glass { palette.ink2 } else { palette.ink3 })
                         .child(hint.to_owned()),
                 ),
         )
@@ -159,17 +160,18 @@ fn setting_row(palette: &Palette, title: &str, hint: &str, control: AnyElement) 
 }
 
 fn about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    let glass = palette.glass_effect;
     div()
-        .px(px(16.))
-        .py(px(12.))
+        .px(px(if glass { 18. } else { 16. }))
+        .py(px(if glass { 14. } else { 12. }))
         .flex()
         .items_center()
         .gap(px(12.))
         .child(widgets::row_icon(
             palette,
             IconName::GitFork,
-            30.,
-            palette.ink2,
+            if glass { 36. } else { 30. },
+            if glass { palette.ink } else { palette.ink2 },
         ))
         .child(
             div()
@@ -178,15 +180,19 @@ fn about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
                 .gap(px(2.))
                 .child(
                     div()
-                        .text_size(theme::font(13.5))
-                        .font_weight(theme::LABEL_WEIGHT)
+                        .text_size(theme::font(if glass { 14.5 } else { 13.5 }))
+                        .font_weight(if glass {
+                            FontWeight::MEDIUM
+                        } else {
+                            theme::LABEL_WEIGHT
+                        })
                         .text_color(palette.ink)
                         .child(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION"))),
                 )
                 .child(
                     div()
-                        .text_size(theme::font(12.))
-                        .text_color(palette.ink3)
+                        .text_size(theme::font(if glass { 12.5 } else { 12. }))
+                        .text_color(if glass { palette.ink2 } else { palette.ink3 })
                         .child("Rust + GPUI Kit · Windows 原生单文件应用"),
                 ),
         )
@@ -318,22 +324,50 @@ fn picker_button(
     cx: &mut Context<ForkSyncApp>,
     on_press: impl Fn(&mut ForkSyncApp, Point<Pixels>, &mut Window, &mut Context<ForkSyncApp>) + 'static,
 ) -> AnyElement {
+    let glass = palette.glass_effect;
     let button = div()
         .id(id)
         .flex()
         .items_center()
         .gap(px(6.))
-        .h(px(30.))
-        .px(px(10.))
+        .h(px(widgets::control_height(palette)))
+        .px(px(if glass { 14. } else { 10. }))
         .rounded(px(palette.shape.control_radius))
-        .border_1()
-        .border_color(palette.hairline_strong)
-        .bg(palette.control)
+        .when(glass, |this| {
+            this.bg(palette.glass)
+                .border_1()
+                .border_color(palette.glass_rim_bottom)
+                .shadow(vec![BoxShadow {
+                    color: palette.glass_rim_top,
+                    offset: point(px(0.), px(1.)),
+                    blur_radius: px(0.),
+                    spread_radius: px(0.),
+                    inset: true,
+                }])
+        })
+        .when(!glass, |this| {
+            this.border_1()
+                .border_color(palette.hairline_strong)
+                .bg(palette.control)
+        })
         .text_size(theme::font(13.))
+        .when(glass, |this| this.font_weight(FontWeight::MEDIUM))
         .text_color(palette.ink)
         .cursor_pointer()
-        .hover(move |style| style.bg(palette.control_hover))
-        .active(move |style| style.bg(palette.press))
+        .hover(move |style| {
+            style.bg(if glass {
+                palette.glass_hover
+            } else {
+                palette.control_hover
+            })
+        })
+        .active(move |style| {
+            style.bg(if glass {
+                palette.glass_press
+            } else {
+                palette.press
+            })
+        })
         .child(label)
         .child(
             Icon::new(IconName::ChevronDown)

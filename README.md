@@ -33,7 +33,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
-| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局 |
+| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号；只借鉴色彩、字体、圆角与排版规范，不使用 Apple 商标、Logo 或业务素材） |
 | Tauri 2.13 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（仅借鉴设计语言，不使用 Figma 商标、Logo 或业务素材） |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
@@ -87,6 +87,12 @@ cargo run
 
 参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
+GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple」，偏好写入
+`%APPDATA%\github-fork-sync\settings.json` 的 `skin` 字段（与 Rune / nsh 共用）。
+Apple 皮肤启用空气网格底、近白内容卡片（受光描边与柔影）、悬浮玻璃侧栏/标题栏搜索与圆钮、
+墨色分段胶囊与主操作；Default / Nothing 保持各自原有不透明视觉。Apple 皮肤只借鉴
+受 Apple 设计语言启发的色彩、字体、圆角与排版规范，不使用 Apple 的商标、Logo 或业务素材。
+
 ### CPUI
 
 ```powershell
@@ -126,6 +132,8 @@ GPUI / nsh 共用 `settings.json` 中的 `skin`。Apple 皮肤采用受 Apple iO
 设计语言（空气网格底、26pt 近白内容卡片、同心内层 tile、玻璃侧栏/圆钮、墨色玻璃主操作、
 玉色正向信号），只借鉴色彩、字体、圆角与排版规范，不使用 Apple 的商标、Logo 或业务素材；
 Default / Nothing 在 Rune 中使用不透明表面回退，Apple 才启用空气渐变与背景模糊材质。
+GPUI 端使用同一套 Apple 令牌渲染空气网格、内容卡片与玻璃控制层（GPUI 无背景模糊，以半透明
+玻璃染、受光描边与柔和投影近似）；nsh 端仍按共享色板/圆角/排版通用渲染。
 
 Rune 为 pre-release，依赖固定到 `dev` 提交 `62eb9134`（2026-12-22）。该版本已退役旧的
 `wgpu-hal`/`naga`/`winit`/`parley_engine`/`accesskit_*` 工作区补丁，升级时只需同步根

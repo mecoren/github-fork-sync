@@ -27,6 +27,24 @@ pub const HEADER_HEIGHT: f32 = 36.;
 /// 列表页工具栏高度。
 pub const TOOLBAR_HEIGHT: f32 = 44.;
 
+/// 表头高度：Apple 玻璃皮肤更宽松（44px），其余皮肤保持 36px。
+pub fn header_height(palette: &Palette) -> f32 {
+    if palette.glass_effect {
+        44.
+    } else {
+        HEADER_HEIGHT
+    }
+}
+
+/// 工具栏高度：Apple 玻璃皮肤 54px（容纳 40px 分段胶囊），其余皮肤保持 44px。
+pub fn toolbar_height(palette: &Palette) -> f32 {
+    if palette.glass_effect {
+        54.
+    } else {
+        TOOLBAR_HEIGHT
+    }
+}
+
 /// 中文与通用标签的强调字重。
 ///
 /// 组件库会把请求 500 的「Segoe UI Variable Text」解析到 Semibold 命名实例，
@@ -98,6 +116,65 @@ pub fn mix(from: Hsla, to: Hsla, t: f32) -> Hsla {
     .into()
 }
 
+/// 组件语义色（共享 `ComponentColors` 的 GPUI 映射）：分段胶囊、输入框、导航、Toast、菜单。
+#[derive(Clone, Copy, Debug)]
+pub struct Components {
+    pub choice_track: Hsla,
+    pub choice_pill: Hsla,
+    pub choice_pill_text: Hsla,
+    pub choice_text: Hsla,
+    pub choice_pill_border: Hsla,
+    pub input_bg: Hsla,
+    pub input_border: Hsla,
+    pub input_focus_border: Hsla,
+    pub nav_selected_bg: Hsla,
+    pub nav_selected_fg: Hsla,
+    pub nav_selected_border: Hsla,
+    pub toast_bg: Hsla,
+    pub toast_fg: Hsla,
+    pub toast_border: Hsla,
+    pub menu_bg: Hsla,
+    pub menu_hover: Hsla,
+    pub shadow: bool,
+}
+
+/// 把半透明顶层叠在不透明底层上，返回不透明合成色。
+pub fn blend_over(base: Hsla, top: Hsla) -> Hsla {
+    let (b, t) = (
+        gpui_kit::gpui::Rgba::from(base),
+        gpui_kit::gpui::Rgba::from(top),
+    );
+    if t.a <= 0. {
+        return base;
+    }
+    if t.a >= 1. {
+        return top;
+    }
+    gpui_kit::gpui::Rgba {
+        r: t.r * t.a + b.r * (1. - t.a),
+        g: t.g * t.a + b.g * (1. - t.a),
+        b: t.b * t.a + b.b * (1. - t.a),
+        a: 1.,
+    }
+    .into()
+}
+
+/// 顶部内受光描边：1px 顶部高光，模拟玻璃/卡片顶缘的镜面反射。
+fn rim_highlight(color: Hsla) -> BoxShadow {
+    BoxShadow {
+        color,
+        offset: point(px(0.), px(1.)),
+        blur_radius: px(0.),
+        spread_radius: px(0.),
+        inset: true,
+    }
+}
+
+/// 柔和投影：y 偏移与模糊半径按图 1 级内容层（y 8 / r 18）。
+fn soft_shadow(color: Hsla, y: f32, blur: f32) -> BoxShadow {
+    BoxShadow::new(px(0.), px(y), color).blur_radius(px(blur))
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
     /// 主文字（ink #EDEDEF / 亮色 #1B1B1F）。
@@ -159,6 +236,32 @@ pub struct Palette {
     pub scrim: Hsla,
     pub scroll_thumb: Hsla,
     pub scroll_thumb_hover: Hsla,
+    /// 空气底与玻璃材质令牌；非玻璃皮肤回退为不透明表面且 `glass_effect = false`。
+    pub air_ice: Hsla,
+    pub air_silver: Hsla,
+    pub air_mint: Hsla,
+    pub layer: Hsla,
+    pub layer_strong: Hsla,
+    pub rim_top: Hsla,
+    pub rim_bottom: Hsla,
+    pub glass: Hsla,
+    pub glass_strong: Hsla,
+    pub glass_hover: Hsla,
+    pub glass_press: Hsla,
+    pub glass_rim_top: Hsla,
+    pub glass_rim_bottom: Hsla,
+    pub ink_rim_top: Hsla,
+    pub ink_rim_bottom: Hsla,
+    pub jade: Hsla,
+    pub jade_wash: Hsla,
+    pub ember: Hsla,
+    pub ember_wash: Hsla,
+    pub shadow: Hsla,
+    pub shadow_strong: Hsla,
+    pub glass_effect: bool,
+    /// 内容层叠在空气底上的不透明合成色（表头/列缘等固定区域覆盖使用）。
+    pub surface: Hsla,
+    pub components: Components,
     pub dark: bool,
 }
 
@@ -188,12 +291,16 @@ impl Palette {
     pub fn resolve(skin: SkinPref, dark: bool) -> Self {
         let resolved = gfs_skin::resolve(skin.as_str(), skin::ColorScheme::from_dark(dark));
         let p = resolved.palette;
+        let m = resolved.materials;
+        let cp = resolved.components;
         let color = skin::color;
+        let canvas = color(p.canvas);
+        let layer = color(m.layer);
         Self {
             ink: color(p.ink),
             ink2: color(p.ink2),
             ink3: color(p.ink3),
-            canvas: color(p.canvas),
+            canvas,
             surface1: color(p.surface1),
             surface2: color(p.surface2),
             hairline: color(p.hairline),
@@ -227,7 +334,122 @@ impl Palette {
             scrim: color(p.scrim),
             scroll_thumb: color(p.scroll_thumb),
             scroll_thumb_hover: color(p.scroll_thumb_hover),
+            air_ice: color(m.air_ice),
+            air_silver: color(m.air_silver),
+            air_mint: color(m.air_mint),
+            layer,
+            layer_strong: color(m.layer_strong),
+            rim_top: color(m.rim_top),
+            rim_bottom: color(m.rim_bottom),
+            glass: color(m.glass),
+            glass_strong: color(m.glass_strong),
+            glass_hover: color(m.glass_hover),
+            glass_press: color(m.glass_press),
+            glass_rim_top: color(m.glass_rim_top),
+            glass_rim_bottom: color(m.glass_rim_bottom),
+            ink_rim_top: color(m.ink_rim_top),
+            ink_rim_bottom: color(m.ink_rim_bottom),
+            jade: color(m.jade),
+            jade_wash: color(m.jade_wash),
+            ember: color(m.ember),
+            ember_wash: color(m.ember_wash),
+            shadow: color(m.shadow),
+            shadow_strong: color(m.shadow_strong),
+            glass_effect: m.glass_effect,
+            surface: if m.glass_effect {
+                blend_over(canvas, layer)
+            } else {
+                color(p.surface1)
+            },
+            components: Components {
+                choice_track: color(cp.choice_track),
+                choice_pill: color(cp.choice_pill),
+                choice_pill_text: color(cp.choice_pill_text),
+                choice_text: color(cp.choice_text),
+                choice_pill_border: color(cp.choice_pill_border),
+                input_bg: color(cp.input_bg),
+                input_border: color(cp.input_border),
+                input_focus_border: color(cp.input_focus_border),
+                nav_selected_bg: color(cp.nav_selected_bg),
+                nav_selected_fg: color(cp.nav_selected_fg),
+                nav_selected_border: color(cp.nav_selected_border),
+                toast_bg: color(cp.toast_bg),
+                toast_fg: color(cp.toast_fg),
+                toast_border: color(cp.toast_border),
+                menu_bg: color(cp.menu_bg),
+                menu_hover: color(cp.menu_hover),
+                shadow: cp.shadow,
+            },
             dark,
+        }
+    }
+
+    /// 内容卡片圆角（Apple 26pt；其他皮肤保持各自 panel_radius）。
+    pub fn card_radius(&self) -> f32 {
+        self.shape.panel_radius
+    }
+
+    /// 卡片内 14pt 内边距下的同心 tile 圆角。
+    pub fn tile_radius(&self) -> f32 {
+        (self.shape.panel_radius - 14.).max(6.)
+    }
+
+    /// 卡片内 10pt 内边距下的同心 tile 圆角（指标 tile、图表槽）。
+    pub fn tile_radius_lg(&self) -> f32 {
+        (self.shape.panel_radius - 10.).max(8.)
+    }
+
+    /// 内容卡片：Apple 使用近白半透明层 + 受光描边 + 极轻投影；其他皮肤保持不透明面板。
+    pub fn card(&self, div: Div) -> Div {
+        if self.glass_effect {
+            div.rounded(px(self.card_radius()))
+                .bg(self.layer)
+                .border_1()
+                .border_color(self.rim_bottom)
+                .shadow(vec![
+                    soft_shadow(self.shadow, 8., 18.),
+                    rim_highlight(self.rim_top),
+                ])
+        } else {
+            div.rounded(px(self.card_radius()))
+                .border_1()
+                .border_color(self.hairline)
+                .bg(self.surface1)
+        }
+    }
+
+    /// 悬浮玻璃条（侧栏、操作条、弹层）：半透明玻璃染 + 受光描边 + 柔和阴影。
+    pub fn glass_bar(&self, div: Div, radius: f32) -> Div {
+        if self.glass_effect {
+            div.rounded(px(radius))
+                .bg(self.glass_strong)
+                .border_1()
+                .border_color(self.glass_rim_bottom)
+                .shadow(vec![
+                    soft_shadow(self.shadow, 6., 20.),
+                    rim_highlight(self.glass_rim_top),
+                ])
+        } else {
+            div.rounded(px(radius))
+                .border_1()
+                .border_color(self.hairline)
+                .bg(self.surface1)
+        }
+    }
+
+    /// 玻璃面控件（按钮、输入框、玻璃圆钮）：半透明浅面 + 顶部受光描边，不叠加投影。
+    pub fn glass_control(&self, div: Div, radius: f32) -> Div {
+        if self.glass_effect {
+            div.rounded(px(radius))
+                .bg(self.glass)
+                .border_1()
+                .border_color(self.glass_rim_bottom)
+                .shadow(vec![rim_highlight(self.glass_rim_top)])
+        } else {
+            div.rounded(px(radius))
+                .border_1()
+                .border_color(self.hairline_strong)
+                .bg(self.control)
         }
     }
 
@@ -510,6 +732,46 @@ mod tests {
         assert_eq!(light.ink, parse("#0A0A0A"));
         assert_eq!(light.action, parse("#181818"));
         assert_eq!(light.red, parse("#C8102E"));
+    }
+
+    #[test]
+    fn apple_skin_exposes_liquid_glass_materials() {
+        let light = Palette::resolve(SkinPref::new("apple"), false);
+        assert!(light.glass_effect);
+        assert_eq!(light.card_radius(), 26.);
+        assert_eq!(light.tile_radius(), 12.);
+        assert_eq!(light.tile_radius_lg(), 16.);
+        assert_eq!(light.components.choice_pill_text, parse("#FFFFFF"));
+        assert_eq!(light.components.choice_text, parse("#63636A"));
+        assert_eq!(light.air_ice, parse("#E4ECF4"));
+        // 卡片 layer 是白 @0.90，叠在空气底上得到不透明合成面。
+        assert_ne!(light.surface, light.surface1);
+        let dark = Palette::resolve(SkinPref::new("apple"), true);
+        assert!(dark.glass_effect);
+        assert_eq!(dark.components.choice_pill_text, parse("#111114"));
+        assert_eq!(dark.air_ice, parse("#121B29"));
+
+        // 其他皮肤不走玻璃材质，保持不透明 surface。
+        for skin in [SkinPref::default(), SkinPref::nothing()] {
+            let p = Palette::resolve(skin, false);
+            assert!(!p.glass_effect);
+            assert_eq!(p.surface, p.surface1);
+        }
+    }
+
+    #[test]
+    fn blend_over_composites_translucent_layer_on_opaque_base() {
+        let base = parse("#F3F4F6");
+        let top = parse("#FFFFFF").opacity(0.5);
+        let mixed = super::blend_over(base, top);
+        let approx = parse("#F9F9FA");
+        let (a, b) = (
+            gpui_kit::gpui::Rgba::from(mixed),
+            gpui_kit::gpui::Rgba::from(approx),
+        );
+        assert!((a.r - b.r).abs() < 0.02 && (a.g - b.g).abs() < 0.02 && (a.b - b.b).abs() < 0.02);
+        assert_eq!(super::blend_over(base, base.opacity(0.)), base);
+        assert_eq!(super::blend_over(base, parse("#111114")), parse("#111114"));
     }
 
     #[test]

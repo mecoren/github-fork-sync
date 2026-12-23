@@ -22,6 +22,31 @@ pub fn render(
     let body = dialog.body();
     let confirm_label = dialog.confirm_label();
     let danger = dialog.danger();
+    let glass = palette.glass_effect;
+    let base = div()
+        .w(px(420.))
+        .p(px(if glass { 20. } else { 18. }))
+        .flex()
+        .flex_col()
+        .gap(px(if glass { 14. } else { 12. }));
+    let panel = if glass {
+        palette.card(base).bg(palette.layer_strong).shadow(vec![
+            BoxShadow::new(px(0.), px(16.), palette.shadow_strong).blur_radius(px(36.)),
+            BoxShadow {
+                color: palette.rim_top,
+                offset: point(px(0.), px(1.)),
+                blur_radius: px(0.),
+                spread_radius: px(0.),
+                inset: true,
+            },
+        ])
+    } else {
+        base.rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(palette.hairline_strong)
+            .bg(palette.surface1)
+            .when(!palette.shape.flat, |this| this.shadow_lg())
+    };
     Some(
         div()
             .absolute()
@@ -32,17 +57,7 @@ pub fn render(
             .bg(palette.scrim)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
-                div()
-                    .w(px(420.))
-                    .rounded(px(palette.shape.panel_radius))
-                    .border_1()
-                    .border_color(palette.hairline_strong)
-                    .bg(palette.surface1)
-                    .when(!palette.shape.flat, |this| this.shadow_lg())
-                    .p(px(18.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(12.))
+                panel
                     .child(
                         div()
                             .flex()
@@ -55,9 +70,15 @@ pub fn render(
                                 } else {
                                     IconName::GitFork
                                 },
-                                28.,
+                                if glass { 34. } else { 28. },
                                 if danger {
-                                    if labeled { palette.ink } else { palette.urgent }
+                                    if labeled || glass {
+                                        palette.ink
+                                    } else {
+                                        palette.urgent
+                                    }
+                                } else if glass {
+                                    palette.ink
                                 } else {
                                     palette.ink2
                                 },
@@ -66,7 +87,7 @@ pub fn render(
                                 div()
                                     .min_w_0()
                                     .flex_1()
-                                    .when(labeled, |this| {
+                                    .when(labeled || glass, |this| {
                                         this.font_family(theme::display())
                                             .font_weight(
                                                 palette
@@ -77,7 +98,7 @@ pub fn render(
                                             ))
                                             .line_height(relative(1.2))
                                     })
-                                    .when(!labeled, |this| {
+                                    .when(!labeled && !glass, |this| {
                                         this.text_size(theme::font(
                                             palette.typography.dialog_title_size,
                                         ))
@@ -91,7 +112,7 @@ pub fn render(
                     )
                     .child(
                         div()
-                            .text_size(theme::font(13.))
+                            .text_size(theme::font(if glass { 13.5 } else { 13. }))
                             .line_height(relative(1.55))
                             .text_color(palette.ink2)
                             .child(body),

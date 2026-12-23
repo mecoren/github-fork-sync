@@ -24,6 +24,9 @@ pub fn render(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.glass_effect {
+        return apple_nav(app, &palette, cx);
+    }
     let width = if app.nav_expanded {
         theme::NAV_WIDTH
     } else {
@@ -186,6 +189,394 @@ fn nav_item(
         .into_any_element()
 }
 
+/// Apple 皮肤侧栏：26pt 悬浮玻璃面板（展开 inset 10 / 收起 inset 3），
+/// 选中项用组件令牌的墨色胶囊，底部 Token 入口为玻璃胶囊。
+fn apple_nav(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    let expanded = app.nav_expanded;
+    let width = if expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let inset = if expanded { 10. } else { 3. };
+    let pad = if expanded { 8. } else { 3. };
+    let content = div()
+        .w_full()
+        .h_full()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .p(px(pad))
+        .child(apple_nav_header(app, palette, cx))
+        .children(
+            PAGES
+                .iter()
+                .map(|&page| apple_nav_item(app, palette, page, cx)),
+        )
+        .child(div().flex_1())
+        .child(apple_token_footer(app, palette, cx));
+    let panel = palette.glass_bar(content, palette.card_radius());
+    div()
+        .w(px(width))
+        .h_full()
+        .flex_shrink_0()
+        .pl(px(inset))
+        .pr(px(inset))
+        .pt(px(2.))
+        .pb(px(8.))
+        .child(panel)
+        .into_any_element()
+}
+
+fn apple_nav_header(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let expanded = app.nav_expanded;
+    let palette = *palette;
+    let toggle = div()
+        .id("nav-toggle")
+        .relative()
+        .size(px(32.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(999.))
+        .cursor_pointer()
+        .text_color(palette.ink2)
+        .hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+        .active(move |style| style.bg(palette.press))
+        .tooltip(widgets::text_tooltip(if expanded {
+            "收起导航"
+        } else {
+            "展开导航"
+        }))
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_nav(window, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    "nav-toggle",
+                    IconName::Menu,
+                    None,
+                    Some(px(16.)),
+                )),
+        )
+        .child(icon_motion::icon_probe("nav-toggle"));
+    if expanded {
+        div()
+            .h(px(36.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(12.))
+            .pr(px(2.))
+            .child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.ink3)
+                    .child("工作区"),
+            )
+            .child(toggle)
+            .into_any_element()
+    } else {
+        div()
+            .h(px(36.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(toggle)
+            .into_any_element()
+    }
+}
+
+fn apple_nav_item(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    page: Page,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let selected = app.page == page;
+    let expanded = app.nav_expanded;
+    let palette = *palette;
+    let cp = palette.components;
+    let control = SharedString::from(format!("nav-{}", page_label(page)));
+    let foreground = if selected {
+        cp.nav_selected_fg
+    } else {
+        palette.ink2
+    };
+    let clear = palette.canvas.opacity(0.);
+    div()
+        .id(control.clone())
+        .relative()
+        .h(px(36.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(if selected {
+            cp.nav_selected_border
+        } else {
+            clear
+        })
+        .when(selected, |this| this.bg(cp.nav_selected_bg))
+        .when(!selected, |this| {
+            this.hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+        })
+        .active(move |style| {
+            style.bg(if selected {
+                cp.nav_selected_bg
+            } else {
+                palette.press
+            })
+        })
+        .cursor_pointer()
+        .text_color(foreground)
+        .when(expanded, |this| this.px(px(12.)))
+        .when(!expanded, |this| this.justify_center().px(px(0.)))
+        .on_click(cx.listener(move |this, _, _, cx| this.set_page(page, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    &control,
+                    page_icon(page),
+                    Some(foreground),
+                    Some(px(16.)),
+                )),
+        )
+        .when(expanded, |this| {
+            this.child(
+                div()
+                    .whitespace_nowrap()
+                    .text_size(theme::font(13.))
+                    .font_weight(if selected {
+                        FontWeight::MEDIUM
+                    } else {
+                        theme::LABEL_WEIGHT
+                    })
+                    .child(page_label(page)),
+            )
+        })
+        .child(icon_motion::icon_probe(&control))
+        .into_any_element()
+}
+
+fn apple_token_footer(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let palette = *palette;
+    let name = app.active_token_name().unwrap_or("未选择 Token");
+    let expanded = app.nav_expanded;
+    let empty = app.vault.tokens.is_empty();
+    let has_token = app.active_token_name().is_some();
+    div()
+        .id("nav-token-footer")
+        .h(px(36.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(palette.glass_rim_bottom)
+        .bg(palette.glass)
+        .shadow(vec![BoxShadow {
+            color: palette.glass_rim_top,
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(0.),
+            spread_radius: px(0.),
+            inset: true,
+        }])
+        .cursor_pointer()
+        .px(px(if expanded { 12. } else { 0. }))
+        .when(!expanded, |this| this.justify_center())
+        .hover(move |style| style.bg(palette.glass_hover))
+        .active(move |style| style.bg(palette.glass_press))
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.vault.tokens.is_empty() {
+                this.set_page(Page::Tokens, cx);
+            } else {
+                this.toggle_token_menu(cx);
+            }
+        }))
+        .child(widgets::dot(
+            if has_token {
+                palette.jade
+            } else {
+                palette.ink3
+            },
+            7.,
+        ))
+        .when(expanded, |this| {
+            this.child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(theme::font(12.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.ink)
+                    .child(name.to_owned()),
+            )
+        })
+        .when(expanded && !empty, |this| {
+            this.child(
+                div().flex_shrink_0().child(
+                    Icon::new(IconName::ChevronDown)
+                        .size(px(12.))
+                        .text_color(palette.ink3),
+                ),
+            )
+        })
+        .into_any_element()
+}
+
+/// Apple 皮肤的 Token 下拉：20pt 圆角浮层、34px 行高、当前项 tile 胶囊与勾选。
+fn apple_token_menu(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> Option<AnyElement> {
+    const ROW: f32 = 34.;
+    const INSET: f32 = 6.;
+    const GAP: f32 = 6.;
+    let palette = *palette;
+    let expanded = app.nav_expanded;
+    let width = if expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let inset = if expanded { 10. } else { 3. };
+    let panel_pad = if expanded { 8. } else { 3. };
+    let viewport = window.viewport_size();
+    let height = app.vault.tokens.len() as f32 * (ROW + 2.) + INSET * 2.;
+    // 外层 pb 8 + 面板内 padding + 36px Token 入口 + 6px 间距。
+    let top = (f32::from(viewport.height) - 8. - panel_pad - 36. - GAP - height).max(8.);
+    let menu_w = (width - inset * 2.).clamp(160., 280.);
+    let active_id = app.vault.active().map(|token| token.id.clone());
+    let rows = app
+        .vault
+        .tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let id = token.id.clone();
+            let selected = active_id.as_deref() == Some(token.id.as_str());
+            div()
+                .id(("token-menu-row", index))
+                .relative()
+                .h(px(ROW))
+                .px(px(10.))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(8.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(if selected {
+                    palette.hairline
+                } else {
+                    palette.canvas.opacity(0.)
+                })
+                .when(selected, |this| this.bg(palette.surface2))
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .font_weight(if selected {
+                    FontWeight::MEDIUM
+                } else {
+                    theme::LABEL_WEIGHT
+                })
+                .text_color(if selected { palette.ink } else { palette.ink2 })
+                .hover(move |style| style.bg(palette.surface2).text_color(palette.ink))
+                .active(move |style| style.bg(palette.press))
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx)))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex_1()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(token.name.clone()),
+                )
+                .when(selected, |this| {
+                    this.child(
+                        Icon::new(IconName::Check)
+                            .size(px(14.))
+                            .text_color(palette.ink),
+                    )
+                })
+        })
+        .collect::<Vec<_>>();
+    let list = div()
+        .id("token-menu")
+        .absolute()
+        .left(px(inset))
+        .top(px(top))
+        .w(px(menu_w))
+        .p(px(INSET))
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .border_1()
+        .border_color(palette.hairline_strong)
+        .rounded(px(palette.shape.menu_radius))
+        .bg(theme::blend_over(palette.canvas, palette.flyout))
+        .shadow(vec![
+            BoxShadow::new(px(0.), px(8.), palette.shadow_strong).blur_radius(px(24.)),
+            BoxShadow {
+                color: palette.rim_top,
+                offset: point(px(0.), px(1.)),
+                blur_radius: px(0.),
+                spread_radius: px(0.),
+                inset: true,
+            },
+        ])
+        .text_size(theme::font(13.))
+        .text_color(palette.ink)
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(rows);
+    let layer = div()
+        .id("token-menu-layer")
+        .absolute()
+        .left_0()
+        .top_0()
+        .w(viewport.width)
+        .h(viewport.height)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.close_token_menu(cx);
+            }),
+        )
+        .child(list);
+    Some(
+        deferred(anchored().position(point(px(0.), px(0.))).child(layer))
+            .with_priority(gpui_kit::base::POPUP_PRIORITY + 200)
+            .into_any_element(),
+    )
+}
+
 /// 侧栏底部的当前 Token 入口：surface-1 小面板，点击展开/收起 Token 列表。
 fn token_footer(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let name = app.active_token_name().unwrap_or("未选择 Token");
@@ -262,6 +653,9 @@ pub fn render_token_menu(
     const INSET: f32 = 4.;
     const GAP: f32 = 6.;
     let palette = Palette::current(cx);
+    if palette.glass_effect {
+        return apple_token_menu(app, &palette, window, cx);
+    }
     let flat = palette.shape.flat;
     let selected_bg = if flat {
         palette.action

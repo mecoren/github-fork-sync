@@ -13,6 +13,50 @@ pub use gfs_session::{Toast, ToastKind};
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> Option<AnyElement> {
     let toast = app.toast.as_ref()?;
     let palette = Palette::current(cx);
+    if palette.glass_effect {
+        let (icon, color) = match toast.kind {
+            ToastKind::Info => (IconName::Info, palette.ink),
+            ToastKind::Success => (IconName::CircleCheck, palette.jade),
+            ToastKind::Error => (IconName::CircleX, palette.ember),
+        };
+        return Some(
+            div()
+                .absolute()
+                .right(px(20.))
+                .bottom(px(42.))
+                .w(px(360.))
+                .rounded(px(palette.shape.toast_radius))
+                .border_1()
+                .border_color(palette.components.toast_border)
+                .bg(palette.components.toast_bg)
+                .shadow(vec![
+                    BoxShadow::new(px(0.), px(8.), palette.shadow_strong).blur_radius(px(24.)),
+                    BoxShadow {
+                        color: palette.glass_rim_top,
+                        offset: point(px(0.), px(1.)),
+                        blur_radius: px(0.),
+                        spread_radius: px(0.),
+                        inset: true,
+                    },
+                ])
+                .px(px(16.))
+                .py(px(12.))
+                .flex()
+                .items_start()
+                .gap(px(10.))
+                .child(Icon::new(icon).size(px(16.)).text_color(color))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.5))
+                        .text_color(palette.components.toast_fg)
+                        .child(toast.text.clone()),
+                )
+                .into_any_element(),
+        );
+    }
     let flat = palette.shape.flat;
     let background = if flat {
         palette.paper
