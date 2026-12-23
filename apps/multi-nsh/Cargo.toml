@@ -19,6 +19,7 @@ path = "src/main.rs"
 gfs-model.workspace = true
 gfs-runtime.workspace = true
 gfs-settings.workspace = true
+gfs-skin.workspace = true
 gfs-state.workspace = true
 gfs-vault.workspace = true
 async-channel.workspace = true

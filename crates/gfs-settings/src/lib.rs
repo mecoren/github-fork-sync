@@ -8,6 +8,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+pub use gfs_skin::SkinPref;
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemePref {
@@ -15,14 +17,6 @@ pub enum ThemePref {
     System,
     Light,
     Dark,
-}
-
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum SkinPref {
-    #[default]
-    Default,
-    Mono,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -154,7 +148,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: ThemePref::System,
-            skin: SkinPref::Default,
+            skin: SkinPref::default(),
             font_scale: 1.0,
             concurrency: 4,
             nav_expanded: true,
@@ -299,7 +293,7 @@ mod tests {
         let settings = Settings::default();
         assert_eq!(settings.concurrency, 4);
         assert_eq!(settings.theme, ThemePref::System);
-        assert_eq!(settings.skin, SkinPref::Default);
+        assert!(settings.skin.is_default());
         assert_eq!(settings.start_page, Page::Repos);
     }
 
@@ -330,23 +324,31 @@ mod tests {
     #[test]
     fn older_settings_without_skin_fall_back_to_default() {
         let parsed: Settings = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
-        assert_eq!(parsed.skin, SkinPref::Default);
+        assert_eq!(parsed.skin, SkinPref::default());
         assert_eq!(parsed.theme, ThemePref::Dark);
+    }
+
+    #[test]
+    fn unknown_skin_ids_are_preserved() {
+        let parsed: Settings = serde_json::from_str(r#"{"skin":"future-skin"}"#).unwrap();
+        assert_eq!(parsed.skin.as_str(), "future-skin");
+        let json = serde_json::to_string(&parsed).unwrap();
+        assert!(json.contains(r#""skin":"future-skin""#));
     }
 
     #[test]
     fn round_trips_settings_json() {
         let settings = Settings {
             theme: ThemePref::Dark,
-            skin: SkinPref::Mono,
+            skin: SkinPref::nothing(),
             concurrency: 8,
             ..Settings::default()
         };
         let json = serde_json::to_string(&settings).unwrap();
-        assert!(json.contains(r#""skin":"mono""#));
+        assert!(json.contains(r#""skin":"nothing""#));
         let parsed: Settings = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.theme, ThemePref::Dark);
-        assert_eq!(parsed.skin, SkinPref::Mono);
+        assert_eq!(parsed.skin, SkinPref::nothing());
         assert_eq!(parsed.concurrency, 8);
         assert!(!parsed.repo_table.full_width);
     }

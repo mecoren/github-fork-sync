@@ -6,7 +6,7 @@ use nsh_core::prelude::*;
 use gfs_model::{StatusKind, format};
 
 use crate::store::Store;
-use crate::theme::{self, Palette, RADIUS_WIDGET};
+use crate::theme::{self, Palette};
 use crate::ui::icons::{IconName, icon};
 use crate::ui::widgets::{
     PillVariant, body_text, eyebrow, hairline, pill_button, red_dot, status_marker, tag,
@@ -91,16 +91,22 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
                 .flex()
                 .flex_col()
                 .gap(px(3.))
-                .child(eyebrow("REPOSITORY", p))
+                .when(p.detail_has_eyebrow(), |this| {
+                    this.child(eyebrow("REPOSITORY", p))
+                })
                 .child(
                     text(row.full_name.to_string())
                         .w_full()
                         .overflow_hidden()
                         .truncate()
-                        .font_family(theme::DISPLAY)
-                        .font_weight(FontWeight::LIGHT)
-                        .text_size(p.font(if mobile { 20. } else { 19. }))
-                        .line_height(px(p.font(19.).0 * 1.2))
+                        .font_family(if p.header_is_labeled() {
+                            theme::DISPLAY
+                        } else {
+                            theme::SANS
+                        })
+                        .font_weight(p.weight(p.typography.detail_title_weight))
+                        .text_size(p.font(p.typography.detail_title_size))
+                        .line_height(px(p.font(p.typography.detail_title_size).0 * 1.2))
                         .text_color(p.ink)
                         .whitespace_nowrap(),
                 ),
@@ -251,7 +257,7 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
     body = body.child(addresses);
     view()
         .size_full()
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .overflow_hidden()
         .bg(p.tile)
         .border(px(1.))
@@ -303,7 +309,7 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
 fn empty_details(p: Palette) -> impl IntoElement {
     view()
         .size_full()
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.tile)
         .border(px(1.))
         .border_color(p.rule)

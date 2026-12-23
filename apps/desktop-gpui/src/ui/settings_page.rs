@@ -1,10 +1,11 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::select::Select;
 use gpui_kit::*;
 use std::cell::RefCell;
 
-use gfs_settings::{SkinPref, ThemePref};
+use gfs_settings::ThemePref;
 
 use crate::{
     app::ForkSyncApp,
@@ -207,27 +208,16 @@ fn about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
 
 fn skin_choices(
     app: &ForkSyncApp,
-    palette: &Palette,
+    _palette: &Palette,
     _window: &mut Window,
-    cx: &mut Context<ForkSyncApp>,
+    _cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
-    let current = app.settings.value.skin;
-    let segments = [
-        (SkinPref::Default, "默认", "skin-seg-default"),
-        (SkinPref::Mono, "Nothing", "skin-seg-mono"),
-    ]
-    .into_iter()
-    .map(|(preference, label, id)| {
-        widgets::Segment::new(id, label, current == preference)
-            .on_click(cx.listener(move |this, _, window, cx| this.set_skin(preference, window, cx)))
-    })
-    .collect();
-    widgets::segmented(
-        "skin-choice",
-        palette,
-        widgets::SegmentStyle::Full,
-        segments,
-    )
+    Select::new(&app.skin_select)
+        .id("skin-choice")
+        .placeholder("选择皮肤")
+        .accessibility_label("皮肤")
+        .w(px(176.))
+        .into_any_element()
 }
 
 fn theme_choices(

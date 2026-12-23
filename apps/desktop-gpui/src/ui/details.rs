@@ -8,7 +8,7 @@ use gfs_model::{StatusKind, format};
 
 use crate::{
     app::ForkSyncApp,
-    skin::{EmptyStateStyle, PageHeaderStyle},
+    skin::EmptyStateStyle,
     theme::{self, Palette},
     ui::widgets,
 };
@@ -19,7 +19,7 @@ pub fn render(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let palette = Palette::current(cx);
-    let labeled = palette.motif.page_header == PageHeaderStyle::Labeled;
+    let labeled = palette.typography.detail_eyebrow;
     let Some(row) = app.detail_repo() else {
         let body = if palette.motif.empty_state == EmptyStateStyle::DotDisc {
             div()
@@ -48,8 +48,8 @@ pub fn render(
                 .child(
                     div()
                         .font_family(theme::display())
-                        .text_size(theme::font(20.))
-                        .font_weight(FontWeight::LIGHT)
+                        .text_size(theme::font(palette.typography.detail_title_size))
+                        .font_weight(palette.weight(palette.typography.detail_title_weight))
                         .line_height(relative(1.2))
                         .text_color(palette.ink)
                         .child("选择仓库"),
@@ -171,8 +171,14 @@ pub fn render(
                                                 .whitespace_nowrap()
                                                 .text_ellipsis()
                                                 .font_family(theme::display())
-                                                .text_size(theme::font(20.))
-                                                .font_weight(FontWeight::LIGHT)
+                                                .text_size(theme::font(
+                                                    palette.typography.detail_title_size,
+                                                ))
+                                                .font_weight(
+                                                    palette.weight(
+                                                        palette.typography.detail_title_weight,
+                                                    ),
+                                                )
                                                 .line_height(relative(1.2))
                                                 .text_color(palette.ink)
                                                 .child(row.full_name.to_string())

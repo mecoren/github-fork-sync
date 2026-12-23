@@ -10,7 +10,7 @@ use crate::store::Store;
 use crate::theme::{self, GUTTER, Palette, WIDGET_GAP};
 use crate::ui::icons::{IconName, icon};
 use crate::ui::widgets::{
-    IconButtonKind, PillVariant, body_text, checkbox, empty_disc, filter_chips, hairline,
+    IconButtonKind, PillVariant, body_text, checkbox, empty_visual, filter_chips, hairline,
     icon_button, loading_state, page_header, pill_button, segmented, status_marker,
 };
 use crate::ui::{details, metrics, shell};
@@ -74,7 +74,7 @@ fn list_page(store: Store, p: Palette) -> impl IntoElement {
             .items_center()
             .justify_center()
             .gap(px(12.))
-            .child(empty_disc(p, 1.1))
+            .child(empty_visual(p, 1.1))
             .child(
                 text("还没有可用的 Token")
                     .font_family(theme::DISPLAY)
@@ -111,7 +111,11 @@ fn list_page(store: Store, p: Palette) -> impl IntoElement {
             metrics_store.revision.get();
             metrics::render_mobile(
                 metrics_store.clone(),
-                Palette::new(metrics_store.dark.get(), metrics_store.scale.get()),
+                Palette::new(
+                    metrics_store.dark.get(),
+                    metrics_store.scale.get(),
+                    &metrics_store.skin.get(),
+                ),
             )
         });
         let toolbar_store = store.clone();
@@ -329,7 +333,7 @@ fn mobile_list(store: Store, p: Palette) -> impl IntoElement {
             .items_center()
             .justify_center()
             .gap(px(10.))
-            .child(empty_disc(p, 1.05))
+            .child(empty_visual(p, 1.05))
             .child(
                 text("暂无仓库")
                     .font_family(theme::DISPLAY)

@@ -34,6 +34,7 @@ gfs-platform = { path = "crates/gfs-platform" }
 gfs-runtime = { path = "crates/gfs-runtime" }
 gfs-session = { path = "crates/gfs-session" }
 gfs-settings = { path = "crates/gfs-settings" }
+gfs-skin = { path = "crates/gfs-skin" }
 gfs-state = { path = "crates/gfs-state" }
 gfs-vault = { path = "crates/gfs-vault" }
 

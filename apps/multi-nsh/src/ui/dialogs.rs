@@ -7,7 +7,7 @@ use nsh_core::prelude::*;
 use gfs_state::DialogKind;
 
 use crate::store::Store;
-use crate::theme::{self, Palette, RADIUS_WIDGET};
+use crate::theme::{self, Palette};
 use crate::ui::widgets::{PillVariant, body_text, eyebrow, pill_button, red_dot};
 
 pub fn render(store: Store, palette: Palette) -> impl IntoElement {
@@ -64,29 +64,36 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
         if danger { "DELETE TOKEN" } else { "SYNC FORKS" },
         p,
     ));
-    if !danger {
+    if !danger && p.is_nothing() {
         meta = meta.child(red_dot(p, 5.));
     }
-    let card = view()
+    let mut card = view()
         .relative()
         .w_full()
         .max_w(px(430.))
         .mx(px(16.))
         .p(px(22.))
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.tile)
         .border(px(1.))
         .border_color(p.rule)
         .flex()
         .flex_col()
         .gap(px(12.))
-        .on_press(|| {})
-        .child(meta)
+        .on_press(|| {});
+    if p.header_is_labeled() {
+        card = card.child(meta);
+    }
+    let card = card
         .child(
             text(title.clone())
-                .font_family(theme::DISPLAY)
-                .font_weight(FontWeight::LIGHT)
-                .text_size(p.font(24.))
+                .font_family(if p.header_is_labeled() {
+                    theme::DISPLAY
+                } else {
+                    theme::SANS
+                })
+                .font_weight(p.weight(p.typography.dialog_title_weight))
+                .text_size(p.font(p.typography.dialog_title_size))
                 .text_color(p.ink),
         )
         .child(body_text(body, 12.5, p.muted, p))

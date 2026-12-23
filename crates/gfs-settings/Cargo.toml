@@ -9,6 +9,7 @@ description = "github-fork-sync 的配置持久化与文件日志"
 
 [dependencies]
 anyhow.workspace = true
+gfs-skin.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true

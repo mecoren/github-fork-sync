@@ -1,9 +1,13 @@
-//! Nothing-inspired design tokens for the nsh application.
+//! nsh 端的共享皮肤桥接：把 `gfs-skin` 的解析结果转换为 nsh 的 `Hsla` 令牌。
 //!
-//! Only the visual language is borrowed: pure void/tile neutrals, a single
-//! red accent per screen, dot-matrix numerals, hairline rules and capsule
-//! shapes. No brand assets, logos or product names are used.
+//! 皮肤定义、色板与图形策略在 `crates/gfs-skin`；本文件只保留平台字体常量、
+//! 布局常量与 nsh 侧的颜色类型转换。
 
+use gfs_settings::SkinPref;
+use gfs_skin::{
+    self, ColorScheme, ComponentColors, EmptyStateStyle, FontWeightToken, MetricLayout,
+    MotifTokens, PageHeaderStyle, Rgba, ShapeTokens, StatusSymbolStyle, TypographyTokens,
+};
 use nsh_core::prelude::*;
 
 pub use gfs_state::layout::*;
@@ -17,14 +21,6 @@ pub const RAIL_BREAKPOINT: f32 = 1080.;
 pub const GUTTER: f32 = 16.;
 /// Widget 之间的间隙。
 pub const WIDGET_GAP: f32 = 10.;
-/// 圆角方块（指标、面板、卡片）。
-pub const RADIUS_WIDGET: f32 = 26.;
-/// 表格/列表所在的大面板圆角。
-pub const RADIUS_PANEL: f32 = 26.;
-/// 胶囊按钮、分段控件、输入框。
-pub const RADIUS_CAPSULE: f32 = 999.;
-/// 小件（复选框/菜单项/浮动层）。
-pub const RADIUS_SMALL: f32 = 8.;
 
 #[cfg(target_os = "windows")]
 pub const SANS: &str = "Segoe UI Variable Text";
@@ -59,38 +55,69 @@ pub fn clear() -> Hsla {
     Hsla::from(nsh_core::color::rgba(0x00000000))
 }
 
-fn hex(value: u32) -> Hsla {
-    Hsla::from(nsh_core::color::rgb(value))
+fn color(value: Rgba) -> Hsla {
+    Hsla::from(nsh_core::color::rgba(value.packed()))
 }
 
-fn with_alpha(value: u32, alpha: u32) -> Hsla {
-    Hsla::from(nsh_core::color::rgba((value << 8) | alpha))
+#[derive(Clone, Copy, Debug)]
+pub struct ComponentPalette {
+    pub choice_track: Hsla,
+    pub choice_pill: Hsla,
+    pub choice_pill_text: Hsla,
+    pub choice_text: Hsla,
+    pub choice_pill_border: Hsla,
+    pub input_bg: Hsla,
+    pub input_border: Hsla,
+    pub input_focus_border: Hsla,
+    pub nav_selected_bg: Hsla,
+    pub nav_selected_fg: Hsla,
+    pub nav_selected_border: Hsla,
+    pub toast_bg: Hsla,
+    pub toast_fg: Hsla,
+    pub toast_border: Hsla,
+    pub menu_bg: Hsla,
+    pub menu_hover: Hsla,
+}
+
+impl ComponentPalette {
+    fn new(c: ComponentColors) -> Self {
+        Self {
+            choice_track: color(c.choice_track),
+            choice_pill: color(c.choice_pill),
+            choice_pill_text: color(c.choice_pill_text),
+            choice_text: color(c.choice_text),
+            choice_pill_border: color(c.choice_pill_border),
+            input_bg: color(c.input_bg),
+            input_border: color(c.input_border),
+            input_focus_border: color(c.input_focus_border),
+            nav_selected_bg: color(c.nav_selected_bg),
+            nav_selected_fg: color(c.nav_selected_fg),
+            nav_selected_border: color(c.nav_selected_border),
+            toast_bg: color(c.toast_bg),
+            toast_fg: color(c.toast_fg),
+            toast_border: color(c.toast_border),
+            menu_bg: color(c.menu_bg),
+            menu_hover: color(c.menu_hover),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
     pub dark: bool,
-    /// 页面底色：深色为 OLED 纯黑，浅色为纸白。
+    /// 页面底色。
     pub background: Hsla,
-    /// Widget 方块。
+    /// Widget 方块（surface1）。
     pub tile: Hsla,
-    /// 方块内的次级面、未选胶囊、输入框。
+    /// 方块内的次级面、未选胶囊、输入框（surface2）。
     pub tile2: Hsla,
-    /// 发丝线。
     pub rule: Hsla,
-    /// `rule` 的共享别名（表格沿用）。
     pub stroke: Hsla,
-    /// 主文字与点阵亮点。
     pub ink: Hsla,
-    /// 次要文字（官方 default 灰）。
     pub muted: Hsla,
-    /// 注释、单位、编号。
     pub faint: Hsla,
-    /// 未点亮的 LED 点。
     pub dot_off: Hsla,
-    /// 每屏只出现一次的红。
     pub red: Hsla,
-    /// 唯一的反白 widget（深色主题为浅纸，浅色主题为黑块）。
     pub paper: Hsla,
     pub on_paper: Hsla,
     pub paper_dot_off: Hsla,
@@ -99,66 +126,69 @@ pub struct Palette {
     pub scrim: Hsla,
     pub scroll_thumb: Hsla,
     pub scroll_thumb_hover: Hsla,
-    /// 文本链接/选中指示沿用单色语言。
     pub accent: Hsla,
-    /// The settings' font scale; layout constants stay at their design size.
+    pub accent_ink: Hsla,
+    pub action: Hsla,
+    pub on_action: Hsla,
+    pub action_hover: Hsla,
+    pub action_active: Hsla,
+    pub control: Hsla,
+    pub control_hover: Hsla,
+    pub success: Hsla,
+    pub warning: Hsla,
+    pub danger: Hsla,
+    pub on_danger: Hsla,
+    pub components: ComponentPalette,
+    pub shape: ShapeTokens,
+    pub motif: MotifTokens,
+    pub typography: TypographyTokens,
+    pub skin_id: &'static str,
+    /// 字体缩放；布局常量保持设计尺寸。
     pub scale: f32,
 }
 
 impl Palette {
-    pub fn new(dark: bool, scale: f32) -> Self {
-        if dark {
-            let background = hex(0x000000);
-            let ink = hex(0xffffff);
-            Self {
-                dark,
-                background,
-                tile: hex(0x181818),
-                tile2: hex(0x232323),
-                rule: hex(0x2c2c2c),
-                stroke: hex(0x2c2c2c),
-                ink,
-                muted: hex(0xb1b3b3),
-                faint: hex(0x6f7070),
-                dot_off: hex(0x2a2a2a),
-                red: hex(0xe5162f),
-                paper: hex(0xf4f4f4),
-                on_paper: hex(0x000000),
-                paper_dot_off: hex(0xd8d9d9),
-                hover: hex(0x202020),
-                press: hex(0x2f2f2f),
-                scrim: with_alpha(0x000000, 0xc4),
-                scroll_thumb: hex(0x3c3c3c),
-                scroll_thumb_hover: hex(0x6f7070),
-                accent: ink,
-                scale,
-            }
-        } else {
-            let background = hex(0xf4f4f4);
-            let ink = hex(0x0a0a0a);
-            Self {
-                dark,
-                background,
-                tile: hex(0xffffff),
-                tile2: hex(0xededed),
-                rule: hex(0xd8d9d9),
-                stroke: hex(0xd8d9d9),
-                ink,
-                muted: hex(0x595a5a),
-                faint: hex(0x6f7070),
-                dot_off: hex(0xd8d9d9),
-                red: hex(0xc8102e),
-                paper: hex(0x181818),
-                on_paper: hex(0xf4f4f4),
-                paper_dot_off: hex(0x2a2a2a),
-                hover: hex(0xededed),
-                press: hex(0xdedede),
-                scrim: with_alpha(0x000000, 0x6e),
-                scroll_thumb: hex(0xb1b3b3),
-                scroll_thumb_hover: hex(0x6f7070),
-                accent: ink,
-                scale,
-            }
+    pub fn new(dark: bool, scale: f32, skin: &SkinPref) -> Self {
+        let resolved = gfs_skin::resolve(skin.as_str(), ColorScheme::from_dark(dark));
+        let p = resolved.palette;
+        Self {
+            dark,
+            background: color(p.canvas),
+            tile: color(p.surface1),
+            tile2: color(p.surface2),
+            rule: color(p.hairline),
+            stroke: color(p.hairline),
+            ink: color(p.ink),
+            muted: color(p.ink2),
+            faint: color(p.ink3),
+            dot_off: color(p.dot_off),
+            red: color(p.red),
+            paper: color(p.paper),
+            on_paper: color(p.on_paper),
+            paper_dot_off: color(p.paper_dot_off),
+            hover: color(p.hover),
+            press: color(p.press),
+            scrim: color(p.scrim),
+            scroll_thumb: color(p.scroll_thumb),
+            scroll_thumb_hover: color(p.scroll_thumb_hover),
+            accent: color(p.accent_ink),
+            accent_ink: color(p.accent_ink),
+            action: color(p.action),
+            on_action: color(p.on_action),
+            action_hover: color(p.action_hover),
+            action_active: color(p.action_active),
+            control: color(p.control),
+            control_hover: color(p.control_hover),
+            success: color(p.ok),
+            warning: color(p.warn),
+            danger: color(p.urgent),
+            on_danger: color(p.on_urgent),
+            components: ComponentPalette::new(resolved.components),
+            shape: resolved.shape,
+            motif: resolved.motif,
+            typography: resolved.typography,
+            skin_id: resolved.id,
+            scale,
         }
     }
 
@@ -166,15 +196,82 @@ impl Palette {
         nsh_core::geometry::px(size * self.scale)
     }
 
-    /// Status colors stay monochrome: shape and ink weight carry meaning;
-    /// red is reserved for the screen's single accent.
+    pub fn weight(&self, weight: FontWeightToken) -> FontWeight {
+        match weight {
+            FontWeightToken::Light => FontWeight::LIGHT,
+            FontWeightToken::Normal => FontWeight::NORMAL,
+            FontWeightToken::Medium => FontWeight::MEDIUM,
+            FontWeightToken::Bold => FontWeight::BOLD,
+        }
+    }
+
+    pub fn is_nothing(&self) -> bool {
+        self.skin_id == gfs_skin::NOTHING_SKIN_ID
+    }
+
     pub fn status(&self, kind: gfs_model::StatusKind) -> Hsla {
         use gfs_model::StatusKind::*;
-        match kind {
-            Behind | Problem => self.ink,
-            Ahead | Checking => self.muted,
-            Latest | Synced => self.muted,
-            Unknown => self.faint,
+        match self.motif.status_symbol {
+            StatusSymbolStyle::Monochrome => match kind {
+                Behind | Problem => self.ink,
+                Ahead | Checking => self.muted,
+                Latest | Synced => self.muted,
+                Unknown => self.faint,
+            },
+            StatusSymbolStyle::Semantic => match kind {
+                Behind => self.warning,
+                Ahead => self.muted,
+                Latest | Synced => self.success,
+                Problem => self.danger,
+                Checking => self.accent_ink,
+                Unknown => self.faint,
+            },
         }
+    }
+
+    pub fn empty_is_dot_disc(&self) -> bool {
+        self.motif.empty_state == EmptyStateStyle::DotDisc
+    }
+
+    pub fn metrics_are_widgets(&self) -> bool {
+        self.motif.metric_layout == MetricLayout::WidgetTiles
+    }
+
+    pub fn header_is_labeled(&self) -> bool {
+        self.motif.page_header == PageHeaderStyle::Labeled
+    }
+
+    pub fn detail_has_eyebrow(&self) -> bool {
+        self.typography.detail_eyebrow
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_and_nothing_palettes_use_shared_tokens() {
+        let default = Palette::new(true, 1., &SkinPref::default());
+        assert!(!default.shape.flat);
+        assert_eq!(default.shape.panel_radius, 14.);
+        assert_eq!(default.skin_id, "default");
+        assert!(!default.metrics_are_widgets());
+
+        let nothing = Palette::new(true, 1., &SkinPref::nothing());
+        assert!(nothing.shape.flat);
+        assert_eq!(nothing.shape.panel_radius, 26.);
+        assert_eq!(nothing.shape.control_radius, 999.);
+        assert_eq!(nothing.skin_id, "nothing");
+        assert!(nothing.metrics_are_widgets());
+        assert!(nothing.empty_is_dot_disc());
+        assert_eq!(nothing.danger, nothing.red);
+    }
+
+    #[test]
+    fn unknown_skin_resolves_to_default_palette() {
+        let unknown = Palette::new(false, 1., &SkinPref::new("future-skin"));
+        assert_eq!(unknown.skin_id, "default");
+        assert!(!unknown.shape.flat);
     }
 }

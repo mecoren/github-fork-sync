@@ -1691,12 +1691,12 @@ mod tests {
         let mut session = Session::for_tests();
         session.take_dirty();
         session.set_theme(ThemePref::Dark);
-        session.set_skin(SkinPref::Mono);
+        session.set_skin(SkinPref::nothing());
         session.set_font_scale(1.25);
         let dirty = session.take_dirty();
         assert!(dirty.contains(&DirtyArea::Settings));
         assert!(dirty.contains(&DirtyArea::TableLayout));
         assert_eq!(session.settings.value.font_scale, 1.25);
-        assert_eq!(session.settings.value.skin, SkinPref::Mono);
+        assert_eq!(session.settings.value.skin, SkinPref::nothing());
     }
 }

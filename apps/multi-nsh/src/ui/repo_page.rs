@@ -7,10 +7,10 @@ use gfs_model::StatusFilter;
 use gfs_settings::Page;
 
 use crate::store::Store;
-use crate::theme::{self, GUTTER, Palette, RADIUS_PANEL, WIDGET_GAP};
+use crate::theme::{self, GUTTER, Palette, WIDGET_GAP};
 use crate::ui::icons::IconName;
 use crate::ui::widgets::{
-    IconButtonKind, PillVariant, body_text, empty_disc, filter_chips, hairline, icon_button,
+    IconButtonKind, PillVariant, body_text, empty_visual, filter_chips, hairline, icon_button,
     loading_state, page_header, pill_button, segmented,
 };
 use crate::ui::{details, metrics, repo_table};
@@ -56,7 +56,7 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
                 .flex_1()
                 .min_w(px(0.))
                 .min_h(px(0.))
-                .rounded(px(RADIUS_PANEL))
+                .rounded(px(palette.shape.panel_radius))
                 .overflow_hidden()
                 .bg(palette.tile)
                 .border(px(1.))
@@ -351,7 +351,7 @@ fn body(store: Store, p: Palette) -> impl IntoElement {
             .justify_center()
             .gap(px(12.))
             .p(px(24.))
-            .child(empty_disc(p, 1.15))
+            .child(empty_visual(p, 1.15))
             .child(
                 text("还没有可用的 Token")
                     .font_family(theme::DISPLAY)
@@ -394,7 +394,11 @@ fn body(store: Store, p: Palette) -> impl IntoElement {
             table_store.table_epoch.get();
             repo_table::render(
                 table_store.clone(),
-                Palette::new(table_store.dark.get(), table_store.scale.get()),
+                Palette::new(
+                    table_store.dark.get(),
+                    table_store.scale.get(),
+                    &table_store.skin.get(),
+                ),
             )
         }))
         .into_element()

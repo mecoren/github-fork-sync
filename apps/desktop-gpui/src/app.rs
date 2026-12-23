@@ -8,7 +8,10 @@ use std::{
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
+    IndexPath,
     input::{InputEvent, InputState},
+    searchable_list::SearchableVec,
+    select::{SelectEvent, SelectState},
     table::{TableEvent, TableState},
 };
 use gpui_kit::*;
@@ -31,6 +34,8 @@ pub struct ForkSyncApp {
     pub search_input: gpui_kit::Entity<InputState>,
     pub token_name_input: gpui_kit::Entity<InputState>,
     pub token_value_input: gpui_kit::Entity<InputState>,
+    /// 皮肤选择器；选项来自共享皮肤注册表，可随皮肤数量增长。
+    pub skin_select: gpui_kit::Entity<SelectState<SearchableVec<String>>>,
     /// 每个表头格的窗口坐标（按列索引），表头绘制时回填，供列宽拖拽指示线使用。
     pub repo_header_bounds: Rc<RefCell<HashMap<usize, Bounds<Pixels>>>>,
     /// 指针停留的列右缘（列索引）；与 Argus 一样在边缘画主题色指示线。
@@ -96,12 +101,43 @@ impl ForkSyncApp {
             },
         );
 
+        let skin_labels: Vec<String> = gfs_skin::skins()
+            .iter()
+            .map(|spec| spec.name.to_owned())
+            .collect();
+        let skin_index = gfs_skin::skins()
+            .iter()
+            .position(|spec| spec.id == session.settings.value.skin.as_str())
+            .unwrap_or(0);
+        let skin_select = cx.new(|cx| {
+            SelectState::new(
+                SearchableVec::new(skin_labels),
+                Some(IndexPath::new(skin_index)),
+                window,
+                cx,
+            )
+        });
+        let skin_subscription = cx.subscribe_in(
+            &skin_select,
+            window,
+            move |this, _, event: &SelectEvent<SearchableVec<String>>, window, cx| {
+                if let SelectEvent::Confirm(Some(label)) = event
+                    && let Some(spec) = gfs_skin::skins()
+                        .iter()
+                        .find(|spec| spec.name == label.as_str())
+                {
+                    this.set_skin(SkinPref::new(spec.id), window, cx);
+                }
+            },
+        );
+
         let mut this = Self {
             session,
             table: None,
             search_input,
             token_name_input,
             token_value_input,
+            skin_select,
             repo_header_bounds: Rc::new(RefCell::new(HashMap::new())),
             repo_edge_hover: None,
             repo_edge_drag: None,
@@ -109,7 +145,7 @@ impl ForkSyncApp {
             link_menu: None,
             window_save_generation: 0,
             runtime,
-            _subscriptions: vec![search_subscription],
+            _subscriptions: vec![search_subscription, skin_subscription],
             pushed_table_revision: 0,
             pushed_selection_revision: 0,
         };
@@ -705,7 +741,7 @@ impl ForkSyncApp {
     pub fn set_theme(&mut self, theme: ThemePref, window: &mut Window, cx: &mut Context<Self>) {
         let effects = self.session.set_theme(theme);
         theme::apply(
-            self.settings.value.skin,
+            self.settings.value.skin.clone(),
             resolve_theme(theme, window),
             window,
             cx,
@@ -715,7 +751,12 @@ impl ForkSyncApp {
     }
 
     pub fn set_skin(&mut self, skin: SkinPref, window: &mut Window, cx: &mut Context<Self>) {
-        let effects = self.session.set_skin(skin);
+        let effects = self.session.set_skin(skin.clone());
+        let label = gfs_skin::find(skin.as_str())
+            .map(|spec| spec.name.to_owned())
+            .unwrap_or_else(|| "默认".to_owned());
+        self.skin_select
+            .update(cx, |state, cx| state.set_selected_value(&label, window, cx));
         theme::apply(
             skin,
             resolve_theme(self.settings.value.theme, window),

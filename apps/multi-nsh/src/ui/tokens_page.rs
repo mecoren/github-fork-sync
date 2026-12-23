@@ -6,10 +6,10 @@ use nsh_core::prelude::*;
 use gfs_model::format;
 
 use crate::store::Store;
-use crate::theme::{self, GUTTER, Palette, RADIUS_WIDGET};
+use crate::theme::{self, GUTTER, Palette};
 use crate::ui::icons::{IconName, icon};
 use crate::ui::widgets::{
-    IconButtonKind, PillVariant, body_text, empty_disc, eyebrow, field_input, hairline,
+    IconButtonKind, PillVariant, body_text, empty_visual, eyebrow, field_input, hairline,
     icon_button, page_header, pill_button, red_dot, tag,
 };
 
@@ -286,7 +286,7 @@ fn add_card(store: Store, p: Palette) -> impl IntoElement {
         ));
     view()
         .flex_shrink_0()
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.tile)
         .border(px(1.))
         .border_color(p.rule)
@@ -313,7 +313,7 @@ fn token_list(store: Store, p: Palette) -> impl IntoElement {
     if tokens.is_empty() {
         return view()
             .w_full()
-            .rounded(px(RADIUS_WIDGET))
+            .rounded(px(p.shape.panel_radius))
             .bg(p.tile)
             .border(px(1.))
             .border_color(p.rule)
@@ -322,7 +322,7 @@ fn token_list(store: Store, p: Palette) -> impl IntoElement {
             .flex_col()
             .items_center()
             .gap(px(10.))
-            .child(empty_disc(p, 1.05))
+            .child(empty_visual(p, 1.05))
             .child(
                 text("还没有保存任何 Token")
                     .font_family(theme::DISPLAY)
@@ -339,7 +339,7 @@ fn token_list(store: Store, p: Palette) -> impl IntoElement {
     }
     let mut container = view()
         .w_full()
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.tile)
         .border(px(1.))
         .border_color(p.rule)
@@ -368,7 +368,17 @@ fn token_list(store: Store, p: Palette) -> impl IntoElement {
         let use_store = store.clone();
 
         let dot = if active {
-            red_dot(p, 6.).into_element()
+            if p.is_nothing() {
+                red_dot(p, 6.).into_element()
+            } else {
+                view()
+                    .w(px(6.))
+                    .h(px(6.))
+                    .rounded_full()
+                    .bg(p.success)
+                    .flex_shrink_0()
+                    .into_element()
+            }
         } else {
             view()
                 .w(px(6.))

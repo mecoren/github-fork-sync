@@ -30,8 +30,8 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
         .align(Align::Start)
         .popup_style(move |s| {
             s.p(px(6.))
-                .rounded(px(16.))
-                .bg(p.tile2)
+                .rounded(px(p.shape.menu_radius))
+                .bg(p.components.menu_bg)
                 .border(px(1.))
                 .border_color(p.rule)
         })
@@ -75,11 +75,11 @@ fn menu_items(
                 .disabled(item.disabled)
                 .h(px(32.))
                 .px(px(10.))
-                .rounded(px(8.))
+                .rounded(px(p.shape.menu_item_radius))
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .hover(move |s| s.bg(p.tile))
+                .hover(move |s| s.bg(p.components.menu_hover))
                 .child(icon_slot(item.icon, p))
                 .child(
                     text(item.label.clone())
@@ -146,10 +146,10 @@ fn menu_items(
             .on_select(move || click_store.table_menu_click(index, sub))
             .h(px(32.))
             .px(px(10.))
-            .rounded(px(8.))
+            .rounded(px(p.shape.menu_item_radius))
             .flex()
             .items_center()
-            .hover(move |s| s.bg(p.tile))
+            .hover(move |s| s.bg(p.components.menu_hover))
             .child(row);
         out.push(entry.into_element());
     }

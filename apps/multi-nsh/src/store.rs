@@ -8,7 +8,7 @@ use std::{
 };
 
 use gfs_runtime::AppRuntime;
-use gfs_settings::{Page, SavedWindow, ThemePref};
+use gfs_settings::{Page, SavedWindow, SkinPref, ThemePref};
 use gfs_state::{AppState, Effect, KeyMods, ToastKind};
 use nsh_core::desktop::{
     TitleBarOptions, TitleBarStyle, WindowAttributes, WindowMode, WindowPosition, WindowState,
@@ -27,6 +27,7 @@ const COLUMN_DRAG_THRESHOLD: f32 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsPicker {
+    Skin,
     Theme,
     Scale,
     Concurrency,
@@ -54,6 +55,7 @@ pub struct Store {
     /// the full page, so the window appears without waiting for it.
     pub ui_ready: Signal<bool>,
     pub dark: Signal<bool>,
+    pub skin: Signal<SkinPref>,
     pub scale: Signal<f32>,
     pub viewport: Signal<(f32, f32)>,
     /// The layout follows the mobile habits (single column, bottom tabs).
@@ -138,6 +140,7 @@ impl Store {
         let enter_slide = enter_value.interpolate(&[0.0, 1.0], &[6.0, 0.0]);
 
         let page = cli_page(settings.value.start_page);
+        let skin = settings.value.skin.clone();
         let mut state = AppState::new(settings, vault, vault_store, runtime, rx, page);
         // 侧边栏宽度与共享布局基准一致（184/48），视口宽度无需额外补偿。
         state.set_viewport_width(1180.);
@@ -154,6 +157,7 @@ impl Store {
             page: signal(page),
             ui_ready: signal(false),
             dark: signal(is_dark),
+            skin: signal(skin),
             scale: signal(scale),
             viewport: signal((1180., 760.)),
             mobile: !nsh_core::element::is_desktop(),
@@ -238,7 +242,7 @@ impl Store {
     }
 
     pub fn palette(&self) -> Palette {
-        Palette::new(self.dark.get(), self.scale.get())
+        Palette::new(self.dark.get(), self.scale.get(), &self.skin.get())
     }
 
     pub fn start_event_pump(&self, rx: async_channel::Receiver<gfs_runtime::AppEvent>) {
@@ -568,6 +572,13 @@ impl Store {
             ThemePref::Dark
         };
         self.set_theme(next);
+    }
+
+    pub fn set_skin(&self, skin: SkinPref) {
+        self.mutate(|state| state.set_skin(skin.clone()));
+        self.skin
+            .set(self.state.borrow().settings.value.skin.clone());
+        self.bump();
     }
 
     pub fn set_font_scale(&self, scale: f32) {

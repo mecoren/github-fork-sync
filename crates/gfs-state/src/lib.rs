@@ -26,7 +26,7 @@ use gfs_model::{
     visible_indices,
 };
 use gfs_runtime::{AppEvent, AppRuntime, Phase, SyncOutcome};
-use gfs_settings::{Page, SavedWindow, SettingsStore, TableLayout, ThemePref};
+use gfs_settings::{Page, SavedWindow, SettingsStore, SkinPref, TableLayout, ThemePref};
 use gfs_vault::{Vault, VaultStore};
 use time::OffsetDateTime;
 
@@ -831,6 +831,12 @@ impl AppState {
     pub fn set_theme(&mut self, theme: ThemePref) {
         self.theme_override = None;
         self.settings.value.theme = theme;
+        self.save_settings();
+    }
+
+    /// 更新共享皮肤偏好；未知 ID 由各端皮肤注册表回退默认，不在这里拦截。
+    pub fn set_skin(&mut self, skin: SkinPref) {
+        self.settings.value.skin = skin;
         self.save_settings();
     }
 

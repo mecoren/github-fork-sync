@@ -3,7 +3,7 @@
 use nsh_core::prelude::*;
 
 use crate::store::Store;
-use crate::theme::{self, Palette, RADIUS_CAPSULE};
+use crate::theme::{self, Palette};
 use crate::ui::icons::{IconName, icon};
 
 pub fn render(store: Store, palette: Palette) -> impl IntoElement {
@@ -38,18 +38,20 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
                 .min_h(px(42.))
                 .px(px(16.))
                 .py(px(9.))
-                .rounded(px(RADIUS_CAPSULE))
-                .bg(p.paper)
+                .rounded(px(p.shape.toast_radius))
+                .bg(p.components.toast_bg)
+                .border(px(1.))
+                .border_color(p.components.toast_border)
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(icon(icon_name, 15., p.on_paper))
+                .child(icon(icon_name, 15., p.components.toast_fg))
                 .child(
                     text(message)
                         .font_family(theme::SANS)
                         .text_size(p.font(12.))
                         .line_height(px(p.font(12.).0 * 1.4))
-                        .text_color(p.on_paper),
+                        .text_color(p.components.toast_fg),
                 ),
         )
         .into_element()

@@ -4,13 +4,16 @@
 use nsh_core::prelude::*;
 
 use crate::store::Store;
-use crate::theme::{self, Palette, RADIUS_WIDGET, WIDGET_GAP};
+use crate::theme::{self, Palette, WIDGET_GAP};
 use crate::ui::widgets::{dot_number, eyebrow, mono_text, red_dot};
 
-pub fn render(store: Store, palette: Palette) -> impl IntoElement {
+pub fn render(store: Store, palette: Palette) -> AnyElement {
     let state = store.state.borrow();
     let counts = Counts::from(&state);
     drop(state);
+    if !palette.metrics_are_widgets() {
+        return inline_panel(&counts, palette);
+    }
     view()
         .flex_shrink_0()
         .mt(px(14.))
@@ -21,12 +24,16 @@ pub fn render(store: Store, palette: Palette) -> impl IntoElement {
         .child(selected_widget(&counts, palette, true))
         .child(total_widget(&counts, palette))
         .child(forks_widget(&counts, palette))
+        .into_element()
 }
 
-pub fn render_mobile(store: Store, palette: Palette) -> impl IntoElement {
+pub fn render_mobile(store: Store, palette: Palette) -> AnyElement {
     let state = store.state.borrow();
     let counts = Counts::from(&state);
     drop(state);
+    if !palette.metrics_are_widgets() {
+        return inline_mobile(&counts, palette);
+    }
     view()
         .flex_shrink_0()
         .mt(px(12.))
@@ -62,6 +69,161 @@ pub fn render_mobile(store: Store, palette: Palette) -> impl IntoElement {
                 ))
                 .child(view().flex_1())
                 .child(eyebrow("SYNC BOARD", palette)),
+        )
+        .into_element()
+}
+
+fn inline_panel(counts: &Counts, p: Palette) -> AnyElement {
+    view()
+        .flex_shrink_0()
+        .mt(px(14.))
+        .mb(px(12.))
+        .h(px(p.shape.metrics_height))
+        .flex()
+        .overflow_hidden()
+        .rounded(px(p.shape.panel_radius))
+        .border(px(1.))
+        .border_color(p.rule)
+        .bg(p.tile)
+        .child(inline_metric(
+            p,
+            "仓库总数",
+            counts.repos.to_string(),
+            "已加载到本地的仓库",
+            p.faint,
+        ))
+        .child(inline_metric(
+            p,
+            "Fork 数",
+            counts.forks.to_string(),
+            "可检查与同步的 Fork",
+            p.muted,
+        ))
+        .child(inline_metric(
+            p,
+            "落后上游",
+            counts.behind.to_string(),
+            "默认分支落后于上游",
+            p.warning,
+        ))
+        .child(inline_metric(
+            p,
+            "已选 Fork",
+            counts.selected.to_string(),
+            "将参与批量同步",
+            p.accent_ink,
+        ))
+        .into_element()
+}
+
+fn inline_mobile(counts: &Counts, p: Palette) -> AnyElement {
+    let tile = |label, value, hint, color| {
+        view()
+            .flex_1()
+            .min_w(px(0.))
+            .h(px(104.))
+            .rounded(px(p.shape.panel_radius))
+            .border(px(1.))
+            .border_color(p.rule)
+            .bg(p.tile)
+            .child(inline_metric(p, label, value, hint, color))
+    };
+    view()
+        .flex_shrink_0()
+        .mt(px(12.))
+        .flex()
+        .flex_col()
+        .gap(px(WIDGET_GAP))
+        .child(
+            view()
+                .flex()
+                .gap(px(WIDGET_GAP))
+                .child(tile(
+                    "仓库总数",
+                    counts.repos.to_string(),
+                    "已加载到本地",
+                    p.faint,
+                ))
+                .child(tile(
+                    "Fork 数",
+                    counts.forks.to_string(),
+                    "可检查与同步",
+                    p.muted,
+                )),
+        )
+        .child(
+            view()
+                .flex()
+                .gap(px(WIDGET_GAP))
+                .child(tile(
+                    "落后上游",
+                    counts.behind.to_string(),
+                    "落后于上游",
+                    p.warning,
+                ))
+                .child(tile(
+                    "已选 Fork",
+                    counts.selected.to_string(),
+                    "将参与批量同步",
+                    p.accent_ink,
+                )),
+        )
+        .into_element()
+}
+
+fn inline_metric(
+    p: Palette,
+    label: &'static str,
+    value: String,
+    hint: &'static str,
+    color: Hsla,
+) -> impl IntoElement {
+    view()
+        .flex_1()
+        .min_w(px(0.))
+        .h_full()
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(px(2.))
+        .px(px(16.))
+        .child(
+            view()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(
+                    view()
+                        .w(px(6.))
+                        .h(px(6.))
+                        .rounded_full()
+                        .flex_shrink_0()
+                        .bg(color),
+                )
+                .child(
+                    text(label)
+                        .font_family(theme::SANS)
+                        .font_weight(FontWeight::NORMAL)
+                        .text_size(p.font(12.))
+                        .text_color(p.muted),
+                ),
+        )
+        .child(
+            text(value)
+                .font_family(theme::DISPLAY)
+                .font_weight(FontWeight::NORMAL)
+                .text_size(p.font(24.))
+                .line_height(px(p.font(24.).0 * 1.1))
+                .text_color(p.ink)
+                .whitespace_nowrap(),
+        )
+        .child(
+            text(hint)
+                .font_family(theme::SANS)
+                .font_weight(FontWeight::NORMAL)
+                .text_size(p.font(11.5))
+                .text_color(p.faint)
+                .whitespace_nowrap(),
         )
 }
 
@@ -105,7 +267,7 @@ fn paper_widget(counts: &Counts, p: Palette, desktop: bool) -> impl IntoElement 
         .flex_1()
         .min_w(px(0.))
         .h(px(if desktop { 146. } else { 152. }))
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.paper)
         .p(px(18.))
         .flex()
@@ -147,7 +309,7 @@ fn selected_widget(counts: &Counts, p: Palette, desktop: bool) -> impl IntoEleme
         .flex_1()
         .min_w(px(0.))
         .h(px(if desktop { 146. } else { 152. }))
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.tile)
         .p(px(18.))
         .flex()
@@ -186,7 +348,7 @@ fn total_widget(counts: &Counts, p: Palette) -> impl IntoElement {
         .flex_1()
         .min_w(px(0.))
         .h(px(146.))
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.tile)
         .p(px(18.))
         .flex()
@@ -225,7 +387,7 @@ fn forks_widget(counts: &Counts, p: Palette) -> impl IntoElement {
         .flex_1()
         .min_w(px(0.))
         .h(px(146.))
-        .rounded(px(RADIUS_WIDGET))
+        .rounded(px(p.shape.panel_radius))
         .bg(p.tile)
         .p(px(18.))
         .flex()

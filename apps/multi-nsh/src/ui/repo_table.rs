@@ -8,7 +8,7 @@ use nsh_core::prelude::*;
 use crate::store::{Store, column_reorder_target};
 use crate::theme::{self, Palette};
 use crate::ui::icons::{IconName, icon};
-use crate::ui::widgets::{checkbox as ui_checkbox, empty_disc};
+use crate::ui::widgets::{checkbox as ui_checkbox, empty_visual};
 
 const ROW_HEIGHT: f32 = theme::ROW_HEIGHT;
 const HEADER_HEIGHT: f32 = theme::HEADER_HEIGHT;
@@ -86,7 +86,7 @@ pub fn render(store: Store, palette: Palette) -> View {
             .items_center()
             .justify_center()
             .gap(px(10.))
-            .child(empty_disc(palette, 1.05))
+            .child(empty_visual(palette, 1.05))
             .child(
                 text("暂无仓库")
                     .font_family(theme::DISPLAY)

@@ -146,7 +146,7 @@ settings_page「皮肤」分段
 
 - 启动：`lib.rs` 先读 `settings_store.value.skin`，在 `theme::apply` 时使用；`--theme` 仍只覆盖本次运行的明暗。
 - 切换：`theme::apply` 先写入当前皮肤全局，再更新 GPUI Kit 主题并触发窗口重绘；`Palette::current` 以新皮肤为缓存键生成解析结果。
-- 异常/旧配置：`Settings` 的 `#[serde(default)]` 与 `SkinPref::default()` 使缺失字段回退 `Default`；枚举按 `lowercase` 序列化为 `default` / `mono`。
+- 异常/旧配置：`Settings` 的 `#[serde(default)]` 与 `SkinPref::default()` 使缺失字段回退 `Default`；枚举按 `lowercase` 序列化为 `default` / `nothing`。
 
 ## 8. 设置页
 

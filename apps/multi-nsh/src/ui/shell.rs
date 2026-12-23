@@ -7,7 +7,7 @@ use nsh_core::prelude::*;
 use gfs_settings::Page;
 
 use crate::store::Store;
-use crate::theme::{self, DISPLAY, GUTTER, MONO, Palette, RADIUS_CAPSULE, SANS};
+use crate::theme::{self, DISPLAY, GUTTER, MONO, Palette, SANS};
 use crate::ui::icons::{IconName, icon};
 use crate::ui::widgets::{IconButtonKind, eyebrow, hairline, icon_button};
 
@@ -203,7 +203,7 @@ fn nav_toggle(
         .w(px(32.))
         .h(px(32.))
         .flex_shrink_0()
-        .rounded(px(RADIUS_CAPSULE))
+        .rounded(px(p.shape.control_radius))
         .flex()
         .items_center()
         .justify_center()
@@ -334,13 +334,31 @@ fn nav_rail(store: Store, page: Page, p: Palette) -> impl IntoElement {
             .flex()
             .items_center()
             .gap(px(10.))
-            .rounded(px(RADIUS_CAPSULE))
-            .bg(if active { p.paper } else { theme::clear() })
-            .text_color(if active { p.on_paper } else { p.muted })
+            .rounded(px(p.shape.control_radius))
+            .border(px(1.))
+            .border_color(if active {
+                p.components.nav_selected_border
+            } else {
+                theme::clear()
+            })
+            .bg(if active {
+                p.components.nav_selected_bg
+            } else {
+                theme::clear()
+            })
+            .text_color(if active {
+                p.components.nav_selected_fg
+            } else {
+                p.muted
+            })
             .child(icon(
                 icon_name,
                 17.,
-                if active { p.on_paper } else { p.muted },
+                if active {
+                    p.components.nav_selected_fg
+                } else {
+                    p.muted
+                },
             ));
         if is_expanded {
             item = item.justify_start().px(px(12.)).child(
@@ -348,7 +366,11 @@ fn nav_rail(store: Store, page: Page, p: Palette) -> impl IntoElement {
                     .font_family(SANS)
                     .font_weight(FontWeight::NORMAL)
                     .text_size(p.font(13.))
-                    .text_color(if active { p.on_paper } else { p.muted }),
+                    .text_color(if active {
+                        p.components.nav_selected_fg
+                    } else {
+                        p.muted
+                    }),
             );
         } else {
             item = item.justify_center();
@@ -406,7 +428,7 @@ fn token_footer(store: Store, p: Palette, expanded: bool) -> impl IntoElement {
             .items_center()
             .gap(px(10.))
             .px(px(12.))
-            .rounded(px(RADIUS_CAPSULE))
+            .rounded(px(p.shape.control_radius))
             .bg(p.tile)
             .hover(move |s| s.bg(p.tile2))
             .child(
@@ -436,7 +458,7 @@ fn token_footer(store: Store, p: Palette, expanded: bool) -> impl IntoElement {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(RADIUS_CAPSULE))
+            .rounded(px(p.shape.control_radius))
             .bg(p.tile)
             .hover(move |s| s.bg(p.tile2))
             .child(icon(IconName::Key, 16., p.ink))
@@ -459,8 +481,8 @@ fn token_footer(store: Store, p: Palette, expanded: bool) -> impl IntoElement {
         .popup_style(move |s| {
             s.w(px(236.))
                 .p(px(6.))
-                .rounded(px(16.))
-                .bg(p.tile2)
+                .rounded(px(p.shape.menu_radius))
+                .bg(p.components.menu_bg)
                 .border(px(1.))
                 .border_color(p.rule)
         })
@@ -502,10 +524,10 @@ fn token_footer(store: Store, p: Palette, expanded: bool) -> impl IntoElement {
                 .w_full()
                 .h(px(38.))
                 .px(px(10.))
-                .rounded(px(8.))
+                .rounded(px(p.shape.menu_item_radius))
                 .flex()
                 .items_center()
-                .hover(move |s| s.bg(p.press))
+                .hover(move |s| s.bg(p.components.menu_hover))
                 .child(
                     view()
                         .w_full()
@@ -545,10 +567,10 @@ fn token_footer(store: Store, p: Palette, expanded: bool) -> impl IntoElement {
                 .w_full()
                 .h(px(38.))
                 .px(px(10.))
-                .rounded(px(8.))
+                .rounded(px(p.shape.menu_item_radius))
                 .flex()
                 .items_center()
-                .hover(move |s| s.bg(p.press))
+                .hover(move |s| s.bg(p.components.menu_hover))
                 .child(
                     view()
                         .w_full()
@@ -584,7 +606,7 @@ fn bottom_bar(store: Store, page: Page, p: Palette, mobile: bool) -> impl IntoEl
             .mx(px(GUTTER))
             .mb(px(8.))
             .px(px(6.))
-            .rounded(px(RADIUS_CAPSULE))
+            .rounded(px(p.shape.control_radius))
             .bg(p.tile)
             .flex()
             .items_center()
@@ -638,7 +660,7 @@ fn bottom_item(
         .items_center()
         .justify_center()
         .gap(px(2.))
-        .rounded(px(RADIUS_CAPSULE))
+        .rounded(px(p.shape.control_radius))
         .text_color(color)
         .child(icon(icon_name, 17., color))
         .child(
@@ -793,11 +815,11 @@ pub fn search_box(store: Store, p: Palette, mobile: bool) -> impl IntoElement {
         .items_center()
         .gap(px(9.))
         .px(px(14.))
-        .rounded(px(RADIUS_CAPSULE))
-        .bg(p.tile)
+        .rounded(px(p.shape.control_radius))
+        .bg(p.components.input_bg)
         .border(px(1.))
-        .border_color(p.rule)
-        .focus_within(move |s| s.border_color(p.ink))
+        .border_color(p.components.input_border)
+        .focus_within(move |s| s.border_color(p.components.input_focus_border))
         .child(icon(IconName::Search, 15., p.faint))
         .child(input)
         .child(when(

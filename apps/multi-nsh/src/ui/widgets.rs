@@ -3,11 +3,13 @@
 
 use std::rc::Rc;
 
+use gfs_skin::StatusSymbolStyle;
+use gfs_skin::dot::{DiscCell, disc_cell, glyph};
 use nsh_base::{button as base_button, checkbox as base_checkbox, input as base_input, tab, tabs};
 use nsh_core::element::{Input, StyleRefinement};
 use nsh_core::prelude::*;
 
-use crate::theme::{self, DISPLAY, MONO, Palette, RADIUS_CAPSULE, RADIUS_SMALL, SANS};
+use crate::theme::{self, DISPLAY, MONO, Palette, SANS};
 use crate::ui::icons::{IconName, icon};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,13 +44,15 @@ pub fn title_text(
     size: f32,
     p: Palette,
 ) -> impl IntoElement {
+    let family = if p.header_is_labeled() { DISPLAY } else { SANS };
+    let weight = if size >= 24. {
+        p.weight(p.typography.page_title_weight)
+    } else {
+        p.weight(p.typography.detail_title_weight)
+    };
     text(content)
-        .font_family(DISPLAY)
-        .font_weight(if size >= 24. {
-            FontWeight::LIGHT
-        } else {
-            FontWeight::NORMAL
-        })
+        .font_family(family)
+        .font_weight(weight)
         .text_size(p.font(size))
         .line_height(px(p.font(size).0 * 1.18))
         .text_color(p.ink)
@@ -102,6 +106,50 @@ pub fn red_dot(p: Palette, size: f32) -> impl IntoElement {
 
 pub fn status_marker(kind: gfs_model::StatusKind, p: Palette) -> impl IntoElement {
     use gfs_model::StatusKind::*;
+    if p.motif.status_symbol == StatusSymbolStyle::Semantic {
+        let mark = match kind {
+            Behind => view()
+                .w(px(7.))
+                .h(px(7.))
+                .rounded_full()
+                .flex_shrink_0()
+                .bg(p.warning),
+            Ahead => view()
+                .w(px(7.))
+                .h(px(7.))
+                .rounded_full()
+                .flex_shrink_0()
+                .border(px(1.4))
+                .border_color(p.muted),
+            Latest | Synced => view()
+                .w(px(6.))
+                .h(px(6.))
+                .rounded_full()
+                .flex_shrink_0()
+                .bg(p.success),
+            Problem => view()
+                .w(px(8.))
+                .h(px(8.))
+                .rounded(px(1.5))
+                .flex_shrink_0()
+                .border(px(1.4))
+                .border_color(p.danger),
+            Checking => view()
+                .w(px(7.))
+                .h(px(7.))
+                .rounded_full()
+                .flex_shrink_0()
+                .border(px(1.4))
+                .border_color(p.accent_ink),
+            Unknown => view()
+                .w(px(5.))
+                .h(px(5.))
+                .rounded_full()
+                .flex_shrink_0()
+                .bg(p.faint),
+        };
+        return mark.into_element();
+    }
     match kind {
         Behind => view()
             .w(px(7.))
@@ -165,9 +213,14 @@ pub fn pill_button(
     let height = if mobile { 42. } else { 34. };
     let pad = if mobile { 20. } else { 16. };
     let (bg, fg, hover) = match variant {
-        PillVariant::Primary => (p.paper, p.on_paper, p.paper.opacity(0.86)),
-        PillVariant::Secondary => (p.tile2, p.ink, p.press),
-        PillVariant::Danger => (p.red, p.ink, p.red.opacity(0.85)),
+        PillVariant::Primary => (p.action, p.on_action, p.action_hover),
+        PillVariant::Secondary => (p.control, p.ink, p.control_hover),
+        PillVariant::Danger => (p.danger, p.on_danger, p.danger.opacity(0.85)),
+    };
+    let active = match variant {
+        PillVariant::Primary => p.action_active,
+        PillVariant::Secondary => p.press,
+        PillVariant::Danger => p.danger.opacity(0.72),
     };
     let label_for_text = label.clone();
     let mut button = base_button()
@@ -178,7 +231,7 @@ pub fn pill_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(RADIUS_CAPSULE))
+        .rounded(px(p.shape.control_radius))
         .bg(if disabled || loading {
             bg.opacity(0.4)
         } else {
@@ -206,7 +259,7 @@ pub fn pill_button(
     if !disabled && !loading {
         button = button
             .hover(move |s| s.bg(hover))
-            .active(move |s| s.opacity(0.72));
+            .active(move |s| s.bg(active));
     }
     button
 }
@@ -224,7 +277,7 @@ pub fn icon_button(
     let (bg, hover, fg) = match kind {
         IconButtonKind::Circle => (p.tile2, p.press, p.ink),
         IconButtonKind::Ghost => (theme::clear(), p.tile2, p.muted),
-        IconButtonKind::Paper => (p.paper, p.paper.opacity(0.86), p.on_paper),
+        IconButtonKind::Paper => (p.action, p.action_hover, p.on_action),
     };
     let mut button = base_button()
         .disabled(disabled)
@@ -236,7 +289,7 @@ pub fn icon_button(
         .items_center()
         .justify_center()
         .flex_shrink_0()
-        .rounded(px(RADIUS_CAPSULE))
+        .rounded(px(p.shape.control_radius))
         .bg(if disabled { bg.opacity(0.4) } else { bg })
         .focus_visible(move |s| s.border(px(1.)).border_color(p.ink).outline(px(0.)))
         .child(icon(
@@ -282,55 +335,6 @@ pub fn dot_number(value: &str, dot: f32, gap: f32, on: Hsla, off: Hsla) -> impl 
     rows
 }
 
-fn glyph(ch: char) -> Option<[u8; 7]> {
-    let rows = match ch {
-        '0' => [
-            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
-        ],
-        '1' => [
-            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
-        ],
-        '2' => [
-            0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111,
-        ],
-        '3' => [
-            0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110,
-        ],
-        '4' => [
-            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
-        ],
-        '5' => [
-            0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
-        ],
-        '6' => [
-            0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110,
-        ],
-        '7' => [
-            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
-        ],
-        '8' => [
-            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
-        ],
-        '9' => [
-            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100,
-        ],
-        '×' | 'x' | 'X' => [
-            0b00000, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b00000,
-        ],
-        ':' => [
-            0b00000, 0b00100, 0b00000, 0b00000, 0b00000, 0b00100, 0b00000,
-        ],
-        '-' => [
-            0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000,
-        ],
-        '.' => [
-            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00100,
-        ],
-        _ => return None,
-    };
-    Some(rows)
-}
-
 /// Empty state: a disc of unlit LEDs with a single red dot at its centre.
 pub fn empty_disc(p: Palette, scale: f32) -> impl IntoElement {
     let dot = 4.0 * scale;
@@ -339,28 +343,44 @@ pub fn empty_disc(p: Palette, scale: f32) -> impl IntoElement {
     for y in 0..9_i32 {
         let mut row = view().flex().gap(px(gap)).flex_shrink_0();
         for x in 0..9_i32 {
-            let dx = x - 4;
-            let dy = y - 4;
-            let inside = dx * dx + dy * dy <= 18;
-            let center = dx == 0 && dy == 0;
+            let color = match disc_cell(x, y) {
+                DiscCell::Red => p.red,
+                DiscCell::Off => p.dot_off,
+                DiscCell::Empty => theme::clear(),
+            };
             row = row.child(
                 view()
                     .w(px(dot))
                     .h(px(dot))
                     .rounded_full()
                     .flex_shrink_0()
-                    .bg(if center {
-                        p.red
-                    } else if inside {
-                        p.dot_off
-                    } else {
-                        theme::clear()
-                    }),
+                    .bg(color),
             );
         }
         grid = grid.child(row);
     }
     grid
+}
+
+/// Empty/placeholder art: dot disc for Nothing, a quiet line icon otherwise.
+pub fn empty_visual(p: Palette, scale: f32) -> impl IntoElement {
+    if p.empty_is_dot_disc() {
+        empty_disc(p, scale).into_element()
+    } else {
+        view()
+            .w(px(52.))
+            .h(px(52.))
+            .flex_shrink_0()
+            .rounded_full()
+            .border(px(1.))
+            .border_color(p.rule)
+            .bg(p.tile)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon(IconName::Repos, 22., p.faint))
+            .into_element()
+    }
 }
 
 /// Custom-drawn checkbox built on nsh/base's accessible Checkbox.
@@ -385,7 +405,7 @@ where
     let show_dash = move || indeterminate_dash();
     let checked_style = move || {
         if checked_bg() || indeterminate_bg() {
-            p.paper
+            p.action
         } else {
             theme::clear()
         }
@@ -402,11 +422,11 @@ where
             let mut s = s
                 .w(px(16.))
                 .h(px(16.))
-                .rounded(px(RADIUS_SMALL * 0.5))
+                .rounded(px(p.shape.checkbox_radius))
                 .border(px(1.25))
                 .border_color(p.muted)
                 .bg(checked_style());
-            s = s.checked(move |s| s.bg(p.paper).border_color(p.paper));
+            s = s.checked(move |s| s.bg(p.action).border_color(p.action));
             s
         })
         .indicator(
@@ -418,7 +438,7 @@ where
                 .child(
                     view()
                         .opacity(move || if show_check() { 1.0_f32 } else { 0.0_f32 })
-                        .child(icon(IconName::Check, 11., p.on_paper)),
+                        .child(icon(IconName::Check, 11., p.on_action)),
                 )
                 .child(
                     view()
@@ -426,7 +446,7 @@ where
                         .w(px(8.))
                         .h(px(1.6))
                         .rounded_full()
-                        .bg(p.on_paper)
+                        .bg(p.on_action)
                         .opacity(move || if show_dash() { 1.0_f32 } else { 0.0_f32 }),
                 ),
         )
@@ -449,13 +469,15 @@ pub fn segmented(
         .flex_row()
         .items_center()
         .p(px(3.))
-        .rounded(px(RADIUS_CAPSULE))
-        .bg(p.tile2)
+        .rounded(px(p.shape.segment_track_radius))
+        .bg(p.components.choice_track)
         .indicator_style(move |s: StyleRefinement| {
             s.top(px(3.))
                 .bottom(px(3.))
-                .rounded(px(RADIUS_CAPSULE))
-                .bg(p.paper)
+                .rounded(px(p.shape.segment_pill_radius))
+                .bg(p.components.choice_pill)
+                .border(px(1.))
+                .border_color(p.components.choice_pill_border)
         });
     for (value, label) in items {
         let active = value == selected;
@@ -469,14 +491,18 @@ pub fn segmented(
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(RADIUS_CAPSULE))
+            .rounded(px(p.shape.segment_pill_radius))
             .child(
                 text(label)
                     .font_family(SANS)
                     .font_weight(FontWeight::NORMAL)
                     .text_size(p.font(if mobile { 12.5 } else { 12. }))
                     .line_height(px(p.font(if mobile { 12.5 } else { 12. }).0 * 1.25))
-                    .text_color(if active { p.on_paper } else { p.muted })
+                    .text_color(if active {
+                        p.components.choice_pill_text
+                    } else {
+                        p.components.choice_text
+                    })
                     .whitespace_nowrap(),
             );
         item = if expand {
@@ -508,8 +534,8 @@ pub fn filter_chips(
         .indicator_style(move |s: StyleRefinement| {
             s.top(px(0.))
                 .bottom(px(0.))
-                .rounded(px(RADIUS_CAPSULE))
-                .bg(p.paper)
+                .rounded(px(p.shape.segment_pill_radius))
+                .bg(p.components.choice_pill)
         });
     for (value, label) in items {
         let active = value == selected;
@@ -524,15 +550,23 @@ pub fn filter_chips(
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .rounded(px(RADIUS_CAPSULE))
-            .bg(if active { theme::clear() } else { p.tile2 })
+            .rounded(px(p.shape.segment_pill_radius))
+            .bg(if active {
+                theme::clear()
+            } else {
+                p.components.choice_track
+            })
             .child(
                 text(label)
                     .font_family(SANS)
                     .font_weight(FontWeight::NORMAL)
                     .text_size(p.font(if mobile { 12.5 } else { 12. }))
                     .line_height(px(p.font(if mobile { 12.5 } else { 12. }).0 * 1.25))
-                    .text_color(if active { p.on_paper } else { p.muted })
+                    .text_color(if active {
+                        p.components.choice_pill_text
+                    } else {
+                        p.components.choice_text
+                    })
                     .whitespace_nowrap(),
             );
         list = list.child(item);
@@ -553,11 +587,11 @@ pub fn field_input(p: Palette, placeholder: &'static str, mobile: bool) -> Input
         .h(px(if mobile { 44. } else { 38. }))
         .w_full()
         .px(px(16.))
-        .rounded(px(RADIUS_CAPSULE))
-        .bg(p.tile2)
+        .rounded(px(p.shape.control_radius))
+        .bg(p.components.input_bg)
         .border(px(1.))
-        .border_color(p.rule)
-        .focus(move |s| s.border_color(p.ink))
+        .border_color(p.components.input_border)
+        .focus(move |s| s.border_color(p.components.input_focus_border))
 }
 
 /// Small pill tag (e.g. PUBLIC / PRIVATE / 当前).
@@ -568,16 +602,24 @@ pub fn tag(label: &'static str, p: Palette, filled: bool) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(RADIUS_CAPSULE))
         .flex_shrink_0()
-        .bg(if filled { p.paper } else { p.tile2 })
+        .rounded(px(p.shape.chip_radius))
+        .bg(if filled {
+            p.action
+        } else {
+            p.components.choice_track
+        })
         .child(
             text(label)
                 .font_family(MONO)
                 .font_weight(FontWeight::NORMAL)
                 .text_size(p.font(9.5))
                 .letter_spacing(px(1.1))
-                .text_color(if filled { p.on_paper } else { p.muted })
+                .text_color(if filled {
+                    p.on_action
+                } else {
+                    p.components.choice_text
+                })
                 .whitespace_nowrap(),
         )
 }
@@ -641,12 +683,15 @@ pub fn page_header(
     p: Palette,
     mobile: bool,
 ) -> impl IntoElement {
+    let title_size = p.typography.page_title_size + if mobile { 2. } else { 0. };
     let mut title_row = view().flex().items_end().gap(px(8.)).child(title_text(
         SharedString::from(title),
-        if mobile { 30. } else { 28. },
+        title_size,
         p,
     ));
-    if let Some(count) = count {
+    if p.header_is_labeled()
+        && let Some(count) = count
+    {
         title_row = title_row.child(
             text(format!("( {count:02} )"))
                 .font_family(MONO)
@@ -657,19 +702,30 @@ pub fn page_header(
                 .whitespace_nowrap(),
         );
     }
-    view()
-        .flex_shrink_0()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .child(eyebrow(eyebrow_label, p))
-        .child(title_row)
-        .child(
-            text(subtitle)
-                .font_family(SANS)
-                .font_weight(FontWeight::NORMAL)
-                .text_size(p.font(if mobile { 12. } else { 12.5 }))
-                .line_height(px(p.font(12.).0 * 1.4))
-                .text_color(p.muted),
-        )
+    let subtitle = text(subtitle)
+        .font_family(SANS)
+        .font_weight(FontWeight::NORMAL)
+        .text_size(p.font(if mobile { 12. } else { 12.5 }))
+        .line_height(px(p.font(12.).0 * 1.4))
+        .text_color(p.muted);
+    if p.header_is_labeled() {
+        view()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(eyebrow(eyebrow_label, p))
+            .child(title_row)
+            .child(subtitle)
+            .into_element()
+    } else {
+        view()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(title_row)
+            .child(subtitle)
+            .into_element()
+    }
 }

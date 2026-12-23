@@ -414,8 +414,8 @@ pub fn page_header(
             .flex_shrink_0()
             .whitespace_nowrap()
             .font_family(theme::display())
-            .text_size(theme::font(28.))
-            .font_weight(FontWeight::LIGHT)
+            .text_size(theme::font(palette.typography.page_title_size))
+            .font_weight(palette.weight(palette.typography.page_title_weight))
             .line_height(relative(1.15))
             .text_color(palette.ink)
             .child(title)
@@ -606,7 +606,11 @@ pub fn empty_state(
         hint.into(),
         action,
         dot_style,
-        if dot_style { 22. } else { 14.5 },
+        if dot_style {
+            palette.typography.empty_title_size
+        } else {
+            14.5
+        },
     )
 }
 
@@ -625,7 +629,7 @@ fn state_layout(
         .text_size(theme::font(title_size))
         .when(display_title, |this| {
             this.font_family(theme::display())
-                .font_weight(FontWeight::LIGHT)
+                .font_weight(palette.weight(palette.typography.empty_title_weight))
                 .line_height(relative(1.18))
         })
         .when(!display_title, |this| this.font_weight(theme::LABEL_WEIGHT))

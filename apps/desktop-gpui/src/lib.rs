@@ -66,7 +66,7 @@ pub fn run() -> anyhow::Result<()> {
 
             gpui_kit::open_window(opts, cx, move |window, cx| {
                 window.set_window_title("GitHub Fork 同步");
-                let skin_preference = settings_store.value.skin;
+                let skin_preference = settings_store.value.skin.clone();
                 let mode: ThemeMode = resolve_theme(theme_preference, window);
                 theme::apply(skin_preference, mode, window, cx);
                 let layout = settings_store.value.repo_table.clone();

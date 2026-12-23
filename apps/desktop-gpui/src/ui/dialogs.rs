@@ -4,7 +4,6 @@ use gpui_kit::*;
 
 use crate::{
     app::ForkSyncApp,
-    skin::PageHeaderStyle,
     theme::{self, Palette},
     ui::widgets,
 };
@@ -18,7 +17,7 @@ pub fn render(
 ) -> Option<AnyElement> {
     let dialog = app.dialog.as_ref()?;
     let palette = Palette::current(cx);
-    let labeled = palette.motif.page_header == PageHeaderStyle::Labeled;
+    let labeled = palette.typography.detail_eyebrow;
     let title = dialog.title();
     let body = dialog.body();
     let confirm_label = dialog.confirm_label();
@@ -69,13 +68,22 @@ pub fn render(
                                     .flex_1()
                                     .when(labeled, |this| {
                                         this.font_family(theme::display())
-                                            .font_weight(FontWeight::LIGHT)
-                                            .text_size(theme::font(20.))
+                                            .font_weight(
+                                                palette
+                                                    .weight(palette.typography.dialog_title_weight),
+                                            )
+                                            .text_size(theme::font(
+                                                palette.typography.dialog_title_size,
+                                            ))
                                             .line_height(relative(1.2))
                                     })
                                     .when(!labeled, |this| {
-                                        this.text_size(theme::font(15.))
-                                            .font_weight(theme::LABEL_WEIGHT)
+                                        this.text_size(theme::font(
+                                            palette.typography.dialog_title_size,
+                                        ))
+                                        .font_weight(
+                                            palette.weight(palette.typography.dialog_title_weight),
+                                        )
                                     })
                                     .text_color(palette.ink)
                                     .child(title.to_owned()),
