@@ -12,6 +12,7 @@ members = [
   "apps/desktop-iced",
   "apps/desktop-rune",
   "apps/desktop-tauri/src-tauri",
+  "apps/desktop-mirui",
   "apps/multi-nsh",
 ]
 # 根目录的 cargo run / cargo build / cargo test 默认作用于桌面端。
@@ -84,7 +85,13 @@ parley = "=0.12.0"
 # Dioxus/Blitz 0.3 内置 parley 0.13；列宽 fit 必须用同一版本的字体栈。
 parley_013 = { package = "parley", version = "=0.13.0" }
 raw-window-handle = "0.6"
+# mirui WGPU 后端使用的窗口库；应用直接读取窗口几何与最大化状态。
+winit = "0.30"
 # CPUI 前端依赖：0.1.4 是 2026-12-06 发布的最新版，CPU 渲染、无 GPU/WebView。
+# mirui：最新稳定版 0.64.0（2026-12-23 发布），WGPU 桌面后端。
+mirui = { version = "=0.64.0", features = ["wgpu"] }
+# mirui 的 MIRX 容器/字体加载器（与 mirui 0.64.0 同步发布）。
+mirx = "=0.64.0"
 cpui = "=0.1.4"
 # Rune 前端依赖：预发布框架，只支持按 dev 提交固定（dev 分支永不改写）。
 rune = { git = "https://github.com/anomalyco/rune", rev = "62eb91342221d03f30280ffb2249132fde6822d1" }
@@ -139,6 +146,9 @@ opt-level = 2
 opt-level = 2
 
 [profile.dev.package.github-fork-sync-rune]
+opt-level = 2
+
+[profile.dev.package.github-fork-sync-mirui]
 opt-level = 2
 
 # Tsinghua 镜像的 index 尚未收录 egui_glow 0.38，但 crates.io 已有该版本。

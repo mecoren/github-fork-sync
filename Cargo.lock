@@ -4531,6 +4531,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "github-fork-sync-mirui"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "gfs-model",
+ "gfs-platform",
+ "gfs-runtime",
+ "gfs-settings",
+ "gfs-skin",
+ "gfs-state",
+ "gfs-vault",
+ "log",
+ "mirui",
+ "mirx",
+ "svgtypes 0.16.2",
+ "time",
+ "windows 0.62.2",
+ "winit 0.30.13",
+]
+
+[[package]]
 name = "github-fork-sync-rune"
 version = "0.2.0"
 dependencies = [
@@ -6596,7 +6617,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.57.0",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -8261,6 +8282,88 @@ dependencies = [
  "log",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "miril"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dabc07072daabd8329bebf0bc0be4dc21f3005140a866aae8afab541f0d2ceab"
+dependencies = [
+ "mirui-schema",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "xrune",
+]
+
+[[package]]
+name = "mirui"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c952701e7c363faf101da13c92783eab1cafc19a54b6229b2f9f9273ab46c4e"
+dependencies = [
+ "block2 0.6.2",
+ "bytemuck",
+ "critical-section",
+ "hashbrown 0.17.2",
+ "jni 0.22.4",
+ "libc",
+ "lyon",
+ "mirui-macros",
+ "mirui-schema",
+ "mirx",
+ "ndk-context",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "objc2-ui-kit 0.3.2",
+ "objc2-uniform-type-identifiers 0.3.2",
+ "pollster 1.0.3",
+ "raw-window-handle",
+ "rustc-hash 2.1.3",
+ "rustix 1.1.6",
+ "textflow-rs",
+ "url",
+ "wayland-client",
+ "web-time",
+ "wgpu 29.0.4",
+ "windows 0.62.2",
+ "windows-sys 0.61.2",
+ "winit 0.30.13",
+ "x11-dl",
+ "x11rb 0.14.0",
+]
+
+[[package]]
+name = "mirui-macros"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d40544ce04f4615fbf4ff588a54c895dbb9e07616323e96c9d4b70a9c7465d20"
+dependencies = [
+ "miril",
+ "mirui-schema",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "xrune",
+]
+
+[[package]]
+name = "mirui-schema"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8005dff95cf7a85f03f0eb5b2740f9f480fe335f6378e16e888ce9a68abdd5aa"
+
+[[package]]
+name = "mirx"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "739a836ac6876e9a09f5a6b1faf904eb51aa3058240018e7996743c4c3c68702"
+dependencies = [
+ "ttf-parser",
+ "wide",
 ]
 
 [[package]]
@@ -12676,7 +12779,7 @@ version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c1c97747dbf44bb1ca44a561ece23508e99cb592e862f22222dcf42f51d1e451"
 dependencies = [
- "heck 0.4.1",
+ "heck 0.5.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -13567,7 +13670,7 @@ dependencies = [
  "serde_with",
  "swift-rs",
  "thiserror 2.0.21",
- "toml 0.9.12+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "url",
  "urlpattern",
  "uuid",
@@ -13643,6 +13746,12 @@ name = "text-size"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f18aa187839b2bdb1ad2fa35ead8c4c2976b64e4363c386d45ac0f7ee85c9233"
+
+[[package]]
+name = "textflow-rs"
+version = "0.3.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d51a5e2a4385fda163fe9fdff1a7e00fc7a2dcc8b586814d2849b2c64df7ff1f"
 
 [[package]]
 name = "thin-vec"
@@ -15862,7 +15971,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -17064,6 +17173,54 @@ name = "xmlwriter"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
+
+[[package]]
+name = "xrune"
+version = "1.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fc54d427aee03315bb81c15af990a822fa8aae55c0ae76cebeebba386bc172c"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "xrune-incant",
+ "xrune-nexus",
+]
+
+[[package]]
+name = "xrune-incant"
+version = "1.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "caf091d22a9b15c256d9d1f832e631d4f74fe87ee265cd2100baba8668082d19"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "xrune-nexus",
+]
+
+[[package]]
+name = "xrune-nexus"
+version = "1.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27c519f705a889c26c8837f6057f3c68245a1039f598df5b6c61001df13614e0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "xrune-sigil",
+]
+
+[[package]]
+name = "xrune-sigil"
+version = "1.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6cb102ca125c41b9edac2138cc35e3fcebd08f77050b1afafaee8d851876d9a3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "xxhash-rust"

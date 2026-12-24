@@ -1,0 +1,43 @@
+[package]
+name = "github-fork-sync-mirui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "GitHub Fork batch sync, mirui desktop app"
+
+[lib]
+name = "github_fork_sync_mirui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "github-fork-sync-mirui"
+path = "src/main.rs"
+
+[dependencies]
+gfs-model.workspace = true
+gfs-runtime.workspace = true
+gfs-state.workspace = true
+gfs-settings.workspace = true
+gfs-skin.workspace = true
+gfs-vault.workspace = true
+gfs-platform.workspace = true
+mirui.workspace = true
+mirx.workspace = true
+anyhow.workspace = true
+log.workspace = true
+time.workspace = true
+winit.workspace = true
+windows = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Registry",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+svgtypes = "0.16"
