@@ -9,6 +9,8 @@ pub mod platform;
 pub mod theme;
 pub mod ui;
 
+use std::num::NonZeroU32;
+
 use gfs_runtime::AppRuntime;
 use gfs_settings::{Page, SettingsStore, ThemePref};
 use gfs_state::ToastKind;
@@ -95,6 +97,9 @@ pub fn run() -> anyhow::Result<()> {
     }
     let mut app = App::builder(surface)
         .config(AppConfig::desktop().event_capacity(event_capacity()))
+        // WGPU 桌面事件循环固定 ControlFlow::Poll：不设上限时空闲 tick 空转占满单核，
+        // 启用 mirui 帧率节拍后由内置休眠把空闲循环限制到 60Hz 以内。
+        .max_fps(NonZeroU32::new(60).expect("60 is non-zero"))
         .build();
     if !platform::animations_enabled() {
         app.set_motion_policy(MotionPolicy::Reduced);
