@@ -1,7 +1,8 @@
 //! 共享皮肤令牌到 mirui Theme 的桥接：3 套皮肤 × 2 种明暗共 6 个主题。
 
-use gfs_skin::{ColorScheme, Rgba, ResolvedSkin};
+use gfs_skin::{ColorScheme, ResolvedSkin, Rgba};
 use mirui::prelude::*;
+use mirui::ui::theme::ColorTokenKey;
 
 macro_rules! tokens {
     ($($name:ident => $key:literal,)*) => {
@@ -81,6 +82,7 @@ tokens! {
     EMBER_WASH => "gfs.ember_wash",
     SHADOW => "gfs.shadow",
     SHADOW_STRONG => "gfs.shadow_strong",
+    CLEAR => "gfs.clear",
 }
 
 fn color(rgba: Rgba) -> Color {
@@ -109,11 +111,15 @@ fn build_theme(skin_id: &str, scheme: ColorScheme) -> Theme {
     let p = skin.palette;
     let c = skin.components;
     let m = skin.materials;
-    let scheme_id = if scheme == ColorScheme::Dark { "dark" } else { "light" };
+    let scheme_id = if scheme == ColorScheme::Dark {
+        "dark"
+    } else {
+        "light"
+    };
     let dark = scheme == ColorScheme::Dark;
     let mut theme = if dark { Theme::dark() } else { Theme::light() };
     theme = theme
-        .with_info(ThemeInfo::new(
+        .with_info(ThemeInfo::from_owned(
             format!("gfs-{}-{scheme_id}", skin.id),
             format!("{} {}", skin.name, if dark { "Dark" } else { "Light" }),
             "GitHub Fork Sync 共享皮肤",
@@ -209,6 +215,7 @@ fn build_theme(skin_id: &str, scheme: ColorScheme) -> Theme {
     for (token, rgba) in palette {
         theme.set_custom(token_key(token), color(rgba));
     }
+    theme.set_custom("gfs.clear", Color::rgba(0, 0, 0, 0));
     theme
 }
 
@@ -216,7 +223,8 @@ fn token_key(token: ColorToken) -> &'static str {
     match token {
         ColorToken::Custom(_) => {
             for &(key, value) in ALL {
-                if matches!((value, token), (ColorToken::Custom(a), ColorToken::Custom(b)) if a == b) {
+                if matches!((value, token), (ColorToken::Custom(a), ColorToken::Custom(b)) if a == b)
+                {
                     return key;
                 }
             }
@@ -237,7 +245,114 @@ pub fn install<B: Surface, F: RendererFactory<B>>(app: &mut App<B, F>) {
 
 pub fn apply<B: Surface, F: RendererFactory<B>>(app: &mut App<B, F>, skin_id: &str, dark: bool) {
     let id = theme_id(skin_id, ColorScheme::from_dark(dark));
-    if let Err(error) = app.set_theme(id.as_str()) {
+    if let Err(error) = app.set_theme(id.clone()) {
         log::warn!("切换主题 {id} 失败: {error:?}");
     }
+}
+
+const fn raw(name: &'static str) -> u64 {
+    ColorTokenKey::from_str(name).raw()
+}
+
+/// 直接按解析后的皮肤色板解析令牌，避免为每次响应式取色重建整套 Theme。
+pub fn color_of(skin: &ResolvedSkin, token: ColorToken) -> Color {
+    let p = skin.palette;
+    let c = skin.components;
+    let m = skin.materials;
+    let rgba = match token {
+        ColorToken::Surface => p.canvas,
+        ColorToken::OnSurface => p.ink,
+        ColorToken::SurfaceVariant => p.surface2,
+        ColorToken::OnSurfaceVariant => p.ink2,
+        ColorToken::Outline => p.hairline_strong,
+        ColorToken::Primary => p.action,
+        ColorToken::OnPrimary => p.on_action,
+        ColorToken::Secondary => p.action_hover,
+        ColorToken::OnSecondary => p.on_action,
+        ColorToken::Tertiary => p.accent,
+        ColorToken::OnTertiary => p.on_accent,
+        ColorToken::Success => p.ok,
+        ColorToken::Error => p.urgent,
+        ColorToken::Shadow => m.shadow,
+        ColorToken::Custom(key) => match key.raw() {
+            k if k == raw("gfs.canvas") => p.canvas,
+            k if k == raw("gfs.surface1") => p.surface1,
+            k if k == raw("gfs.surface2") => p.surface2,
+            k if k == raw("gfs.hairline") => p.hairline,
+            k if k == raw("gfs.hairline_strong") => p.hairline_strong,
+            k if k == raw("gfs.ink") => p.ink,
+            k if k == raw("gfs.ink2") => p.ink2,
+            k if k == raw("gfs.ink3") => p.ink3,
+            k if k == raw("gfs.hover") => p.hover,
+            k if k == raw("gfs.press") => p.press,
+            k if k == raw("gfs.control") => p.control,
+            k if k == raw("gfs.control_hover") => p.control_hover,
+            k if k == raw("gfs.accent") => p.accent,
+            k if k == raw("gfs.accent_ink") => p.accent_ink,
+            k if k == raw("gfs.on_accent") => p.on_accent,
+            k if k == raw("gfs.action") => p.action,
+            k if k == raw("gfs.on_action") => p.on_action,
+            k if k == raw("gfs.action_hover") => p.action_hover,
+            k if k == raw("gfs.action_active") => p.action_active,
+            k if k == raw("gfs.dot_off") => p.dot_off,
+            k if k == raw("gfs.paper") => p.paper,
+            k if k == raw("gfs.on_paper") => p.on_paper,
+            k if k == raw("gfs.paper_dot_off") => p.paper_dot_off,
+            k if k == raw("gfs.red") => p.red,
+            k if k == raw("gfs.ok") => p.ok,
+            k if k == raw("gfs.warn") => p.warn,
+            k if k == raw("gfs.urgent") => p.urgent,
+            k if k == raw("gfs.on_urgent") => p.on_urgent,
+            k if k == raw("gfs.flyout") => p.flyout,
+            k if k == raw("gfs.tip") => p.tip,
+            k if k == raw("gfs.scrim") => p.scrim,
+            k if k == raw("gfs.scroll_thumb") => p.scroll_thumb,
+            k if k == raw("gfs.scroll_thumb_hover") => p.scroll_thumb_hover,
+            k if k == raw("gfs.choice_track") => c.choice_track,
+            k if k == raw("gfs.choice_pill") => c.choice_pill,
+            k if k == raw("gfs.choice_pill_text") => c.choice_pill_text,
+            k if k == raw("gfs.choice_text") => c.choice_text,
+            k if k == raw("gfs.choice_pill_border") => c.choice_pill_border,
+            k if k == raw("gfs.input_bg") => c.input_bg,
+            k if k == raw("gfs.input_border") => c.input_border,
+            k if k == raw("gfs.input_focus_border") => c.input_focus_border,
+            k if k == raw("gfs.nav_selected_bg") => c.nav_selected_bg,
+            k if k == raw("gfs.nav_selected_fg") => c.nav_selected_fg,
+            k if k == raw("gfs.nav_selected_border") => c.nav_selected_border,
+            k if k == raw("gfs.toast_bg") => c.toast_bg,
+            k if k == raw("gfs.toast_fg") => c.toast_fg,
+            k if k == raw("gfs.toast_border") => c.toast_border,
+            k if k == raw("gfs.menu_bg") => c.menu_bg,
+            k if k == raw("gfs.menu_hover") => c.menu_hover,
+            k if k == raw("gfs.air_ice") => m.air_ice,
+            k if k == raw("gfs.air_silver") => m.air_silver,
+            k if k == raw("gfs.air_mint") => m.air_mint,
+            k if k == raw("gfs.layer") => m.layer,
+            k if k == raw("gfs.layer_strong") => m.layer_strong,
+            k if k == raw("gfs.rim_top") => m.rim_top,
+            k if k == raw("gfs.rim_bottom") => m.rim_bottom,
+            k if k == raw("gfs.glass") => m.glass,
+            k if k == raw("gfs.glass_strong") => m.glass_strong,
+            k if k == raw("gfs.glass_hover") => m.glass_hover,
+            k if k == raw("gfs.glass_press") => m.glass_press,
+            k if k == raw("gfs.glass_rim_top") => m.glass_rim_top,
+            k if k == raw("gfs.glass_rim_bottom") => m.glass_rim_bottom,
+            k if k == raw("gfs.ink_rim_top") => m.ink_rim_top,
+            k if k == raw("gfs.ink_rim_bottom") => m.ink_rim_bottom,
+            k if k == raw("gfs.jade") => m.jade,
+            k if k == raw("gfs.jade_wash") => m.jade_wash,
+            k if k == raw("gfs.ember") => m.ember,
+            k if k == raw("gfs.ember_wash") => m.ember_wash,
+            k if k == raw("gfs.shadow") => m.shadow,
+            k if k == raw("gfs.shadow_strong") => m.shadow_strong,
+            k if k == raw("gfs.clear") => Rgba {
+                r: 0,
+                g: 0,
+                b: 0,
+                a: 0,
+            },
+            _ => return Color::rgb(255, 0, 255),
+        },
+    };
+    color(rgba)
 }

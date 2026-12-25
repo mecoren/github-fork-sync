@@ -26,6 +26,7 @@ gfs-platform.workspace = true
 mirui.workspace = true
 mirx.workspace = true
 anyhow.workspace = true
+async-channel.workspace = true
 log.workspace = true
 time.workspace = true
 winit.workspace = true

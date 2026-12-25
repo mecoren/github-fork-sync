@@ -19,11 +19,6 @@ fn generate_icons(dir: &Path, out: &Path) {
         .expect("read resources/icons")
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
-        .filter(|path| {
-            !path
-                .file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with("window-"))
-        })
         .collect();
     files.sort();
 
@@ -59,18 +54,6 @@ fn generate_icons(dir: &Path, out: &Path) {
         writeln!(code, "static PATH_{variant}: Path = path!(r#\"{d}\"#);").unwrap();
     }
     fs::write(out.join("icons_generated.rs"), code).expect("write icons_generated.rs");
-}
-
-fn pascal(stem: &str) -> String {
-    stem.split('-')
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                None => String::new(),
-            }
-        })
-        .collect()
 }
 
 fn parse_svg(svg: &str) -> String {
@@ -110,10 +93,10 @@ fn parse_svg(svg: &str) -> String {
                 .min(w * 0.5)
                 .min(h * 0.5);
             push_rect(&mut out, x, y, w, h, rx);
-        } else if tag.starts_with("<polyline") || tag.starts_with("<polygon") {
-            if let Some(points) = attr(tag, "points") {
-                push_polyline(&mut out, points, tag.starts_with("<polygon"));
-            }
+        } else if (tag.starts_with("<polyline") || tag.starts_with("<polygon"))
+            && let Some(points) = attr(tag, "points")
+        {
+            push_polyline(&mut out, points, tag.starts_with("<polygon"));
         }
         rest = &tag_text[end..];
     }
@@ -233,11 +216,11 @@ fn push_rect(out: &mut String, x: f64, y: f64, w: f64, h: f64, r: f64) {
 
 fn push_polyline(out: &mut String, points: &str, close: bool) {
     let nums: Vec<f64> = points
-        .split(|c: char| c == ' ' || c == ',' || c == '\n' || c == '\t' || c == '\r')
+        .split([' ', ',', '\n', '\t', '\r'])
         .filter(|part| !part.is_empty())
         .filter_map(|part| part.parse().ok())
         .collect();
-    for (index, pair) in nums.chunks_exact(2).enumerate() {
+    for (index, pair) in nums.as_chunks::<2>().0.iter().enumerate() {
         let cmd = if index == 0 { 'M' } else { 'L' };
         write!(out, "{cmd} {} {} ", num(pair[0]), num(pair[1])).unwrap();
     }

@@ -4535,6 +4535,7 @@ name = "github-fork-sync-mirui"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "async-channel",
  "gfs-model",
  "gfs-platform",
  "gfs-runtime",
