@@ -16,7 +16,7 @@
 
 1. `crates/gfs-skin` 新增 `figma` 皮肤包（存储 ID `figma`，显示名 `Figma`）：
    - 亮色数值对齐规范 v2 色彩表，暗色为同结构反相；
-   - 形状：卡片 16 / 主行动按钮胶囊 999（次级按钮与选择器另用 8 / 5）/ UI3 分段轨 8 +
+   - 形状：卡片 16 / 按钮胶囊 999（选择器另用字段圆角 5）/ UI3 分段轨 8 +
      选中块 6 / 字段 5 / 菜单 12 / 画框 12 / 图标块 = 边长 × 0.25 / 画布带高 174 /
      表头 52 / 行高 30；
    - 图形：语义五原件状态点、`CanvasBand` 指标布局、带框名的页头、详情检查器眉题；
@@ -30,7 +30,8 @@
    - 外壳：白底发丝线标题栏（黑色 24px 品牌图标块 + 发丝线分隔的 Token + `board`
      搜索框 + 46×32 caption）、`PAGES` 导航（36px 项、选中 `select-tint` + 蓝色
      3×16 指示条）、底部 Token 入口用 20px 产品图标块、白底状态栏；
-   - 仓库页：通栏点阵画布带（框名「仓库概览」+ 白画框 + 被蓝色选框贴住的巨型
+   - 仓库页：页头操作按钮（重新加载 / 检查状态 / 同步选中）为 full 胶囊——前两枚白底
+     发丝线、同步为黑色主行动胶囊，禁用态整体 40% 不透明度；通栏点阵画布带（框名「仓库概览」+ 白画框 + 被蓝色选框贴住的巨型
      「落后上游」+ 四角方手柄 + `behind / repos` 尺寸标签 + 紫色光标「你」+ 三枚
      `board` 属性字段）；白色圆角 16 工作区卡片；52px 表头带列汇总；30px 行高、
      7 色产品图标块、7px 状态点、`select-tint` 选中行 + 3px 蓝条；`INSPECTOR` 检查器
@@ -58,5 +59,7 @@
   - `gpui-figma-repos-light.png` / `gpui-figma-repos-dark.png`（含检查器与空/暗态）；
   - `gpui-figma-tokens-light.png` / `gpui-figma-tokens-dark.png`；
   - `gpui-figma-settings-light.png` / `gpui-figma-settings-dark.png`；
-  - `gpui-figma-empty-light.png`（无 Token 空态）。
+  - `gpui-figma-empty-light.png`（无 Token 空态）；
+  - `gpui-figma-fix-check.png` / `gpui-figma-fix-check-dark.png` / `gpui-figma-fix-disabled.png`
+    （页头按钮 full 胶囊与禁用态 40% 不透明度）。
 - 设置页皮肤下拉可选「Figma」并持久化到共享 `settings.json` 的 `skin` 字段。

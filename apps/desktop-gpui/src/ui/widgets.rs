@@ -96,13 +96,8 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         Tone::Danger => (palette.urgent, clear),
     };
     let height = control_height(&palette);
-    // Figma：只有主行动保留 full 胶囊（一屏一个黑色胶囊），次级 / 蓝调 / 幽灵 / 危险
-    // 按钮使用 UI3 的 8px 圆角，避免一屏出现多枚胶囊稀释主操作。
-    let radius = if figma && !matches!(tone, Tone::Primary) {
-        palette.shape.segment_track_radius
-    } else {
-        palette.shape.control_radius
-    };
+    // Figma：与 Tauri 端 `.btn` 一致，全部按钮使用 full 胶囊（一屏只保留一枚黑色主行动）。
+    let radius = palette.shape.control_radius;
     let face = Button::new(id)
         .relative()
         .h(px(height))
@@ -122,6 +117,12 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
             theme::LABEL_WEIGHT
         })
         .whitespace_nowrap();
+    // Figma：与 Tauri 端 `.btn:disabled` 一致，禁用态整体降到 40% 不透明度。
+    let face = if figma {
+        face.styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+    } else {
+        face
+    };
     // 墨色玻璃主操作与危险按钮带顶部受光描边；次级玻璃胶囊由浅面与受光描边承担。
     let face = if glass {
         match tone {
@@ -247,7 +248,7 @@ pub fn tool_button(
         .px(px(0.))
         .when(toggled, |this| {
             if palette.figma.is_some() {
-                // Figma UI3 当前工具：select 蓝底 + 白色图标（圆角 8）。
+                // Figma UI3 当前工具：select 蓝底 + 白色图标（沿用按钮的 full 胶囊，即圆形）。
                 this.bg(palette.accent)
                     .border_color(palette.accent)
                     .text_color(palette.on_accent)

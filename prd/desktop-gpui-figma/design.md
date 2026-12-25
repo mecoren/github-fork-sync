@@ -64,10 +64,11 @@ apps/desktop-gpui/src/ui/*
 - **UI3 分段**：`board` 轨道圆角 8 + 2px 内边距，选中白块（暗色 `#333333`）圆角 6 +
   `hairline` 描边 + 1px 浅阴影；13px，选中 Medium。
 - **「当前」徽章**：`select` 蓝底、白字 11 Medium、圆角 3，与尺寸标签同一套蓝底白字规则。
-- **按钮**：`control_height = 34`；主行动 `Tone::Primary` 保留 full 胶囊（一屏一个黑色
-  胶囊，暗色反相白底黑字）；`Secondary`（白底发丝线）、`Select`（`select-tint` + 蓝字
-  蓝边）、`Danger`（红底白字）、`Ghost`（幽灵）统一使用 UI3 的 8px 圆角，避免多枚胶囊
-  稀释主操作；工具栏当前项（`tool_button` toggled）为 select 蓝底白图标。
+- **按钮**：`control_height = 34`；与 Tauri 端 `.btn` 一致，所有色调统一 full 胶囊
+  （`control_radius = 999`）：`Primary` 为黑色主行动胶囊（暗色反相白底黑字）、
+  `Secondary`（白底发丝线）、`Select`（`select-tint` + 蓝字蓝边）、`Danger`（红底白字）、
+  `Ghost`（幽灵）同样使用 full 胶囊；禁用态与 `.btn:disabled` 一致，整体降到 40%
+  不透明度；工具栏当前项（`tool_button` toggled）为 select 蓝底白图标圆形。
 - **下拉选择器**：设置页皮肤/浏览器选择器采用字段形态：32px 高、`board` 填充、字段圆角 5、
   无描边、悬停 `control_hover`。
 - **输入框**：32px、字段圆角 5、`board` 底无描边，悬停 `control_hover`，聚焦 1px 蓝边
@@ -106,6 +107,9 @@ Figma 检查器使用；`row_height()` / `header_height()` / `toolbar_height()` 
   - `gpui-figma-settings-light.png`、`gpui-figma-settings-dark.png`：首选项/关于画框、
     32px 图标块、UI3 分段、皮肤下拉显示 Figma、版本铭牌；
   - `gpui-figma-empty-light.png`：点阵画布 + 白画框 + 蓝色图标块 + 黑色胶囊「添加 Token」、
-    0 数据时选框降透明度且无光标。
+    0 数据时选框降透明度且无光标；
+  - `gpui-figma-fix-check.png`、`gpui-figma-fix-check-dark.png`、`gpui-figma-fix-disabled.png`
+    （`GFS_CONFIG_DIR=.tmp/figma-check` / `.tmp/figma-check-dark` / `.tmp/figma-check-disabled`）：
+    页头按钮修正为 full 胶囊（次级白底发丝线、主行动黑色/暗色白色胶囊）、禁用态 40% 不透明度。
 - 未单独验证：对话框与右键菜单的鼠标交互截图（GPUI 窗口自动化注入受限）；对应分支与样式
   由 `cargo test` / `clippy` 与 Tauri 端同源配方核对。
