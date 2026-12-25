@@ -4,13 +4,15 @@ use gfs_model::StatusFilter;
 use gfs_settings::Page;
 use mirui::input::event::scroll::{ScrollAxis, ScrollConfig, ScrollOffset};
 use mirui::prelude::*;
+use mirui::ui::IgnoreHitTest;
 use mirui::ui::widgets::{ParagraphStyle, TextAlign, TextOverflow};
 
 use crate::app::{
     HEADER_HEIGHT, MiruiApp, ROW_HEIGHT, details_drag_cancel, details_drag_end, details_drag_move,
     details_drag_start, header_drag_cancel, header_drag_end, header_drag_move, header_drag_start,
-    header_hover_event, header_pointer_down, header_tap, row_hover_event, row_pointer_down,
-    row_select_event, select_all_event, toggle_sync_event,
+    header_hover_event, header_pointer_down, header_reorder_cancel, header_reorder_end,
+    header_reorder_move, header_reorder_start, header_tap, row_hover_event, row_pointer_down,
+    row_select_event, select_all_toggle, toggle_sync_event,
 };
 use crate::icons;
 use crate::icons::Glyph;
@@ -41,7 +43,11 @@ pub fn table_card(app: model!(MiruiApp)) -> Entity {
                 Column (grow: 1, min_height: 0) {
                     table_header(app)
                     View (height: 1, shrink: 0, bg_color: theme::HAIRLINE)
-                    table_body(app)
+                    if ${ { app.rev(); app.is_empty_view() } } {
+                        empty_repo_state(app)
+                    } else {
+                        table_body(app)
+                    }
                 }
             }
         }
@@ -93,6 +99,45 @@ fn empty_token_state(app: model!(MiruiApp)) -> Entity {
             ) {
                 Text ("添加 Token", paragraph: ParagraphStyle::label())
             } on Tap { app.set_page(Page::Tokens); }
+        }
+    }
+}
+
+#[compose]
+fn empty_repo_state(app: model!(MiruiApp)) -> Entity {
+    ui! {
+        Column (
+            grow: 1,
+            align: AlignItems::Center,
+            justify: JustifyContent::Center,
+            gap: 10,
+            padding: 20
+        ) {
+            View (
+                frame: 44,
+                border_radius: ${ app.icon_radius() },
+                border: (theme::HAIRLINE, 1),
+                bg_color: theme::SURFACE2,
+                align: AlignItems::Center,
+                justify: JustifyContent::Center
+            ) {
+                glyph(icons::ICON_INBOX, theme::INK3, 20)
+            }
+            Text (
+                "暂无仓库",
+                font_size: ${ fs(app.font_scale(), 14.5) },
+                text_color: theme::INK,
+                paragraph: ParagraphStyle::label()
+            )
+            Text (
+                "选择一个 Token 后加载仓库，或调整搜索与筛选条件。",
+                max_width: 360,
+                font_size: ${ fs(app.font_scale(), 12.5) },
+                line_height: 19,
+                text_color: theme::INK3,
+                text_align: TextAlign::Center,
+                paragraph: ParagraphStyle::new()
+            )
         }
     }
 }
@@ -265,7 +310,7 @@ fn table_header(app: model!(MiruiApp)) -> Entity {
                 width: ${ Dimension::px(app.total_columns_width()) },
                 align: AlignItems::Center
             ) {
-                walk ${ { app.rev(); app.columns() } } with col {
+                walk ${ { app.rev(); app.columns() } } with col by col.key_id {
                     match col.key.as_str() {
                         "select" => {
                         Row (
@@ -275,14 +320,23 @@ fn table_header(app: model!(MiruiApp)) -> Entity {
                             align: AlignItems::Center,
                             justify: JustifyContent::Center
                         ) {
-                            Checkbox (
+                            View (
                                 frame: 16,
                                 border_radius: 4,
-                                checked: ${ { app.rev(); app.all_visible_selected() } },
-                                checked_color: theme::ACTION,
-                                unchecked_color: theme::CONTROL
-                            ) on Toggled(select_all_event::callback(app.clone()))
-                        }
+                                border_color: ${ app.pick_color(app.rev(), if app.all_visible_selected() || app.some_visible_selected() { theme::ACTION } else { theme::HAIRLINE_STRONG }) },
+                                border_width: 1,
+                                bg_color: ${ app.pick_color(app.rev(), if app.all_visible_selected() || app.some_visible_selected() { theme::ACTION } else { theme::CLEAR }) },
+                                align: AlignItems::Center,
+                                justify: JustifyContent::Center
+                            ) {
+                                if ${ { app.rev(); app.all_visible_selected() } } {
+                                    glyph(icons::ICON_CHECK, theme::ON_ACTION, 11)
+                                }
+                                if ${ { app.rev(); !app.all_visible_selected() && app.some_visible_selected() } } {
+                                    View (width: 8, height: 2, border_radius: 1, bg_color: theme::ON_ACTION)
+                                }
+                            }
+                        } on Tap(select_all_toggle::callback(app.clone()))
                         }
                         _ => {
                         Row (
@@ -333,6 +387,10 @@ fn table_header(app: model!(MiruiApp)) -> Entity {
                                 }
                             } on Tap(header_tap::callback(app.clone(), col.index as i32))
                               on PointerDown(header_pointer_down::callback(app.clone(), col.index as i32))
+                              on DragStart(header_reorder_start::callback(app.clone(), col.index as i32, col.movable))
+                              on DragMove(header_reorder_move::callback(app.clone()))
+                              on DragEnd(header_reorder_end::callback(app.clone()))
+                              on DragCancel(header_reorder_cancel::callback(app.clone()))
                             Row (
                                 width: 5,
                                 height: Dimension::FULL,
@@ -358,6 +416,17 @@ fn table_header(app: model!(MiruiApp)) -> Entity {
                     }
                 }
             }
+            if ${ { app.rev(); app.reorder_line_x() >= 0 } } {
+                View (
+                    position: Position::Absolute,
+                    left: ${ app.reorder_line_x() - app.scroll_x() },
+                    top: 6,
+                    width: 2,
+                    height: 40,
+                    border_radius: 1,
+                    bg_color: theme::ACCENT
+                )
+            }
         }
     }
 }
@@ -365,10 +434,10 @@ fn table_header(app: model!(MiruiApp)) -> Entity {
 #[compose]
 fn table_body(app: model!(MiruiApp)) -> Entity {
     ui! {
+        Stack (grow: 1, min_height: 0, clip_children: true) {
         View (
             id: "table-scroll",
-            grow: 1,
-            min_height: 0,
+            frame: Dimension::FULL,
             clip_children: true
         ) [
             ScrollOffset { x: Fixed::ZERO, y: Fixed::ZERO },
@@ -384,7 +453,7 @@ fn table_body(app: model!(MiruiApp)) -> Entity {
                 width: ${ Dimension::px(app.total_columns_width().max(1)) },
                 height: ${ Dimension::px(app.table_content_height().max(1)) }
             ) {
-                walk ${ { app.rev(); app.table_rows() } } with row {
+                walk ${ { app.rev(); app.table_rows() } } with row by row.key {
                     Row (
                         position: Position::Absolute,
                         left: 0,
@@ -445,7 +514,30 @@ fn table_body(app: model!(MiruiApp)) -> Entity {
         } on ScrollChanged {
             app.on_table_scroll(event.new.y.to_f32(), event.new.x.to_f32());
         } on SizeChanged {
-            app.on_table_viewport(event.new.height.to_f32());
+            app.on_table_viewport(event.new.width.to_f32(), event.new.height.to_f32());
+        }
+        if ${ { app.rev(); app.table_scrollable_x() } } {
+            View (
+                position: Position::Absolute,
+                left: 4 + app.h_scroll_thumb_x(),
+                top: ${ app.table_view_h() - 7 },
+                width: app.h_scroll_thumb_w(),
+                height: 4,
+                border_radius: 2,
+                bg_color: theme::SCROLL_THUMB
+            ) [IgnoreHitTest]
+        }
+        if ${ { app.rev(); app.table_scrollable_y() } } {
+            View (
+                position: Position::Absolute,
+                left: ${ app.table_view_w() - 7 },
+                top: app.v_scroll_thumb_y(),
+                width: 4,
+                height: app.v_scroll_thumb_h(),
+                border_radius: 2,
+                bg_color: theme::SCROLL_THUMB
+            ) [IgnoreHitTest]
+        }
         }
     }
 }
@@ -550,15 +642,38 @@ fn cell_content(
         .as_ref()
         .map(|value| value.to_string())
         .unwrap_or_else(|| "—".to_string());
+    let homepage_url = row.homepage_url.as_ref().map(|value| value.to_string());
+    let homepage_url_tap = homepage_url.clone();
+    let homepage_url_menu = homepage_url.clone();
     ui! {
-        Text (
-            text: homepage,
-            width: Dimension::FULL,
-            overflow: TextOverflow::Ellipsis,
-            font_size: ${ fs(app.font_scale(), 13.0) },
-            text_color: ${ app.pick_color(app.rev(), if has_homepage { theme::INK2 } else { theme::INK3 }) },
-            paragraph: ParagraphStyle::label_start()
-        )
+        Row (grow: 1, min_width: 0, height: ROW_HEIGHT, align: AlignItems::Center) {
+            Text (
+                text: homepage,
+                width: Dimension::FULL,
+                overflow: TextOverflow::Ellipsis,
+                font_size: ${ fs(app.font_scale(), 13.0) },
+                text_color: ${ app.pick_color(app.rev(), if has_homepage { theme::ACCENT_INK } else { theme::INK3 }) },
+                paragraph: ParagraphStyle::label_start()
+            )
+        } on Tap {
+            if let Some(url) = homepage_url_tap.clone() {
+                app.open_url(&url);
+                true
+            } else {
+                false
+            }
+        } on PointerDown {
+            if event.button == PointerButton::Secondary {
+                if let Some(url) = homepage_url_menu.clone() {
+                    app.open_link_choices(url, event.x.to_int(), event.y.to_int());
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        }
     }
 }
 

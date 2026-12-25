@@ -2,12 +2,13 @@
 
 use mirui::input::event::scroll::{ScrollAxis, ScrollConfig, ScrollOffset};
 use mirui::prelude::*;
+use mirui::ui::IgnoreHitTest;
 use mirui::ui::widgets::{ParagraphStyle, Placeholder, TextEditing, TextOverflow};
 
-use crate::app::{FocusTarget, MiruiApp, TokenView};
+use crate::app::{FocusTarget, MiruiApp, TokenView, token_field_resized};
 use crate::icons;
 use crate::theme;
-use crate::ui::widgets::{BUTTON, CLEAR, ICON_BUTTON, fs, glyph};
+use crate::ui::widgets::{BUTTON, CLEAR, ICON_BUTTON, fs, glyph, pad};
 
 #[compose]
 pub fn tokens_page(app: model!(MiruiApp)) -> Entity {
@@ -16,7 +17,8 @@ pub fn tokens_page(app: model!(MiruiApp)) -> Entity {
             frame: Dimension::FULL,
             min_height: 0,
             padding: 12,
-            clip_children: true
+            clip_children: true,
+            enter: mirui::anim::Transition::tween(160, &mirui::anim::ease::OUT_CUBIC).slide_px(0, 6).fade()
         ) {
             Row (shrink: 0, align: AlignItems::FlexStart) {
                 Column (grow: 1, gap: 2) {
@@ -176,37 +178,119 @@ fn add_panel(app: model!(MiruiApp)) -> Entity {
             Row (align: AlignItems::FlexStart, gap: 12) {
                 Column (width: 240, shrink: 0, gap: 6) {
                     Text ("名称", font_size: 12, text_color: theme::INK2, paragraph: ParagraphStyle::label_start())
-                    TextInput (
-                        id: "token-name-field",
-                        width: Dimension::FULL,
-                        height: 32,
-                        bg_color: theme::INPUT_BG,
-                        border: (theme::INPUT_BORDER, 1),
-                        border_radius: ${ app.control_radius() },
-                        font_size: ${ fs(app.font_scale(), 13.0) },
-                        text_color: theme::INK,
-                        padding: (10, 0)
-                    ) [
-                        TextEditing::new(app.token_name()),
-                        Placeholder::new("名称"),
-                    ] on FocusChanged { app.set_focus(FocusTarget::TokenName, event.focused); }
+                    Stack (width: Dimension::FULL, height: 32) {
+                        TextInput (
+                            id: "token-name-field",
+                            width: Dimension::FULL,
+                            height: 32,
+                            bg_color: theme::INPUT_BG,
+                            border: (theme::INPUT_BORDER, 1),
+                            focus_border_color: theme::INPUT_FOCUS_BORDER,
+                            border_radius: ${ app.control_radius() },
+                            font_size: ${ fs(app.font_scale(), 13.0) },
+                            text_color: theme::INK,
+                            placeholder_color: theme::INK3,
+                            cursor_color: theme::INK,
+                            padding: pad(10, 30, 0, 0)
+                        ) [
+                            TextEditing::new(app.token_name()),
+                            Placeholder::new("名称"),
+                        ] on TextEditing::Changed { app.sync_token_fields(); }
+                          on FocusChanged { app.set_focus(FocusTarget::TokenName, event.focused); }
+                          on SizeChanged(token_field_resized::callback(app.clone(), 0))
+                        if ${ { app.rev(); app.token_name_len() > 0 } } {
+                            Button (
+                                id: "token-clear-name",
+                                position: Position::Absolute,
+                                left: ${ app.token_name_button_left() },
+                                top: 5,
+                                frame: 22,
+                                padding: 0,
+                                normal_color: CLEAR,
+                                pressed_color: theme::PRESS,
+                                border_radius: ${ app.control_radius() }
+                            ) {
+                                glyph(icons::ICON_X, theme::INK3, 12)
+                            } on Tap { app.clear_token_name(); }
+                        }
+                    }
                 }
                 Column (grow: 1, min_width: 0, gap: 6) {
                     Text ("Token", font_size: 12, text_color: theme::INK2, paragraph: ParagraphStyle::label_start())
-                    TextInput (
-                        id: "token-value-field",
-                        width: Dimension::FULL,
-                        height: 32,
-                        bg_color: theme::INPUT_BG,
-                        border: (theme::INPUT_BORDER, 1),
-                        border_radius: ${ app.control_radius() },
-                        font_size: ${ fs(app.font_scale(), 13.0) },
-                        text_color: theme::INK,
-                        padding: (10, 0)
-                    ) [
-                        TextEditing::new(app.token_value()),
-                        Placeholder::new("Token（ghp_…）"),
-                    ] on FocusChanged { app.set_focus(FocusTarget::TokenValue, event.focused); }
+                    Stack (width: Dimension::FULL, height: 32) {
+                        TextInput (
+                            id: "token-value-field",
+                            width: Dimension::FULL,
+                            height: 32,
+                            bg_color: theme::INPUT_BG,
+                            border: (theme::INPUT_BORDER, 1),
+                            focus_border_color: theme::INPUT_FOCUS_BORDER,
+                            border_radius: ${ app.control_radius() },
+                            font_size: ${ fs(app.font_scale(), 13.0) },
+                            text_color: theme::INK,
+                            placeholder_color: theme::INK3,
+                            cursor_color: theme::INK,
+                            padding: pad(10, 66, 0, 0)
+                        ) [
+                            TextEditing::new(app.token_value()),
+                            Placeholder::new("Token（ghp_…）"),
+                        ] on TextEditing::Changed { app.sync_token_fields(); }
+                          on FocusChanged { app.set_focus(FocusTarget::TokenValue, event.focused); }
+                          on SizeChanged(token_field_resized::callback(app.clone(), 1))
+                        if ${ { app.rev(); app.token_value_masked() } } {
+                            Row (
+                                position: Position::Absolute,
+                                left: 1,
+                                top: 1,
+                                width: ${ Dimension::px((app.token_value_field_w() - 2).max(1)) },
+                                height: 30,
+                                padding: pad(9, 68, 0, 0),
+                                bg_color: theme::INPUT_BG,
+                                align: AlignItems::Center
+                            ) [IgnoreHitTest] {
+                                Text (
+                                    text: ${ { app.rev(); app.token_mask_text() } },
+                                    width: Dimension::FULL,
+                                    overflow: TextOverflow::Ellipsis,
+                                    font_size: ${ fs(app.font_scale(), 13.0) },
+                                    text_color: theme::INK,
+                                    paragraph: ParagraphStyle::label_start()
+                                )
+                            }
+                        }
+                        Button (
+                            id: "token-reveal-input",
+                            position: Position::Absolute,
+                            left: ${ { app.rev(); app.token_value_toggle_left(app.token_value_len() > 0) } },
+                            top: 5,
+                            frame: 22,
+                            padding: 0,
+                            normal_color: CLEAR,
+                            pressed_color: theme::PRESS,
+                            border_radius: ${ app.control_radius() }
+                        ) {
+                            if ${ { app.rev(); app.token_input_revealed() } } {
+                                glyph(icons::ICON_EYE_OFF, theme::INK2, 14)
+                            } else {
+                                glyph(icons::ICON_EYE, theme::INK2, 14)
+                            }
+                        } on Tap { app.toggle_token_input_reveal(); }
+                        if ${ { app.rev(); app.token_value_len() > 0 } } {
+                            Button (
+                                id: "token-clear-value",
+                                position: Position::Absolute,
+                                left: ${ app.token_value_button_left(true) },
+                                top: 5,
+                                frame: 22,
+                                padding: 0,
+                                normal_color: CLEAR,
+                                pressed_color: theme::PRESS,
+                                border_radius: ${ app.control_radius() }
+                            ) {
+                                glyph(icons::ICON_X, theme::INK3, 12)
+                            } on Tap { app.clear_token_value(); }
+                        }
+                    }
                 }
             }
             Row (align: AlignItems::Center, gap: 12) {
@@ -221,6 +305,7 @@ fn add_panel(app: model!(MiruiApp)) -> Entity {
                 )
                 if ${ { app.rev(); app.editing_token() } } {
                     Button (
+                        id: "token-cancel",
                         style: BUTTON,
                         border_radius: ${ app.control_radius() },
                         normal_color: theme::CONTROL,
@@ -232,6 +317,7 @@ fn add_panel(app: model!(MiruiApp)) -> Entity {
                     } on Tap { app.cancel_edit_token(); }
                 }
                 Button (
+                    id: "token-save",
                     style: BUTTON,
                     border_radius: ${ app.control_radius() },
                     normal_color: theme::ACTION,

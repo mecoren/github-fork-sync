@@ -17,7 +17,7 @@ use mirui::prelude::*;
 use mirui::surface::wgpu_surface::WgpuSurface;
 use mirui::surface::{VsyncSurfaceBuilder, WindowSurfaceBuilder};
 
-use app::{MiruiApp, app_key, app_sync_system, app_tick};
+use app::{MiruiApp, app_key, app_quit, app_sync_system, app_tick};
 use platform::WindowTracker;
 
 struct Cli {
@@ -26,8 +26,7 @@ struct Cli {
     theme: Option<ThemePref>,
 }
 
-fn parse_cli(default_page: Page) -> Cli {
-    let args: Vec<String> = std::env::args().collect();
+fn parse_cli_args(args: &[String], default_page: Page) -> Cli {
     let mut cli = Cli {
         page: default_page,
         fixture: false,
@@ -66,6 +65,11 @@ fn parse_cli(default_page: Page) -> Cli {
     cli
 }
 
+fn parse_cli(default_page: Page) -> Cli {
+    let args: Vec<String> = std::env::args().collect();
+    parse_cli_args(&args, default_page)
+}
+
 pub fn run() -> anyhow::Result<()> {
     let _ = gfs_settings::logger::init();
     let (settings, settings_warning) = SettingsStore::load();
@@ -89,7 +93,12 @@ pub fn run() -> anyhow::Result<()> {
     if let (Some(saved), Some(window)) = (saved, window.as_ref()) {
         platform::restore_window(window, &saved);
     }
-    let mut app = App::new(surface);
+    let mut app = App::builder(surface)
+        .config(AppConfig::desktop().event_capacity(event_capacity()))
+        .build();
+    if !platform::animations_enabled() {
+        app.set_motion_policy(MotionPolicy::Reduced);
+    }
     fonts::install(&mut app);
     theme::install(&mut app);
     let system_dark = platform::system_dark();
@@ -124,6 +133,7 @@ pub fn run() -> anyhow::Result<()> {
     let root = app.spawn_root().id();
     app.compose(root, ui::shell::app_view(model.clone()));
     app.on_event(Key::EVENT, app_key::callback(model.clone()));
+    app.on_event(Quit::EVENT, app_quit::callback(model.clone()));
     app.add_system(app_sync_system::system(model.clone()));
     app.add_timer(app_tick::timer(model.clone()));
     if cli.fixture {
@@ -135,9 +145,66 @@ pub fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// 事件容量：提高文本输入的变更通知上限，避免快速键入/粘贴时丢失 `Changed`。
+pub fn event_capacity() -> EventCapacity {
+    EventCapacity::new()
+        .notifications::<mirui::ui::clipboard::ClipboardFinished>(8)
+        .notifications::<mirui::ui::widgets::text_editing::Changed>(64)
+        .commands(
+            CommandCapacity::new()
+                .set_theme(1)
+                .set::<mirui::ui::property::prop::Transform>(1)
+                .insert::<mirui::ui::widgets::TextEditing>(1)
+                .insert::<mirui::ui::widgets::TextInput>(1)
+                .text_input(1),
+        )
+        .flush_limit(64)
+}
+
 /// 供测试与集成代码复用的图标映射冒烟检查。
 pub fn icon_count() -> usize {
     gfs_state::Icon::ALL.len()
 }
 
 const _: fn(ToastKind) = |_| {};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    #[test]
+    fn cli_parses_page_theme_and_fixture() {
+        let cli = parse_cli_args(
+            &args(&["app", "--fixture", "--theme", "light", "--page", "tokens"]),
+            Page::Settings,
+        );
+        assert!(cli.fixture);
+        assert!(cli.theme == Some(ThemePref::Light));
+        assert!(cli.page == Page::Tokens);
+    }
+
+    #[test]
+    fn cli_keeps_defaults_for_unknown_or_missing_values() {
+        let cli = parse_cli_args(
+            &args(&[
+                "app",
+                "--theme",
+                "sepia",
+                "--page",
+                "missing",
+                "--opaque-window",
+            ]),
+            Page::Settings,
+        );
+        assert!(!cli.fixture);
+        assert!(cli.theme.is_none());
+        assert!(cli.page == Page::Settings);
+
+        let cli = parse_cli_args(&args(&["app", "--page"]), Page::Repos);
+        assert!(cli.page == Page::Repos);
+    }
+}

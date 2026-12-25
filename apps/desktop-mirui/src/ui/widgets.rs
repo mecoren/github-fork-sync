@@ -22,6 +22,15 @@ pub fn px(value: i32) -> Dimension {
     Dimension::px(value)
 }
 
+pub fn pad(left: i32, right: i32, top: i32, bottom: i32) -> Padding {
+    Padding {
+        left: Dimension::px(left),
+        right: Dimension::px(right),
+        top: Dimension::px(top),
+        bottom: Dimension::px(bottom),
+    }
+}
+
 pub const BODY: StylePreset = style!(font_size: 13);
 pub const BUTTON: StylePreset = style!(height: 30, padding: (11, 0), shrink: 0, font_size: 13);
 pub const ICON_BUTTON: StylePreset = style!(frame: 30, padding: 0, shrink: 0);
@@ -72,11 +81,12 @@ pub fn kbd_box(text: &'static str) -> Entity {
     ui! {
         View (
             height: 18,
-            padding: (5, 0),
+            width: 44,
             border_radius: 4,
             border: (theme::HAIRLINE, 1),
             bg_color: theme::SURFACE2,
-            align: AlignItems::Center
+            align: AlignItems::Center,
+            justify: JustifyContent::Center
         ) {
             Text (
                 text,

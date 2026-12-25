@@ -21,7 +21,7 @@ use time::OffsetDateTime;
 
 use crate::platform::{self, WindowTracker};
 use crate::theme;
-use crate::ui::widgets::fs;
+use crate::ui::widgets::{NAV_RAIL, NAV_WIDTH, fs};
 
 pub const ROW_HEIGHT: i32 = 30;
 pub const HEADER_HEIGHT: i32 = 52;
@@ -41,9 +41,11 @@ pub enum LinkMenuMode {
 }
 
 #[derive(Clone)]
-pub enum LinkMenuItem {
-    Text(String),
-    Separator,
+pub struct LinkMenuItem {
+    pub key: String,
+    pub label: String,
+    pub checked: bool,
+    pub separator: bool,
 }
 
 #[derive(Clone)]
@@ -60,6 +62,7 @@ pub struct LinkMenuView {
 pub struct ColumnView {
     pub index: usize,
     pub key: String,
+    pub key_id: String,
     pub label: &'static str,
     pub width: i32,
     pub fixed_left: bool,
@@ -71,6 +74,7 @@ pub struct ColumnView {
 #[derive(Clone)]
 pub struct RowView {
     pub index: usize,
+    pub key: u64,
     pub id: u64,
     pub fork: bool,
     pub name: Arc<str>,
@@ -80,6 +84,7 @@ pub struct RowView {
     pub status_kind: StatusKind,
     pub updated: Arc<str>,
     pub homepage: Option<Arc<str>>,
+    pub homepage_url: Option<Arc<str>>,
     pub selected: bool,
     pub active: bool,
 }
@@ -110,6 +115,8 @@ pub struct DetailView {
 
 #[derive(Clone)]
 pub struct TokenView {
+    pub index: i32,
+    pub key: String,
     pub id: String,
     pub name: String,
     pub shown: String,
@@ -152,6 +159,7 @@ pub struct MenuItemView {
 #[derive(Clone)]
 pub struct MenuRow {
     pub index: usize,
+    pub key: String,
     pub item: MenuItemView,
 }
 
@@ -215,6 +223,8 @@ pub struct MiruiApp {
     #[observe]
     pub table_view_h: i32,
     #[observe]
+    pub table_view_w: i32,
+    #[observe]
     pub focus_mask: u8,
     #[observe]
     pub hover_row: Option<u64>,
@@ -254,6 +264,30 @@ pub struct MiruiApp {
     pub theme_mode: ThemePref,
     #[observe]
     pub concurrency: usize,
+    #[observe]
+    pub token_input_revealed: bool,
+    #[observe]
+    pub token_name_len: i32,
+    #[observe]
+    pub token_value_len: i32,
+    #[observe]
+    pub token_name_field_w: i32,
+    #[observe]
+    pub token_value_field_w: i32,
+    #[observe]
+    pub menu_hover: i32,
+    #[observe]
+    pub menu_sub_hover: i32,
+    #[observe]
+    pub link_hover: i32,
+    #[observe]
+    pub token_hover: i32,
+    #[observe]
+    pub reorder_from: i32,
+    #[observe]
+    pub reorder_to: i32,
+    #[observe]
+    pub reorder_line: i32,
     link_menu: Option<LinkMenuView>,
     drag_col_key: Option<String>,
     drag_col_start_x: f32,
@@ -331,6 +365,18 @@ impl MiruiApp {
             disc_empty: matches!(skin.motif.empty_state, gfs_skin::EmptyStateStyle::DotDisc),
             theme_mode: state.settings.value.theme,
             concurrency: state.settings.value.concurrency,
+            token_input_revealed: false,
+            token_name_len: 0,
+            token_value_len: 0,
+            token_name_field_w: 240,
+            token_value_field_w: 520,
+            menu_hover: -1,
+            menu_sub_hover: -1,
+            link_hover: -1,
+            token_hover: -1,
+            reorder_from: -1,
+            reorder_to: -1,
+            reorder_line: -1,
             nav_expanded: state.nav_expanded,
             details_shown: state.settings.value.details_shown,
             details_width: state.settings.value.details_width.round() as i32,
@@ -340,6 +386,7 @@ impl MiruiApp {
             scroll_y: 0,
             scroll_x: 0,
             table_view_h: 480,
+            table_view_w: 0,
             focus_mask: 0,
             hover_row: None,
             hover_edge: -1,
@@ -708,11 +755,17 @@ impl MiruiApp {
                     "updated" => table.updated_summary.to_string(),
                     _ => String::new(),
                 };
+                let width = spec.width.round() as i32;
+                let key_id = format!(
+                    "{}:{}:{}:{:?}:{}",
+                    index, spec.key, width, sort_mark, summary
+                );
                 ColumnView {
                     index,
                     key: spec.key.clone(),
+                    key_id,
                     label: spec.label,
-                    width: spec.width.round() as i32,
+                    width,
                     fixed_left: spec.fixed_left,
                     movable: spec.movable,
                     sort: sort_mark,
@@ -744,7 +797,7 @@ impl MiruiApp {
     pub fn table_rows(&self) -> Vec<RowView> {
         let table = &self.state.table;
         let view_len = table.len();
-        let body_h = (self.table_view_h - HEADER_HEIGHT).max(ROW_HEIGHT);
+        let body_h = self.table_view_h.max(ROW_HEIGHT);
         let first = (self.scroll_y.max(0) / ROW_HEIGHT) as usize;
         let visible = (body_h as usize / ROW_HEIGHT as usize).max(1) + 2;
         let start = first.saturating_sub(2);
@@ -757,8 +810,25 @@ impl MiruiApp {
             let selected = self.state.sync_selected.contains(&cell.id);
             let active =
                 self.state.detail_id == Some(cell.id) && self.state.settings.value.details_shown;
+            let mut key = (index as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            key ^= cell.id;
+            key = key.rotate_left(13) ^ u64::from(selected) ^ (u64::from(active) << 1);
+            key = key.rotate_left(11) ^ u64::from(cell.fork);
+            key = key.rotate_left(7) ^ u64::from(cell.status_kind as u8);
+            for text in [
+                cell.name.as_ref(),
+                cell.owner.as_ref(),
+                cell.description.as_deref().unwrap_or(""),
+                cell.status_text.as_ref(),
+                cell.updated.as_ref(),
+            ] {
+                for byte in text.bytes() {
+                    key = (key ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+                }
+            }
             rows.push(RowView {
                 index,
+                key,
                 id: cell.id,
                 fork: cell.fork,
                 name: cell.name.clone(),
@@ -768,6 +838,7 @@ impl MiruiApp {
                 status_kind: cell.status_kind,
                 updated: cell.updated.clone(),
                 homepage: cell.homepage.as_ref().map(|(label, _)| label.clone()),
+                homepage_url: cell.homepage.as_ref().map(|(_, url)| url.clone()),
                 selected,
                 active,
             });
@@ -785,14 +856,86 @@ impl MiruiApp {
         if self.scroll_y != y || self.scroll_x != x {
             self.scroll_y = y;
             self.scroll_x = x;
+            self.touch();
         }
     }
 
-    pub fn on_table_viewport(&mut self, height: f32) {
+    pub fn on_table_viewport(&mut self, width: f32, height: f32) {
+        let w = width.round() as i32;
         let h = height.round() as i32;
-        if h > 0 && h != self.table_view_h {
-            self.table_view_h = h;
+        if w > 0 && (w != self.table_view_w || h != self.table_view_h) {
+            self.table_view_w = w;
+            if h > 0 {
+                self.table_view_h = h;
+            }
+            self.touch();
         }
+    }
+
+    pub fn scroll_bar_metrics(&self) -> (i32, i32, i32, i32) {
+        let content_h = self.table_content_height();
+        let view_h = self.table_view_h.max(1);
+        let total_w = self.total_columns_width().max(1);
+        let view_w = if self.table_view_w > 0 {
+            self.table_view_w
+        } else {
+            self.state.table_width.max(1.0).round() as i32
+        };
+        (content_h, view_h, total_w, view_w)
+    }
+
+    pub fn vertical_scroll_thumb(&self) -> (i32, i32) {
+        let (content_h, view_h, _, _) = self.scroll_bar_metrics();
+        if content_h <= view_h {
+            return (0, 0);
+        }
+        let track = (view_h - 8).max(1);
+        let thumb = ((view_h as i64 * view_h as i64 / content_h as i64) as i32).clamp(24, track);
+        let max_scroll = (content_h - view_h).max(1);
+        let y = 4
+            + (self.scroll_y.clamp(0, max_scroll) as i64 * (track - thumb) as i64
+                / max_scroll as i64) as i32;
+        (y, thumb)
+    }
+
+    pub fn horizontal_scroll_thumb(&self) -> (i32, i32) {
+        let (_, _, total_w, view_w) = self.scroll_bar_metrics();
+        if total_w <= view_w {
+            return (0, 0);
+        }
+        let track = (view_w - 8).max(1);
+        let thumb = ((view_w as i64 * view_w as i64 / total_w as i64) as i32).clamp(24, track);
+        let max_scroll = (total_w - view_w).max(1);
+        let x = 4
+            + (self.scroll_x.clamp(0, max_scroll) as i64 * (track - thumb) as i64
+                / max_scroll as i64) as i32;
+        (x, thumb)
+    }
+
+    pub fn h_scroll_thumb_x(&self) -> i32 {
+        self.horizontal_scroll_thumb().0
+    }
+
+    pub fn h_scroll_thumb_w(&self) -> i32 {
+        self.horizontal_scroll_thumb().1
+    }
+
+    pub fn v_scroll_thumb_y(&self) -> i32 {
+        self.vertical_scroll_thumb().0
+    }
+
+    pub fn v_scroll_thumb_h(&self) -> i32 {
+        self.vertical_scroll_thumb().1
+    }
+
+    pub fn table_scrollable_y(&self) -> bool {
+        let (content_h, view_h, _, _) = self.scroll_bar_metrics();
+        content_h > view_h
+    }
+
+    pub fn table_scrollable_x(&self) -> bool {
+        let (_, _, total_w, view_w) = self.scroll_bar_metrics();
+        total_w > view_w
     }
 
     pub fn select_row(&mut self, id: u64) {
@@ -923,27 +1066,47 @@ impl MiruiApp {
 
     pub fn open_header_menu(&mut self, key: &str, x: f32, y: f32) {
         self.link_menu = None;
+        self.link_hover = -1;
         self.state.open_repo_header_menu(key, x, y);
+        self.menu_hover = -1;
+        self.menu_sub_hover = -1;
         self.sync();
     }
 
     pub fn open_row_menu(&mut self, row_ix: usize, column: Option<String>, x: f32, y: f32) {
         self.link_menu = None;
+        self.link_hover = -1;
         self.state.open_repo_row_menu(row_ix, column, x, y);
+        self.menu_hover = -1;
+        self.menu_sub_hover = -1;
         self.sync();
     }
 
-    pub fn menu_hover(&mut self, index: usize, sub: bool) {
+    pub fn set_menu_hover(&mut self, index: usize, sub: bool) {
+        let index_i32 = index as i32;
+        let hover_changed = if sub {
+            self.menu_sub_hover != index_i32
+        } else {
+            self.menu_hover != index_i32 || self.menu_sub_hover != -1
+        };
+        if sub {
+            self.menu_sub_hover = index_i32;
+        } else {
+            self.menu_hover = index_i32;
+            self.menu_sub_hover = -1;
+        }
         let open_before = self.state.table_menu.as_ref().and_then(|m| m.open_sub);
         self.state.table_menu_hover(index, sub);
         let open_after = self.state.table_menu.as_ref().and_then(|m| m.open_sub);
-        if open_before != open_after {
+        if open_before != open_after || hover_changed {
             self.touch();
         }
     }
 
     pub fn menu_click(&mut self, index: usize, sub: bool) {
         self.state.table_menu_click(index, sub);
+        self.menu_hover = -1;
+        self.menu_sub_hover = -1;
         self.drain_effects();
         self.sync();
     }
@@ -951,7 +1114,18 @@ impl MiruiApp {
     pub fn close_menu(&mut self) {
         self.state.close_table_menu();
         self.link_menu = None;
+        self.menu_hover = -1;
+        self.menu_sub_hover = -1;
+        self.link_hover = -1;
         self.touch();
+    }
+
+    pub fn menu_hover_index(&self) -> i32 {
+        self.menu_hover
+    }
+
+    pub fn menu_sub_hover_index(&self) -> i32 {
+        self.menu_sub_hover
     }
 
     pub fn link_menu(&self) -> Option<LinkMenuView> {
@@ -960,9 +1134,15 @@ impl MiruiApp {
 
     pub fn open_skin_menu(&mut self, x: i32, y: i32) {
         self.state.close_table_menu();
+        let current = self.state.settings.value.skin.as_str().to_owned();
         let items = gfs_skin::skins()
             .iter()
-            .map(|skin| LinkMenuItem::Text(skin.name.to_owned()))
+            .map(|skin| LinkMenuItem {
+                key: format!("skin:{}:{}", skin.id, skin.id == current),
+                label: skin.name.to_owned(),
+                checked: skin.id == current,
+                separator: false,
+            })
             .collect();
         self.link_menu = Some(LinkMenuView {
             mode: LinkMenuMode::Skin,
@@ -971,14 +1151,27 @@ impl MiruiApp {
             x,
             y,
         });
+        self.link_hover = -1;
         self.touch();
     }
 
     pub fn open_browser_menu(&mut self, x: i32, y: i32, url: Option<String>) {
         self.state.close_table_menu();
-        let mut items = vec![LinkMenuItem::Text("系统默认浏览器".into())];
+        let configured = self.state.settings.value.open_browser.clone();
+        let mut items = vec![LinkMenuItem {
+            key: format!("default:{}", configured.is_none()),
+            label: "系统默认浏览器".into(),
+            checked: configured.is_none(),
+            separator: false,
+        }];
         for browser in gfs_platform::browser::installed() {
-            items.push(LinkMenuItem::Text(browser.name.clone()));
+            let checked = configured.as_deref() == Some(browser.exe.as_str());
+            items.push(LinkMenuItem {
+                key: format!("{}:{}", browser.exe, checked),
+                label: browser.name.clone(),
+                checked,
+                separator: false,
+            });
         }
         self.link_menu = Some(LinkMenuView {
             mode: LinkMenuMode::Browser { url: url.is_some() },
@@ -987,6 +1180,7 @@ impl MiruiApp {
             x,
             y,
         });
+        self.link_hover = -1;
         self.touch();
     }
 
@@ -994,6 +1188,7 @@ impl MiruiApp {
         let Some(menu) = self.link_menu.take() else {
             return;
         };
+        self.link_hover = -1;
         match menu.mode {
             LinkMenuMode::Skin => {
                 if let Some(spec) = gfs_skin::skins().get(index) {
@@ -1021,6 +1216,42 @@ impl MiruiApp {
         }
     }
 
+    pub fn set_link_hover(&mut self, index: i32, hovered: bool) {
+        let next = if hovered {
+            index
+        } else if self.link_hover == index {
+            -1
+        } else {
+            self.link_hover
+        };
+        if next != self.link_hover {
+            self.link_hover = next;
+            self.touch();
+        }
+    }
+
+    pub fn set_token_hover(&mut self, index: i32, hovered: bool) {
+        let next = if hovered {
+            index
+        } else if self.token_hover == index {
+            -1
+        } else {
+            self.token_hover
+        };
+        if next != self.token_hover {
+            self.token_hover = next;
+            self.touch();
+        }
+    }
+
+    pub fn link_hover_index(&self) -> i32 {
+        self.link_hover
+    }
+
+    pub fn token_hover_index(&self) -> i32 {
+        self.token_hover
+    }
+
     pub fn open_link_choices(&mut self, url: String, x: i32, y: i32) {
         self.open_browser_menu(x, y, Some(url));
     }
@@ -1032,6 +1263,7 @@ impl MiruiApp {
 
     pub fn close_link_menu(&mut self) {
         if self.link_menu.take().is_some() {
+            self.link_hover = -1;
             self.touch();
         }
     }
@@ -1248,10 +1480,24 @@ impl MiruiApp {
         }
     }
 
+    pub fn detail_open_upstream_menu(&mut self, x: i32, y: i32) {
+        let url = self.detail_upstream_url();
+        if !url.is_empty() {
+            self.open_browser_menu(x, y, Some(url));
+        }
+    }
+
     pub fn detail_open_homepage(&mut self) {
         let url = self.detail_homepage();
         if !url.is_empty() {
             self.open_url(&url);
+        }
+    }
+
+    pub fn detail_open_homepage_menu(&mut self, x: i32, y: i32) {
+        let url = self.detail_homepage();
+        if !url.is_empty() {
+            self.open_browser_menu(x, y, Some(url));
         }
     }
 
@@ -1282,17 +1528,29 @@ impl MiruiApp {
             .vault
             .tokens
             .iter()
-            .map(|token: &TokenEntry| TokenView {
-                id: token.id.clone(),
-                name: token.name.clone(),
-                shown: if self.state.revealed_token.as_deref() == Some(token.id.as_str()) {
-                    token.value.clone()
-                } else {
-                    gfs_model::format::mask_token(&token.value)
-                },
-                active: self.state.vault.active_id.as_deref() == Some(token.id.as_str()),
-                revealed: self.state.revealed_token.as_deref() == Some(token.id.as_str()),
-                editing: self.state.editing_token.as_deref() == Some(token.id.as_str()),
+            .enumerate()
+            .map(|(index, token): (usize, &TokenEntry)| {
+                let revealed = self.state.revealed_token.as_deref() == Some(token.id.as_str());
+                let active = self.state.vault.active_id.as_deref() == Some(token.id.as_str());
+                let editing = self.state.editing_token.as_deref() == Some(token.id.as_str());
+                let key = format!(
+                    "{}:{}:{}:{}:{}:{}",
+                    index, token.id, token.name, active, revealed, editing
+                );
+                TokenView {
+                    index: index as i32,
+                    key,
+                    id: token.id.clone(),
+                    name: token.name.clone(),
+                    shown: if revealed {
+                        token.value.clone()
+                    } else {
+                        gfs_model::format::mask_token(&token.value)
+                    },
+                    active,
+                    revealed,
+                    editing,
+                }
             })
             .collect()
     }
@@ -1320,6 +1578,9 @@ impl MiruiApp {
         if self.state.save_token(name, value) {
             let _ = self.token_name.set_text("");
             let _ = self.token_value.set_text("");
+            self.token_name_len = 0;
+            self.token_value_len = 0;
+            self.token_input_revealed = false;
         }
         self.drain_effects_for_state();
         self.sync();
@@ -1329,6 +1590,9 @@ impl MiruiApp {
         if let Some((name, value)) = self.state.edit_token(id) {
             let _ = self.token_name.set_text(&name);
             let _ = self.token_value.set_text(&value);
+            self.token_name_len = name.chars().count() as i32;
+            self.token_value_len = value.chars().count() as i32;
+            self.token_input_revealed = false;
             self.sync();
         }
     }
@@ -1337,7 +1601,87 @@ impl MiruiApp {
         self.state.cancel_edit_token();
         let _ = self.token_name.set_text("");
         let _ = self.token_value.set_text("");
+        self.token_name_len = 0;
+        self.token_value_len = 0;
+        self.token_input_revealed = false;
         self.sync();
+    }
+
+    pub fn sync_token_fields(&mut self) {
+        let name_len = self.token_name.read(|value| value.chars().count()) as i32;
+        let value_len = self.token_value.read(|value| value.chars().count()) as i32;
+        if name_len != self.token_name_len || value_len != self.token_value_len {
+            self.token_name_len = name_len;
+            self.token_value_len = value_len;
+            self.touch();
+        }
+    }
+
+    pub fn toggle_token_input_reveal(&mut self) {
+        self.token_input_revealed = !self.token_input_revealed;
+        self.touch();
+    }
+
+    pub fn clear_token_name(&mut self) {
+        let _ = self.token_name.set_text("");
+        self.token_name_len = 0;
+        self.touch();
+    }
+
+    pub fn clear_token_value(&mut self) {
+        let _ = self.token_value.set_text("");
+        self.token_value_len = 0;
+        self.touch();
+    }
+
+    pub fn on_token_field_resized(&mut self, which: i32, width: f32) {
+        let w = width.round() as i32;
+        if w <= 0 {
+            return;
+        }
+        let changed = if which == 0 {
+            let changed = w != self.token_name_field_w;
+            self.token_name_field_w = w;
+            changed
+        } else {
+            let changed = w != self.token_value_field_w;
+            self.token_value_field_w = w;
+            changed
+        };
+        if changed {
+            self.touch();
+        }
+    }
+
+    pub fn token_name_button_left(&self) -> i32 {
+        (self.token_name_field_w - 27).max(0)
+    }
+
+    pub fn token_value_button_left(&self, clear: bool) -> i32 {
+        if clear {
+            (self.token_value_field_w - 27).max(0)
+        } else {
+            (self.token_value_field_w - 50).max(0)
+        }
+    }
+
+    pub fn token_value_toggle_left(&self, has_value: bool) -> i32 {
+        if has_value {
+            (self.token_value_field_w - 50).max(0)
+        } else {
+            (self.token_value_field_w - 27).max(0)
+        }
+    }
+
+    pub fn token_value_masked(&self) -> bool {
+        self.token_value_len > 0
+            && !self.token_input_revealed
+            && (self.focus_mask & FocusTarget::TokenValue as u8) == 0
+    }
+
+    pub fn token_mask_text(&self) -> String {
+        let count = self.token_value_len.clamp(0, 96) as usize;
+        "•".repeat(count)
     }
 
     pub fn activate_token(&mut self, id: &str) {
@@ -1513,6 +1857,93 @@ impl MiruiApp {
             self.drag_col = -1;
             self.touch();
         }
+    }
+
+    pub fn begin_col_reorder(&mut self, index: i32, _x: f32, movable: bool) {
+        if !movable || index < 2 {
+            return;
+        }
+        self.reorder_from = index;
+        self.reorder_to = index;
+        self.reorder_line = -1;
+        self.touch();
+    }
+
+    pub fn drag_col_reorder(&mut self, x: f32) {
+        let from = self.reorder_from;
+        if from < 0 {
+            return;
+        }
+        let cols = self.state.columns();
+        if cols.len() <= 2 {
+            return;
+        }
+        let nav = if self.state.nav_expanded {
+            NAV_WIDTH
+        } else {
+            NAV_RAIL
+        };
+        let content_x = x - (nav + 12) as f32 + self.scroll_x as f32;
+        let mut acc = 0.0f32;
+        let mut target = 2i32;
+        for (i, col) in cols.iter().enumerate() {
+            let mid = acc + col.width * 0.5;
+            if i >= 2 && content_x >= mid {
+                target = i as i32;
+            }
+            acc += col.width;
+        }
+        let max_idx = cols.len() as i32 - 1;
+        let target = target.clamp(2, max_idx);
+        let line = if target == from {
+            -1
+        } else if target > from {
+            cols.iter()
+                .take(target as usize + 1)
+                .map(|col| col.width)
+                .sum::<f32>()
+                .round() as i32
+        } else {
+            cols.iter()
+                .take(target as usize)
+                .map(|col| col.width)
+                .sum::<f32>()
+                .round() as i32
+        };
+        if self.reorder_to != target || self.reorder_line != line {
+            self.reorder_to = target;
+            self.reorder_line = line;
+            self.touch();
+        }
+    }
+
+    pub fn end_col_reorder(&mut self) {
+        let from = self.reorder_from;
+        let to = self.reorder_to;
+        if from >= 0 && to >= 0 && from != to {
+            self.state.move_column(from as usize, to as usize);
+        }
+        self.reorder_from = -1;
+        self.reorder_to = -1;
+        self.reorder_line = -1;
+        self.sync();
+    }
+
+    pub fn cancel_col_reorder(&mut self) {
+        if self.reorder_from >= 0 {
+            self.reorder_from = -1;
+            self.reorder_to = -1;
+            self.reorder_line = -1;
+            self.touch();
+        }
+    }
+
+    pub fn reorder_line_x(&self) -> i32 {
+        self.reorder_line
+    }
+
+    pub fn reorder_active(&self) -> bool {
+        self.reorder_from >= 0
     }
 
     pub fn fit_column(&mut self, key: &str) {
@@ -1711,9 +2142,23 @@ impl MiruiApp {
         source
             .into_iter()
             .enumerate()
-            .map(|(index, item)| MenuRow {
-                index,
-                item: Self::item_view(item),
+            .map(|(index, item)| {
+                let view = Self::item_view(item);
+                let key = format!(
+                    "{}:{}:{}:{}:{}:{}:{}",
+                    if sub { "s" } else { "m" },
+                    index,
+                    view.label,
+                    view.checked,
+                    view.disabled,
+                    view.icon,
+                    view.has_children
+                );
+                MenuRow {
+                    index,
+                    key,
+                    item: view,
+                }
             })
             .collect()
     }
@@ -1727,13 +2172,30 @@ impl MiruiApp {
 
     fn menu_size(&self) -> (i32, i32) {
         let Some(menu) = self.state.table_menu.as_ref() else {
-            return (236, 40);
+            return (248, 40);
         };
-        let mut h = 34 + 8;
+        let mut h = 12 + 28;
         for item in &menu.items {
             h += if item.separator { 9 } else { 30 };
         }
-        (236, h)
+        (248, h)
+    }
+
+    pub fn menu_panel_height(&self) -> i32 {
+        self.menu_size().1.max(40)
+    }
+
+    pub fn menu_sub_panel_height(&self) -> i32 {
+        let Some(menu) = self.state.table_menu.as_ref() else {
+            return 40;
+        };
+        let mut h = 12;
+        if let Some(item) = menu.open_sub.and_then(|index| menu.items.get(index)) {
+            for child in &item.children {
+                h += if child.separator { 9 } else { 30 };
+            }
+        }
+        h.max(40)
     }
 
     pub fn menu_position(&self) -> (i32, i32) {
@@ -1758,40 +2220,63 @@ impl MiruiApp {
             }
         }
         let (w, _) = self.menu_size();
-        let sub_w = 220;
+        let sub_w = 236;
+        let sub_h = self.menu_sub_panel_height();
         let sub_x = (x + w + 4).min((self.viewport_width - sub_w - 8).max(8));
-        let sub_y = (y + offset).min((self.viewport_height - 160).max(8));
+        let sub_y = (y + offset).min((self.viewport_height - sub_h - 8).max(8));
         (sub_x.max(8), sub_y.max(8))
     }
 
-    pub fn token_menu_y(&self) -> i32 {
+    pub fn token_menu_height(&self) -> i32 {
         let tokens = self.state.vault.tokens.len() as i32;
-        let height = 22 + tokens.max(1) * 32 + 1 + 32 + 14 + 12;
+        let rows = if tokens == 0 { 30 } else { tokens * 32 };
+        12 + 22 + rows + 1 + 32
+    }
+
+    pub fn token_menu_y(&self) -> i32 {
+        let height = self.token_menu_height();
         (self.viewport_height - 31 - 8 - height).max(8)
     }
 
-    pub fn link_rows(&self) -> Vec<(usize, String)> {
+    pub fn link_items(&self) -> Vec<LinkMenuItem> {
+        self.link_menu
+            .as_ref()
+            .map(|menu| menu.items.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn link_entries(&self) -> Vec<(i32, LinkMenuItem)> {
         self.link_menu
             .as_ref()
             .map(|menu| {
                 menu.items
                     .iter()
                     .enumerate()
-                    .filter_map(|(index, item)| match item {
-                        LinkMenuItem::Text(text) => Some((index, text.clone())),
-                        LinkMenuItem::Separator => None,
-                    })
+                    .map(|(index, item)| (index as i32, item.clone()))
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    pub fn link_panel_height(&self) -> i32 {
+        self.link_menu
+            .as_ref()
+            .map(|menu| {
+                let mut h = 12;
+                for item in &menu.items {
+                    h += if item.separator { 9 } else { 30 };
+                }
+                h.max(40)
+            })
+            .unwrap_or(40)
     }
 
     pub fn link_position(&self) -> (i32, i32) {
         let Some(menu) = self.link_menu.as_ref() else {
             return (8, 8);
         };
-        let h = menu.items.len() as i32 * 30 + 12;
-        let x = menu.x.clamp(8, (self.viewport_width - 224 - 8).max(8));
+        let h = self.link_panel_height();
+        let x = menu.x.clamp(8, (self.viewport_width - 236 - 8).max(8));
         let y = menu.y.clamp(8, (self.viewport_height - h - 8).max(8));
         (x, y)
     }
@@ -1868,10 +2353,32 @@ impl MiruiApp {
             .unwrap_or_default()
     }
 
+    pub fn toast_height(&self) -> i32 {
+        let text = self
+            .state
+            .toast
+            .as_ref()
+            .map(|toast| toast.text.as_str())
+            .unwrap_or("");
+        let mut lines = 0i32;
+        let mut any_line = false;
+        for line in text.lines().chain(text.is_empty().then_some("")) {
+            any_line = true;
+            let mut width = 0.0f32;
+            for ch in line.chars() {
+                width += if ch.is_ascii() { 6.5 } else { 13.0 };
+            }
+            lines += (width / 304.0).ceil().max(1.0) as i32;
+        }
+        let _ = any_line;
+        (24 + lines.max(1) * 19).clamp(42, 140)
+    }
+
     pub fn toast_position(&self) -> (i32, i32) {
+        let h = self.toast_height();
         (
             (self.viewport_width - 360 - 20).max(8),
-            (self.viewport_height - 44 - 64).max(8),
+            (self.viewport_height - 31 - 12 - h).max(8),
         )
     }
 
@@ -1933,6 +2440,13 @@ impl MiruiApp {
         if changed {
             self.sync();
         }
+    }
+
+    pub fn save_window_now(&mut self, tracker: &WindowTracker) {
+        if let Some(bounds) = tracker.poll_bounds() {
+            self.state.set_window_bounds(bounds);
+        }
+        self.state.save_settings();
     }
 
     pub fn tick(&mut self, tracker: &WindowTracker) {
@@ -2059,6 +2573,11 @@ pub fn app_sync_system(
 
 /// 应用级键盘快捷键：输入框聚焦时仅放行非文本编辑快捷键。
 #[event]
+pub fn app_quit(app: model!(MiruiApp), tracker: res!(WindowTracker)) {
+    app.save_window_now(&tracker);
+}
+
+#[event]
 pub fn app_key(
     input: event!(Key),
     app: model!(MiruiApp),
@@ -2120,8 +2639,24 @@ pub fn menu_hover_event(
     index: usize,
     sub: bool,
 ) {
-    let _ = input;
-    app.menu_hover(index, sub);
+    if input.hovered {
+        app.set_menu_hover(index, sub);
+    }
+}
+
+#[event]
+pub fn link_hover_event(input: event!(HoverChanged), app: model!(MiruiApp), index: i32) {
+    app.set_link_hover(index, input.hovered);
+}
+
+#[event]
+pub fn token_field_resized(input: event!(SizeChanged), app: model!(MiruiApp), which: i32) {
+    app.on_token_field_resized(which, input.new.width.to_f32());
+}
+
+#[event]
+pub fn token_hover_event(input: event!(HoverChanged), app: model!(MiruiApp), index: i32) {
+    app.set_token_hover(index, input.hovered);
 }
 
 #[event]
@@ -2165,6 +2700,39 @@ pub fn header_drag_cancel(input: event!(DragCancel), app: model!(MiruiApp)) {
 #[event]
 pub fn header_fit(app: model!(MiruiApp), index: i32) {
     app.fit_column_at(index);
+}
+
+#[event]
+pub fn header_reorder_start(
+    input: event!(DragStart),
+    app: model!(MiruiApp),
+    index: i32,
+    movable: bool,
+) {
+    app.begin_col_reorder(index, input.x.to_f32(), movable);
+}
+
+#[event]
+pub fn header_reorder_move(input: event!(DragMove), app: model!(MiruiApp)) {
+    app.drag_col_reorder(input.x.to_f32());
+}
+
+#[event]
+pub fn header_reorder_end(input: event!(DragEnd), app: model!(MiruiApp)) {
+    let _ = input;
+    app.end_col_reorder();
+}
+
+#[event]
+pub fn header_reorder_cancel(input: event!(DragCancel), app: model!(MiruiApp)) {
+    let _ = input;
+    app.cancel_col_reorder();
+}
+
+#[event]
+pub fn select_all_toggle(app: model!(MiruiApp)) {
+    let checked = !app.all_visible_selected();
+    app.select_all_visible(checked);
 }
 
 #[event]

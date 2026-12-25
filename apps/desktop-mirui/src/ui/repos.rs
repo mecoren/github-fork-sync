@@ -17,7 +17,8 @@ pub fn repos_page(app: model!(MiruiApp)) -> Entity {
             frame: Dimension::FULL,
             min_height: 0,
             padding: 12,
-            clip_children: true
+            clip_children: true,
+            enter: mirui::anim::Transition::tween(160, &mirui::anim::ease::OUT_CUBIC).slide_px(0, 6).fade()
         ) {
             Row (shrink: 0, align: AlignItems::FlexStart, gap: 12) {
                 Column (grow: 1, min_width: 0, gap: 2) {

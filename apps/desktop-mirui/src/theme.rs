@@ -356,3 +356,51 @@ pub fn color_of(skin: &ResolvedSkin, token: ColorToken) -> Color {
     };
     color(rgba)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registers_three_skins_times_two_schemes() {
+        let mut ids = std::collections::BTreeSet::new();
+        for spec in gfs_skin::skins() {
+            for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+                assert!(ids.insert(theme_id(spec.id, scheme)));
+            }
+        }
+        assert_eq!(ids.len(), 6);
+        assert!(ids.contains("gfs-default-dark"));
+        assert!(ids.contains("gfs-nothing-light"));
+        assert!(ids.contains("gfs-apple-dark"));
+    }
+
+    #[test]
+    fn custom_tokens_follow_shared_palette() {
+        for spec in gfs_skin::skins() {
+            for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+                let skin = gfs_skin::resolve(spec.id, scheme);
+                let check = |token: ColorToken, rgba: Rgba| {
+                    let color = color_of(&skin, token);
+                    assert_eq!(
+                        (color.r, color.g, color.b, color.a),
+                        (rgba.r, rgba.g, rgba.b, rgba.a),
+                        "{} / {:?}",
+                        spec.id,
+                        scheme
+                    );
+                };
+                check(CANVAS, skin.palette.canvas);
+                check(SURFACE1, skin.palette.surface1);
+                check(INK, skin.palette.ink);
+                check(ACTION, skin.palette.action);
+                check(MENU_BG, skin.components.menu_bg);
+                check(MENU_HOVER, skin.components.menu_hover);
+                check(NAV_SELECTED_BG, skin.components.nav_selected_bg);
+                check(TOAST_BG, skin.components.toast_bg);
+                check(GLASS, skin.materials.glass);
+                check(SCROLL_THUMB, skin.palette.scroll_thumb);
+            }
+        }
+    }
+}

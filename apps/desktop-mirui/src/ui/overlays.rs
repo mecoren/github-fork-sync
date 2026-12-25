@@ -4,7 +4,7 @@ use mirui::prelude::*;
 use mirui::ui::IgnoreHitTest;
 use mirui::ui::widgets::{ParagraphStyle, TextOverflow};
 
-use crate::app::{MiruiApp, menu_click_event, menu_hover_event};
+use crate::app::{MiruiApp, link_hover_event, menu_click_event, menu_hover_event};
 use crate::icons;
 use crate::icons::Glyph;
 use crate::theme;
@@ -23,7 +23,8 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                 position: Position::Absolute,
                 left: ${ app.menu_position().0 },
                 top: ${ app.menu_position().1 },
-                width: 236,
+                width: 248,
+                height: ${ app.menu_panel_height() },
                 padding: 6,
                 bg_color: theme::MENU_BG,
                 border: (theme::HAIRLINE_STRONG, 1),
@@ -39,7 +40,7 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                         paragraph: ParagraphStyle::label_start()
                     )
                 }
-                walk ${ app.menu_rows(false) } with row {
+                walk ${ { app.rev(); app.menu_rows(false) } } with row by row.key {
                     match ${ row.item.separator as i32 } {
                         1 => {
                             View (height: 9, align: AlignItems::Center) {
@@ -52,7 +53,8 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                                 padding: (8, 0),
                                 gap: 8,
                                 align: AlignItems::Center,
-                                border_radius: ${ app.menu_item_radius() }
+                                border_radius: ${ app.menu_item_radius() },
+                                bg_color: ${ app.pick_color(app.rev(), if app.menu_hover_index() == row.index as i32 { theme::MENU_HOVER } else { theme::CLEAR }) }
                             ) {
                                 if row.item.icon >= 0 {
                                     View (
@@ -84,18 +86,19 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                     }
                 }
             } on Tap { }
-            if ${ app.menu_has_sub() } {
+            if ${ { app.rev(); app.menu_has_sub() } } {
                 Column (
                     position: Position::Absolute,
                     left: ${ app.menu_sub_position().0 },
                     top: ${ app.menu_sub_position().1 },
-                    width: 220,
+                    width: 236,
+                    height: ${ app.menu_sub_panel_height() },
                     padding: 6,
                     bg_color: theme::MENU_BG,
                     border: (theme::HAIRLINE_STRONG, 1),
                     border_radius: ${ app.menu_radius() }
                 ) {
-                    walk ${ app.menu_rows(true) } with row {
+                    walk ${ { app.rev(); app.menu_rows(true) } } with row by row.key {
                         match ${ row.item.separator as i32 } {
                             1 => {
                                 View (height: 9, align: AlignItems::Center) {
@@ -108,7 +111,8 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                                     padding: (8, 0),
                                     gap: 8,
                                     align: AlignItems::Center,
-                                    border_radius: ${ app.menu_item_radius() }
+                                    border_radius: ${ app.menu_item_radius() },
+                                    bg_color: ${ app.pick_color(app.rev(), if app.menu_sub_hover_index() == row.index as i32 { theme::MENU_HOVER } else { theme::CLEAR }) }
                                 ) {
                                     if row.item.icon >= 0 {
                                         View (
@@ -131,7 +135,8 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                                     if row.item.checked {
                                         glyph(icons::ICON_CHECK, theme::INK2, 12)
                                     }
-                                } on Tap(menu_click_event::callback(app.clone(), row.index, true))
+                                } on HoverChanged(menu_hover_event::callback(app.clone(), row.index, true))
+                                  on Tap(menu_click_event::callback(app.clone(), row.index, true))
                             }
                         }
                     }
@@ -154,30 +159,42 @@ pub fn link_menu_overlay(app: model!(MiruiApp)) -> Entity {
                 position: Position::Absolute,
                 left: ${ app.link_position().0 },
                 top: ${ app.link_position().1 },
-                width: 224,
+                width: 236,
+                height: ${ app.link_panel_height() },
                 padding: 6,
                 bg_color: theme::MENU_BG,
                 border: (theme::HAIRLINE_STRONG, 1),
                 border_radius: ${ app.menu_radius() }
             ) {
-                walk ${ app.link_rows() } with row {
-                    Row (
-                        height: 30,
-                        padding: (8, 0),
-                        gap: 8,
-                        align: AlignItems::Center,
-                        border_radius: ${ app.menu_item_radius() }
-                    ) {
-                        Text (
-                            text: row.1,
-                            grow: 1,
-                            overflow: TextOverflow::Ellipsis,
-                            font_size: 13,
-                            text_color: theme::INK,
-                            paragraph: ParagraphStyle::label_start()
-                        )
-                    } on Tap {
-                        app.link_menu_click(row.0);
+                walk ${ { app.rev(); app.link_entries() } } with entry by entry.1.key {
+                    if entry.1.separator {
+                        View (height: 9, align: AlignItems::Center) {
+                            View (height: 1, width: Dimension::FULL, bg_color: theme::HAIRLINE)
+                        }
+                    } else {
+                        Row (
+                            height: 30,
+                            padding: (8, 0),
+                            gap: 8,
+                            align: AlignItems::Center,
+                            border_radius: ${ app.menu_item_radius() },
+                            bg_color: ${ app.pick_color(app.rev(), if app.link_hover_index() == entry.0 { theme::MENU_HOVER } else { theme::CLEAR }) }
+                        ) {
+                            Text (
+                                text: entry.1.label,
+                                grow: 1,
+                                overflow: TextOverflow::Ellipsis,
+                                font_size: 13,
+                                text_color: theme::INK,
+                                paragraph: ParagraphStyle::label_start()
+                            )
+                            if entry.1.checked {
+                                glyph(icons::ICON_CHECK, theme::INK2, 12)
+                            }
+                        } on HoverChanged(link_hover_event::callback(app.clone(), entry.0))
+                          on Tap {
+                            app.link_menu_click(entry.0 as usize);
+                        }
                     }
                 }
             } on Tap { }
@@ -273,6 +290,7 @@ pub fn toast_overlay(app: model!(MiruiApp)) -> Entity {
             left: ${ app.toast_position().0 },
             top: ${ app.toast_position().1 },
             width: 360,
+            height: ${ app.toast_height() },
             padding: 12,
             gap: 8,
             align: AlignItems::FlexStart,

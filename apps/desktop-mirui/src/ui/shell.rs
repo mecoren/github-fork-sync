@@ -5,7 +5,7 @@ use mirui::prelude::*;
 use mirui::ui::IgnoreHitTest;
 use mirui::ui::widgets::{ParagraphStyle, Placeholder, TextEditing, TextOverflow};
 
-use crate::app::{FocusTarget, MiruiApp, TITLEBAR_HEIGHT};
+use crate::app::{FocusTarget, MiruiApp, TITLEBAR_HEIGHT, token_hover_event};
 use crate::icons;
 use crate::icons::Glyph;
 use crate::theme;
@@ -13,7 +13,7 @@ use crate::ui::overlays::{dialog_overlay, link_menu_overlay, menu_overlay, toast
 use crate::ui::repos::repos_page;
 use crate::ui::settings::settings_page;
 use crate::ui::tokens::tokens_page;
-use crate::ui::widgets::{CLEAR, ICON_BUTTON, NAV_RAIL, NAV_WIDTH, fs, glyph, kbd_box};
+use crate::ui::widgets::{CLEAR, ICON_BUTTON, NAV_RAIL, NAV_WIDTH, fs, glyph, kbd_box, pad};
 
 #[compose]
 pub fn app_view(app: model!(MiruiApp)) -> Entity {
@@ -56,6 +56,8 @@ pub fn app_root(app: model!(MiruiApp)) -> Entity {
                     statusbar(app)
                 }
             }
+        } on SizeChanged {
+            app.on_root_resized(event.new.width.to_f32(), event.new.height.to_f32());
         }
     }
 }
@@ -157,10 +159,13 @@ fn search_box(app: model!(MiruiApp)) -> Entity {
                 height: 32,
                 bg_color: theme::INPUT_BG,
                 border: (theme::INPUT_BORDER, 1),
+                focus_border_color: theme::INPUT_FOCUS_BORDER,
                 border_radius: ${ app.control_radius() },
                 font_size: ${ fs(app.font_scale(), 13.0) },
                 text_color: theme::INK,
-                padding: (9, 0)
+                placeholder_color: theme::INK3,
+                cursor_color: theme::INK,
+                padding: pad(32, 66, 0, 0)
             ) [
                 TextEditing::new(app.search()),
                 Placeholder::new("搜索仓库…"),
@@ -168,17 +173,32 @@ fn search_box(app: model!(MiruiApp)) -> Entity {
               on FocusChanged { app.set_focus(FocusTarget::Search, event.focused); }
             Row (
                 position: Position::Absolute,
-                left: 9,
+                left: 11,
                 top: 0,
                 height: 32,
                 align: AlignItems::Center
             ) [IgnoreHitTest] {
                 glyph(icons::ICON_SEARCH, theme::INK3, 15)
             }
-            if ${ app.rev() > 0 && (app.focus_mask() & 1) == 0 } {
+            if ${ { app.rev(); !app.query().is_empty() } } {
+                Button (
+                    position: Position::Absolute,
+                    left: ${ Dimension::px((app.viewport_width() as f32 * 0.3).clamp(180., 480.) as i32 - 28) },
+                    top: 5,
+                    frame: 22,
+                    padding: 0,
+                    normal_color: CLEAR,
+                    pressed_color: theme::PRESS,
+                    border_radius: ${ app.control_radius() },
+                    text_color: theme::INK3
+                ) {
+                    glyph(icons::ICON_X, theme::INK3, 13)
+                } on Tap { app.clear_search(); }
+            }
+            if ${ { app.rev(); app.query().is_empty() && (app.focus_mask() & 1) == 0 } } {
                 Row (
                     position: Position::Absolute,
-                    left: ${ Dimension::px((app.viewport_width() as f32 * 0.3).clamp(180., 480.) as i32 - 54) },
+                    left: ${ Dimension::px((app.viewport_width() as f32 * 0.3).clamp(180., 480.) as i32 - 51) },
                     top: 0,
                     height: 32,
                     align: AlignItems::Center
@@ -426,6 +446,7 @@ fn token_menu_overlay(app: model!(MiruiApp)) -> Entity {
                 left: 8,
                 top: ${ app.token_menu_y() },
                 width: 220,
+                height: ${ app.token_menu_height() },
                 padding: 6,
                 gap: 2,
                 bg_color: theme::MENU_BG,
@@ -440,16 +461,15 @@ fn token_menu_overlay(app: model!(MiruiApp)) -> Entity {
                     text_color: theme::INK3,
                     paragraph: ParagraphStyle::label_start()
                 )
-                walk ${ { app.rev(); app.tokens() } } with token {
+                walk ${ { app.rev(); app.tokens() } } with token by token.key {
                     Row (
                         height: 32,
                         padding: (8, 0),
                         gap: 8,
                         align: AlignItems::Center,
-                        border_radius: ${ app.menu_item_radius() }
-                    ) on Tap {
-                        app.activate_token(&token.id);
-                    } {
+                        border_radius: ${ app.menu_item_radius() },
+                        bg_color: ${ app.pick_color(app.rev(), if token.active { if app.flat() { theme::ACTION } else { theme::SURFACE2 } } else if app.token_hover_index() == token.index { theme::MENU_HOVER } else { CLEAR }) }
+                    ) {
                         View (
                             frame: 6,
                             border_radius: 999,
@@ -460,13 +480,15 @@ fn token_menu_overlay(app: model!(MiruiApp)) -> Entity {
                             grow: 1,
                             overflow: TextOverflow::Ellipsis,
                             font_size: 12,
-                            text_color: theme::INK,
+                            text_color: ${ app.pick_color(app.rev(), if token.active && app.flat() { theme::ON_ACTION } else { theme::INK }) },
                             paragraph: ParagraphStyle::label_start()
                         )
                         if token.active {
-                            glyph(icons::ICON_CHECK, theme::INK2, 12)
+                            Glyph (frame: 12, icon: icons::ICON_CHECK, text_color: ${ app.pick_color(app.rev(), if app.flat() { theme::ON_ACTION } else { theme::INK2 }) })
                         }
-                    }
+                    } on Tap {
+                        app.activate_token(&token.id);
+                    } on HoverChanged(token_hover_event::callback(app.clone(), token.index))
                 }
                 if ${ { app.rev(); app.tokens().is_empty() } } {
                     Text (
