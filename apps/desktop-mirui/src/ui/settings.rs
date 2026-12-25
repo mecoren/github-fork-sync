@@ -30,7 +30,7 @@ pub fn settings_page(app: model!(MiruiApp)) -> Entity {
                 )
                 Text (
                     "设置",
-                    font_size: ${ fs(app.font_scale(), 20.0) },
+                    font_size: ${ app.page_title_px() },
                     text_color: theme::INK,
                     paragraph: ParagraphStyle::label_start()
                 )

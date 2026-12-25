@@ -86,9 +86,14 @@ fn build(page: Page, skin: &str, dark: bool) -> (TestApp, Model) {
         ))
         .finish();
     app.with_widget(icons::glyph_view());
+    app.with_widget(ui::graphics::dot_number_view());
+    app.with_widget(ui::graphics::dot_disc_view());
+    app.with_widget(ui::graphics::air_backdrop_view());
     let root = app.spawn_root().id();
     app.compose(root, ui::shell::app_view(model.clone()));
     app.render().unwrap();
+    model.dismiss_toast();
+    app.render_dirty().unwrap();
     (app, model)
 }
 
@@ -179,5 +184,30 @@ fn capture_all_pages_and_states() {
                 save(&mut app, &format!("{skin}-{scheme}-{name}"));
             }
         }
+    }
+
+    // 空态：搜索无结果（默认/Nothing/Apple）与无 Token（Nothing/Apple）。
+    for (skin, dark, tag) in [
+        ("default", true, "default-dark"),
+        ("nothing", true, "nothing-dark"),
+        ("apple", false, "apple-light"),
+        ("apple", true, "apple-dark"),
+    ] {
+        let (mut app, model) = build(Page::Repos, skin, dark);
+        let _ = model.search().set_text("no-such-repo");
+        model.sync_query_from_search();
+        app.render_dirty().unwrap();
+        save(&mut app, &format!("{tag}-empty"));
+    }
+    for (skin, dark, tag) in [
+        ("nothing", false, "nothing-light"),
+        ("apple", false, "apple-light"),
+        ("apple", true, "apple-dark"),
+    ] {
+        let (mut app, model) = build(Page::Tokens, skin, dark);
+        model.open_delete_token("fixture-token");
+        model.confirm_dialog();
+        app.render_dirty().unwrap();
+        save(&mut app, &format!("{tag}-tokens-empty"));
     }
 }

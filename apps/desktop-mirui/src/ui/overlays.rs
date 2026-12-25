@@ -26,6 +26,7 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                 width: 248,
                 height: ${ app.menu_panel_height() },
                 padding: 6,
+                enter: mirui::anim::Transition::tween(120, &mirui::anim::ease::OUT_CUBIC).slide_px(0, 4).fade(),
                 bg_color: theme::MENU_BG,
                 border: (theme::HAIRLINE_STRONG, 1),
                 border_radius: ${ app.menu_radius() }
@@ -94,6 +95,7 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                     width: 236,
                     height: ${ app.menu_sub_panel_height() },
                     padding: 6,
+                    enter: mirui::anim::Transition::tween(110, &mirui::anim::ease::OUT_CUBIC).slide_px(0, 3).fade(),
                     bg_color: theme::MENU_BG,
                     border: (theme::HAIRLINE_STRONG, 1),
                     border_radius: ${ app.menu_radius() }
@@ -162,6 +164,7 @@ pub fn link_menu_overlay(app: model!(MiruiApp)) -> Entity {
                 width: 236,
                 height: ${ app.link_panel_height() },
                 padding: 6,
+                enter: mirui::anim::Transition::tween(120, &mirui::anim::ease::OUT_CUBIC).slide_px(0, 4).fade(),
                 bg_color: theme::MENU_BG,
                 border: (theme::HAIRLINE_STRONG, 1),
                 border_radius: ${ app.menu_radius() }
@@ -218,6 +221,7 @@ pub fn dialog_overlay(app: model!(MiruiApp)) -> Entity {
                 width: 420,
                 padding: 18,
                 gap: 12,
+                enter: mirui::anim::Transition::tween(150, &mirui::anim::ease::OUT_CUBIC).scale(Fixed::from_f32(0.98)).fade(),
                 bg_color: theme::LAYER_STRONG,
                 border: (theme::HAIRLINE_STRONG, 1),
                 border_radius: ${ app.panel_radius() }
@@ -240,7 +244,7 @@ pub fn dialog_overlay(app: model!(MiruiApp)) -> Entity {
                     Text (
                         text: ${ app.dialog_title() },
                         grow: 1,
-                        font_size: ${ fs(app.font_scale(), 16.0) },
+                        font_size: ${ app.dialog_title_px() },
                         text_color: theme::INK,
                         paragraph: ParagraphStyle::label_start()
                     )
@@ -255,8 +259,10 @@ pub fn dialog_overlay(app: model!(MiruiApp)) -> Entity {
                 Row (justify: JustifyContent::FlexEnd, gap: 8) {
                     Button (
                         style: crate::ui::widgets::BUTTON,
+                        border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::CLEAR }) },
+                        border_width: 1,
                         border_radius: ${ app.control_radius() },
-                        normal_color: theme::CONTROL,
+                        normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::SURFACE2 } else { theme::CONTROL }) },
                         pressed_color: theme::PRESS,
                         text_color: theme::INK,
                         font_size: ${ fs(app.font_scale(), 13.0) }
@@ -294,15 +300,17 @@ pub fn toast_overlay(app: model!(MiruiApp)) -> Entity {
             padding: 12,
             gap: 8,
             align: AlignItems::FlexStart,
+            enter: mirui::anim::Transition::tween(140, &mirui::anim::ease::OUT_CUBIC).slide_px(0, 8).fade(),
+            exit: mirui::anim::Transition::tween(120, &mirui::anim::ease::IN_CUBIC).fade(),
             bg_color: theme::TOAST_BG,
             border: (theme::TOAST_BORDER, 1),
             border_radius: ${ app.toast_radius() }
         ) [IgnoreHitTest] {
             View (frame: 16) {
                 match ${ { app.rev(); app.toast_code() } } {
-                    1 => { glyph(icons::ICON_CIRCLE_CHECK, theme::JADE, 16) }
-                    2 => { glyph(icons::ICON_CIRCLE_X, theme::EMBER, 16) }
-                    _ => { glyph(icons::ICON_INFO, theme::INK, 16) }
+                    1 => { Glyph (frame: 16, icon: icons::ICON_CIRCLE_CHECK, text_color: ${ app.pick_color(app.rev(), if app.flat() { theme::ON_PAPER } else { theme::JADE }) }) }
+                    2 => { Glyph (frame: 16, icon: icons::ICON_CIRCLE_X, text_color: ${ app.pick_color(app.rev(), theme::EMBER) }) }
+                    _ => { Glyph (frame: 16, icon: icons::ICON_INFO, text_color: ${ app.pick_color(app.rev(), if app.flat() { theme::ON_PAPER } else { theme::INK }) }) }
                 }
             }
             Text (

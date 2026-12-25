@@ -53,6 +53,9 @@ fn headless_app(page: Page) -> (TestApp, github_fork_sync_mirui::app::MiruiAppHa
         ))
         .finish();
     app.with_widget(icons::glyph_view());
+    app.with_widget(ui::graphics::dot_number_view());
+    app.with_widget(ui::graphics::dot_disc_view());
+    app.with_widget(ui::graphics::air_backdrop_view());
     let root = app.spawn_root().id();
     app.compose(root, ui::shell::app_view(model.clone()));
     app.on_event(Key::EVENT, app_key::callback(model.clone()));
@@ -491,4 +494,56 @@ fn escape_priority_token_menu_then_search() {
         [key(Some(PhysicalKey::Escape), KEY_ESCAPE, false, false)],
     );
     assert_eq!(model.query(), "");
+}
+
+fn snapshot_bytes(app: &mut TestApp) -> Vec<u8> {
+    let snap = app.snapshot().expect("render").expect("texture");
+    snap.read_pixels().expect("pixels").bytes().to_vec()
+}
+
+#[test]
+fn nothing_dot_matrix_metrics_react_to_selection() {
+    let (mut app, model) = headless_app(Page::Repos);
+    model.set_skin("nothing");
+    let theme_id = model.pending_theme().expect("theme queued");
+    let _ = app.set_theme(theme_id);
+    model.clear_pending_theme();
+    app.render_dirty().unwrap();
+    assert!(model.dot_matrix());
+    let before = snapshot_bytes(&mut app);
+    model.select_all_visible(true);
+    app.render_dirty().unwrap();
+    let after = snapshot_bytes(&mut app);
+    // "已选 Fork" 指标（最右侧）的点阵数字必须随选择数量变化。
+    let mut changed = 0;
+    for y in 120..200usize {
+        for x in 900..1160usize {
+            let i = (y * 1180 + x) * 4;
+            if before[i..i + 3] != after[i..i + 3] {
+                changed += 1;
+            }
+        }
+    }
+    assert!(
+        changed > 20,
+        "selected metric should repaint, changed={changed}"
+    );
+}
+
+#[test]
+fn switching_to_apple_skin_repaints_backdrop_and_sidebar() {
+    let (mut app, model) = headless_app(Page::Repos);
+    let before = snapshot_bytes(&mut app);
+    model.set_skin("apple");
+    let theme_id = model.pending_theme().expect("theme queued");
+    let _ = app.set_theme(theme_id);
+    model.clear_pending_theme();
+    app.render_dirty().unwrap();
+    assert!(model.glass());
+    let after = snapshot_bytes(&mut app);
+    // 左上角空气底与侧栏玻璃面板都应发生变化。
+    let corner = (4usize * 1180 + 4) * 4;
+    assert_ne!(before[corner..corner + 3], after[corner..corner + 3]);
+    let sidebar = (300usize * 1180 + 20) * 4;
+    assert_ne!(before[sidebar..sidebar + 3], after[sidebar..sidebar + 3]);
 }

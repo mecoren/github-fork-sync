@@ -8,7 +8,7 @@ use crate::app::MiruiApp;
 use crate::icons;
 use crate::icons::Glyph;
 use crate::theme;
-use crate::ui::widgets::{BUTTON, CLEAR, fs, glyph};
+use crate::ui::widgets::{BUTTON, CLEAR, empty_leading, fs, glyph, status_glyph};
 
 #[compose]
 fn chip(text: prop!(String), icon: i32, font_size: prop!(i32)) -> Entity {
@@ -93,19 +93,10 @@ pub fn details_panel(app: model!(MiruiApp)) -> Entity {
                     gap: 10,
                     padding: 20
                 ) {
-                    View (
-                        frame: 46,
-                        border_radius: 999,
-                        border: (theme::HAIRLINE, 1),
-                        bg_color: theme::SURFACE2,
-                        align: AlignItems::Center,
-                        justify: JustifyContent::Center
-                    ) {
-                        glyph(icons::ICON_INBOX, theme::INK3, 20)
-                    }
+                    empty_leading(app, icons::ICON_INBOX, 46)
                     Text (
                         "选择仓库",
-                        font_size: ${ fs(app.font_scale(), 16.0) },
+                        font_size: ${ app.empty_title_px() },
                         text_color: theme::INK,
                         paragraph: ParagraphStyle::label()
                     )
@@ -176,7 +167,7 @@ fn header(app: model!(MiruiApp)) -> Entity {
                         text: ${ { app.rev(); app.detail_full_name() } },
                         grow: 1,
                         overflow: TextOverflow::Ellipsis,
-                        font_size: ${ fs(app.font_scale(), 16.0) },
+                        font_size: ${ app.detail_title_px() },
                         text_color: theme::INK,
                         paragraph: ParagraphStyle::label_start()
                     )
@@ -196,15 +187,7 @@ fn header(app: model!(MiruiApp)) -> Entity {
                     }
                 }
                 Row (align: AlignItems::Center, gap: 6) {
-                    match ${ { app.rev(); app.detail_status_code() } } {
-                        1 => { glyph(icons::ICON_LOADER_CIRCLE, theme::INK2, 13) }
-                        2 => { glyph(icons::ICON_ARROW_DOWN, theme::WARN, 13) }
-                        3 => { glyph(icons::ICON_CIRCLE_ARROW_UP, theme::INK2, 13) }
-                        4 => { glyph(icons::ICON_CIRCLE_CHECK, theme::OK, 13) }
-                        5 => { glyph(icons::ICON_CIRCLE_CHECK, theme::OK, 13) }
-                        6 => { glyph(icons::ICON_CIRCLE_ALERT, theme::URGENT, 13) }
-                        _ => { glyph(icons::ICON_CIRCLE, theme::INK3, 13) }
-                    }
+                    status_glyph(app.clone(), app.detail_status_code())
                     Text (
                         text: ${ { app.rev(); app.detail_status_text() } },
                         grow: 1,
@@ -272,7 +255,7 @@ fn status_section(app: model!(MiruiApp)) -> Entity {
                 gap: 8,
                 bg_color: theme::SURFACE2,
                 border: (theme::HAIRLINE, 1),
-                border_radius: ${ app.control_radius() }
+                border_radius: ${ app.inner_radius() }
             ) {
                 Row (align: AlignItems::Center, gap: 8) {
                     Text (
@@ -314,7 +297,12 @@ fn links_section(app: model!(MiruiApp)) -> Entity {
     ui! {
         Column (gap: 8) {
             Text ("链接", font_size: 11, text_color: theme::INK3, paragraph: ParagraphStyle::label_start())
-            Column (gap: 7) {
+            Column (
+                padding: (10, 8),
+                gap: 7,
+                bg_color: ${ app.pick_color(app.rev(), if app.glass() { theme::SURFACE2 } else { theme::CLEAR }) },
+                border_radius: ${ app.inner_radius() }
+            ) {
                 if ${ { app.rev(); !app.detail_upstream_url().is_empty() } } {
                     Row (grow: 1, min_width: 0, height: 22, align: AlignItems::Center, gap: 8) {
                         Text (
@@ -420,11 +408,13 @@ fn footer(app: model!(MiruiApp)) -> Entity {
                     } on Tap { app.detail_open(); }
                     Button (
                         id: "detail-open-menu",
+                        border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::CLEAR }) },
+                        border_width: 1,
                         style: BUTTON,
                         height: 28,
                         padding: (8, 0),
                         border_radius: ${ app.control_radius() },
-                        normal_color: theme::CONTROL,
+                        normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::SURFACE2 } else { theme::CONTROL }) },
                         pressed_color: theme::PRESS,
                         text_color: theme::INK,
                         gap: 4,
@@ -436,11 +426,13 @@ fn footer(app: model!(MiruiApp)) -> Entity {
                     Spacer ()
                     Button (
                         id: "detail-copy",
+                        border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::CLEAR }) },
+                        border_width: 1,
                         style: BUTTON,
                         height: 28,
                         padding: (8, 0),
                         border_radius: ${ app.control_radius() },
-                        normal_color: theme::CONTROL,
+                        normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::SURFACE2 } else { theme::CONTROL }) },
                         pressed_color: theme::PRESS,
                         text_color: theme::INK,
                         gap: 5,
@@ -453,11 +445,13 @@ fn footer(app: model!(MiruiApp)) -> Entity {
                 Row (gap: 6, wrap: FlexWrap::Wrap, align: AlignItems::Center) {
                     Button (
                         id: "detail-check",
+                        border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::CLEAR }) },
+                        border_width: 1,
                         style: BUTTON,
                         height: 28,
                         padding: (8, 0),
                         border_radius: ${ app.control_radius() },
-                        normal_color: theme::CONTROL,
+                        normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::SURFACE2 } else { theme::CONTROL }) },
                         pressed_color: theme::PRESS,
                         text_color: ${ app.pick_color(app.rev(), if app.checking() || app.syncing() || !app.detail_fork() { theme::INK3 } else { theme::INK }) },
                         gap: 5,
@@ -472,6 +466,8 @@ fn footer(app: model!(MiruiApp)) -> Entity {
                     }
                     Button (
                         id: "detail-toggle-sync",
+                        border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::CLEAR }) },
+                        border_width: 1,
                         style: BUTTON,
                         height: 28,
                         padding: (8, 0),

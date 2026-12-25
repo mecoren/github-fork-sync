@@ -8,7 +8,7 @@ use mirui::ui::widgets::{ParagraphStyle, Placeholder, TextEditing, TextOverflow}
 use crate::app::{FocusTarget, MiruiApp, TokenView, token_field_resized};
 use crate::icons;
 use crate::theme;
-use crate::ui::widgets::{BUTTON, CLEAR, ICON_BUTTON, fs, glyph, pad};
+use crate::ui::widgets::{BUTTON, CLEAR, ICON_BUTTON, empty_leading, fs, glyph, pad};
 
 #[compose]
 pub fn tokens_page(app: model!(MiruiApp)) -> Entity {
@@ -31,7 +31,7 @@ pub fn tokens_page(app: model!(MiruiApp)) -> Entity {
                     Row (align: AlignItems::Center, gap: 8) {
                         Text (
                             "令牌",
-                            font_size: ${ fs(app.font_scale(), 20.0) },
+                            font_size: ${ app.page_title_px() },
                             text_color: theme::INK,
                             paragraph: ParagraphStyle::label_start()
                         )
@@ -98,17 +98,8 @@ pub fn tokens_page(app: model!(MiruiApp)) -> Entity {
                                     justify: JustifyContent::Center,
                                     gap: 8
                                 ) {
-                                    View (
-                                        frame: 40,
-                                        border_radius: 999,
-                                        border: (theme::HAIRLINE, 1),
-                                        bg_color: theme::SURFACE2,
-                                        align: AlignItems::Center,
-                                        justify: JustifyContent::Center
-                                    ) {
-                                        glyph(icons::ICON_KEY_ROUND, theme::INK3, 18)
-                                    }
-                                    Text ("还没有保存任何 Token", font_size: 14, text_color: theme::INK, paragraph: ParagraphStyle::label())
+                                    empty_leading(app, icons::ICON_KEY_ROUND, 40)
+                                    Text ("还没有保存任何 Token", font_size: ${ app.empty_title_px() }, text_color: theme::INK, paragraph: ParagraphStyle::label())
                                     Text ("在上方添加一个 Token，开始加载与同步仓库。", font_size: 12, text_color: theme::INK3, paragraph: ParagraphStyle::label())
                                 }
                             }
@@ -183,7 +174,7 @@ fn add_panel(app: model!(MiruiApp)) -> Entity {
                             id: "token-name-field",
                             width: Dimension::FULL,
                             height: 32,
-                            bg_color: theme::INPUT_BG,
+                            bg_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS } else { theme::INPUT_BG }) },
                             border: (theme::INPUT_BORDER, 1),
                             focus_border_color: theme::INPUT_FOCUS_BORDER,
                             border_radius: ${ app.control_radius() },
@@ -222,7 +213,7 @@ fn add_panel(app: model!(MiruiApp)) -> Entity {
                             id: "token-value-field",
                             width: Dimension::FULL,
                             height: 32,
-                            bg_color: theme::INPUT_BG,
+                            bg_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS } else { theme::INPUT_BG }) },
                             border: (theme::INPUT_BORDER, 1),
                             focus_border_color: theme::INPUT_FOCUS_BORDER,
                             border_radius: ${ app.control_radius() },
@@ -306,9 +297,11 @@ fn add_panel(app: model!(MiruiApp)) -> Entity {
                 if ${ { app.rev(); app.editing_token() } } {
                     Button (
                         id: "token-cancel",
+                        border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::CLEAR }) },
+                        border_width: 1,
                         style: BUTTON,
                         border_radius: ${ app.control_radius() },
-                        normal_color: theme::CONTROL,
+                        normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::SURFACE2 } else { theme::CONTROL }) },
                         pressed_color: theme::PRESS,
                         text_color: theme::INK,
                         font_size: ${ fs(app.font_scale(), 13.0) }
@@ -343,6 +336,7 @@ fn token_row(app: model!(MiruiApp), token: TokenView) -> Entity {
     let id_reveal = token.id.clone();
     let id_edit = token.id.clone();
     let id_delete = token.id.clone();
+    let id_hover = token.id.clone();
     ui! {
         Row (
             height: 48,
@@ -350,8 +344,11 @@ fn token_row(app: model!(MiruiApp), token: TokenView) -> Entity {
             padding: (12, 0),
             gap: 10,
             align: AlignItems::Center,
-            border_radius: ${ app.control_radius() }
-        ) {
+            bg_color: ${ app.pick_color(app.rev(), if app.hover_token_id().as_deref() == Some(token.id.as_str()) { theme::HOVER } else { theme::CLEAR }) },
+            border_radius: ${ app.inner_radius() }
+        ) on HoverChanged {
+            app.set_hover_token(id_hover.clone(), event.hovered);
+        } {
             View (
                 frame: 6,
                 border_radius: 999,

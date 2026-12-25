@@ -265,6 +265,22 @@ pub struct MiruiApp {
     #[observe]
     pub concurrency: usize,
     #[observe]
+    pub metric_radius: i32,
+    #[observe]
+    pub checkbox_radius: i32,
+    #[observe]
+    pub inner_radius: i32,
+    #[observe]
+    pub page_title_px: i32,
+    #[observe]
+    pub detail_title_px: i32,
+    #[observe]
+    pub dialog_title_px: i32,
+    #[observe]
+    pub empty_title_px: i32,
+    #[observe]
+    pub hover_token: Option<String>,
+    #[observe]
     pub token_input_revealed: bool,
     #[observe]
     pub token_name_len: i32,
@@ -345,11 +361,12 @@ impl MiruiApp {
             gfs_skin::ColorScheme::from_dark(dark),
         );
         let shape = skin.shape;
+        let font_scale = (state.settings.value.font_scale * 100.0).round() as i32;
         Self {
             page: state.page,
             skin: skin.id.to_owned(),
             dark,
-            font_scale: (state.settings.value.font_scale * 100.0).round() as i32,
+            font_scale,
             panel_radius: shape.panel_radius.round() as i32,
             control_radius: shape.control_radius.round() as i32,
             chip_radius: shape.chip_radius.round() as i32,
@@ -365,6 +382,26 @@ impl MiruiApp {
             disc_empty: matches!(skin.motif.empty_state, gfs_skin::EmptyStateStyle::DotDisc),
             theme_mode: state.settings.value.theme,
             concurrency: state.settings.value.concurrency,
+            metric_radius: if matches!(skin.motif.number_style, gfs_skin::NumberStyle::DotMatrix) {
+                shape.panel_radius.round() as i32
+            } else if skin.materials.glass_effect {
+                (shape.panel_radius.round() as i32 - 6).max(8)
+            } else {
+                shape.control_radius.round() as i32
+            },
+            page_title_px: title_sizes(&skin, font_scale).0,
+            detail_title_px: title_sizes(&skin, font_scale).1,
+            dialog_title_px: title_sizes(&skin, font_scale).2,
+            empty_title_px: title_sizes(&skin, font_scale).3,
+            checkbox_radius: shape.checkbox_radius.round() as i32,
+            inner_radius: if shape.flat {
+                (shape.panel_radius.round() as i32 - 6).max(8)
+            } else if skin.materials.glass_effect {
+                (shape.panel_radius.round() as i32 - 8).max(8)
+            } else {
+                shape.control_radius.round() as i32
+            },
+            hover_token: None,
             token_input_revealed: false,
             token_name_len: 0,
             token_value_len: 0,
@@ -460,6 +497,26 @@ impl MiruiApp {
             resolved.motif.number_style,
             gfs_skin::NumberStyle::DotMatrix
         );
+        self.checkbox_radius = shape.checkbox_radius.round() as i32;
+        self.inner_radius = if shape.flat {
+            (shape.panel_radius.round() as i32 - 6).max(8)
+        } else if resolved.materials.glass_effect {
+            (shape.panel_radius.round() as i32 - 8).max(8)
+        } else {
+            shape.control_radius.round() as i32
+        };
+        self.metric_radius = if self.dot_matrix {
+            shape.panel_radius.round() as i32
+        } else if self.glass {
+            (shape.panel_radius.round() as i32 - 6).max(8)
+        } else {
+            shape.control_radius.round() as i32
+        };
+        let titles = title_sizes(&resolved, self.font_scale);
+        self.page_title_px = titles.0;
+        self.detail_title_px = titles.1;
+        self.dialog_title_px = titles.2;
+        self.empty_title_px = titles.3;
         self.labeled_header = matches!(
             resolved.motif.page_header,
             gfs_skin::PageHeaderStyle::Labeled
@@ -509,6 +566,24 @@ impl MiruiApp {
 
     pub fn skin_id(&self) -> String {
         self.state.settings.value.skin.as_str().to_owned()
+    }
+
+    pub fn set_hover_token(&mut self, id: String, hovered: bool) {
+        let next = if hovered {
+            Some(id)
+        } else if self.hover_token.as_deref() == Some(id.as_str()) {
+            None
+        } else {
+            self.hover_token.clone()
+        };
+        if next != self.hover_token {
+            self.hover_token = next;
+            self.touch();
+        }
+    }
+
+    pub fn hover_token_id(&self) -> Option<String> {
+        self.hover_token.clone()
     }
 
     pub fn pick_color(&self, _rev: u64, token: ColorToken) -> Color {
@@ -2069,6 +2144,12 @@ impl MiruiApp {
         self.touch();
     }
 
+    pub fn dismiss_toast(&mut self) {
+        if self.state.toast.take().is_some() {
+            self.touch();
+        }
+    }
+
     pub fn toast_error(&mut self, text: String) {
         self.state.push_toast(ToastKind::Error, text);
         self.sync();
@@ -2482,6 +2563,34 @@ impl MiruiApp {
     pub fn clear_scroll_row(&mut self) {
         self.state.pending_scroll_to_row = None;
     }
+}
+
+fn title_sizes(skin: &gfs_skin::ResolvedSkin, font_scale: i32) -> (i32, i32, i32, i32) {
+    let dot = matches!(skin.motif.number_style, gfs_skin::NumberStyle::DotMatrix);
+    let glass = skin.materials.glass_effect;
+    let page = fs(
+        font_scale,
+        if dot {
+            26.0
+        } else if glass {
+            28.0
+        } else {
+            20.0
+        },
+    );
+    let detail = fs(font_scale, if glass || dot { 18.0 } else { 16.0 });
+    let dialog = fs(font_scale, if glass || dot { 20.0 } else { 16.0 });
+    let empty = fs(
+        font_scale,
+        if dot {
+            22.0
+        } else if glass {
+            20.0
+        } else {
+            14.5
+        },
+    );
+    (page, detail, dialog, empty)
 }
 
 fn text_width(text: &str, size: f32) -> f32 {

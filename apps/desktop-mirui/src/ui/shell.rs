@@ -9,6 +9,7 @@ use crate::app::{FocusTarget, MiruiApp, TITLEBAR_HEIGHT, token_hover_event};
 use crate::icons;
 use crate::icons::Glyph;
 use crate::theme;
+use crate::ui::graphics::AirBackdrop;
 use crate::ui::overlays::{dialog_overlay, link_menu_overlay, menu_overlay, toast_overlay};
 use crate::ui::repos::repos_page;
 use crate::ui::settings::settings_page;
@@ -19,6 +20,16 @@ use crate::ui::widgets::{CLEAR, ICON_BUTTON, NAV_RAIL, NAV_WIDTH, fs, glyph, kbd
 pub fn app_view(app: model!(MiruiApp)) -> Entity {
     ui! {
         Stack (frame: Dimension::FULL) {
+            if ${ app.glass() } {
+                View (
+                    position: Position::Absolute,
+                    left: 0,
+                    top: 0,
+                    frame: Dimension::FULL
+                ) [IgnoreHitTest] {
+                    AirBackdrop (frame: Dimension::FULL)
+                }
+            }
             app_root(app)
             overlays(app)
         }
@@ -31,7 +42,7 @@ pub fn app_root(app: model!(MiruiApp)) -> Entity {
         Column (
             id: "app-root",
             frame: Dimension::FULL,
-            bg_color: theme::CANVAS,
+            bg_color: ${ app.pick_color(app.rev(), if app.glass() { theme::CLEAR } else { theme::CANVAS }) },
             text_color: theme::INK,
             font_size: ${ fs(app.font_scale(), 13.0) },
             clip_children: true
@@ -99,8 +110,9 @@ fn titlebar(app: model!(MiruiApp)) -> Entity {
                 View (
                     frame: 26,
                     border_radius: ${ app.icon_radius() },
-                    border: (theme::HAIRLINE, 1),
-                    bg_color: theme::SURFACE2,
+                    border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_TOP } else { theme::HAIRLINE }) },
+                    border_width: 1,
+                    bg_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS } else { theme::SURFACE2 }) },
                     align: AlignItems::Center,
                     justify: JustifyContent::Center
                 ) {
@@ -135,9 +147,11 @@ fn titlebar(app: model!(MiruiApp)) -> Entity {
                 style: ICON_BUTTON,
                 height: 30,
                 width: 30,
-                normal_color: CLEAR,
+                normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS } else { theme::CLEAR }) },
                 pressed_color: theme::PRESS,
                 text_color: theme::INK2,
+                border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::CLEAR }) },
+                border_width: 1,
                 border_radius: ${ app.control_radius() }
             ) {
                 glyph(icons::ICON_CONTRAST, theme::INK2, 16)
@@ -157,8 +171,9 @@ fn search_box(app: model!(MiruiApp)) -> Entity {
                 id: "toolbar-search",
                 width: Dimension::FULL,
                 height: 32,
-                bg_color: theme::INPUT_BG,
-                border: (theme::INPUT_BORDER, 1),
+                bg_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS } else { theme::INPUT_BG }) },
+                border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_TOP } else { theme::INPUT_BORDER }) },
+                border_width: 1,
                 focus_border_color: theme::INPUT_FOCUS_BORDER,
                 border_radius: ${ app.control_radius() },
                 font_size: ${ fs(app.font_scale(), 13.0) },
@@ -216,10 +231,42 @@ fn nav(app: model!(MiruiApp)) -> Entity {
         Column (
             width: ${ Dimension::px(if app.nav_expanded() { NAV_WIDTH } else { NAV_RAIL }) },
             height: Dimension::FULL,
-            shrink: 0,
-            padding: (8, 4),
-            gap: 2
+            shrink: 0
         ) {
+            if ${ app.glass() } {
+                Column (
+                    frame: Dimension::FULL,
+                    padding: 8
+                ) {
+                    Column (
+                        frame: Dimension::FULL,
+                        padding: pad(6, 6, 6, 6),
+                        gap: 2,
+                        bg_color: theme::GLASS,
+                        border_color: theme::GLASS_RIM_TOP,
+                        border_width: 1,
+                        border_radius: ${ app.panel_radius() }
+                    ) {
+                        nav_content(app)
+                    }
+                }
+            } else {
+                Column (
+                    frame: Dimension::FULL,
+                    padding: pad(8, 8, 4, 4),
+                    gap: 2
+                ) {
+                    nav_content(app)
+                }
+            }
+        }
+    }
+}
+
+#[compose]
+fn nav_content(app: model!(MiruiApp)) -> Entity {
+    ui! {
+        Column (frame: Dimension::FULL, min_height: 0, gap: 2) {
             nav_header(app)
             nav_item(app, Page::Repos, "仓库", icons::ICON_GIT_FORK)
             nav_item(app, Page::Tokens, "令牌", icons::ICON_KEY_ROUND)
@@ -282,10 +329,10 @@ fn nav_item(app: model!(MiruiApp), page: Page, label: &'static str, icon: i32) -
                 padding: (8, 0),
                 gap: 9,
                 justify: JustifyContent::FlexStart,
-                border_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BORDER } else { theme::CANVAS }) },
+                border_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BORDER } else if app.glass() { theme::CLEAR } else { theme::CANVAS }) },
                 border_width: 1,
                 border_radius: ${ app.control_radius() },
-                normal_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BG } else { theme::CANVAS }) },
+                normal_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BG } else if app.glass() { theme::CLEAR } else { theme::CANVAS }) },
                 pressed_color: theme::PRESS,
                 text_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_FG } else { theme::INK2 }) },
                 font_size: ${ fs(app.font_scale(), 13.0) }
@@ -304,10 +351,10 @@ fn nav_item(app: model!(MiruiApp), page: Page, label: &'static str, icon: i32) -
                 shrink: 0,
                 padding: 0,
                 justify: JustifyContent::Center,
-                border_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BORDER } else { theme::CANVAS }) },
+                border_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BORDER } else if app.glass() { theme::CLEAR } else { theme::CANVAS }) },
                 border_width: 1,
                 border_radius: ${ app.control_radius() },
-                normal_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BG } else { theme::CANVAS }) },
+                normal_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_BG } else if app.glass() { theme::CLEAR } else { theme::CANVAS }) },
                 pressed_color: theme::PRESS,
                 text_color: ${ app.pick_color(app.rev(), if app.page() == page { theme::NAV_SELECTED_FG } else { theme::INK2 }) },
                 font_size: ${ fs(app.font_scale(), 13.0) }
@@ -331,9 +378,10 @@ fn token_footer(app: model!(MiruiApp)) -> Entity {
                 padding: (8, 0),
                 gap: 7,
                 justify: JustifyContent::FlexStart,
-                border: (theme::HAIRLINE, 1),
+                border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::HAIRLINE }) },
+                border_width: 1,
                 border_radius: ${ app.control_radius() },
-                normal_color: theme::SURFACE1,
+                normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_STRONG } else { theme::SURFACE1 }) },
                 pressed_color: theme::PRESS,
                 text_color: theme::INK2,
                 font_size: ${ fs(app.font_scale(), 12.0) }
@@ -356,9 +404,10 @@ fn token_footer(app: model!(MiruiApp)) -> Entity {
                 shrink: 0,
                 padding: 0,
                 justify: JustifyContent::Center,
-                border: (theme::HAIRLINE, 1),
+                border_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_RIM_BOTTOM } else { theme::HAIRLINE }) },
+                border_width: 1,
                 border_radius: ${ app.control_radius() },
-                normal_color: theme::SURFACE1,
+                normal_color: ${ app.pick_color(app.rev(), if app.glass() { theme::GLASS_STRONG } else { theme::SURFACE1 }) },
                 pressed_color: theme::PRESS,
                 text_color: theme::INK2
             ) {
@@ -449,6 +498,7 @@ fn token_menu_overlay(app: model!(MiruiApp)) -> Entity {
                 height: ${ app.token_menu_height() },
                 padding: 6,
                 gap: 2,
+                enter: mirui::anim::Transition::tween(120, &mirui::anim::ease::OUT_CUBIC).slide_px(0, 4).fade(),
                 bg_color: theme::MENU_BG,
                 border: (theme::HAIRLINE_STRONG, 1),
                 border_radius: ${ app.panel_radius() }

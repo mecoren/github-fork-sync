@@ -1,4 +1,5 @@
 pub mod details;
+pub mod graphics;
 pub mod overlays;
 pub mod repos;
 pub mod settings;

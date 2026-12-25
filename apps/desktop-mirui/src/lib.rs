@@ -130,6 +130,9 @@ pub fn run() -> anyhow::Result<()> {
         model.toast_error(warning);
     }
     app.with_widget(icons::glyph_view());
+    app.with_widget(ui::graphics::dot_number_view());
+    app.with_widget(ui::graphics::dot_disc_view());
+    app.with_widget(ui::graphics::air_backdrop_view());
     let root = app.spawn_root().id();
     app.compose(root, ui::shell::app_view(model.clone()));
     app.on_event(Key::EVENT, app_key::callback(model.clone()));

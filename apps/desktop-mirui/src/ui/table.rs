@@ -12,13 +12,15 @@ use crate::app::{
     details_drag_start, header_drag_cancel, header_drag_end, header_drag_move, header_drag_start,
     header_hover_event, header_pointer_down, header_reorder_cancel, header_reorder_end,
     header_reorder_move, header_reorder_start, header_tap, row_hover_event, row_pointer_down,
-    row_select_event, select_all_toggle, toggle_sync_event,
+    row_select_event, select_all_toggle,
 };
 use crate::icons;
 use crate::icons::Glyph;
 use crate::theme;
 use crate::ui::details::details_panel;
-use crate::ui::widgets::{BUTTON, CLEAR, ICON_BUTTON, fs, glyph};
+use crate::ui::widgets::{
+    BUTTON, CLEAR, ICON_BUTTON, empty_leading, fs, glyph, loading_indicator, status_glyph,
+};
 
 #[compose]
 pub fn table_card(app: model!(MiruiApp)) -> Entity {
@@ -64,19 +66,10 @@ fn empty_token_state(app: model!(MiruiApp)) -> Entity {
             gap: 10,
             padding: 20
         ) {
-            View (
-                frame: 46,
-                border_radius: 999,
-                border: (theme::HAIRLINE, 1),
-                bg_color: theme::SURFACE2,
-                align: AlignItems::Center,
-                justify: JustifyContent::Center
-            ) {
-                glyph(icons::ICON_KEY_ROUND, theme::INK3, 20)
-            }
+            empty_leading(app, icons::ICON_KEY_ROUND, 46)
             Text (
                 "还没有可用的 Token",
-                font_size: ${ fs(app.font_scale(), 15.0) },
+                font_size: ${ app.empty_title_px() },
                 text_color: theme::INK,
                 paragraph: ParagraphStyle::label()
             )
@@ -113,19 +106,10 @@ fn empty_repo_state(app: model!(MiruiApp)) -> Entity {
             gap: 10,
             padding: 20
         ) {
-            View (
-                frame: 44,
-                border_radius: ${ app.icon_radius() },
-                border: (theme::HAIRLINE, 1),
-                bg_color: theme::SURFACE2,
-                align: AlignItems::Center,
-                justify: JustifyContent::Center
-            ) {
-                glyph(icons::ICON_INBOX, theme::INK3, 20)
-            }
+            empty_leading(app, icons::ICON_INBOX, 44)
             Text (
                 "暂无仓库",
-                font_size: ${ fs(app.font_scale(), 14.5) },
+                font_size: ${ app.empty_title_px() },
                 text_color: theme::INK,
                 paragraph: ParagraphStyle::label()
             )
@@ -152,9 +136,7 @@ fn loading_state(app: model!(MiruiApp)) -> Entity {
             gap: 8,
             padding: 20
         ) {
-            View (frame: 20) {
-                glyph(icons::ICON_LOADER_CIRCLE, theme::INK2, 20)
-            }
+            loading_indicator(app)
             Text (
                 "正在加载仓库…",
                 font_size: 14,
@@ -322,7 +304,7 @@ fn table_header(app: model!(MiruiApp)) -> Entity {
                         ) {
                             View (
                                 frame: 16,
-                                border_radius: 4,
+                                border_radius: ${ app.checkbox_radius() },
                                 border_color: ${ app.pick_color(app.rev(), if app.all_visible_selected() || app.some_visible_selected() { theme::ACTION } else { theme::HAIRLINE_STRONG }) },
                                 border_width: 1,
                                 bg_color: ${ app.pick_color(app.rev(), if app.all_visible_selected() || app.some_visible_selected() { theme::ACTION } else { theme::CLEAR }) },
@@ -480,14 +462,27 @@ fn table_body(app: model!(MiruiApp)) -> Entity {
                                         shrink: 0,
                                         align: AlignItems::Center,
                                         justify: JustifyContent::Center
-                                    ) {
-                                        Checkbox (
+                                    ) on Tap {
+                                        if row.fork {
+                                            app.toggle_sync(row.id, !row.selected);
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    } {
+                                        View (
                                             frame: 16,
-                                            border_radius: 4,
-                                            checked: row.selected,
-                                            checked_color: theme::ACTION,
-                                            unchecked_color: ${ if row.fork { theme::CONTROL } else { theme::HAIRLINE } }
-                                        ) on Toggled(toggle_sync_event::callback(app.clone(), row.id, row.fork))
+                                            border_radius: ${ app.checkbox_radius() },
+                                            border_color: ${ app.pick_color(app.rev(), if row.selected { theme::ACTION } else { theme::HAIRLINE }) },
+                                            border_width: 1,
+                                            bg_color: ${ app.pick_color(app.rev(), if row.selected { theme::ACTION } else if row.fork { theme::CONTROL } else { theme::HAIRLINE }) },
+                                            align: AlignItems::Center,
+                                            justify: JustifyContent::Center
+                                        ) {
+                                            if row.selected {
+                                                glyph(icons::ICON_CHECK, theme::ON_ACTION, 11)
+                                            }
+                                        }
                                     }
                                 }
                                 _ => {
@@ -585,15 +580,7 @@ fn cell_content(
         let status_kind = row.status_kind;
         return ui! {
             Row (width: Dimension::FULL, align: AlignItems::Center, gap: 6, justify: JustifyContent::FlexEnd) {
-                match ${ { app.rev(); crate::ui::widgets::status_code(status_kind) } } {
-                    2 => { glyph(icons::ICON_ARROW_DOWN, theme::WARN, 13) }
-                    3 => { glyph(icons::ICON_CIRCLE_ARROW_UP, theme::INK2, 13) }
-                    4 => { glyph(icons::ICON_CIRCLE_CHECK, theme::OK, 13) }
-                    5 => { glyph(icons::ICON_CIRCLE_CHECK, theme::OK, 13) }
-                    6 => { glyph(icons::ICON_CIRCLE_ALERT, theme::URGENT, 13) }
-                    1 => { glyph(icons::ICON_LOADER_CIRCLE, theme::INK2, 13) }
-                    _ => { glyph(icons::ICON_CIRCLE, theme::INK3, 13) }
-                }
+                status_glyph(app.clone(), crate::ui::widgets::status_code(status_kind))
                 Text (
                     text: status_text,
                     max_width: ${ Dimension::px((width - 42).max(24)) },

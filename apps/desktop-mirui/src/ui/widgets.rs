@@ -4,9 +4,11 @@ use gfs_model::StatusKind;
 use mirui::prelude::*;
 use mirui::ui::widgets::ParagraphStyle;
 
+use crate::app::MiruiApp;
 use crate::icons;
 use crate::icons::Glyph;
 use crate::theme;
+use crate::ui::graphics::DotDisc;
 
 pub const CLEAR: ColorToken = ColorToken::custom("gfs.clear");
 
@@ -94,6 +96,106 @@ pub fn kbd_box(text: &'static str) -> Entity {
                 text_color: theme::INK3,
                 paragraph: ParagraphStyle::label()
             )
+        }
+    }
+}
+
+/// 空态/加载态前导图形：Apple 玻璃圆球、Nothing 点阵圆盘、默认圆角图标。
+#[compose]
+pub fn empty_leading(app: model!(MiruiApp), icon: i32, size: i32) -> Entity {
+    let inner = (size / 2).max(14);
+    ui! {
+        Stack (
+            width: ${ Dimension::px(if app.glass() { 64 } else if app.disc_empty() { size.max(60) } else { size }) },
+            height: ${ Dimension::px(if app.glass() { 64 } else if app.disc_empty() { size.max(60) } else { size }) },
+            shrink: 0,
+            align: AlignItems::Center,
+            justify: JustifyContent::Center
+        ) {
+            if ${ { app.rev(); app.glass() } } {
+                View (
+                    frame: Dimension::FULL,
+                    border_radius: 999,
+                    bg_color: theme::GLASS_STRONG,
+                    border_color: theme::GLASS_RIM_BOTTOM,
+                    border_width: 1,
+                    align: AlignItems::Center,
+                    justify: JustifyContent::Center
+                ) {
+                    glyph(icon, theme::INK, 24)
+                }
+            }
+            if ${ { app.rev(); !app.glass() && app.disc_empty() } } {
+                DotDisc (frame: Dimension::FULL)
+            }
+            if ${ { app.rev(); !app.glass() && !app.disc_empty() } } {
+                View (
+                    frame: Dimension::FULL,
+                    border_radius: ${ app.icon_radius() },
+                    border: (theme::HAIRLINE, 1),
+                    bg_color: theme::SURFACE2,
+                    align: AlignItems::Center,
+                    justify: JustifyContent::Center
+                ) {
+                    glyph(icon, theme::INK3, inner)
+                }
+            }
+        }
+    }
+}
+
+/// 加载指示：单色皮肤用三点，其余用旋转环图标。
+#[compose]
+pub fn loading_indicator(app: model!(MiruiApp)) -> Entity {
+    ui! {
+        Stack (
+            width: 28,
+            height: 22,
+            shrink: 0,
+            align: AlignItems::Center,
+            justify: JustifyContent::Center
+        ) {
+            if ${ { app.rev(); app.disc_empty() } } {
+                Row (gap: 4, align: AlignItems::Center) {
+                    View (frame: 5, border_radius: 999, bg_color: theme::INK)
+                    View (frame: 5, border_radius: 999, bg_color: theme::INK2)
+                    View (frame: 5, border_radius: 999, bg_color: theme::INK3)
+                }
+            }
+            if ${ { app.rev(); !app.disc_empty() } } {
+                glyph(icons::ICON_LOADER_CIRCLE, theme::INK2, 20)
+            }
+        }
+    }
+}
+
+/// 状态符号：语义皮肤用彩色图标；Nothing 单色皮肤统一为单色点/线。
+#[compose]
+pub fn status_glyph(app: model!(MiruiApp), code: i32) -> Entity {
+    ui! {
+        Stack (align: AlignItems::Center, justify: JustifyContent::Center, shrink: 0) {
+            if ${ { app.rev(); app.dot_matrix() } } {
+                match code {
+                    2 => { View (frame: 6, border_radius: 999, bg_color: theme::INK) }
+                    3 => { glyph(icons::ICON_CIRCLE_ARROW_UP, theme::INK2, 13) }
+                    4 => { glyph(icons::ICON_CIRCLE_CHECK, theme::INK2, 13) }
+                    5 => { glyph(icons::ICON_CIRCLE_CHECK, theme::INK2, 13) }
+                    6 => { glyph(icons::ICON_CIRCLE_ALERT, theme::INK2, 13) }
+                    1 => { glyph(icons::ICON_LOADER_CIRCLE, theme::INK2, 13) }
+                    _ => { glyph(icons::ICON_CIRCLE, theme::INK3, 13) }
+                }
+            }
+            if ${ { app.rev(); !app.dot_matrix() } } {
+                match code {
+                    2 => { glyph(icons::ICON_ARROW_DOWN, theme::WARN, 13) }
+                    3 => { glyph(icons::ICON_CIRCLE_ARROW_UP, theme::INK2, 13) }
+                    4 => { glyph(icons::ICON_CIRCLE_CHECK, theme::OK, 13) }
+                    5 => { glyph(icons::ICON_CIRCLE_CHECK, theme::OK, 13) }
+                    6 => { glyph(icons::ICON_CIRCLE_ALERT, theme::URGENT, 13) }
+                    1 => { glyph(icons::ICON_LOADER_CIRCLE, theme::INK2, 13) }
+                    _ => { glyph(icons::ICON_CIRCLE, theme::INK3, 13) }
+                }
+            }
         }
     }
 }
