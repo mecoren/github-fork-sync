@@ -518,7 +518,7 @@ fn token_menu_overlay(app: model!(MiruiApp)) -> Entity {
                         gap: 8,
                         align: AlignItems::Center,
                         border_radius: ${ app.menu_item_radius() },
-                        bg_color: ${ app.pick_color(app.rev(), if token.active { if app.flat() { theme::ACTION } else { theme::SURFACE2 } } else if app.token_hover_index() == token.index { theme::MENU_HOVER } else { CLEAR }) }
+                        bg_color: ${ app.pick_color(app.rev(), if token.active { if app.flat() { theme::ACTION } else { theme::SURFACE2 } } else if app.token_hover() == token.index { theme::MENU_HOVER } else { CLEAR }) }
                     ) {
                         View (
                             frame: 6,

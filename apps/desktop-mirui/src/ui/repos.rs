@@ -130,7 +130,7 @@ fn page_actions(app: model!(MiruiApp)) -> Entity {
 fn metrics(app: model!(MiruiApp)) -> Entity {
     ui! {
         Row (
-            height: 78,
+            height: ${ fs(app.font_scale(), 78.0) },
             shrink: 0,
             padding: 0,
             column_gap: ${ if app.glass() || app.flat() { Dimension::px(8) } else { Dimension::px(0) } },

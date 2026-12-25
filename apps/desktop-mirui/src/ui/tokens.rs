@@ -344,7 +344,7 @@ fn token_row(app: model!(MiruiApp), token: TokenView) -> Entity {
             padding: (12, 0),
             gap: 10,
             align: AlignItems::Center,
-            bg_color: ${ app.pick_color(app.rev(), if app.hover_token_id().as_deref() == Some(token.id.as_str()) { theme::HOVER } else { theme::CLEAR }) },
+            bg_color: ${ app.pick_color(app.rev(), if app.hover_token().as_deref() == Some(token.id.as_str()) { theme::HOVER } else { theme::CLEAR }) },
             border_radius: ${ app.inner_radius() }
         ) on HoverChanged {
             app.set_hover_token(id_hover.clone(), event.hovered);

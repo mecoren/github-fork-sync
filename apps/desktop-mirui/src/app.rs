@@ -25,6 +25,11 @@ use crate::ui::widgets::{NAV_RAIL, NAV_WIDTH, fs};
 
 pub const ROW_HEIGHT: i32 = 30;
 pub const HEADER_HEIGHT: i32 = 52;
+
+/// 行高随字号缩放，避免 110% / 125% 下两行单元格相互重叠。
+pub fn row_height_for(scale: i32) -> i32 {
+    ((ROW_HEIGHT as f32 * scale as f32 / 100.0).round() as i32).max(ROW_HEIGHT)
+}
 pub const TITLEBAR_HEIGHT: i32 = 48;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -304,6 +309,9 @@ pub struct MiruiApp {
     pub reorder_to: i32,
     #[observe]
     pub reorder_line: i32,
+    resolved: gfs_skin::ResolvedSkin,
+    last_theme_poll: Instant,
+    last_bounds_poll: Instant,
     link_menu: Option<LinkMenuView>,
     drag_col_key: Option<String>,
     drag_col_start_x: f32,
@@ -314,7 +322,6 @@ pub struct MiruiApp {
     pending_bounds: Option<SavedWindow>,
     save_deadline: Option<Instant>,
     last_system_dark: bool,
-    toast_expired: bool,
 }
 
 #[model]
@@ -438,7 +445,9 @@ impl MiruiApp {
             pending_bounds: None,
             save_deadline: None,
             last_system_dark: system_dark,
-            toast_expired: false,
+            last_theme_poll: Instant::now(),
+            last_bounds_poll: Instant::now(),
+            resolved: skin,
             search: search.into(),
             token_name: token_name.into(),
             token_value: token_value.into(),
@@ -453,8 +462,7 @@ impl MiruiApp {
     }
 
     fn sync(&mut self) {
-        let system_dark = platform::system_dark();
-        self.last_system_dark = system_dark;
+        let system_dark = self.last_system_dark;
         let dark = match self.state.theme() {
             ThemePref::Dark => true,
             ThemePref::Light => false,
@@ -462,26 +470,22 @@ impl MiruiApp {
         };
         self.dark = dark;
         self.page = self.state.page;
-        let skin = gfs_skin::resolve(
+        let resolved = gfs_skin::resolve(
             self.state.settings.value.skin.as_str(),
             gfs_skin::ColorScheme::from_dark(dark),
-        )
-        .id
-        .to_owned();
+        );
+        let skin = resolved.id.to_owned();
         if self.skin != skin {
             self.skin = skin;
             self.queue_theme();
         }
+        self.resolved = resolved;
         self.nav_expanded = self.state.nav_expanded;
         self.details_shown = self.state.settings.value.details_shown;
         self.details_width = self.state.settings.value.details_width.round() as i32;
         self.font_scale = (self.state.settings.value.font_scale * 100.0).round() as i32;
         self.theme_mode = self.state.theme();
         self.concurrency = self.state.settings.value.concurrency;
-        let resolved = gfs_skin::resolve(
-            self.state.settings.value.skin.as_str(),
-            gfs_skin::ColorScheme::from_dark(dark),
-        );
         let shape = resolved.shape;
         self.panel_radius = shape.panel_radius.round() as i32;
         self.control_radius = shape.control_radius.round() as i32;
@@ -569,21 +573,13 @@ impl MiruiApp {
     }
 
     pub fn set_hover_token(&mut self, id: String, hovered: bool) {
-        let next = if hovered {
+        self.hover_token = if hovered {
             Some(id)
         } else if self.hover_token.as_deref() == Some(id.as_str()) {
             None
         } else {
             self.hover_token.clone()
         };
-        if next != self.hover_token {
-            self.hover_token = next;
-            self.touch();
-        }
-    }
-
-    pub fn hover_token_id(&self) -> Option<String> {
-        self.hover_token.clone()
     }
 
     pub fn pick_color(&self, _rev: u64, token: ColorToken) -> Color {
@@ -595,10 +591,7 @@ impl MiruiApp {
     }
 
     pub fn resolved_skin(&self) -> gfs_skin::ResolvedSkin {
-        gfs_skin::resolve(
-            self.state.settings.value.skin.as_str(),
-            gfs_skin::ColorScheme::from_dark(self.dark),
-        )
+        self.resolved
     }
 
     pub fn typing(&self) -> bool {
@@ -869,12 +862,17 @@ impl MiruiApp {
             .round() as i32
     }
 
+    pub fn row_height(&self) -> i32 {
+        row_height_for(self.font_scale)
+    }
+
     pub fn table_rows(&self) -> Vec<RowView> {
         let table = &self.state.table;
         let view_len = table.len();
-        let body_h = self.table_view_h.max(ROW_HEIGHT);
-        let first = (self.scroll_y.max(0) / ROW_HEIGHT) as usize;
-        let visible = (body_h as usize / ROW_HEIGHT as usize).max(1) + 2;
+        let row_h = self.row_height();
+        let body_h = self.table_view_h.max(row_h);
+        let first = (self.scroll_y.max(0) / row_h) as usize;
+        let visible = (body_h as usize / row_h as usize).max(1) + 2;
         let start = first.saturating_sub(2);
         let end = (first + visible + 2).min(view_len);
         let mut rows = Vec::with_capacity(end.saturating_sub(start));
@@ -922,7 +920,7 @@ impl MiruiApp {
     }
 
     pub fn table_content_height(&self) -> i32 {
-        self.state.view.len() as i32 * ROW_HEIGHT
+        self.state.view.len() as i32 * self.row_height()
     }
 
     pub fn on_table_scroll(&mut self, y: f32, x: f32) {
@@ -1159,11 +1157,6 @@ impl MiruiApp {
 
     pub fn set_menu_hover(&mut self, index: usize, sub: bool) {
         let index_i32 = index as i32;
-        let hover_changed = if sub {
-            self.menu_sub_hover != index_i32
-        } else {
-            self.menu_hover != index_i32 || self.menu_sub_hover != -1
-        };
         if sub {
             self.menu_sub_hover = index_i32;
         } else {
@@ -1173,7 +1166,7 @@ impl MiruiApp {
         let open_before = self.state.table_menu.as_ref().and_then(|m| m.open_sub);
         self.state.table_menu_hover(index, sub);
         let open_after = self.state.table_menu.as_ref().and_then(|m| m.open_sub);
-        if open_before != open_after || hover_changed {
+        if open_before != open_after {
             self.touch();
         }
     }
@@ -1193,14 +1186,6 @@ impl MiruiApp {
         self.menu_sub_hover = -1;
         self.link_hover = -1;
         self.touch();
-    }
-
-    pub fn menu_hover_index(&self) -> i32 {
-        self.menu_hover
-    }
-
-    pub fn menu_sub_hover_index(&self) -> i32 {
-        self.menu_sub_hover
     }
 
     pub fn link_menu(&self) -> Option<LinkMenuView> {
@@ -1292,39 +1277,23 @@ impl MiruiApp {
     }
 
     pub fn set_link_hover(&mut self, index: i32, hovered: bool) {
-        let next = if hovered {
+        self.link_hover = if hovered {
             index
         } else if self.link_hover == index {
             -1
         } else {
             self.link_hover
         };
-        if next != self.link_hover {
-            self.link_hover = next;
-            self.touch();
-        }
     }
 
     pub fn set_token_hover(&mut self, index: i32, hovered: bool) {
-        let next = if hovered {
+        self.token_hover = if hovered {
             index
         } else if self.token_hover == index {
             -1
         } else {
             self.token_hover
         };
-        if next != self.token_hover {
-            self.token_hover = next;
-            self.touch();
-        }
-    }
-
-    pub fn link_hover_index(&self) -> i32 {
-        self.link_hover
-    }
-
-    pub fn token_hover_index(&self) -> i32 {
-        self.token_hover
     }
 
     pub fn open_link_choices(&mut self, url: String, x: i32, y: i32) {
@@ -1889,15 +1858,11 @@ impl MiruiApp {
     // ---- 列宽拖拽与自适应 ----
 
     pub fn set_hover_edge(&mut self, index: i32) {
-        if self.hover_edge != index {
-            self.hover_edge = index;
-            self.touch();
-        }
+        self.hover_edge = index;
     }
 
     pub fn set_drag_col(&mut self, index: i32) {
         self.drag_col = index;
-        self.touch();
     }
 
     pub fn begin_column_drag(&mut self, key: String, index: i32, x: f32, width: i32) {
@@ -2183,17 +2148,13 @@ impl MiruiApp {
     }
 
     pub fn set_hover_row(&mut self, id: u64, hovered: bool) {
-        let next = if hovered {
+        self.hover_row = if hovered {
             Some(id)
         } else if self.hover_row == Some(id) {
             None
         } else {
             self.hover_row
         };
-        if next != self.hover_row {
-            self.hover_row = next;
-            self.touch();
-        }
     }
 
     pub fn has_menu(&self) -> bool {
@@ -2502,15 +2463,10 @@ impl MiruiApp {
         }
     }
 
-    pub fn tick_pending(&mut self) {
-        self.tick_pump();
-    }
-
     fn tick_pump(&mut self) {
         let mut changed = self.state.pump_events();
         let now = Instant::now();
         if self.state.expire_toast(now) {
-            self.toast_expired = true;
             changed = true;
         }
         let effects = self.state.take_effects();
@@ -2524,18 +2480,24 @@ impl MiruiApp {
     }
 
     pub fn save_window_now(&mut self, tracker: &WindowTracker) {
-        if let Some(bounds) = tracker.poll_bounds() {
+        if let Some(bounds) = self.pending_bounds.take() {
+            self.state.set_window_bounds(bounds);
+        } else if let Some(bounds) = tracker.poll_bounds() {
             self.state.set_window_bounds(bounds);
         }
+        self.save_deadline = None;
         self.state.save_settings();
     }
 
     pub fn tick(&mut self, tracker: &WindowTracker) {
         self.tick_pump();
         let now = Instant::now();
-        if let Some(bounds) = tracker.poll_bounds() {
-            self.pending_bounds = Some(bounds);
-            self.save_deadline = Some(now + Duration::from_millis(400));
+        if now.duration_since(self.last_bounds_poll) >= Duration::from_millis(250) {
+            self.last_bounds_poll = now;
+            if let Some(bounds) = tracker.poll_bounds() {
+                self.pending_bounds = Some(bounds);
+                self.save_deadline = Some(now + Duration::from_millis(400));
+            }
         }
         if let Some(deadline) = self.save_deadline
             && now >= deadline
@@ -2546,7 +2508,10 @@ impl MiruiApp {
             }
             self.save_deadline = None;
         }
-        if self.state.theme() == ThemePref::System {
+        if self.state.theme() == ThemePref::System
+            && now.duration_since(self.last_theme_poll) >= Duration::from_secs(1)
+        {
+            self.last_theme_poll = now;
             let dark = platform::system_dark();
             if dark != self.last_system_dark {
                 self.last_system_dark = dark;
@@ -2641,10 +2606,10 @@ fn key_name(physical: Option<PhysicalKey>) -> Option<&'static str> {
 // 让编译器确认 gfs_state 的排序结构在本端被使用。
 const _: fn(SortOrder) = |_| {};
 
-/// 主定时器：每 50ms 唤醒一帧，驱动事件泵与窗口状态同步。
-#[timer(every = 50)]
+/// 低频定时器：驱动运行时事件泵与 Toast 过期（避免空闲高频唤醒）。
+#[timer(every = 250)]
 pub fn app_tick(app: model!(MiruiApp)) {
-    app.tick_pending();
+    app.tick_pump();
 }
 
 /// 每帧系统：拉取运行时事件、过期 Toast、防抖保存窗口几何、同步系统明暗并派发焦点/主题/滚动命令。
@@ -2672,7 +2637,7 @@ pub fn app_sync_system(
                 entity,
                 ScrollOffset {
                     x: Fixed::ZERO,
-                    y: Fixed::from_int(index as i32 * ROW_HEIGHT),
+                    y: Fixed::from_int(index as i32 * app.row_height()),
                 },
             );
         }
@@ -2874,28 +2839,6 @@ pub fn row_select_event(app: model!(MiruiApp), id: u64) {
 #[event]
 pub fn row_hover_event(input: event!(HoverChanged), app: model!(MiruiApp), id: u64) {
     app.set_hover_row(id, input.hovered);
-}
-
-#[event]
-pub fn toggle_sync_event(
-    input: event!(mirui::ui::widgets::checkbox::Toggled),
-    app: model!(MiruiApp),
-    id: u64,
-    fork: bool,
-) {
-    if fork {
-        app.toggle_sync(id, input.now);
-    } else {
-        app.refresh();
-    }
-}
-
-#[event]
-pub fn select_all_event(
-    input: event!(mirui::ui::widgets::checkbox::Toggled),
-    app: model!(MiruiApp),
-) {
-    app.select_all_visible(input.now);
 }
 
 #[event]

@@ -55,7 +55,7 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                                 gap: 8,
                                 align: AlignItems::Center,
                                 border_radius: ${ app.menu_item_radius() },
-                                bg_color: ${ app.pick_color(app.rev(), if app.menu_hover_index() == row.index as i32 { theme::MENU_HOVER } else { theme::CLEAR }) }
+                                bg_color: ${ app.pick_color(app.rev(), if app.menu_hover() == row.index as i32 { theme::MENU_HOVER } else { theme::CLEAR }) }
                             ) {
                                 if row.item.icon >= 0 {
                                     View (
@@ -114,7 +114,7 @@ pub fn menu_overlay(app: model!(MiruiApp)) -> Entity {
                                     gap: 8,
                                     align: AlignItems::Center,
                                     border_radius: ${ app.menu_item_radius() },
-                                    bg_color: ${ app.pick_color(app.rev(), if app.menu_sub_hover_index() == row.index as i32 { theme::MENU_HOVER } else { theme::CLEAR }) }
+                                    bg_color: ${ app.pick_color(app.rev(), if app.menu_sub_hover() == row.index as i32 { theme::MENU_HOVER } else { theme::CLEAR }) }
                                 ) {
                                     if row.item.icon >= 0 {
                                         View (
@@ -181,7 +181,7 @@ pub fn link_menu_overlay(app: model!(MiruiApp)) -> Entity {
                             gap: 8,
                             align: AlignItems::Center,
                             border_radius: ${ app.menu_item_radius() },
-                            bg_color: ${ app.pick_color(app.rev(), if app.link_hover_index() == entry.0 { theme::MENU_HOVER } else { theme::CLEAR }) }
+                            bg_color: ${ app.pick_color(app.rev(), if app.link_hover() == entry.0 { theme::MENU_HOVER } else { theme::CLEAR }) }
                         ) {
                             Text (
                                 text: entry.1.label,

@@ -1,4 +1,4 @@
-//! 共享皮肤令牌到 mirui Theme 的桥接：3 套皮肤 × 2 种明暗共 6 个主题。
+//! 共享皮肤令牌到 mirui Theme 的桥接：与 gfs-skin 的全部皮肤 × 2 种明暗同步。
 
 use gfs_skin::{ColorScheme, ResolvedSkin, Rgba};
 use mirui::prelude::*;
@@ -254,6 +254,78 @@ const fn raw(name: &'static str) -> u64 {
     ColorTokenKey::from_str(name).raw()
 }
 
+const K_GFS_CANVAS: u64 = raw("gfs.canvas");
+const K_GFS_SURFACE1: u64 = raw("gfs.surface1");
+const K_GFS_SURFACE2: u64 = raw("gfs.surface2");
+const K_GFS_HAIRLINE: u64 = raw("gfs.hairline");
+const K_GFS_HAIRLINE_STRONG: u64 = raw("gfs.hairline_strong");
+const K_GFS_INK: u64 = raw("gfs.ink");
+const K_GFS_INK2: u64 = raw("gfs.ink2");
+const K_GFS_INK3: u64 = raw("gfs.ink3");
+const K_GFS_HOVER: u64 = raw("gfs.hover");
+const K_GFS_PRESS: u64 = raw("gfs.press");
+const K_GFS_CONTROL: u64 = raw("gfs.control");
+const K_GFS_CONTROL_HOVER: u64 = raw("gfs.control_hover");
+const K_GFS_ACCENT: u64 = raw("gfs.accent");
+const K_GFS_ACCENT_INK: u64 = raw("gfs.accent_ink");
+const K_GFS_ON_ACCENT: u64 = raw("gfs.on_accent");
+const K_GFS_ACTION: u64 = raw("gfs.action");
+const K_GFS_ON_ACTION: u64 = raw("gfs.on_action");
+const K_GFS_ACTION_HOVER: u64 = raw("gfs.action_hover");
+const K_GFS_ACTION_ACTIVE: u64 = raw("gfs.action_active");
+const K_GFS_DOT_OFF: u64 = raw("gfs.dot_off");
+const K_GFS_PAPER: u64 = raw("gfs.paper");
+const K_GFS_ON_PAPER: u64 = raw("gfs.on_paper");
+const K_GFS_PAPER_DOT_OFF: u64 = raw("gfs.paper_dot_off");
+const K_GFS_RED: u64 = raw("gfs.red");
+const K_GFS_OK: u64 = raw("gfs.ok");
+const K_GFS_WARN: u64 = raw("gfs.warn");
+const K_GFS_URGENT: u64 = raw("gfs.urgent");
+const K_GFS_ON_URGENT: u64 = raw("gfs.on_urgent");
+const K_GFS_FLYOUT: u64 = raw("gfs.flyout");
+const K_GFS_TIP: u64 = raw("gfs.tip");
+const K_GFS_SCRIM: u64 = raw("gfs.scrim");
+const K_GFS_SCROLL_THUMB: u64 = raw("gfs.scroll_thumb");
+const K_GFS_SCROLL_THUMB_HOVER: u64 = raw("gfs.scroll_thumb_hover");
+const K_GFS_CHOICE_TRACK: u64 = raw("gfs.choice_track");
+const K_GFS_CHOICE_PILL: u64 = raw("gfs.choice_pill");
+const K_GFS_CHOICE_PILL_TEXT: u64 = raw("gfs.choice_pill_text");
+const K_GFS_CHOICE_TEXT: u64 = raw("gfs.choice_text");
+const K_GFS_CHOICE_PILL_BORDER: u64 = raw("gfs.choice_pill_border");
+const K_GFS_INPUT_BG: u64 = raw("gfs.input_bg");
+const K_GFS_INPUT_BORDER: u64 = raw("gfs.input_border");
+const K_GFS_INPUT_FOCUS_BORDER: u64 = raw("gfs.input_focus_border");
+const K_GFS_NAV_SELECTED_BG: u64 = raw("gfs.nav_selected_bg");
+const K_GFS_NAV_SELECTED_FG: u64 = raw("gfs.nav_selected_fg");
+const K_GFS_NAV_SELECTED_BORDER: u64 = raw("gfs.nav_selected_border");
+const K_GFS_TOAST_BG: u64 = raw("gfs.toast_bg");
+const K_GFS_TOAST_FG: u64 = raw("gfs.toast_fg");
+const K_GFS_TOAST_BORDER: u64 = raw("gfs.toast_border");
+const K_GFS_MENU_BG: u64 = raw("gfs.menu_bg");
+const K_GFS_MENU_HOVER: u64 = raw("gfs.menu_hover");
+const K_GFS_AIR_ICE: u64 = raw("gfs.air_ice");
+const K_GFS_AIR_SILVER: u64 = raw("gfs.air_silver");
+const K_GFS_AIR_MINT: u64 = raw("gfs.air_mint");
+const K_GFS_LAYER: u64 = raw("gfs.layer");
+const K_GFS_LAYER_STRONG: u64 = raw("gfs.layer_strong");
+const K_GFS_RIM_TOP: u64 = raw("gfs.rim_top");
+const K_GFS_RIM_BOTTOM: u64 = raw("gfs.rim_bottom");
+const K_GFS_GLASS: u64 = raw("gfs.glass");
+const K_GFS_GLASS_STRONG: u64 = raw("gfs.glass_strong");
+const K_GFS_GLASS_HOVER: u64 = raw("gfs.glass_hover");
+const K_GFS_GLASS_PRESS: u64 = raw("gfs.glass_press");
+const K_GFS_GLASS_RIM_TOP: u64 = raw("gfs.glass_rim_top");
+const K_GFS_GLASS_RIM_BOTTOM: u64 = raw("gfs.glass_rim_bottom");
+const K_GFS_INK_RIM_TOP: u64 = raw("gfs.ink_rim_top");
+const K_GFS_INK_RIM_BOTTOM: u64 = raw("gfs.ink_rim_bottom");
+const K_GFS_JADE: u64 = raw("gfs.jade");
+const K_GFS_JADE_WASH: u64 = raw("gfs.jade_wash");
+const K_GFS_EMBER: u64 = raw("gfs.ember");
+const K_GFS_EMBER_WASH: u64 = raw("gfs.ember_wash");
+const K_GFS_SHADOW: u64 = raw("gfs.shadow");
+const K_GFS_SHADOW_STRONG: u64 = raw("gfs.shadow_strong");
+const K_GFS_CLEAR: u64 = raw("gfs.clear");
+
 /// 直接按解析后的皮肤色板解析令牌，避免为每次响应式取色重建整套 Theme。
 pub fn color_of(skin: &ResolvedSkin, token: ColorToken) -> Color {
     let p = skin.palette;
@@ -275,77 +347,77 @@ pub fn color_of(skin: &ResolvedSkin, token: ColorToken) -> Color {
         ColorToken::Error => p.urgent,
         ColorToken::Shadow => m.shadow,
         ColorToken::Custom(key) => match key.raw() {
-            k if k == raw("gfs.canvas") => p.canvas,
-            k if k == raw("gfs.surface1") => p.surface1,
-            k if k == raw("gfs.surface2") => p.surface2,
-            k if k == raw("gfs.hairline") => p.hairline,
-            k if k == raw("gfs.hairline_strong") => p.hairline_strong,
-            k if k == raw("gfs.ink") => p.ink,
-            k if k == raw("gfs.ink2") => p.ink2,
-            k if k == raw("gfs.ink3") => p.ink3,
-            k if k == raw("gfs.hover") => p.hover,
-            k if k == raw("gfs.press") => p.press,
-            k if k == raw("gfs.control") => p.control,
-            k if k == raw("gfs.control_hover") => p.control_hover,
-            k if k == raw("gfs.accent") => p.accent,
-            k if k == raw("gfs.accent_ink") => p.accent_ink,
-            k if k == raw("gfs.on_accent") => p.on_accent,
-            k if k == raw("gfs.action") => p.action,
-            k if k == raw("gfs.on_action") => p.on_action,
-            k if k == raw("gfs.action_hover") => p.action_hover,
-            k if k == raw("gfs.action_active") => p.action_active,
-            k if k == raw("gfs.dot_off") => p.dot_off,
-            k if k == raw("gfs.paper") => p.paper,
-            k if k == raw("gfs.on_paper") => p.on_paper,
-            k if k == raw("gfs.paper_dot_off") => p.paper_dot_off,
-            k if k == raw("gfs.red") => p.red,
-            k if k == raw("gfs.ok") => p.ok,
-            k if k == raw("gfs.warn") => p.warn,
-            k if k == raw("gfs.urgent") => p.urgent,
-            k if k == raw("gfs.on_urgent") => p.on_urgent,
-            k if k == raw("gfs.flyout") => p.flyout,
-            k if k == raw("gfs.tip") => p.tip,
-            k if k == raw("gfs.scrim") => p.scrim,
-            k if k == raw("gfs.scroll_thumb") => p.scroll_thumb,
-            k if k == raw("gfs.scroll_thumb_hover") => p.scroll_thumb_hover,
-            k if k == raw("gfs.choice_track") => c.choice_track,
-            k if k == raw("gfs.choice_pill") => c.choice_pill,
-            k if k == raw("gfs.choice_pill_text") => c.choice_pill_text,
-            k if k == raw("gfs.choice_text") => c.choice_text,
-            k if k == raw("gfs.choice_pill_border") => c.choice_pill_border,
-            k if k == raw("gfs.input_bg") => c.input_bg,
-            k if k == raw("gfs.input_border") => c.input_border,
-            k if k == raw("gfs.input_focus_border") => c.input_focus_border,
-            k if k == raw("gfs.nav_selected_bg") => c.nav_selected_bg,
-            k if k == raw("gfs.nav_selected_fg") => c.nav_selected_fg,
-            k if k == raw("gfs.nav_selected_border") => c.nav_selected_border,
-            k if k == raw("gfs.toast_bg") => c.toast_bg,
-            k if k == raw("gfs.toast_fg") => c.toast_fg,
-            k if k == raw("gfs.toast_border") => c.toast_border,
-            k if k == raw("gfs.menu_bg") => c.menu_bg,
-            k if k == raw("gfs.menu_hover") => c.menu_hover,
-            k if k == raw("gfs.air_ice") => m.air_ice,
-            k if k == raw("gfs.air_silver") => m.air_silver,
-            k if k == raw("gfs.air_mint") => m.air_mint,
-            k if k == raw("gfs.layer") => m.layer,
-            k if k == raw("gfs.layer_strong") => m.layer_strong,
-            k if k == raw("gfs.rim_top") => m.rim_top,
-            k if k == raw("gfs.rim_bottom") => m.rim_bottom,
-            k if k == raw("gfs.glass") => m.glass,
-            k if k == raw("gfs.glass_strong") => m.glass_strong,
-            k if k == raw("gfs.glass_hover") => m.glass_hover,
-            k if k == raw("gfs.glass_press") => m.glass_press,
-            k if k == raw("gfs.glass_rim_top") => m.glass_rim_top,
-            k if k == raw("gfs.glass_rim_bottom") => m.glass_rim_bottom,
-            k if k == raw("gfs.ink_rim_top") => m.ink_rim_top,
-            k if k == raw("gfs.ink_rim_bottom") => m.ink_rim_bottom,
-            k if k == raw("gfs.jade") => m.jade,
-            k if k == raw("gfs.jade_wash") => m.jade_wash,
-            k if k == raw("gfs.ember") => m.ember,
-            k if k == raw("gfs.ember_wash") => m.ember_wash,
-            k if k == raw("gfs.shadow") => m.shadow,
-            k if k == raw("gfs.shadow_strong") => m.shadow_strong,
-            k if k == raw("gfs.clear") => Rgba {
+            k if k == K_GFS_CANVAS => p.canvas,
+            k if k == K_GFS_SURFACE1 => p.surface1,
+            k if k == K_GFS_SURFACE2 => p.surface2,
+            k if k == K_GFS_HAIRLINE => p.hairline,
+            k if k == K_GFS_HAIRLINE_STRONG => p.hairline_strong,
+            k if k == K_GFS_INK => p.ink,
+            k if k == K_GFS_INK2 => p.ink2,
+            k if k == K_GFS_INK3 => p.ink3,
+            k if k == K_GFS_HOVER => p.hover,
+            k if k == K_GFS_PRESS => p.press,
+            k if k == K_GFS_CONTROL => p.control,
+            k if k == K_GFS_CONTROL_HOVER => p.control_hover,
+            k if k == K_GFS_ACCENT => p.accent,
+            k if k == K_GFS_ACCENT_INK => p.accent_ink,
+            k if k == K_GFS_ON_ACCENT => p.on_accent,
+            k if k == K_GFS_ACTION => p.action,
+            k if k == K_GFS_ON_ACTION => p.on_action,
+            k if k == K_GFS_ACTION_HOVER => p.action_hover,
+            k if k == K_GFS_ACTION_ACTIVE => p.action_active,
+            k if k == K_GFS_DOT_OFF => p.dot_off,
+            k if k == K_GFS_PAPER => p.paper,
+            k if k == K_GFS_ON_PAPER => p.on_paper,
+            k if k == K_GFS_PAPER_DOT_OFF => p.paper_dot_off,
+            k if k == K_GFS_RED => p.red,
+            k if k == K_GFS_OK => p.ok,
+            k if k == K_GFS_WARN => p.warn,
+            k if k == K_GFS_URGENT => p.urgent,
+            k if k == K_GFS_ON_URGENT => p.on_urgent,
+            k if k == K_GFS_FLYOUT => p.flyout,
+            k if k == K_GFS_TIP => p.tip,
+            k if k == K_GFS_SCRIM => p.scrim,
+            k if k == K_GFS_SCROLL_THUMB => p.scroll_thumb,
+            k if k == K_GFS_SCROLL_THUMB_HOVER => p.scroll_thumb_hover,
+            k if k == K_GFS_CHOICE_TRACK => c.choice_track,
+            k if k == K_GFS_CHOICE_PILL => c.choice_pill,
+            k if k == K_GFS_CHOICE_PILL_TEXT => c.choice_pill_text,
+            k if k == K_GFS_CHOICE_TEXT => c.choice_text,
+            k if k == K_GFS_CHOICE_PILL_BORDER => c.choice_pill_border,
+            k if k == K_GFS_INPUT_BG => c.input_bg,
+            k if k == K_GFS_INPUT_BORDER => c.input_border,
+            k if k == K_GFS_INPUT_FOCUS_BORDER => c.input_focus_border,
+            k if k == K_GFS_NAV_SELECTED_BG => c.nav_selected_bg,
+            k if k == K_GFS_NAV_SELECTED_FG => c.nav_selected_fg,
+            k if k == K_GFS_NAV_SELECTED_BORDER => c.nav_selected_border,
+            k if k == K_GFS_TOAST_BG => c.toast_bg,
+            k if k == K_GFS_TOAST_FG => c.toast_fg,
+            k if k == K_GFS_TOAST_BORDER => c.toast_border,
+            k if k == K_GFS_MENU_BG => c.menu_bg,
+            k if k == K_GFS_MENU_HOVER => c.menu_hover,
+            k if k == K_GFS_AIR_ICE => m.air_ice,
+            k if k == K_GFS_AIR_SILVER => m.air_silver,
+            k if k == K_GFS_AIR_MINT => m.air_mint,
+            k if k == K_GFS_LAYER => m.layer,
+            k if k == K_GFS_LAYER_STRONG => m.layer_strong,
+            k if k == K_GFS_RIM_TOP => m.rim_top,
+            k if k == K_GFS_RIM_BOTTOM => m.rim_bottom,
+            k if k == K_GFS_GLASS => m.glass,
+            k if k == K_GFS_GLASS_STRONG => m.glass_strong,
+            k if k == K_GFS_GLASS_HOVER => m.glass_hover,
+            k if k == K_GFS_GLASS_PRESS => m.glass_press,
+            k if k == K_GFS_GLASS_RIM_TOP => m.glass_rim_top,
+            k if k == K_GFS_GLASS_RIM_BOTTOM => m.glass_rim_bottom,
+            k if k == K_GFS_INK_RIM_TOP => m.ink_rim_top,
+            k if k == K_GFS_INK_RIM_BOTTOM => m.ink_rim_bottom,
+            k if k == K_GFS_JADE => m.jade,
+            k if k == K_GFS_JADE_WASH => m.jade_wash,
+            k if k == K_GFS_EMBER => m.ember,
+            k if k == K_GFS_EMBER_WASH => m.ember_wash,
+            k if k == K_GFS_SHADOW => m.shadow,
+            k if k == K_GFS_SHADOW_STRONG => m.shadow_strong,
+            k if k == K_GFS_CLEAR => Rgba {
                 r: 0,
                 g: 0,
                 b: 0,
@@ -362,14 +434,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn registers_three_skins_times_two_schemes() {
+    fn registers_every_shared_skin_times_two_schemes() {
         let mut ids = std::collections::BTreeSet::new();
         for spec in gfs_skin::skins() {
             for scheme in [ColorScheme::Light, ColorScheme::Dark] {
                 assert!(ids.insert(theme_id(spec.id, scheme)));
             }
         }
-        assert_eq!(ids.len(), 6);
+        assert_eq!(ids.len(), gfs_skin::skins().len() * 2);
         assert!(ids.contains("gfs-default-dark"));
         assert!(ids.contains("gfs-nothing-light"));
         assert!(ids.contains("gfs-apple-dark"));

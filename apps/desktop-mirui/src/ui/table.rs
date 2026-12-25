@@ -8,7 +8,7 @@ use mirui::ui::IgnoreHitTest;
 use mirui::ui::widgets::{ParagraphStyle, TextAlign, TextOverflow};
 
 use crate::app::{
-    HEADER_HEIGHT, MiruiApp, ROW_HEIGHT, details_drag_cancel, details_drag_end, details_drag_move,
+    HEADER_HEIGHT, MiruiApp, details_drag_cancel, details_drag_end, details_drag_move,
     details_drag_start, header_drag_cancel, header_drag_end, header_drag_move, header_drag_start,
     header_hover_event, header_pointer_down, header_reorder_cancel, header_reorder_end,
     header_reorder_move, header_reorder_start, header_tap, row_hover_event, row_pointer_down,
@@ -439,9 +439,9 @@ fn table_body(app: model!(MiruiApp)) -> Entity {
                     Row (
                         position: Position::Absolute,
                         left: 0,
-                        top: row.index as i32 * ROW_HEIGHT,
+                        top: ${ row.index as i32 * app.row_height() },
                         width: ${ Dimension::px(app.total_columns_width().max(1)) },
-                        height: ROW_HEIGHT,
+                        height: ${ app.row_height() },
                         align: AlignItems::Center,
                         bg_color: ${ if row.active { app.accent_soft() } else if row.selected || app.hover_row() == Some(row.id) { app.hover_color() } else { Color::rgba(0, 0, 0, 0) } }
                     ) {
@@ -458,7 +458,7 @@ fn table_body(app: model!(MiruiApp)) -> Entity {
                                 "select" => {
                                     Row (
                                         width: ${ Dimension::px(col.width) },
-                                        height: ROW_HEIGHT,
+                                        height: ${ app.row_height() },
                                         shrink: 0,
                                         align: AlignItems::Center,
                                         justify: JustifyContent::Center
@@ -488,7 +488,7 @@ fn table_body(app: model!(MiruiApp)) -> Entity {
                                 _ => {
                                     Row (
                                         width: ${ Dimension::px(col.width) },
-                                        height: ROW_HEIGHT,
+                                        height: ${ app.row_height() },
                                         shrink: 0,
                                         clip_children: true,
                                         padding: (10, 0),
@@ -633,7 +633,7 @@ fn cell_content(
     let homepage_url_tap = homepage_url.clone();
     let homepage_url_menu = homepage_url.clone();
     ui! {
-        Row (grow: 1, min_width: 0, height: ROW_HEIGHT, align: AlignItems::Center) {
+        Row (grow: 1, min_width: 0, height: ${ app.row_height() }, align: AlignItems::Center) {
             Text (
                 text: homepage,
                 width: Dimension::FULL,

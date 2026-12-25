@@ -547,3 +547,83 @@ fn switching_to_apple_skin_repaints_backdrop_and_sidebar() {
     let sidebar = (300usize * 1180 + 20) * 4;
     assert_ne!(before[sidebar..sidebar + 3], after[sidebar..sidebar + 3]);
 }
+
+#[test]
+fn table_virtualizes_visible_rows_during_scroll() {
+    let (mut app, model) = headless_app(Page::Repos);
+    assert_eq!(model.view_len(), 416);
+    let initial = model.table_rows();
+    assert!(initial.len() <= 24, "only visible rows: {}", initial.len());
+    for _ in 0..8 {
+        input(
+            &mut app,
+            [InputEvent::Wheel {
+                x: Fixed::from_int(500),
+                y: Fixed::from_int(500),
+                dx: Fixed::ZERO,
+                dy: Fixed::from_int(-240),
+            }],
+        );
+        assert!(model.table_rows().len() <= 24);
+    }
+    assert!(model.scroll_y() > 0);
+    assert!(model.vertical_scroll_thumb().1 >= 24);
+}
+
+#[test]
+fn home_end_page_keys_and_focus_shortcuts() {
+    let (mut app, model) = headless_app(Page::Repos);
+    let ctrl = KeyModifiers {
+        control: true,
+        shift: false,
+        alt: false,
+        meta: false,
+    };
+    model.handle_key(Some(PhysicalKey::KeyF), ctrl, true, None);
+    assert!(
+        model.wants_focus_search(),
+        "Ctrl+F should request search focus"
+    );
+    model.clear_focus_search();
+    model.handle_key(
+        Some(PhysicalKey::Slash),
+        KeyModifiers::default(),
+        true,
+        None,
+    );
+    assert!(model.wants_focus_search(), "/ should request search focus");
+    model.clear_focus_search();
+
+    input(&mut app, [key(Some(PhysicalKey::Home), 0, false, false)]);
+    let first = model.detail_id();
+    assert_ne!(first, 0, "Home should select the first row");
+    input(&mut app, [key(Some(PhysicalKey::End), 0, false, false)]);
+    let last = model.detail_id();
+    assert_ne!(last, first, "End should select the last row");
+    input(&mut app, [key(Some(PhysicalKey::PageUp), 0, false, false)]);
+    assert_ne!(model.detail_id(), last, "PageUp should move up by a page");
+    input(&mut app, [key(Some(PhysicalKey::Home), 0, false, false)]);
+    assert_eq!(model.detail_id(), first);
+}
+
+#[test]
+fn dialog_backdrop_and_token_menu_outside_click_dismiss() {
+    let (mut app, model) = headless_app(Page::Tokens);
+    model.open_delete_token("fixture-token");
+    app.render_dirty().unwrap();
+    assert!(model.dialog().is_some(), "delete dialog should open");
+    click(&mut app, 600, 620, PointerButton::Primary);
+    assert!(
+        model.dialog().is_none(),
+        "backdrop click should close dialog"
+    );
+
+    model.toggle_token_menu();
+    app.render_dirty().unwrap();
+    assert!(model.token_menu_open());
+    click(&mut app, 500, 420, PointerButton::Primary);
+    assert!(
+        !model.token_menu_open(),
+        "outside click should close token menu"
+    );
+}

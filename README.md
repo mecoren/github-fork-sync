@@ -1,6 +1,6 @@
 # GitHub Fork Sync
 
-把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机；egui / Dioxus Native / iced / Slint / CPUI / Rune / Flutter 直接使用 `gfs-state`，Compose / React Native 经 `gfs-bridge` / `gfs-ffi` 复用同一状态机；桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
+把个人 Fork 的默认分支批量同步到上游最新提交的多端工具。GPUI 桌面端是功能与视觉基准，GPUI / Tauri 端共用 `gfs-session` 状态机；egui / Dioxus Native / iced / Slint / CPUI / Rune / mirui / Flutter 直接使用 `gfs-state`，Compose / React Native 经 `gfs-bridge` / `gfs-ffi` 复用同一状态机；桌面各端共享同一份设置与 Token 数据，移动端使用各自应用沙盒。
 
 ## 应用一览
 
@@ -15,6 +15,7 @@
 | GitHub Fork Sync Slint 桌面端 | Rust + Slint 1.19.1 | `apps/desktop-slint` | `github-fork-sync-slint` | `github-fork-sync-slint.exe` |
 | GitHub Fork Sync CPUI 桌面端 | Rust + CPUI 0.1.4（CPU 立即模式，无 GPU/WebView） | `apps/desktop-cpui` | `github-fork-sync-cpui` | `github-fork-sync-cpui.exe` |
 | GitHub Fork Sync Rune 桌面端 | Rust + Rune（dev `62eb9134`，GPU 自绘） | `apps/desktop-rune` | `github-fork-sync-rune` | `github-fork-sync-rune.exe` |
+| GitHub Fork Sync mirui 桌面端 | Rust + mirui 0.64.0（WGPU，保留式 ECS UI） | `apps/desktop-mirui` | `github-fork-sync-mirui` | `github-fork-sync-mirui.exe` |
 | GitHub Fork Sync Compose 多端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | `apps/multi-compose` | `ai.githubforksync.compose` | `GitHubForkSync.exe`（Windows）/ `composeApp-release-unsigned.apk`（Android） |
 | GitHub Fork Sync Compose 移动端 | Kotlin 2.5.0 + Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | `apps/mobile-cmp` | `ai.githubforksync.mobile` | `github-fork-sync-mobile-<version>-android.apk` / `.aab`（Android） |
 | GitHub Fork Sync React Native 移动端 | React Native 0.88.1 + React 19 / TypeScript（同步 TurboModule + Rust C ABI） | `apps/mobile-rn` | `github-fork-sync-rn` | `app-release.apk`（Android）/ iOS App |
@@ -41,6 +42,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Slint 1.19.1 | femtovg / 软件渲染 | `gfs-state` | 声明式 UI；按 GPL-3.0 使用；无 OpenGL 时可用 `SLINT_BACKEND=winit-software` 兜底 |
 | CPUI 0.1.4 | CPU 软件渲染 | `gfs-state` | 立即模式，不依赖 GPU / WebView；vendor 补丁公开 `TextInput::bare` |
 | Rune（dev 62eb9134） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；接入共享 `gfs-skin`（默认 / Nothing / Apple），Apple 皮肤采用受 Apple iOS 26 启发的「空气感玻璃」设计语言；自绘标题栏支持 Windows 11 Snap Layouts，DWM Mica 可用 |
+| mirui 0.64.0 | wgpu（WGPU 原生桌面窗口） | `gfs-state` | crates.io 最新版；保留式 ECS + 脏区重绘；内嵌 Geist（拉丁）+ MiSans（中文与符号，7,551 字符）MIRX 字体；接入共享 `gfs-skin`（默认 / Nothing / Apple），Apple 皮肤以空气渐变网格、悬浮玻璃侧栏/胶囊搜索与 26px 圆角近似「空气感玻璃」；支持字号缩放 100% / 110% / 125%，表格虚拟滚动 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 原生组件与 OS4 玻璃顶栏/胶囊底栏、左右滑动切页、主题与外观设置；后台线程初始化 + 500 行 `LazyColumn` |
@@ -61,6 +63,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 - Compose 端：JDK **25**（SaltUI 3.1.0 的 JVM 产物是 class file 69）、Gradle wrapper 9.8.1（首次运行自动下载）、Android SDK Platform 37.1 + NDK（Android 构建）、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）
 - mobile-cmp 端：JDK **25**、Android SDK Platform **37.2**（Miuix 0.9.5-rc06 要求 compileSdk 37.2）+ build-tools 37 + NDK、Rust Android targets（`aarch64-linux-android`、`x86_64-linux-android`）；Gradle wrapper 9.9.4；使用 Miuix 0.9.5-rc06（`miuix-ui` / `miuix-preference` / `miuix-glass` / `miuix-blur` / `miuix-material` / `miuix-icons-symbol`）
 - React Native 端：Node.js ≥ 22.11（本机 24）、JDK 17（Gradle 插件要求）、Android SDK 37 + NDK 27.1 + CMake 3.22.1；iOS 需 macOS + Xcode + CocoaPods。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
+- mirui 端：Rust 1.100 + MSVC；WGPU 原生桌面渲染（需要可用的 DirectX 12 / Vulkan 图形适配器），无需 WebView2、Node.js 或安装系统字体（Geist / MiSans 以 MIRX 内嵌）
 - nsh 端：Windows 开发只需 Rust；Android / iOS 打包需要官方 `nsh` ≥ 0.10.1 发布包（`nsh-windows-x86_64.zip`，含 `bin/nsh.exe` 与预编译运行时；仅 `cargo install nsh-cli` 不含 Android 运行时；CLI、`nsh-core`/`nsh-base`/`nsh-platform-windows` 版本必须一致为 0.10.1）、Android SDK + JDK（Android）或 macOS + Xcode（iOS）。首次 Android 构建前执行 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`。
 
 Flutter 依赖首次拉取使用国内镜像（`pub.flutter-io.cn`）；若需要重新下载引擎产物：
@@ -140,6 +143,43 @@ Rune 为 pre-release，依赖固定到 `dev` 提交 `62eb9134`（2026-12-22）�
 `Cargo.toml` 的 `rune` rev 并重跑 `cargo check --workspace`。`apps/desktop-rune` 关闭了
 Rune 默认特性，必须显式保留 `virtual-list`（否则 `virtual_rows` 编译为空桩、表格不显示行）；
 验证用 `--features rune-tooling` 重新开启 `--snap`/`--tree`/`--script`。
+
+### mirui
+
+```powershell
+# 仓库根目录
+cargo run -p github-fork-sync-mirui
+
+# 演示模式（无需 Token，500 行模拟仓库）
+cargo run -p github-fork-sync-mirui -- --fixture --theme dark --page repos
+
+# 指定页面与主题
+cargo run -p github-fork-sync-mirui -- --page tokens --theme light
+
+# 应用目录
+cd apps/desktop-mirui
+cargo run -- --fixture
+```
+
+参数与 GPUI 一致：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`；`--opaque-window`
+可共用启动脚本。mirui 端使用 crates.io 最新版 **mirui 0.64.0**（`mirx` 0.64.0、WGPU 后端），
+采用保留式 ECS + 脏区重绘并复用 `gfs-state` 状态机；内嵌 Geist（拉丁）与 MiSans（中文与符号，
+7,551 个映射字符）MIRX 字体，字体覆盖由 `tests/font_coverage.rs` 校验。接入共享 `gfs-skin` 的
+「默认 / Nothing / Apple」皮肤：Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言
+（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏与胶囊搜索/圆钮，只借鉴色彩、字体、圆角与排版规范，
+不使用 Apple 商标、Logo 或业务素材），Default / Nothing 使用不透明表面。设置页可切换皮肤、外观、
+字号（100% / 110% / 125%）、并发与外部链接，表格行高与指标带高度随字号等比缩放。
+与 GPUI 共用 `%APPDATA%\github-fork-sync\settings.json` 与 `tokens.dat`（窗口几何、列布局、
+详情宽、起始页均互通），支持 `GFS_CONFIG_DIR` / `GFS_LOG_DIR` 覆盖目录。
+
+```powershell
+# 无头交互回归（16 项）、字体覆盖校验与模型单测
+cargo test -p github-fork-sync-mirui
+
+# 生成三皮肤 × 明暗 × 三页、菜单/对话框/空态与多尺寸/字号缩放巡检截图
+# 输出到 .tmp/mirui-shots/*.ppm（已被 .gitignore 忽略）
+cargo test -p github-fork-sync-mirui --test visual_snapshots -- --ignored
+```
 
 ### Tauri
 
@@ -439,6 +479,7 @@ cargo build
 cargo build -p github-fork-sync-dioxus
 cargo build -p github-fork-sync-cpui
 cargo build -p github-fork-sync-rune
+cargo build -p github-fork-sync-mirui
 cargo build -p github-fork-sync-iced
 cargo build -p github-fork-sync-egui
 cargo build -p github-fork-sync-slint
@@ -497,6 +538,10 @@ cargo build -p github-fork-sync-cpui --release
 # Rune
 cargo build -p github-fork-sync-rune --release
 # 产物：target/release/github-fork-sync-rune.exe
+
+# mirui
+cargo build -p github-fork-sync-mirui --release
+# 产物：target/release/github-fork-sync-mirui.exe
 
 # nsh（Windows）
 cargo build -p multi-nsh --release
@@ -692,6 +737,7 @@ iOS 需要 macOS + Xcode（Flutter / RN / nsh 三端），本轮未纳入 CI/Rel
 - nsh：Windows 端使用 Win32 + Direct2D/DirectWrite 与 nsh 自绘标题栏，原生 46×32 caption 提供 Windows 11 贴靠布局；窗口始终使用不透明 `window-bg`（GPUI 的 Mica 被主题背景覆盖，两端亮/暗背景逐像素一致），`--opaque-window` 可共用启动脚本但对 nsh 无额外效果。表格列宽拖拽与列顺序拖拽均已实现，图标悬停动效与 GPUI 一致。Android 使用移动端布局（安全区顶栏、底部导航、单列仓库列表、全屏详情）与 Android Keystore 保护的 Token 存储；iOS 需 macOS + Xcode，本轮未构建验证。
 - Rune：自绘标题栏使用 `Titlebar::new(60).controls(false)` 并按「空气感玻璃」重排（透明标题栏、悬浮玻璃侧栏、26pt 内容卡片、主题蓝主操作与中性 surface-2 选中胶囊），保留系统缩放边缘、Aero Snap、Alt+Space 与右键系统菜单；通过 Win32 子类化把最大化按钮命中为 `HTMAXBUTTON`（右侧 inset 54 = 右边距 12 + 关闭 36 + 间距 6），Windows 11 Snap Layouts 浮出与最大化/还原点击均可用。滚轮显式对齐 GPUI 的 100px/格、Chromium 曲线与 6–12 帧（175% DPI 下单格约少 1 帧）；滚动条轨道空白单击翻页，列换位显示插入线。文本使用 DirectWrite 模式，系统字体栈为 Segoe UI Variable / Microsoft YaHei UI。
 - Tauri：使用最新稳定版 Tauri 2.13.1 / tauri-build 2.8.1 / CLI 2.13.1；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（画布带、选框、尺寸标签、多人光标、产品图标块、UI3 分段、黑色胶囊主按钮、铺满画布页；只借鉴色彩、字体、圆角与排版语言，不使用 Figma 商标、Logo 或业务素材），视觉不再与 GPUI 逐像素对齐；功能、快捷键与信息架构仍与 GPUI 基准一致。
+- mirui：使用 crates.io 最新版 mirui 0.64.0（WGPU 保留式渲染，无 WebView）；窗口最小 980×640，内嵌 Geist / MiSans MIRX 字体；字号缩放为 100% / 110% / 125%，行高与指标带等比缩放，列宽保持像素宽度（窄窗口通过横向滚动查看其余列）；`--opaque-window` 可共用启动脚本；Apple 皮肤以空气渐变网格、悬浮玻璃与 26px 圆角近似背景模糊材质，Default / Nothing 为不透明表面。
 - CI / Release：当前只构建 Windows 桌面与 Android APK；iOS 需 macOS + Xcode，未纳入本轮流水线，手动构建方式见上文「启动」「编译与检查」「构建（生产）」章节。
 - 签名：Windows 产物未做代码签名；Android APK 使用仓库内公开 debug keystore 签名，仅用于安装验证，正式分发需替换 release keystore。
 
@@ -825,6 +871,7 @@ apps/               前端 UI 应用
   desktop-slint/      Slint 桌面端
   desktop-cpui/       CPUI 桌面端（CPU 立即模式，自绘 GPUI 等价控件）
   desktop-rune/       Rune 桌面端（Rune dev 提交，自绘 GPU/IME/标题栏）
+  desktop-mirui/      mirui 桌面端（mirui 0.64.0 + WGPU，保留式 ECS UI，内嵌 Geist/MiSans MIRX 字体）
   multi-flutter/      Flutter 多端（Windows / Android / iOS）
     lib/src/ui/desktop/   桌面三栏：标题栏、导航、表格、详情、页面
     lib/src/ui/tablet/    平板双栏
@@ -856,6 +903,7 @@ prd/                需求与设计文档
   desktop-dioxus-parity/ Dioxus 桌面端的需求与设计
   desktop-cpui-parity/   CPUI 桌面端的需求、设计与验证记录
   desktop-rune-parity/   Rune 桌面端的需求、设计与验收记录
+  desktop-mirui/         mirui 桌面端的需求、设计、执行计划与验证记录
   tauri-desktop/         Tauri 桌面端的需求与设计
   desktop-tauri-figma/   Tauri 桌面端最新 Tauri + Figma-inspired 界面重设计的需求、设计与验证记录
   multi-flutter-parity/  Flutter 多端的需求、设计与验证记录

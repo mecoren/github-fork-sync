@@ -45,7 +45,20 @@ fn save(app: &mut TestApp, name: &str) {
 }
 
 fn build(page: Page, skin: &str, dark: bool) -> (TestApp, Model) {
-    let surface = FramebufSurface::headless(1180, 760);
+    build_sized(1180, 760, page, skin, dark, 1.0, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_sized(
+    width: u16,
+    height: u16,
+    page: Page,
+    skin: &str,
+    dark: bool,
+    scale: f32,
+    nav_expanded: bool,
+) -> (TestApp, Model) {
+    let surface = FramebufSurface::headless(width, height);
     let mut app = App::builder(surface)
         .config(AppConfig::default().event_capacity(event_capacity()))
         .without_clock()
@@ -62,6 +75,8 @@ fn build(page: Page, skin: &str, dark: bool) -> (TestApp, Model) {
         } else {
             ThemePref::Light
         },
+        font_scale: scale,
+        nav_expanded,
         ..Default::default()
     };
     let (runtime, rx) = AppRuntime::new().unwrap();
@@ -210,4 +225,18 @@ fn capture_all_pages_and_states() {
         app.render_dirty().unwrap();
         save(&mut app, &format!("{tag}-tokens-empty"));
     }
+
+    // 尺寸 / 字号缩放 / 收起导航布局巡检。
+    let (mut app, _model) = build_sized(980, 640, Page::Repos, "default", true, 1.0, true);
+    save(&mut app, "layout-980x640-repos");
+    let (mut app, _model) = build_sized(980, 640, Page::Repos, "default", true, 1.0, false);
+    save(&mut app, "layout-980x640-rail");
+    let (mut app, _model) = build_sized(1600, 900, Page::Repos, "default", true, 1.0, true);
+    save(&mut app, "layout-1600x900-repos");
+    let (mut app, _model) = build_sized(1180, 760, Page::Repos, "default", false, 1.25, true);
+    save(&mut app, "layout-scale125-default-repos");
+    let (mut app, _model) = build_sized(1180, 760, Page::Tokens, "apple", false, 1.25, true);
+    save(&mut app, "layout-scale125-apple-tokens");
+    let (mut app, _model) = build_sized(1180, 760, Page::Repos, "nothing", true, 1.25, true);
+    save(&mut app, "layout-scale125-nothing-repos");
 }
