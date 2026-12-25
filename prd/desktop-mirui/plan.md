@@ -84,3 +84,25 @@ cargo run -p github-fork-sync-mirui -- --fixture --theme dark --page repos
 - mirui 无内置 TextInput 掩码/清除：用「失焦遮罩文案 + 聚焦原文 + 右侧显隐/清除按钮」实现，不改变底层文本编辑与 IME 行为。
 - 页面切换动效使用 mirui 原生 `enter:` Presence（160ms tween 淡入上浮），由 `MotionPolicy::Reduced` 在系统关闭动画时自动瞬时。
 - 性能以 mirui 的保留式模型为准：避免在高频悬停路径递增全局 `rev` 导致表格重建；系统探测移入低频节流。
+
+## 7. 执行记录（2026-12-25）
+
+| 阶段 | 提交 | 内容 | 验证 |
+|---|---|---|---|
+| 计划 | `392edf6` | 新增三阶段执行计划与功能基准对照矩阵 | 文档评审 |
+| P1 基线 | `bf4a342` | 三页功能基线；以 MiSans Regular 重烘焙完整 MIRX 字体（7,551 映射字符 / 7,767 字形，10px/12px 灰度 + 24px SDF 15–48ppem） | `font_coverage` 通过 |
+| P1 | `9d3ad75` | 功能对齐：事件容量 64 修复快速输入丢字；搜索框清空/键帽/描边；自绘表头与行 checkbox（半选态）、空态、列换位指示线、列宽 Fit、纵/横滚动条；详情中间滚动 + 固定操作区 + 链接右键 + 拖宽 300–560/双击复位；菜单悬停与勾选；Token 掩码/显隐/清除/编辑/删除；设置即时生效；窗口 bounds 校验/恢复/退出冲刷；页面 160ms 入场（减少动效时瞬时） | 14 项无头交互测试 + 三皮肤明暗截图 |
+| P2 | `2564c98` | UI 优化：Nothing 点阵数字/反白指标/点阵空态；Apple 空气网格底/玻璃侧栏/玻璃胶囊搜索/26px 圆角；菜单/对话框/Toast 动效与悬停；修复 Toast 遮挡、详情底部裁切、浅色空态不可见 | 39 张快照 + 人工巡检 |
+| P3 | `b99ee5a` | 性能优化：`ResolvedSkin` 解析缓存、71 个自定义 token 编译期键常量、悬停/拖拽走观察字段不再递增 `rev` 重建表、定时器 50→250ms、系统明暗 1s / 窗口几何 250ms 节流 + 400ms 防抖、退出冲刷 bounds；`table_rows` 可视切片 ±2，行高与指标带随字号缩放；清理未用事件；新增 Home/End/PageUp 与焦点快捷键、对话框遮罩/菜单外部点击关闭测试；README 补 mirui 条目 | 5 单元 + 1 字体覆盖 + 16 无头交互通过；980×640、1600×900、125% 巡检并修复指标卡裁切与两行重叠 |
+| P3 补 | `dac8cdd` | 修复 WGPU 桌面事件循环 `ControlFlow::Poll` 空闲空转：`AppBuilder::max_fps(60)` 启用 mirui 帧率节拍 | release 空闲 CPU 5s 采样 4844ms → 328ms（−93%），两轮烟测退出码 0、设置与窗口 bounds 正常写回 |
+| 文档 | 本提交 | 校验结果与已知边界记录 | — |
+
+### 验证结果
+
+- `cargo fmt --check`：通过（并行改动出现前）；`cargo fmt -p github-fork-sync-mirui --check`：通过。
+- `cargo clippy -p github-fork-sync-mirui --all-targets`：通过，无警告。
+- `cargo test -p github-fork-sync-mirui`：22 通过 / 0 失败 / 1 忽略（`visual_snapshots`，`--ignored` 生成 39 张 `.ppm` 快照）。
+- `cargo build -p github-fork-sync-mirui --release`：通过，产物 `target/release/github-fork-sync-mirui.exe`（25,334,784 字节）。
+- WGPU 实机烟测（`GFS_CONFIG_DIR` / `GFS_LOG_DIR` 隔离）：默认皮肤 repos 与 Apple + 125% 字号 tokens 两轮均正常启动/优雅退出（退出码 0），`settings.json` 写回窗口 bounds（1196×799 外框）与设置；日志无 mirui 告警。
+- 布局巡检：1180×760（100%）、980×640（展开/收起导航）、1600×900、125%（默认 / Nothing / Apple）截图核对通过。
+- 并行改动说明：验证期间工作区出现另一并行会话的未提交改动（`crates/gfs-skin` 新增 figma 皮肤、`apps/desktop-gpui/src/**`），workspace 级 `cargo clippy --workspace --all-targets` / `cargo test --workspace` 被该未完成改动阻塞（`github-fork-sync-gpui` 引用尚未导出的 `FigmaTokens`），不属于本任务提交范围；mirui 在该状态下通过全部自身检查，且 `theme::tests::registers_every_shared_skin_times_two_schemes` 已改为跟随 `gfs_skin::skins()` 动态计数，以兼容上游新增皮肤。
