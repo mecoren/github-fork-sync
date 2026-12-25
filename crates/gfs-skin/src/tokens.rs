@@ -9,6 +9,7 @@ use crate::color::{ColorScheme, Rgba};
 pub const DEFAULT_SKIN_ID: &str = "default";
 pub const NOTHING_SKIN_ID: &str = "nothing";
 pub const APPLE_SKIN_ID: &str = "apple";
+pub const FIGMA_SKIN_ID: &str = "figma";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -24,6 +25,8 @@ impl SkinPref {
             NOTHING_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(APPLE_SKIN_ID) {
             APPLE_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(FIGMA_SKIN_ID) {
+            FIGMA_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -114,6 +117,7 @@ pub enum EmptyStateStyle {
 pub enum MetricLayout {
     InlinePanel,
     WidgetTiles,
+    CanvasBand,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -226,6 +230,35 @@ pub struct ComponentColors {
     pub shadow: bool,
 }
 
+/// Figma-inspired 皮肤的扩展令牌：点阵画布、选框、多人光标、五原件与七组产品图标块。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FigmaTokens {
+    /// 画布点阵颜色。
+    pub dot: Rgba,
+    /// 选中行 / 导航选中底色。
+    pub select_tint: Rgba,
+    /// 红色测距线 / 危险语义。
+    pub measure: Rgba,
+    /// 唯一允许大面积平涂的亮色。
+    pub lime: Rgba,
+    /// 勾选行底色。
+    pub row_sync: Rgba,
+    /// 五原件：红、橙、紫、蓝、绿（光标、名牌、排名）。
+    pub cursor: [Rgba; 5],
+    /// 产品图标块浅底：蓝、紫、粉、绿、橙、靛、石板。
+    pub tile_bg: [Rgba; 7],
+    /// 产品图标块饱和前景。
+    pub tile_fg: [Rgba; 7],
+    /// 浮动阴影主体色。
+    pub shadow: Rgba,
+    /// 浮动阴影描边色。
+    pub shadow_ring: Rgba,
+    /// 画框圆角。
+    pub frame_radius: f32,
+    /// 属性字段 / 尺寸标签圆角。
+    pub field_radius: f32,
+}
+
 /// 玻璃 / 空气材质令牌；非玻璃皮肤使用不透明回退。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialTokens {
@@ -308,6 +341,8 @@ pub struct SkinSpec {
     pub components: [ComponentColors; 2],
     /// 只有带空气/玻璃材质的皮肤（如 Apple）显式提供；其余由色板回退。
     pub materials: Option<[MaterialTokens; 2]>,
+    /// 只有 Figma-inspired 皮肤提供点阵画布与五原件令牌。
+    pub figma: Option<[FigmaTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -322,4 +357,5 @@ pub struct ResolvedSkin {
     pub motif: MotifTokens,
     pub typography: TypographyTokens,
     pub materials: MaterialTokens,
+    pub figma: Option<FigmaTokens>,
 }

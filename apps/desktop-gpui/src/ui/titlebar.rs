@@ -20,6 +20,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.glass_effect {
         return glass_titlebar(app, &palette, window, cx);
     }
+    if palette.figma.is_some() {
+        return figma_titlebar(app, &palette, window, cx);
+    }
     let mut center = div().flex_1().min_w_0().h_full().flex().items_center();
     if app.page == Page::Repos {
         center = center
@@ -155,6 +158,111 @@ fn search_box(
                 .child(widgets::kbd(palette, "Ctrl F")),
         )
     })
+}
+
+/// Figma 皮肤标题栏：白底 + 下缘发丝线；左侧 24px 黑色圆角品牌图标块 +
+/// 14px Medium 应用名 + 发丝线分隔的当前 Token；居中 `board` 填充搜索框（圆角 5、聚焦蓝描边）；
+/// 右侧 46×32 系统 caption 按钮（悬停 `board`、关闭红底白图标）。
+fn figma_titlebar(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let token = app.active_token_name().unwrap_or("未选择 Token");
+    let center = if app.page == Page::Repos {
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+            .child(search_box(app, palette, window, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+    } else {
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+    };
+    div()
+        .id("title-bar")
+        .h(px(theme::TITLEBAR_HEIGHT))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .bg(palette.canvas)
+        .border_b_1()
+        .border_color(palette.hairline)
+        .child(
+            div()
+                .h_full()
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .pl(px(14.))
+                .pr(px(6.))
+                .window_control_area(WindowControlArea::Drag)
+                .child(
+                    div()
+                        .size(px(24.))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.))
+                        .bg(palette.action)
+                        .child(
+                            Icon::new(IconName::GitFork)
+                                .size(px(13.))
+                                .text_color(palette.on_action),
+                        ),
+                )
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink)
+                        .child("GitHub Fork 同步"),
+                )
+                .child(
+                    div()
+                        .max_w(px(180.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .border_l_1()
+                        .border_color(palette.hairline)
+                        .pl(px(10.))
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child(token.to_owned()),
+                ),
+        )
+        .child(center)
+        .child(caption_cluster(palette, window, cx))
+        .into_any_element()
 }
 
 /// 用界面字体测量一行文字宽度，供占位文字与 Ctrl+F 提示判断宽度。
@@ -472,6 +580,8 @@ fn glass_caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<Fo
 /// 右上角按钮组：第一行是主题切换与三个窗口按钮（46 × 32，贴顶），
 /// 下面留出拖动窗口的空白。
 fn caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<ForkSyncApp>) -> Div {
+    let figma = palette.figma.is_some();
+    let icon_color = if figma { palette.ink } else { palette.ink2 };
     let toggle = div()
         .id("theme-toggle")
         .relative()
@@ -481,7 +591,7 @@ fn caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<ForkSync
         .flex()
         .items_center()
         .justify_center()
-        .text_color(palette.ink2)
+        .text_color(icon_color)
         .cursor_pointer()
         .tooltip(widgets::text_tooltip("切换主题"))
         .hover({
@@ -564,7 +674,11 @@ fn caption_button(
         .flex()
         .items_center()
         .justify_center()
-        .text_color(palette.ink2)
+        .text_color(if palette.figma.is_some() {
+            palette.ink
+        } else {
+            palette.ink2
+        })
         .hover(move |style| style.bg(palette.hover).text_color(palette.ink))
         .active(move |style| style.bg(palette.press))
         .window_control_area(area)
@@ -581,7 +695,11 @@ fn close_button(palette: &Palette) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .text_color(palette.ink2)
+        .text_color(if palette.figma.is_some() {
+            palette.ink
+        } else {
+            palette.ink2
+        })
         .hover(move |style| style.bg(palette.urgent).text_color(palette.on_urgent))
         .active(move |style| style.bg(palette.urgent).text_color(palette.on_urgent))
         .window_control_area(WindowControlArea::Close)

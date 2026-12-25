@@ -25,6 +25,9 @@ const DOCS_URL: &str =
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.figma.is_some() {
+        return figma_page(app, &palette, window, cx);
+    }
     div()
         .size_full()
         .min_h_0()
@@ -325,14 +328,23 @@ fn picker_button(
     on_press: impl Fn(&mut ForkSyncApp, Point<Pixels>, &mut Window, &mut Context<ForkSyncApp>) + 'static,
 ) -> AnyElement {
     let glass = palette.glass_effect;
+    let figma = palette.figma.is_some();
     let button = div()
         .id(id)
         .flex()
         .items_center()
         .gap(px(6.))
-        .h(px(widgets::control_height(palette)))
+        .h(px(if figma {
+            32.
+        } else {
+            widgets::control_height(palette)
+        }))
         .px(px(if glass { 14. } else { 10. }))
-        .rounded(px(palette.shape.control_radius))
+        .rounded(px(if let Some(skin) = palette.figma {
+            skin.field_radius
+        } else {
+            palette.shape.control_radius
+        }))
         .when(glass, |this| {
             this.bg(palette.glass)
                 .border_1()
@@ -345,7 +357,8 @@ fn picker_button(
                     inset: true,
                 }])
         })
-        .when(!glass, |this| {
+        .when(figma, |this| this.bg(palette.surface2))
+        .when(!glass && !figma, |this| {
             this.border_1()
                 .border_color(palette.hairline_strong)
                 .bg(palette.control)
@@ -420,4 +433,214 @@ fn browser_choice(
             }
         },
     )
+}
+
+/// Figma 设置页：白页头（SETTINGS 眉题 + 34px Light 标题）→ 铺满点阵画布，
+/// 居中 844px 堆栈：「首选项」画框（32px 产品图标块行 + 分段/下拉）、
+/// 「关于本应用」画框与底部等宽版本铭牌。
+fn figma_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let rows = vec![
+        figma_setting_row(
+            palette,
+            5,
+            IconName::Contrast,
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ),
+        figma_setting_row(
+            palette,
+            0,
+            IconName::Monitor,
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            theme_choices(app, palette, window, cx),
+        ),
+        figma_setting_row(
+            palette,
+            1,
+            IconName::List,
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+        ),
+        figma_setting_row(
+            palette,
+            3,
+            IconName::GitFork,
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+        ),
+        figma_setting_row(
+            palette,
+            4,
+            IconName::SquareArrowOutUpRight,
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ),
+    ];
+    let mut preferences = div().flex().flex_col();
+    for (index, row) in rows.into_iter().enumerate() {
+        if index > 0 {
+            preferences = preferences.child(
+                div()
+                    .h(px(1.))
+                    .mx(px(20.))
+                    .flex_shrink_0()
+                    .bg(palette.hairline),
+            );
+        }
+        preferences = preferences.child(row);
+    }
+    let preferences = widgets::figma_frame(palette, "首选项", preferences);
+    let about = widgets::figma_frame(palette, "关于本应用", figma_about_row(palette, cx));
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(theme::PAGE_PADDING))
+                .pt(px(14.))
+                .child(widgets::page_header(
+                    palette,
+                    "SETTINGS",
+                    "设置",
+                    None,
+                    "外观、字号、并发与关于信息",
+                    div(),
+                )),
+        )
+        .child(
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .mt(px(14.))
+                .bg(palette.surface2)
+                .child(widgets::figma_dots(palette))
+                .child(
+                    div().relative().size_full().overflow_y_scrollbar().child(
+                        div()
+                            .w_full()
+                            .max_w(px(844.))
+                            .mx_auto()
+                            .px(px(theme::PAGE_PADDING))
+                            .pt(px(16.))
+                            .pb(px(24.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(24.))
+                            .child(preferences)
+                            .child(about)
+                            .child(
+                                div()
+                                    .pt(px(8.))
+                                    .text_center()
+                                    .font_family(theme::mono())
+                                    .text_size(theme::font(11.))
+                                    .text_color(palette.ink3)
+                                    .child(format!(
+                                        "GITHUB FORK SYNC · VERSION {}",
+                                        env!("CARGO_PKG_VERSION")
+                                    )),
+                            ),
+                    ),
+                ),
+        )
+        .into_any_element()
+}
+
+/// 设置行：32px 产品图标块 + 220px 标签块（13 Medium 标题 + 12 说明）+ 右对齐控件。
+fn figma_setting_row(
+    palette: &Palette,
+    tile: usize,
+    icon: IconName,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+) -> AnyElement {
+    div()
+        .px(px(20.))
+        .py(px(14.))
+        .flex()
+        .items_center()
+        .gap(px(14.))
+        .child(widgets::tile_icon(palette, tile, icon, 32.))
+        .child(
+            div()
+                .w(px(220.))
+                .flex_shrink_0()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .text_size(theme::font(13.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_1().flex().justify_end().child(control))
+        .into_any_element()
+}
+
+fn figma_about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    div()
+        .px(px(20.))
+        .py(px(16.))
+        .flex()
+        .items_center()
+        .gap(px(14.))
+        .child(widgets::tile_icon(palette, 6, IconName::GitFork, 32.))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .text_size(theme::font(13.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink)
+                        .child(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION"))),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child("Rust + GPUI Kit · Windows 原生单文件应用"),
+                ),
+        )
+        .child(div().flex_1())
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "open-docs",
+                "open-docs",
+                IconName::SquareArrowOutUpRight,
+                "GitHub API 文档",
+                palette,
+                widgets::Tone::Secondary,
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
+            "open-docs",
+        ))
+        .into_any_element()
 }

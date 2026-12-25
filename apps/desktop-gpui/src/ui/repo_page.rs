@@ -39,6 +39,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .min_h_0()
         .flex()
         .overflow_hidden()
+        .when(palette.figma.is_some(), |this| this.mt(px(14.)))
         .child(table_panel(app, window, pane_width, cx))
         .when(pane_width > 0.5, |this| {
             this.child(
@@ -265,7 +266,11 @@ fn table_panel(
         .flex()
         .items_center()
         .gap(px(8.))
-        .px(px(if palette.glass_effect { 12. } else { 10. }))
+        .px(px(if palette.glass_effect || palette.figma.is_some() {
+            12.
+        } else {
+            10.
+        }))
         .child(widgets::segmented(
             "repo-scope",
             &palette,
@@ -355,7 +360,7 @@ fn table_panel(
             ))
             .child(
                 DataTable::new(table)
-                    .with_size(px(theme::ROW_HEIGHT))
+                    .with_size(px(theme::row_height(&palette)))
                     .header_row_height(px(header_height))
                     .bordered(false)
                     .fixed_cols_border(false)

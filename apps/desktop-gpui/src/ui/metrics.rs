@@ -1,3 +1,4 @@
+use gpui_kit::assets::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -13,6 +14,9 @@ use crate::{
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
     let metrics = app.metrics();
+    if palette.motif.metric_layout == MetricLayout::CanvasBand {
+        return figma_metrics(&palette, metrics);
+    }
     if palette.motif.metric_layout == MetricLayout::WidgetTiles {
         return widget_tiles(app, &palette, metrics);
     }
@@ -57,6 +61,333 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "将参与批量同步",
             palette.accent_ink,
         ))
+        .into_any_element()
+}
+
+/// Figma 画布带：通栏 `board` 点阵画布（高 174）+ 左上框名「仓库概览」+ 白色画框。
+/// 画框内左侧是被蓝色选框贴住的巨型「落后上游」数字、尺寸标签 `behind / repos` 与
+/// 紫色协作者光标「你」；右侧三枚 `board` 属性字段（18px 产品图标块 + 22px 数值）。
+fn figma_metrics(palette: &Palette, metrics: Metrics) -> AnyElement {
+    let figma = palette.figma.expect("figma metrics");
+    let has_repos = metrics.repos > 0;
+    div()
+        .relative()
+        .h(px(palette.shape.metrics_height))
+        .flex_shrink_0()
+        .mx(px(-theme::PAGE_PADDING))
+        .px(px(theme::PAGE_PADDING))
+        .pt(px(10.))
+        .pb(px(14.))
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .bg(palette.surface2)
+        .child(widgets::figma_dots(palette))
+        .child(
+            div()
+                .relative()
+                .pb(px(6.))
+                .pl(px(2.))
+                .whitespace_nowrap()
+                .text_size(theme::font(11.))
+                .line_height(relative(1.25))
+                .text_color(palette.ink3)
+                .child("仓库概览"),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .rounded(px(figma.frame_radius))
+                .bg(palette.canvas)
+                .shadow(figma.frame_shadow())
+                .px(px(18.))
+                .py(px(10.))
+                .flex()
+                .flex_col()
+                .justify_center()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(64.))
+                        .child(figma_hero(palette, &metrics, has_repos))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .gap(px(8.))
+                                .child(figma_field(
+                                    palette,
+                                    0,
+                                    IconName::Book,
+                                    "仓库总数",
+                                    metrics.repos,
+                                    "已加载到本地的仓库",
+                                ))
+                                .child(figma_field(
+                                    palette,
+                                    1,
+                                    IconName::GitFork,
+                                    "Fork 数",
+                                    metrics.forks,
+                                    "可检查与同步的 Fork",
+                                ))
+                                .child(figma_field(
+                                    palette,
+                                    5,
+                                    IconName::Check,
+                                    "已选 Fork",
+                                    metrics.selected,
+                                    "将参与批量同步",
+                                )),
+                        ),
+                ),
+        )
+        .into_any_element()
+}
+
+/// 被选框贴住的巨型数字：1px 蓝色描边 + 四角 7px 白底蓝边方手柄 +
+/// 下方居中蓝色尺寸标签（11px 等宽白字 `behind / repos`）；有仓库时右侧挂紫色光标「你」。
+fn figma_hero(palette: &Palette, metrics: &Metrics, has_repos: bool) -> AnyElement {
+    let figma = palette.figma.expect("figma hero");
+    let framed = has_repos.then_some(palette.accent);
+    let decoration = |color: Hsla, alpha: f32| match framed {
+        Some(color) => color,
+        None => color.opacity(alpha),
+    };
+    let selection_color = if has_repos {
+        palette.accent
+    } else {
+        palette.accent.opacity(0.4)
+    };
+    let mut selection = div()
+        .relative()
+        .flex()
+        .items_center()
+        .justify_center()
+        .self_start()
+        .mb(px(14.))
+        .px(px(8.))
+        .py(px(5.))
+        .rounded(px(2.))
+        .border_1()
+        .border_color(selection_color)
+        .child(
+            div()
+                .font_family(theme::display())
+                .text_size(theme::font(48.))
+                .font_weight(FontWeight::NORMAL)
+                .line_height(relative(1.))
+                .text_color(palette.ink)
+                .child(metrics.behind.to_string()),
+        );
+    let handle = |x: Option<f32>, y: Option<f32>| {
+        let mut handle = div()
+            .absolute()
+            .size(px(7.))
+            .rounded(px(1.))
+            .border_1()
+            .border_color(selection_color)
+            .bg(palette.canvas);
+        handle = match x {
+            Some(x) if x < 0. => handle.left(px(x)),
+            Some(x) => handle.right(px(-x)),
+            None => handle,
+        };
+        match y {
+            Some(y) if y < 0. => handle.top(px(y)),
+            Some(y) => handle.bottom(px(-y)),
+            None => handle,
+        }
+    };
+    selection = selection
+        .child(handle(Some(-4.), Some(-4.)))
+        .child(handle(Some(4.), Some(-4.)))
+        .child(handle(Some(-4.), Some(4.)))
+        .child(handle(Some(4.), Some(4.)));
+    selection = selection.child(
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(relative(1.))
+            .pt(px(5.))
+            .flex()
+            .justify_center()
+            .child(
+                div()
+                    .h(px(17.))
+                    .px(px(5.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(3.))
+                    .bg(decoration(palette.accent, 0.4))
+                    .font_family(theme::mono())
+                    .text_size(theme::font(11.))
+                    .line_height(relative(1.))
+                    .text_color(hsla_white())
+                    .when(!has_repos, |this| this.opacity(0.4))
+                    .child(format!("{} / {}", metrics.behind, metrics.repos)),
+            ),
+    );
+    if has_repos {
+        selection = selection.child(peer_cursor(figma.cursor[2]));
+    }
+    div()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .pl(px(7.))
+                .text_size(theme::font(12.))
+                .line_height(relative(1.3))
+                .text_color(palette.ink2)
+                .child(widgets::dot(palette.warn, 6.))
+                .child("落后上游"),
+        )
+        .child(selection)
+        .into_any_element()
+}
+
+fn hsla_white() -> Hsla {
+    Hsla::from(gpui_kit::gpui::Rgba {
+        r: 1.,
+        g: 1.,
+        b: 1.,
+        a: 1.,
+    })
+}
+
+/// 多人光标：18pt 彩色箭头（白描边 1.5pt）+ 尾部同色名牌。箭头尖贴在选框右侧。
+fn peer_cursor(color: Hsla) -> AnyElement {
+    div()
+        .absolute()
+        .left(relative(1.))
+        .ml(px(8.))
+        .top(px(3.))
+        .flex()
+        .items_start()
+        .gap(px(1.))
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    let scale = 16.0 / 18.0;
+                    let path_point = |x: f32, y: f32| {
+                        point(bounds.left() + px(x * scale), bounds.top() + px(y * scale))
+                    };
+                    let mut fill = PathBuilder::fill();
+                    fill.move_to(path_point(2.5, 1.5));
+                    fill.line_to(path_point(2.5, 15.2));
+                    fill.line_to(path_point(6.3, 11.6));
+                    fill.line_to(path_point(8.9, 16.6));
+                    fill.line_to(path_point(11.4, 15.4));
+                    fill.line_to(path_point(8.8, 10.4));
+                    fill.line_to(path_point(13.8, 10.4));
+                    fill.close();
+                    if let Ok(path) = fill.build() {
+                        window.paint_path(path, color);
+                    }
+                    let mut stroke = PathBuilder::stroke(px(1.5));
+                    stroke.move_to(path_point(2.5, 1.5));
+                    stroke.line_to(path_point(2.5, 15.2));
+                    stroke.line_to(path_point(6.3, 11.6));
+                    stroke.line_to(path_point(8.9, 16.6));
+                    stroke.line_to(path_point(11.4, 15.4));
+                    stroke.line_to(path_point(8.8, 10.4));
+                    stroke.line_to(path_point(13.8, 10.4));
+                    stroke.close();
+                    if let Ok(path) = stroke.build() {
+                        window.paint_path(path, hsla_white());
+                    }
+                },
+            )
+            .w(px(16.))
+            .h(px(16.))
+            .flex_shrink_0(),
+        )
+        .child(
+            div()
+                .mt(px(10.))
+                .h(px(18.))
+                .px(px(6.))
+                .flex()
+                .items_center()
+                .rounded(px(4.))
+                .bg(color)
+                .text_size(theme::font(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .line_height(relative(1.))
+                .text_color(hsla_white())
+                .child("你"),
+        )
+        .into_any_element()
+}
+
+/// 画框内的属性字段：`board` 填充、5px 圆角、18px 产品图标块 + 11.5px 标签 + 22px 数值 + 11px 说明。
+fn figma_field(
+    palette: &Palette,
+    tile: usize,
+    icon: IconName,
+    label: &'static str,
+    value: usize,
+    hint: &'static str,
+) -> AnyElement {
+    let figma = palette.figma.expect("figma field");
+    div()
+        .flex_1()
+        .min_w(px(0.))
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(px(1.))
+        .px(px(10.))
+        .py(px(7.))
+        .rounded(px(figma.field_radius))
+        .bg(palette.surface2)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .min_w(px(0.))
+                .child(widgets::tile_icon(palette, tile, icon, 18.))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(theme::font(11.5))
+                        .text_color(palette.ink2)
+                        .child(label),
+                ),
+        )
+        .child(
+            div()
+                .font_family(theme::display())
+                .text_size(theme::font(22.))
+                .font_weight(FontWeight::NORMAL)
+                .line_height(relative(1.12))
+                .text_color(palette.ink)
+                .child(value.to_string()),
+        )
+        .child(
+            div()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::font(11.))
+                .text_color(palette.ink3)
+                .child(hint),
+        )
         .into_any_element()
 }
 

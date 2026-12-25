@@ -207,12 +207,21 @@ fn surface(
         (false, Kind::Skin) => "skin-menu",
     };
     let glass = palette.glass_effect;
-    let surface = if glass {
+    let figma_skin = palette.figma;
+    let figma = figma_skin.is_some();
+    let surface = if glass || figma {
         palette.components.menu_bg
     } else if palette.shape.flat {
         palette.flyout
     } else {
         palette.surface1
+    };
+    let border_color = if glass {
+        palette.glass_rim_bottom
+    } else if figma {
+        palette.hairline
+    } else {
+        palette.hairline_strong
     };
     let mut panel = div()
         .id(id)
@@ -224,14 +233,13 @@ fn surface(
         .flex_col()
         .p(px(INSET))
         .border_1()
-        .border_color(if glass {
-            palette.glass_rim_bottom
-        } else {
-            palette.hairline_strong
-        })
+        .border_color(border_color)
         .rounded(px(palette.shape.menu_radius))
         .bg(surface)
-        .when(!palette.shape.flat, |this| this.shadow_lg())
+        .when(figma, |this| {
+            this.shadow(figma_skin.expect("figma menu").float_shadow())
+        })
+        .when(!palette.shape.flat && !figma, |this| this.shadow_lg())
         .text_size(theme::font(13.))
         .line_height(relative(1.4))
         .whitespace_nowrap()
@@ -277,8 +285,11 @@ fn row(
             .bg(palette.hairline)
             .into_any_element();
     }
+    let figma = palette.figma.is_some();
     let color = if item.disabled {
         palette.ink3
+    } else if figma {
+        palette.ink
     } else {
         palette.ink2
     };
@@ -293,7 +304,7 @@ fn row(
         Kind::Skin => "skin-menu-row",
         Kind::Table => "table-menu-row",
     };
-    let hover_bg = if palette.glass_effect {
+    let hover_bg = if palette.glass_effect || figma {
         palette.components.menu_hover
     } else if palette.shape.flat {
         palette.surface1
@@ -331,7 +342,10 @@ fn row(
             d.child(
                 div()
                     .ml_auto()
-                    .text_size(theme::font(12.))
+                    .when(figma, |this| {
+                        this.font_family(theme::mono()).text_size(theme::font(11.))
+                    })
+                    .when(!figma, |this| this.text_size(theme::font(12.)))
                     .text_color(palette.ink3)
                     .child(hint),
             )

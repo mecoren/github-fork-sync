@@ -20,6 +20,8 @@ pub fn render(
 ) -> AnyElement {
     let palette = Palette::current(cx);
     let glass = palette.glass_effect;
+    let figma_skin = palette.figma;
+    let figma = figma_skin.is_some();
     let labeled = palette.typography.detail_eyebrow;
     let Some(row) = app.detail_repo() else {
         let body = if palette.motif.empty_state == EmptyStateStyle::DotDisc {
@@ -117,33 +119,46 @@ pub fn render(
                 .px(px(if glass { 18. } else { 16. }))
                 .pt(px(if glass { 16. } else { 14. }))
                 .pb(px(if glass { 14. } else { 12. }))
-                .when(glass, |this| {
+                .when(glass || figma, |this| {
                     this.border_b_1().border_color(palette.hairline)
                 })
                 .flex()
                 .flex_col()
-                .gap(px(10.))
+                .gap(px(if figma { 8. } else { 10. }))
                 .child(
                     div()
                         .flex()
                         .items_start()
                         .gap(px(10.))
-                        .child(widgets::row_icon(
-                            &palette,
-                            if row.fork {
-                                IconName::GitFork
-                            } else {
-                                IconName::Book
-                            },
-                            if glass { 40. } else { 30. },
-                            if glass {
-                                palette.ink
-                            } else if row.fork {
-                                palette.ink2
-                            } else {
-                                palette.ink3
-                            },
-                        ))
+                        .child(if figma {
+                            widgets::tile_icon(
+                                &palette,
+                                (row.id % 7) as usize,
+                                if row.fork {
+                                    IconName::GitFork
+                                } else {
+                                    IconName::Book
+                                },
+                                28.,
+                            )
+                        } else {
+                            widgets::row_icon(
+                                &palette,
+                                if row.fork {
+                                    IconName::GitFork
+                                } else {
+                                    IconName::Book
+                                },
+                                if glass { 40. } else { 30. },
+                                if glass {
+                                    palette.ink
+                                } else if row.fork {
+                                    palette.ink2
+                                } else {
+                                    palette.ink3
+                                },
+                            )
+                        })
                         .child(
                             div()
                                 .min_w_0()
@@ -155,9 +170,10 @@ pub fn render(
                                     this.child(
                                         div()
                                             .font_family(theme::mono())
-                                            .text_size(theme::font(9.5))
+                                            .text_size(theme::font(if figma { 11. } else { 9.5 }))
+                                            .line_height(relative(1.3))
                                             .text_color(palette.ink3)
-                                            .child("REPOSITORY"),
+                                            .child(if figma { "INSPECTOR" } else { "REPOSITORY" }),
                                     )
                                 })
                                 .child(
@@ -211,29 +227,57 @@ pub fn render(
                                                 .child(row.full_name.to_string())
                                         })
                                         .when(!glass, |this| {
+                                            let private_bg = if let Some(skin) = figma_skin {
+                                                if row.private {
+                                                    skin.tile(1).0
+                                                } else {
+                                                    palette.surface2
+                                                }
+                                            } else if labeled && row.private {
+                                                palette.paper
+                                            } else {
+                                                palette.canvas.opacity(0.)
+                                            };
+                                            let private_fg = if let Some(skin) = figma_skin {
+                                                if row.private {
+                                                    skin.tile(1).1
+                                                } else {
+                                                    palette.ink2
+                                                }
+                                            } else if labeled && row.private {
+                                                palette.on_paper
+                                            } else {
+                                                palette.ink3
+                                            };
                                             this.child(
                                                 div()
-                                                    .h(px(20.))
-                                                    .px(px(if labeled { 8. } else { 6. }))
+                                                    .h(px(if figma { 18. } else { 20. }))
+                                                    .px(px(if figma {
+                                                        6.
+                                                    } else if labeled {
+                                                        8.
+                                                    } else {
+                                                        6.
+                                                    }))
                                                     .flex()
                                                     .items_center()
                                                     .flex_shrink_0()
-                                                    .rounded(px(palette.shape.chip_radius))
+                                                    .rounded(px(if figma {
+                                                        4.
+                                                    } else {
+                                                        palette.shape.chip_radius
+                                                    }))
                                                     .border_1()
-                                                    .border_color(if labeled && row.private {
+                                                    .border_color(if figma {
+                                                        palette.canvas.opacity(0.)
+                                                    } else if labeled && row.private {
                                                         palette.paper
                                                     } else {
                                                         palette.hairline
                                                     })
-                                                    .when(labeled && row.private, |this| {
-                                                        this.bg(palette.paper)
-                                                    })
+                                                    .bg(private_bg)
                                                     .text_size(theme::font(11.))
-                                                    .text_color(if labeled && row.private {
-                                                        palette.on_paper
-                                                    } else {
-                                                        palette.ink3
-                                                    })
+                                                    .text_color(private_fg)
                                                     .child(if row.private {
                                                         "Private"
                                                     } else {
@@ -249,12 +293,20 @@ pub fn render(
                                         .gap(px(6.))
                                         .text_size(theme::font(12.5))
                                         .text_color(palette.ink2)
-                                        .child(widgets::status_symbol(
-                                            &palette,
-                                            status_kind,
-                                            behind,
-                                            13.,
-                                        ))
+                                        .child(if figma {
+                                            widgets::dot(
+                                                widgets::figma_status_color(&palette, status_kind),
+                                                7.,
+                                            )
+                                            .into_any_element()
+                                        } else {
+                                            widgets::status_symbol(
+                                                &palette,
+                                                status_kind,
+                                                behind,
+                                                13.,
+                                            )
+                                        })
                                         .child(
                                             div()
                                                 .min_w_0()
@@ -305,8 +357,14 @@ pub fn render(
                 )
                 .child(
                     div()
-                        .text_size(theme::font(if glass { 13.5 } else { 13. }))
-                        .line_height(relative(1.55))
+                        .text_size(theme::font(if figma {
+                            12.5
+                        } else if glass {
+                            13.5
+                        } else {
+                            13.
+                        }))
+                        .line_height(relative(if figma { 1.45 } else { 1.55 }))
                         .text_color(if row.description.is_empty() {
                             palette.ink3
                         } else {
@@ -328,7 +386,13 @@ pub fn render(
                 .pb(px(if glass { 18. } else { 16. }))
                 .flex()
                 .flex_col()
-                .gap(px(if glass { 16. } else { 18. }))
+                .gap(px(if figma {
+                    12.
+                } else if glass {
+                    16.
+                } else {
+                    18.
+                }))
                 .when_some(detail, |this, detail| {
                     this.child(
                         div()
@@ -338,31 +402,45 @@ pub fn render(
                             .child(widgets::section_label(&palette, "状态详情"))
                             .child(
                                 div()
-                                    .p(px(if glass { 12. } else { 10. }))
+                                    .when(figma, |this| this.px(px(10.)).py(px(8.)))
+                                    .when(!figma, |this| this.p(px(if glass { 12. } else { 10. })))
                                     .flex()
                                     .items_start()
                                     .gap(px(8.))
-                                    .rounded(px(if glass { palette.tile_radius_lg() } else { 10. }))
+                                    .rounded(px(if let Some(skin) = figma_skin {
+                                        skin.field_radius
+                                    } else if glass {
+                                        palette.tile_radius_lg()
+                                    } else {
+                                        10.
+                                    }))
                                     .border_1()
-                                    .border_color(if glass {
+                                    .border_color(if glass || figma {
                                         palette.canvas.opacity(0.)
                                     } else {
                                         palette.hairline
                                     })
                                     .bg(palette.surface2)
-                                    .child(widgets::status_symbol(
-                                        &palette,
-                                        status_kind,
-                                        behind,
-                                        14.,
-                                    ))
+                                    .child(if figma {
+                                        widgets::dot(
+                                            widgets::figma_status_color(&palette, status_kind),
+                                            7.,
+                                        )
+                                        .into_any_element()
+                                    } else {
+                                        widgets::status_symbol(&palette, status_kind, behind, 14.)
+                                    })
                                     .child(
                                         div()
                                             .min_w(px(0.))
                                             .flex_1()
                                             .text_size(theme::font(12.5))
                                             .line_height(relative(1.5))
-                                            .text_color(palette.ink2)
+                                            .text_color(if figma {
+                                                palette.ink
+                                            } else {
+                                                palette.ink2
+                                            })
                                             .child(detail.to_string()),
                                     ),
                             ),
@@ -378,7 +456,7 @@ pub fn render(
                             let links = div()
                                 .flex()
                                 .flex_col()
-                                .gap(px(if glass { 8. } else { 6. }))
+                                .gap(px(if glass && !figma { 8. } else { 6. }))
                                 .child(address_row(
                                     &palette,
                                     "上游仓库",
@@ -408,7 +486,7 @@ pub fn render(
                                         cx,
                                     ))
                                 });
-                            if glass {
+                            if glass && !figma {
                                 links
                                     .p(px(12.))
                                     .rounded(px(palette.tile_radius_lg()))
@@ -476,7 +554,11 @@ pub fn render(
                             IconName::GitFork,
                             "同步",
                             &palette,
-                            widgets::Tone::Primary,
+                            if figma {
+                                widgets::Tone::Select
+                            } else {
+                                widgets::Tone::Primary
+                            },
                             busy_sync,
                         )
                         .disabled(actions_disabled)
@@ -493,7 +575,7 @@ pub fn render(
             } else {
                 actions
                     .px(px(12.))
-                    .py(px(10.))
+                    .py(px(if figma { 12. } else { 10. }))
                     .border_t_1()
                     .border_color(palette.hairline)
             }
@@ -511,14 +593,18 @@ fn address_row(
     element_id: String,
     cx: &mut Context<ForkSyncApp>,
 ) -> Div {
-    let value = div()
+    let figma = palette.figma;
+    let mut value = div()
         .id(SharedString::from(element_id))
         .min_w_0()
         .flex_1()
         .overflow_hidden()
         .whitespace_nowrap()
         .text_ellipsis()
-        .text_size(theme::font(12.5));
+        .text_size(theme::font(if figma.is_some() { 11. } else { 12.5 }));
+    if figma.is_some() {
+        value = value.font_family(theme::mono());
+    }
     let value = match url {
         Some(url) => {
             let open = url.clone();
@@ -537,17 +623,35 @@ fn address_row(
                 )
                 .child(text)
         }
-        None => value.text_color(palette.ink3).child(text),
+        None => value
+            .text_color(if figma.is_some() {
+                palette.ink2
+            } else {
+                palette.ink3
+            })
+            .child(text),
     };
     div()
         .flex()
         .items_center()
         .gap(px(8.))
+        .when_some(figma, |this, skin| {
+            this.px(px(8.))
+                .py(px(6.))
+                .rounded(px(skin.field_radius))
+                .bg(palette.surface2)
+        })
         .child(
             div()
-                .w(px(if palette.glass_effect { 64. } else { 60. }))
+                .w(px(if figma.is_some() {
+                    52.
+                } else if palette.glass_effect {
+                    64.
+                } else {
+                    60.
+                }))
                 .flex_shrink_0()
-                .text_size(theme::font(12.))
+                .text_size(theme::font(if figma.is_some() { 11. } else { 12. }))
                 .when(palette.glass_effect, |this| {
                     this.font_weight(FontWeight::MEDIUM)
                 })

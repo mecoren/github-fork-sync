@@ -13,35 +13,105 @@ use gfs_settings::SkinPref;
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 
-use crate::skin::{self, MotifTokens, ShapeTokens, TypographyTokens};
+use crate::skin::{self, FigmaTokens, MotifTokens, ShapeTokens, TypographyTokens};
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
 pub use gfs_state::layout::{
     BASE_FONT, DETAILS_WIDTH, NAV_RAIL, NAV_WIDTH, PAGE_PADDING, STATUS_HEIGHT, TITLEBAR_HEIGHT,
 };
 
-/// 表格行高（图标 28 + 上下各 6）。
+/// 表格行高（图标 28 + 上下各 6）；Figma 皮肤按桌面端 Figma 规范收紧到 30px。
 pub const ROW_HEIGHT: f32 = 40.;
+pub fn row_height(palette: &Palette) -> f32 {
+    if palette.figma.is_some() {
+        30.
+    } else {
+        ROW_HEIGHT
+    }
+}
 /// 表头高度。
 pub const HEADER_HEIGHT: f32 = 36.;
 /// 列表页工具栏高度。
 pub const TOOLBAR_HEIGHT: f32 = 44.;
 
-/// 表头高度：Apple 玻璃皮肤更宽松（44px），其余皮肤保持 36px。
+/// 表头高度：Apple 玻璃皮肤更宽松（44px），Figma 皮肤对齐 Tauri 的 52px，其余保持 36px。
 pub fn header_height(palette: &Palette) -> f32 {
     if palette.glass_effect {
         44.
+    } else if palette.figma.is_some() {
+        52.
     } else {
         HEADER_HEIGHT
     }
 }
 
-/// 工具栏高度：Apple 玻璃皮肤 54px（容纳 40px 分段胶囊），其余皮肤保持 44px。
+/// 工具栏高度：Apple 玻璃皮肤 54px、Figma 皮肤 48px，其余皮肤保持 44px。
 pub fn toolbar_height(palette: &Palette) -> f32 {
     if palette.glass_effect {
         54.
+    } else if palette.figma.is_some() {
+        48.
     } else {
         TOOLBAR_HEIGHT
+    }
+}
+
+/// Figma 皮肤的扩展色板：点阵画布、选框蓝底、五原件光标与七组产品图标块。
+#[derive(Clone, Copy, Debug)]
+pub struct FigmaSkin {
+    pub dot: Hsla,
+    pub select_tint: Hsla,
+    pub measure: Hsla,
+    pub lime: Hsla,
+    pub row_sync: Hsla,
+    pub cursor: [Hsla; 5],
+    pub tile_bg: [Hsla; 7],
+    pub tile_fg: [Hsla; 7],
+    pub shadow: Hsla,
+    pub shadow_ring: Hsla,
+    pub frame_radius: f32,
+    pub field_radius: f32,
+}
+
+impl FigmaSkin {
+    /// 产品图标块按仓库 ID 稳定取色：浅底 + 同色系饱和前景。
+    pub fn tile(&self, index: usize) -> (Hsla, Hsla) {
+        let slot = index % self.tile_bg.len();
+        (self.tile_bg[slot], self.tile_fg[slot])
+    }
+
+    /// 画布上的浮动阴影：`0 2 8` 主体 + `0 0 0.5` 细描边。
+    pub fn float_shadow(&self) -> Vec<BoxShadow> {
+        vec![
+            BoxShadow::new(px(0.), px(2.), self.shadow).blur_radius(px(8.)),
+            BoxShadow::new(px(0.), px(0.), self.shadow_ring).blur_radius(px(0.5)),
+        ]
+    }
+
+    /// 画框的浅阴影：主体透明度约为浮动阴影的 75%。
+    pub fn frame_shadow(&self) -> Vec<BoxShadow> {
+        vec![
+            BoxShadow::new(px(0.), px(2.), self.shadow.opacity(0.75)).blur_radius(px(8.)),
+            BoxShadow::new(px(0.), px(0.), self.shadow_ring.opacity(0.8)).blur_radius(px(0.5)),
+        ]
+    }
+}
+
+fn figma_skin(tokens: FigmaTokens) -> FigmaSkin {
+    let color = skin::color;
+    FigmaSkin {
+        dot: color(tokens.dot),
+        select_tint: color(tokens.select_tint),
+        measure: color(tokens.measure),
+        lime: color(tokens.lime),
+        row_sync: color(tokens.row_sync),
+        cursor: tokens.cursor.map(color),
+        tile_bg: tokens.tile_bg.map(color),
+        tile_fg: tokens.tile_fg.map(color),
+        shadow: color(tokens.shadow),
+        shadow_ring: color(tokens.shadow_ring),
+        frame_radius: tokens.frame_radius,
+        field_radius: tokens.field_radius,
     }
 }
 
@@ -262,6 +332,8 @@ pub struct Palette {
     /// 内容层叠在空气底上的不透明合成色（表头/列缘等固定区域覆盖使用）。
     pub surface: Hsla,
     pub components: Components,
+    /// Figma 皮肤扩展色板；其他皮肤为 `None`。
+    pub figma: Option<FigmaSkin>,
     pub dark: bool,
 }
 
@@ -380,6 +452,7 @@ impl Palette {
                 menu_hover: color(cp.menu_hover),
                 shadow: cp.shadow,
             },
+            figma: resolved.figma.map(figma_skin),
             dark,
         }
     }
@@ -399,8 +472,16 @@ impl Palette {
         (self.shape.panel_radius - 10.).max(8.)
     }
 
-    /// 内容卡片：Apple 使用近白半透明层 + 受光描边 + 极轻投影；其他皮肤保持不透明面板。
+    /// 内容卡片：Apple 使用近白半透明层 + 受光描边 + 极轻投影；Figma 为白底 + 1px 发丝线；
+    /// 其他皮肤保持不透明面板。
     pub fn card(&self, div: Div) -> Div {
+        if self.figma.is_some() {
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_1()
+                .border_color(self.hairline)
+                .bg(self.surface1);
+        }
         if self.glass_effect {
             div.rounded(px(self.card_radius()))
                 .bg(self.layer)
@@ -772,6 +853,51 @@ mod tests {
         assert!((a.r - b.r).abs() < 0.02 && (a.g - b.g).abs() < 0.02 && (a.b - b.b).abs() < 0.02);
         assert_eq!(super::blend_over(base, base.opacity(0.)), base);
         assert_eq!(super::blend_over(base, parse("#111114")), parse("#111114"));
+    }
+
+    #[test]
+    fn figma_skin_maps_canvas_and_inspector_tokens() {
+        let light = Palette::resolve(SkinPref::new("figma"), false);
+        assert!(light.figma.is_some());
+        assert_eq!(light.canvas, parse("#FFFFFF"));
+        assert_eq!(light.surface1, parse("#FFFFFF"));
+        assert_eq!(light.surface2, parse("#F5F5F5"));
+        assert_eq!(light.hairline, parse("#E6E6E6"));
+        assert_eq!(light.ink, parse("#000000"));
+        assert_eq!(light.ink2, parse("#5E5E5E"));
+        assert_eq!(light.ink3, parse("#9A9A9A"));
+        assert_eq!(light.accent, parse("#0D99FF"));
+        assert_eq!(light.action, parse("#000000"));
+        assert_eq!(light.on_action, parse("#FFFFFF"));
+        assert_eq!(light.ok, parse("#24CB71"));
+        assert_eq!(light.warn, parse("#FF7237"));
+        assert_eq!(light.urgent, parse("#FF3737"));
+        assert_eq!(light.shape.panel_radius, 16.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.metrics_height, 174.);
+        assert_eq!(light.components.choice_track, parse("#F5F5F5"));
+        assert_eq!(light.components.choice_pill, parse("#FFFFFF"));
+        assert_eq!(light.components.nav_selected_bg, parse("#E5F4FF"));
+        assert_eq!(light.typography.page_title_size, 34.);
+        assert!(light.typography.detail_eyebrow);
+        assert!(!light.glass_effect);
+        let figma = light.figma.unwrap();
+        assert_eq!(figma.dot, parse("#D4D4D4"));
+        assert_eq!(figma.select_tint, parse("#E5F4FF"));
+        assert_eq!(figma.cursor[2], parse("#874FFF"));
+        assert_eq!(figma.tile(0), (parse("#E5F4FF"), parse("#0D99FF")));
+        assert_eq!(figma.tile(7), figma.tile(0));
+        assert_eq!(figma.frame_radius, 12.);
+
+        let dark = Palette::resolve(SkinPref::new("figma"), true);
+        assert_eq!(dark.canvas, parse("#111111"));
+        assert_eq!(dark.surface2, parse("#1A1A1A"));
+        assert_eq!(dark.ink, parse("#F5F5F5"));
+        assert_eq!(dark.action, parse("#F5F5F5"));
+        assert_eq!(dark.on_action, parse("#000000"));
+        assert_eq!(dark.components.choice_pill, parse("#333333"));
+        assert_eq!(dark.components.nav_selected_bg, parse("#0F2F47"));
+        assert_eq!(dark.figma.unwrap().dot, parse("#333333"));
     }
 
     #[test]

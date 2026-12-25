@@ -23,13 +23,32 @@ pub fn render(
     let confirm_label = dialog.confirm_label();
     let danger = dialog.danger();
     let glass = palette.glass_effect;
+    let figma = palette.figma.is_some();
     let base = div()
-        .w(px(420.))
-        .p(px(if glass { 20. } else { 18. }))
+        .w(px(if figma { 440. } else { 420. }))
+        .p(px(if figma {
+            24.
+        } else if glass {
+            20.
+        } else {
+            18.
+        }))
         .flex()
         .flex_col()
-        .gap(px(if glass { 14. } else { 12. }));
-    let panel = if glass {
+        .gap(px(if figma {
+            16.
+        } else if glass {
+            14.
+        } else {
+            12.
+        }));
+    let panel = if let Some(skin) = palette.figma {
+        base.rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.flyout)
+            .shadow(skin.float_shadow())
+    } else if glass {
         palette.card(base).bg(palette.layer_strong).shadow(vec![
             BoxShadow::new(px(0.), px(16.), palette.shadow_strong).blur_radius(px(36.)),
             BoxShadow {
@@ -63,26 +82,39 @@ pub fn render(
                             .flex()
                             .items_center()
                             .gap(px(10.))
-                            .child(widgets::row_icon(
-                                &palette,
-                                if danger {
-                                    IconName::TriangleAlert
-                                } else {
-                                    IconName::GitFork
-                                },
-                                if glass { 34. } else { 28. },
-                                if danger {
-                                    if labeled || glass {
+                            .child(if figma {
+                                widgets::tile_icon(
+                                    &palette,
+                                    if danger { 4 } else { 0 },
+                                    if danger {
+                                        IconName::TriangleAlert
+                                    } else {
+                                        IconName::GitFork
+                                    },
+                                    28.,
+                                )
+                            } else {
+                                widgets::row_icon(
+                                    &palette,
+                                    if danger {
+                                        IconName::TriangleAlert
+                                    } else {
+                                        IconName::GitFork
+                                    },
+                                    if glass { 34. } else { 28. },
+                                    if danger {
+                                        if labeled || glass {
+                                            palette.ink
+                                        } else {
+                                            palette.urgent
+                                        }
+                                    } else if glass {
                                         palette.ink
                                     } else {
-                                        palette.urgent
-                                    }
-                                } else if glass {
-                                    palette.ink
-                                } else {
-                                    palette.ink2
-                                },
-                            ))
+                                        palette.ink2
+                                    },
+                                )
+                            })
                             .child(
                                 div()
                                     .min_w_0()
@@ -112,8 +144,14 @@ pub fn render(
                     )
                     .child(
                         div()
-                            .text_size(theme::font(if glass { 13.5 } else { 13. }))
-                            .line_height(relative(1.55))
+                            .text_size(theme::font(if figma {
+                                13.
+                            } else if glass {
+                                13.5
+                            } else {
+                                13.
+                            }))
+                            .line_height(relative(if figma { 1.6 } else { 1.55 }))
                             .text_color(palette.ink2)
                             .child(body),
                     )

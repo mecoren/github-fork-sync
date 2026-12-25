@@ -316,44 +316,98 @@ impl TableDelegate for RepoDelegate {
                 (sort_key.is_some_and(|key| sort.key == key), sort.descending)
             })
             .unwrap_or((false, false));
-        let mut content = div()
-            .w_full()
-            .h_full()
-            .flex()
-            .items_center()
-            .when(right, |this| this.justify_end());
-        content = content.child(
-            div()
+        let figma = palette.figma.is_some();
+        let content = if figma {
+            // Figma 表头：可汇总列先显示 15px 汇总值，再显示 11px ink-3 列名。
+            let summary: Option<String> = match key.as_str() {
+                "name" => Some(self.data.name_summary.to_string()),
+                "status" => Some(self.data.behind_summary.to_string()),
+                "updated" => Some(self.data.updated_summary.to_string()),
+                _ => None,
+            };
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .flex_col()
+                .justify_end()
+                .gap(px(2.))
+                .when(right, |this| this.items_end());
+            if let Some(summary) = summary {
+                col = col.child(
+                    div()
+                        .whitespace_nowrap()
+                        .font_family(theme::display())
+                        .text_size(theme::font(15.))
+                        .font_weight(FontWeight::NORMAL)
+                        .line_height(relative(1.2))
+                        .text_color(palette.ink)
+                        .child(summary),
+                );
+            }
+            col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(2.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(11.))
+                    .line_height(relative(1.3))
+                    .text_color(if active { palette.ink } else { palette.ink3 })
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(11.))
+                            .text_color(palette.ink3),
+                        )
+                    }),
+            )
+        } else {
+            let mut content = div()
+                .w_full()
+                .h_full()
                 .flex()
                 .items_center()
-                .gap(px(3.))
-                .whitespace_nowrap()
-                .text_size(theme::font(if palette.glass_effect { 12.5 } else { 12. }))
-                .text_color(if active {
-                    palette.ink
-                } else if palette.glass_effect {
-                    palette.ink2
-                } else {
-                    palette.ink3
-                })
-                .font_weight(if palette.glass_effect {
-                    FontWeight::MEDIUM
-                } else {
-                    theme::LABEL_WEIGHT
-                })
-                .child(label)
-                .when(active, |this| {
-                    this.child(
-                        Icon::new(if descending {
-                            IconName::ChevronDown
-                        } else {
-                            IconName::ChevronUp
-                        })
-                        .size(px(12.))
-                        .text_color(palette.ink3),
-                    )
-                }),
-        );
+                .when(right, |this| this.justify_end());
+            content = content.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(3.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(if palette.glass_effect { 12.5 } else { 12. }))
+                    .text_color(if active {
+                        palette.ink
+                    } else if palette.glass_effect {
+                        palette.ink2
+                    } else {
+                        palette.ink3
+                    })
+                    .font_weight(if palette.glass_effect {
+                        FontWeight::MEDIUM
+                    } else {
+                        theme::LABEL_WEIGHT
+                    })
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(12.))
+                            .text_color(palette.ink3),
+                        )
+                    }),
+            );
+            content
+        };
 
         let owner = self.owner.clone();
         // 菜单打开时卸掉表头 tooltip：右键后指针仍停在表头，提示层会盖住菜单。
@@ -375,7 +429,13 @@ impl TableDelegate for RepoDelegate {
             .rounded(px(palette.shape.table_radius))
             .cursor_pointer()
             .hover(move |style| style.bg(palette.hover))
-            .active(move |style| style.bg(palette.surface2));
+            .active(move |style| {
+                style.bg(if figma {
+                    palette.press
+                } else {
+                    palette.surface2
+                })
+            });
         if !menu_open {
             hit = hit.tooltip(crate::ui::widgets::text_tooltip(description));
         }
@@ -453,27 +513,36 @@ impl TableDelegate for RepoDelegate {
                 (app.detail_id == Some(id), app.is_sync_selected(id))
             })
             .unwrap_or((false, false));
+        let figma_skin = palette.figma;
+        let figma = figma_skin.is_some();
         div()
             .id(SharedString::from(cells.row_id.clone()))
             .relative()
             .rounded(px(palette.shape.table_radius))
-            .text_color(palette.ink2)
+            .text_color(if figma { palette.ink } else { palette.ink2 })
             .when(detail_selected, |this| {
-                this.bg(palette.accent.opacity(0.14))
-                    .text_color(palette.ink)
+                this.bg(match figma_skin {
+                    Some(skin) => skin.select_tint,
+                    None => palette.accent.opacity(0.14),
+                })
+                .text_color(palette.ink)
             })
             .when(!detail_selected && sync_selected, |this| {
-                this.bg(palette.hover)
+                this.bg(match figma_skin {
+                    Some(skin) => skin.row_sync,
+                    None => palette.hover,
+                })
             })
             .when(detail_selected, |this| {
+                let (top, width, radius) = if figma { (7., 3., 2.) } else { (10., 2., 1.) };
                 this.child(
                     div()
                         .absolute()
                         .left(px(0.))
-                        .top(px(10.))
-                        .bottom(px(10.))
-                        .w(px(2.))
-                        .rounded(px(1.))
+                        .top(px(top))
+                        .bottom(px(top))
+                        .w(px(width))
+                        .rounded(px(radius))
                         .bg(palette.accent),
                 )
             })
@@ -554,7 +623,11 @@ impl TableDelegate for RepoDelegate {
                 .items_center()
                 .justify_end()
                 .text_size(theme::font(12.))
-                .text_color(palette.ink3)
+                .text_color(if palette.figma.is_some() {
+                    palette.ink2
+                } else {
+                    palette.ink3
+                })
                 .child(SharedString::from(cells.updated.clone()))
                 .into_any_element(),
             "description" => {
@@ -687,6 +760,53 @@ fn select_all_checkbox(
 }
 
 fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
+    if palette.figma.is_some() {
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(widgets::tile_icon(
+                palette,
+                (cells.id % 7) as usize,
+                if cells.fork {
+                    IconName::GitFork
+                } else {
+                    IconName::Book
+                },
+                20.,
+            ))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(13.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.ink)
+                            .child(SharedString::from(cells.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .max_w(px(180.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(12.))
+                            .text_color(palette.ink2)
+                            .child(SharedString::from(cells.owner.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
     div()
         .size_full()
         .flex()
@@ -743,6 +863,29 @@ fn name_cell(cells: &RowCells, palette: &Palette) -> AnyElement {
 }
 
 fn status_cell(cells: &RowCells, palette: &Palette, behind: u32) -> AnyElement {
+    if palette.figma.is_some() {
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap(px(7.))
+            .text_size(theme::font(12.))
+            .text_color(palette.ink)
+            .child(widgets::dot(
+                widgets::figma_status_color(palette, cells.status_kind),
+                7.,
+            ))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(SharedString::from(cells.status_text.clone())),
+            )
+            .into_any_element();
+    }
     div()
         .size_full()
         .flex()
