@@ -6,12 +6,19 @@
 pub mod apple;
 pub mod default;
 pub mod figma;
+pub mod framework;
 pub mod nothing;
 
 use crate::color::ColorScheme;
 use crate::tokens::{DEFAULT_SKIN_ID, MaterialTokens, ResolvedSkin, SkinPref, SkinSpec};
 
-static SKINS: [SkinSpec; 4] = [default::SPEC, nothing::SPEC, apple::SPEC, figma::SPEC];
+static SKINS: [SkinSpec; 5] = [
+    default::SPEC,
+    nothing::SPEC,
+    apple::SPEC,
+    figma::SPEC,
+    framework::SPEC,
+];
 
 /// 所有内置皮肤，按显示顺序排列。
 pub fn skins() -> &'static [SkinSpec] {
@@ -43,6 +50,7 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
             .map(|materials| materials[index])
             .unwrap_or_else(|| MaterialTokens::from_palette(&palette, spec.shape.flat)),
         figma: spec.figma.map(|figma| figma[index]),
+        framework: spec.framework.map(|framework| framework[index]),
     }
 }
 
@@ -62,7 +70,8 @@ mod tests {
     use crate::color::ColorScheme::{Dark, Light};
     use crate::color::Rgba;
     use crate::tokens::{
-        APPLE_SKIN_ID, FIGMA_SKIN_ID, MetricLayout, NOTHING_SKIN_ID, NumberStyle, PageHeaderStyle,
+        APPLE_SKIN_ID, FIGMA_SKIN_ID, FRAMEWORK_SKIN_ID, MetricLayout, NOTHING_SKIN_ID,
+        NumberStyle, PageHeaderStyle,
     };
 
     const fn c(hex: u32) -> Rgba {
@@ -78,7 +87,8 @@ mod tests {
                 DEFAULT_SKIN_ID,
                 NOTHING_SKIN_ID,
                 APPLE_SKIN_ID,
-                FIGMA_SKIN_ID
+                FIGMA_SKIN_ID,
+                FRAMEWORK_SKIN_ID
             ]
         );
         let mut names: Vec<_> = skins().iter().map(|skin| skin.name).collect();
@@ -96,6 +106,8 @@ mod tests {
         assert_eq!(SkinPref::new("Nothing"), SkinPref::nothing());
         assert_eq!(SkinPref::new("Figma").as_str(), FIGMA_SKIN_ID);
         assert_eq!(SkinPref::new("  FIGMA ").as_str(), FIGMA_SKIN_ID);
+        assert_eq!(SkinPref::new("Framework").as_str(), FRAMEWORK_SKIN_ID);
+        assert_eq!(SkinPref::new("  FRAMEWORK ").as_str(), FRAMEWORK_SKIN_ID);
         assert!(find("future-skin").is_none());
     }
 
@@ -228,6 +240,62 @@ mod tests {
 
         assert!(resolve(DEFAULT_SKIN_ID, Light).figma.is_none());
         assert!(resolve(APPLE_SKIN_ID, Light).figma.is_none());
+    }
+
+    #[test]
+    fn framework_skin_matches_the_engineering_sheet_baseline() {
+        let light = resolve(FRAMEWORK_SKIN_ID, Light);
+        assert_eq!(light.name, "Framework");
+        assert_eq!(light.palette.canvas, c(0xf4f6f8));
+        assert_eq!(light.palette.surface1, c(0xffffff));
+        assert_eq!(light.palette.surface2, c(0xe9edf1));
+        assert_eq!(light.palette.hairline, c(0xe1e5ea));
+        assert_eq!(light.palette.hairline_strong, c(0xb9c0c8));
+        assert_eq!(light.palette.ink, c(0x15181c));
+        assert_eq!(light.palette.ink2, c(0x565d66));
+        assert_eq!(light.palette.ink3, c(0x8a929b));
+        assert_eq!(light.palette.accent, c(0x15181c));
+        assert_eq!(light.palette.action, c(0x15181c));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        assert_eq!(light.palette.ok, c(0x2e8b57));
+        assert_eq!(light.palette.urgent, c(0x15181c));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 12.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.chip_radius, 4.);
+        assert_eq!(light.shape.metrics_height, 140.);
+        assert_eq!(light.motif.metric_layout, MetricLayout::SlotStrip);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Labeled);
+        assert_eq!(light.typography.page_title_size, 28.);
+        assert!(light.typography.detail_eyebrow);
+        let framework = light.framework.expect("framework tokens");
+        assert_eq!(framework.steel, c(0xd3d8de));
+        assert_eq!(framework.orange, c(0xf45a27));
+        assert_eq!(framework.orange_ink, c(0xc8431a));
+        assert_eq!(framework.orange_wash, c(0xfdebe3));
+        assert_eq!(framework.ok, c(0x2e8b57));
+        assert_eq!(framework.contact, Rgba::rgb_with_alpha(0x15181c, 15));
+        assert_eq!(light.components.choice_track, c(0xe9edf1));
+        assert_eq!(light.components.choice_pill, c(0xffffff));
+        assert_eq!(light.components.nav_selected_bg, c(0xffffff));
+        assert_eq!(light.components.input_focus_border, c(0x15181c));
+
+        let dark = resolve(FRAMEWORK_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x101214));
+        assert_eq!(dark.palette.surface1, c(0x181b1f));
+        assert_eq!(dark.palette.surface2, c(0x0c0e10));
+        assert_eq!(dark.palette.hairline, c(0x2a2f35));
+        assert_eq!(dark.palette.hairline_strong, c(0x4a515a));
+        assert_eq!(dark.palette.ink, c(0xeef1f4));
+        assert_eq!(dark.palette.action, c(0xeef1f4));
+        assert_eq!(dark.palette.on_action, c(0x101214));
+        let dark_framework = dark.framework.expect("framework tokens");
+        assert_eq!(dark_framework.steel, c(0x3a4047));
+        assert_eq!(dark_framework.orange, c(0xf45a27));
+        assert_eq!(dark_framework.orange_wash, c(0x3a1c10));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Light).framework.is_none());
+        assert!(resolve(APPLE_SKIN_ID, Light).framework.is_none());
     }
 
     #[test]

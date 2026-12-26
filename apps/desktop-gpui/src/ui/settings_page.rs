@@ -25,6 +25,9 @@ const DOCS_URL: &str =
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.framework.is_some() {
+        return framework_page(app, &palette, window, cx);
+    }
     if palette.figma.is_some() {
         return figma_page(app, &palette, window, cx);
     }
@@ -329,6 +332,7 @@ fn picker_button(
 ) -> AnyElement {
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
+    let framework = palette.framework.is_some();
     let button = div()
         .id(id)
         .flex()
@@ -336,12 +340,16 @@ fn picker_button(
         .gap(px(6.))
         .h(px(if figma {
             32.
+        } else if framework {
+            34.
         } else {
             widgets::control_height(palette)
         }))
         .px(px(if glass { 14. } else { 10. }))
         .rounded(px(if let Some(skin) = palette.figma {
             skin.field_radius
+        } else if framework {
+            palette.shape.segment_track_radius
         } else {
             palette.shape.control_radius
         }))
@@ -357,8 +365,13 @@ fn picker_button(
                     inset: true,
                 }])
         })
+        .when(framework, |this| {
+            this.bg(palette.surface2)
+                .border_1()
+                .border_color(palette.hairline_strong)
+        })
         .when(figma, |this| this.bg(palette.surface2))
-        .when(!glass && !figma, |this| {
+        .when(!glass && !figma && !framework, |this| {
             this.border_1()
                 .border_color(palette.hairline_strong)
                 .bg(palette.control)
@@ -368,11 +381,15 @@ fn picker_button(
         .text_color(palette.ink)
         .cursor_pointer()
         .hover(move |style| {
-            style.bg(if glass {
-                palette.glass_hover
+            if framework {
+                style.bg(palette.control_hover).border_color(palette.ink)
             } else {
-                palette.control_hover
-            })
+                style.bg(if glass {
+                    palette.glass_hover
+                } else {
+                    palette.control_hover
+                })
+            }
         })
         .active(move |style| {
             style.bg(if glass {
@@ -433,6 +450,272 @@ fn browser_choice(
             }
         },
     )
+}
+
+/// Framework 设置页：工程纸底 + 20px 页边距，880px 居中列：「首选项 05」分组
+/// （01–05 槽位代号行 + 分段/输入槽选择器）、「关于 01」分组与等宽版本行。
+fn framework_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let rows = vec![
+        framework_setting_row(
+            palette,
+            "01",
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ),
+        framework_setting_row(
+            palette,
+            "02",
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            theme_choices(app, palette, window, cx),
+        ),
+        framework_setting_row(
+            palette,
+            "03",
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+        ),
+        framework_setting_row(
+            palette,
+            "04",
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+        ),
+        framework_setting_row(
+            palette,
+            "05",
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ),
+    ];
+    let mut preferences = div().flex().flex_col();
+    for (index, row) in rows.into_iter().enumerate() {
+        if index > 0 {
+            preferences = preferences.child(div().h(px(1.)).flex_shrink_0().bg(palette.hairline));
+        }
+        preferences = preferences.child(row);
+    }
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(20.))
+                .pt(px(14.))
+                .child(widgets::page_header(
+                    palette,
+                    "SETTINGS",
+                    "设置",
+                    None,
+                    "外观、字号、并发与关于信息",
+                    div(),
+                )),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(880.))
+                    .mx_auto()
+                    .px(px(20.))
+                    .pt(px(12.))
+                    .pb(px(24.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(24.))
+                    .child(framework_group(palette, "首选项", "05", preferences))
+                    .child(framework_group(
+                        palette,
+                        "关于",
+                        "01",
+                        framework_about_row(palette, cx),
+                    ))
+                    .child(
+                        div()
+                            .pt(px(4.))
+                            .text_center()
+                            .font_family(theme::mono())
+                            .text_size(theme::font(9.5))
+                            .text_color(palette.ink3)
+                            .child(format!(
+                                "GITHUB FORK SYNC · GPUI · VERSION {}",
+                                env!("CARGO_PKG_VERSION")
+                            )),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// 分组标注（左中文丝印 + 右等宽计数）+ sheet 面板。
+fn framework_group(
+    palette: &Palette,
+    label: &'static str,
+    count: &'static str,
+    body: impl IntoElement,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .justify_between()
+                .px(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(11.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink3)
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .font_family(theme::mono())
+                        .text_size(theme::font(10.))
+                        .text_color(palette.ink3)
+                        .child(count),
+                ),
+        )
+        .child(
+            palette
+                .card(div().flex().flex_col().overflow_hidden())
+                .child(body),
+        )
+        .into_any_element()
+}
+
+/// 设置行：槽位代号方块 + 220px 标签块（14.5 Medium 标题 + 12 说明）+ 右对齐控件。
+fn framework_setting_row(
+    palette: &Palette,
+    code: &'static str,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+) -> AnyElement {
+    div()
+        .px(px(16.))
+        .py(px(13.))
+        .flex()
+        .items_center()
+        .gap(px(14.))
+        .child(
+            div()
+                .h(px(22.))
+                .w(px(28.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(palette.shape.chip_radius))
+                .border_1()
+                .border_color(palette.hairline_strong)
+                .bg(palette.surface2)
+                .font_family(theme::mono())
+                .text_size(theme::font(10.))
+                .line_height(relative(1.))
+                .text_color(palette.ink2)
+                .child(code),
+        )
+        .child(
+            div()
+                .w(px(220.))
+                .flex_shrink_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(14.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_1().flex().justify_end().child(control))
+        .into_any_element()
+}
+
+fn framework_about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    div()
+        .px(px(16.))
+        .py(px(14.))
+        .flex()
+        .items_center()
+        .gap(px(14.))
+        .child(widgets::row_icon(
+            palette,
+            IconName::GitFork,
+            30.,
+            palette.ink,
+        ))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .flex()
+                        .items_baseline()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .text_size(theme::font(14.5))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(palette.ink)
+                                .child(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION"))),
+                        )
+                        .child(
+                            div()
+                                .font_family(theme::mono())
+                                .text_size(theme::font(10.))
+                                .text_color(palette.ink3)
+                                .child(format!("GFS-GPUI-{}", env!("CARGO_PKG_VERSION"))),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child("Rust + GPUI Kit · Windows 原生单文件应用"),
+                ),
+        )
+        .child(div().flex_1())
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "open-docs",
+                "open-docs",
+                IconName::SquareArrowOutUpRight,
+                "GitHub API 文档",
+                palette,
+                widgets::Tone::Secondary,
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
+            "open-docs",
+        ))
+        .into_any_element()
 }
 
 /// Figma 设置页：白页头（SETTINGS 眉题 + 34px Light 标题）→ 铺满点阵画布，

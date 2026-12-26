@@ -23,6 +23,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.figma.is_some() {
         return figma_titlebar(app, &palette, window, cx);
     }
+    if palette.framework.is_some() {
+        return framework_titlebar(app, &palette, window, cx);
+    }
     let mut center = div().flex_1().min_w_0().h_full().flex().items_center();
     if app.page == Page::Repos {
         center = center
@@ -258,6 +261,129 @@ fn figma_titlebar(
                         .text_size(theme::font(12.))
                         .text_color(palette.ink2)
                         .child(token.to_owned()),
+                ),
+        )
+        .child(center)
+        .child(caption_cluster(palette, window, cx))
+        .into_any_element()
+}
+
+/// Framework 皮肤标题栏：工程纸底 + 下缘发丝线；左侧 24px 模块卡品牌块 + 应用名 +
+/// `TOKEN` 料号标签；居中 well 底搜索槽（聚焦 ink 描边）；右侧 46×32 系统 caption 按钮。
+fn framework_titlebar(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let token = app.active_token_name().unwrap_or("未选择 Token");
+    let center = if app.page == Page::Repos {
+        div()
+            .flex_1()
+            .min_w(px(0.))
+            .h_full()
+            .flex()
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+            .child(search_box(app, palette, window, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+    } else {
+        div()
+            .flex_1()
+            .min_w(px(0.))
+            .h_full()
+            .flex()
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+    };
+    div()
+        .id("title-bar")
+        .h(px(theme::TITLEBAR_HEIGHT))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .bg(palette.canvas)
+        .border_b_1()
+        .border_color(palette.hairline)
+        .child(
+            div()
+                .h_full()
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .pl(px(14.))
+                .pr(px(6.))
+                .window_control_area(WindowControlArea::Drag)
+                .child(
+                    div()
+                        .size(px(24.))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(palette.shape.row_icon_radius))
+                        .border_1()
+                        .border_color(palette.ink)
+                        .bg(palette.surface1)
+                        .child(
+                            Icon::new(IconName::GitFork)
+                                .size(px(13.))
+                                .text_color(palette.ink),
+                        ),
+                )
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink)
+                        .child("GitHub Fork 同步"),
+                )
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .max_w(px(190.))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .border_l_1()
+                        .border_color(palette.hairline)
+                        .pl(px(10.))
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .font_family(theme::mono())
+                                .text_size(theme::font(9.5))
+                                .line_height(relative(1.))
+                                .text_color(palette.ink3)
+                                .child("TOKEN"),
+                        )
+                        .child(
+                            div()
+                                .min_w(px(0.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .text_size(theme::font(12.))
+                                .text_color(palette.ink2)
+                                .child(token.to_owned()),
+                        ),
                 ),
         )
         .child(center)
@@ -580,7 +706,7 @@ fn glass_caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<Fo
 /// 右上角按钮组：第一行是主题切换与三个窗口按钮（46 × 32，贴顶），
 /// 下面留出拖动窗口的空白。
 fn caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<ForkSyncApp>) -> Div {
-    let figma = palette.figma.is_some();
+    let figma = palette.figma.is_some() || palette.framework.is_some();
     let icon_color = if figma { palette.ink } else { palette.ink2 };
     let toggle = div()
         .id("theme-toggle")
@@ -674,7 +800,7 @@ fn caption_button(
         .flex()
         .items_center()
         .justify_center()
-        .text_color(if palette.figma.is_some() {
+        .text_color(if palette.figma.is_some() || palette.framework.is_some() {
             palette.ink
         } else {
             palette.ink2
@@ -695,7 +821,7 @@ fn close_button(palette: &Palette) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .text_color(if palette.figma.is_some() {
+        .text_color(if palette.figma.is_some() || palette.framework.is_some() {
             palette.ink
         } else {
             palette.ink2

@@ -48,8 +48,15 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                     .h_full()
                     .ml(px(12.))
                     .flex_shrink_0()
+                    .flex()
+                    .flex_col()
                     .overflow_hidden()
-                    .child(details::render(app, window, cx)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(details::render(app, window, cx)),
+                    ),
             )
         });
     div()
@@ -58,7 +65,12 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .min_h_0()
         .flex()
         .flex_col()
-        .p(px(theme::PAGE_PADDING))
+        .when(palette.framework.is_some(), |this| {
+            this.px(px(20.)).pt(px(14.)).pb(px(12.))
+        })
+        .when(palette.framework.is_none(), |this| {
+            this.p(px(theme::PAGE_PADDING))
+        })
         .child(widgets::page_header(
             &palette,
             "REPOSITORIES",
@@ -266,11 +278,13 @@ fn table_panel(
         .flex()
         .items_center()
         .gap(px(8.))
-        .px(px(if palette.glass_effect || palette.figma.is_some() {
-            12.
-        } else {
-            10.
-        }))
+        .px(px(
+            if palette.glass_effect || palette.figma.is_some() || palette.framework.is_some() {
+                12.
+            } else {
+                10.
+            },
+        ))
         .child(widgets::segmented(
             "repo-scope",
             &palette,

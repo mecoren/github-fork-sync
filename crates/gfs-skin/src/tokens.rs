@@ -10,6 +10,7 @@ pub const DEFAULT_SKIN_ID: &str = "default";
 pub const NOTHING_SKIN_ID: &str = "nothing";
 pub const APPLE_SKIN_ID: &str = "apple";
 pub const FIGMA_SKIN_ID: &str = "figma";
+pub const FRAMEWORK_SKIN_ID: &str = "framework";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -27,6 +28,8 @@ impl SkinPref {
             APPLE_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(FIGMA_SKIN_ID) {
             FIGMA_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(FRAMEWORK_SKIN_ID) {
+            FRAMEWORK_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -118,6 +121,7 @@ pub enum MetricLayout {
     InlinePanel,
     WidgetTiles,
     CanvasBand,
+    SlotStrip,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,6 +157,7 @@ pub enum FontWeightToken {
     Light,
     Normal,
     Medium,
+    Semibold,
     Bold,
 }
 
@@ -259,6 +264,23 @@ pub struct FigmaTokens {
     pub field_radius: f32,
 }
 
+/// Framework-inspired 皮肤的扩展令牌：工程纸上的墨线、铝件与唯一一处工业橙。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameworkTokens {
+    /// 铝件表面（平涂，不进控件与文字）。
+    pub steel: Rgba,
+    /// 工业橙：每屏唯一「当前 / 被换上的那一件」。
+    pub orange: Rgba,
+    /// 橙色小字专用（≥4.5:1 于 paper），不做填充。
+    pub orange_ink: Rgba,
+    /// 橙件所在行 / 槽的浅底。
+    pub orange_wash: Rgba,
+    /// 唯一语义色：有货 / 兼容 / 已装好。
+    pub ok: Rgba,
+    /// 被拿起模块下方的接触线阴影 `0 1 0`。
+    pub contact: Rgba,
+}
+
 /// 玻璃 / 空气材质令牌；非玻璃皮肤使用不透明回退。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialTokens {
@@ -343,6 +365,8 @@ pub struct SkinSpec {
     pub materials: Option<[MaterialTokens; 2]>,
     /// 只有 Figma-inspired 皮肤提供点阵画布与五原件令牌。
     pub figma: Option<[FigmaTokens; 2]>,
+    /// 只有 Framework-inspired 皮肤提供墨线 / 橙色警示令牌。
+    pub framework: Option<[FrameworkTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -358,4 +382,5 @@ pub struct ResolvedSkin {
     pub typography: TypographyTokens,
     pub materials: MaterialTokens,
     pub figma: Option<FigmaTokens>,
+    pub framework: Option<FrameworkTokens>,
 }

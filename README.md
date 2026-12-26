@@ -34,7 +34,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
-| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；两套皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
+| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；Framework 按受 Framework 设计语言启发的「工程纸 + 装配槽位」落地（四槽位图纸带、每屏唯一工业橙、规格表式表格、与皮肤选择器同款的槽位式按钮）；各皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
 | Tauri 2.13 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（仅借鉴设计语言，不使用 Figma 商标、Logo 或业务素材） |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
@@ -42,7 +42,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 | Slint 1.19.1 | femtovg / 软件渲染 | `gfs-state` | 声明式 UI；按 GPL-3.0 使用；无 OpenGL 时可用 `SLINT_BACKEND=winit-software` 兜底 |
 | CPUI 0.1.4 | CPU 软件渲染 | `gfs-state` | 立即模式，不依赖 GPU / WebView；vendor 补丁公开 `TextInput::bare` |
 | Rune（dev 62eb9134） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma），Apple 皮肤采用受 Apple iOS 26 启发的「空气感玻璃」设计语言，Figma 在 Rune 中按共享色板/圆角/排版通用渲染；自绘标题栏支持 Windows 11 Snap Layouts，DWM Mica 可用 |
-| mirui 0.64.0 | wgpu（WGPU 原生桌面窗口） | `gfs-state` | crates.io 最新版；保留式 ECS + 脏区重绘；内嵌 Geist（拉丁）+ MiSans（中文与符号，7,551 字符）MIRX 字体；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma），Apple 皮肤以空气渐变网格、悬浮玻璃侧栏/胶囊搜索与 26px 圆角近似「空气感玻璃」，Figma 按共享色板/圆角/排版通用渲染；支持字号缩放 100% / 110% / 125%，表格虚拟滚动 |
+| mirui 0.64.0 | wgpu（WGPU 原生桌面窗口） | `gfs-state` | crates.io 最新版；保留式 ECS + 脏区重绘；内嵌 Geist（拉丁）+ MiSans（中文与符号，7,551 字符）MIRX 字体；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework），Apple 皮肤以空气渐变网格、悬浮玻璃侧栏/胶囊搜索与 26px 圆角近似「空气感玻璃」，Figma 按共享色板/圆角/排版通用渲染；支持字号缩放 100% / 110% / 125%，表格虚拟滚动 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 原生组件与 OS4 玻璃顶栏/胶囊底栏、左右滑动切页、主题与外观设置；后台线程初始化 + 500 行 `LazyColumn` |
@@ -90,7 +90,7 @@ cargo run
 
 参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
-GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma」，偏好写入
+GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma / Framework」，偏好写入
 `%APPDATA%\github-fork-sync\settings.json` 的 `skin` 字段（与 Rune / nsh 共用）。
 Apple 皮肤启用空气网格底、近白内容卡片（受光描边与柔影）、悬浮玻璃侧栏/标题栏搜索与圆钮、
 墨色分段胶囊与主操作；Default / Nothing 保持各自原有不透明视觉。Apple 皮肤只借鉴
@@ -101,6 +101,11 @@ Figma 皮肤参考 Tauri 端的「画布 + 检查器」视觉体系：白底黑�
 按钮（`board` 填充、字段圆角 5、无描边）与白色画框检查器；令牌页与设置页为铺满点阵画布上的
 844px 画框堆栈。只借鉴色彩、字体、圆角与排版语言，
 不使用 Figma 的商标、Logo 或业务素材。
+Framework 皮肤受 Framework 设计语言启发：冷白工程纸底与发丝线、A–D 四槽位装配图纸带
+（唯一橙色实心槽 + 斜线空槽）、巨型 40 Medium 数字与 2pt 细轨、规格表式 40px 行高仓库列表、
+选中行 orange-wash + 2pt 橙线 + 橙色模块卡、与皮肤选择器同款的槽位式按钮（圆角 6；主按钮 ink 填充、次按钮 sheet + line 描边）、斜线阴影空槽空态与仅接触线
+阴影的浮层；令牌页与设置页为 20px 页边距、880px 居中列、槽位代号与图签。只借鉴色彩、字体、
+圆角与排版语言，不使用 Framework 的商标、Logo 或业务素材。
 
 ### CPUI
 

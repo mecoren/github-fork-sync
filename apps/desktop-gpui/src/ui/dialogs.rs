@@ -24,9 +24,10 @@ pub fn render(
     let danger = dialog.danger();
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
+    let framework = palette.framework.is_some();
     let base = div()
-        .w(px(if figma { 440. } else { 420. }))
-        .p(px(if figma {
+        .w(px(if figma || framework { 440. } else { 420. }))
+        .p(px(if figma || framework {
             24.
         } else if glass {
             20.
@@ -35,14 +36,21 @@ pub fn render(
         }))
         .flex()
         .flex_col()
-        .gap(px(if figma {
+        .gap(px(if figma || framework {
             16.
         } else if glass {
             14.
         } else {
             12.
         }));
-    let panel = if let Some(skin) = palette.figma {
+    let panel = if framework {
+        let skin = palette.framework.expect("framework dialog");
+        base.rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.flyout)
+            .shadow(skin.contact_shadow())
+    } else if let Some(skin) = palette.figma {
         base.rounded(px(palette.shape.panel_radius))
             .border_1()
             .border_color(palette.hairline)
@@ -82,7 +90,18 @@ pub fn render(
                             .flex()
                             .items_center()
                             .gap(px(10.))
-                            .child(if figma {
+                            .child(if framework {
+                                widgets::row_icon(
+                                    &palette,
+                                    if danger {
+                                        IconName::TriangleAlert
+                                    } else {
+                                        IconName::GitFork
+                                    },
+                                    28.,
+                                    palette.ink,
+                                )
+                            } else if figma {
                                 widgets::tile_icon(
                                     &palette,
                                     if danger { 4 } else { 0 },
@@ -144,14 +163,14 @@ pub fn render(
                     )
                     .child(
                         div()
-                            .text_size(theme::font(if figma {
+                            .text_size(theme::font(if figma || framework {
                                 13.
                             } else if glass {
                                 13.5
                             } else {
                                 13.
                             }))
-                            .line_height(relative(if figma { 1.6 } else { 1.55 }))
+                            .line_height(relative(if figma || framework { 1.6 } else { 1.55 }))
                             .text_color(palette.ink2)
                             .child(body),
                     )

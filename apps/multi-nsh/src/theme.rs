@@ -201,6 +201,7 @@ impl Palette {
             FontWeightToken::Light => FontWeight::LIGHT,
             FontWeightToken::Normal => FontWeight::NORMAL,
             FontWeightToken::Medium => FontWeight::MEDIUM,
+            FontWeightToken::Semibold => FontWeight::SEMIBOLD,
             FontWeightToken::Bold => FontWeight::BOLD,
         }
     }

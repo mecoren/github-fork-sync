@@ -21,7 +21,8 @@ use crate::theme::{self, Palette};
 use crate::ui::{dot_matrix, icon_motion};
 
 /// 按钮色调：主按钮（主题蓝）、次级、蓝调选中、幽灵、危险。
-/// Figma 皮肤下主/次级/选中三档统一为与设置页皮肤选择器同款的字段按钮。
+/// Figma 皮肤下主/次级/选中三档统一为与设置页皮肤选择器同款的字段按钮；
+/// Framework 皮肤下全部按钮统一为槽位圆角 6（与设置页选择器 / 输入槽一致）。
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
     Primary,
@@ -39,9 +40,9 @@ fn brighter(color: Hsla) -> Hsla {
     }
 }
 
-/// 控件高度：Apple / Figma 胶囊 34px，其余皮肤保持 30px 紧凑桌面密度。
+/// 控件高度：Apple / Figma / Framework 34px，其余皮肤保持 30px 紧凑桌面密度。
 pub fn control_height(palette: &Palette) -> f32 {
-    if palette.glass_effect || palette.figma.is_some() {
+    if palette.glass_effect || palette.figma.is_some() || palette.framework.is_some() {
         34.
     } else {
         30.
@@ -62,49 +63,70 @@ fn rim_shadow(color: Hsla) -> BoxShadow {
 impl Tone {
     fn foreground(self, palette: &Palette) -> Hsla {
         let figma = palette.figma.is_some();
+        let framework = palette.framework.is_some();
         match self {
+            Tone::Primary if framework => palette.on_action,
             Tone::Primary if figma => palette.ink,
             Tone::Primary => palette.on_action,
+            Tone::Danger if framework => palette.on_urgent,
             Tone::Secondary | Tone::Danger => palette.ink,
-            Tone::Select if figma => palette.ink,
+            Tone::Select if figma || framework => palette.ink,
             Tone::Select => palette.accent,
             Tone::Ghost => palette.ink2,
         }
     }
 }
 
-/// 紧凑胶囊按钮；Apple 皮肤为 34px 玻璃/墨色玻璃胶囊，Figma 皮肤为主/次级/选中
-/// 三档字段按钮（`board` 填充、字段圆角 5、无描边，与设置页皮肤选择器同款）。
+/// 按钮圆角：Figma 主/次级/选中与皮肤选择器同用字段圆角；Framework 全部按钮都走
+/// 槽位圆角 6（与设置页皮肤选择器 / 输入槽一致），不再退回 999 胶囊。
+pub fn button_radius(palette: &Palette, tone: Tone) -> f32 {
+    if let Some(skin) = palette.figma {
+        if matches!(tone, Tone::Primary | Tone::Secondary | Tone::Select) {
+            skin.field_radius
+        } else {
+            palette.shape.control_radius
+        }
+    } else if palette.framework.is_some() {
+        palette.shape.segment_track_radius
+    } else {
+        palette.shape.control_radius
+    }
+}
+
+/// 紧凑按钮；Apple 皮肤为 34px 玻璃/墨色玻璃胶囊，Figma 皮肤为主/次级/选中
+/// 三档字段按钮（`board` 填充、字段圆角 5、无描边，与设置页皮肤选择器同款），
+/// Framework 皮肤为槽位式按钮（圆角 6、sheet + line 描边，主按钮 ink 填充）。
 pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
     let palette = *palette;
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
+    let framework = palette.framework.is_some();
     let clear = palette.canvas.opacity(0.);
-    let figma_field = figma && matches!(tone, Tone::Primary | Tone::Secondary | Tone::Select);
     let (bg, border) = match tone {
+        Tone::Primary if framework => (palette.action, clear),
         Tone::Primary if figma => (palette.surface2, clear),
         Tone::Primary => (palette.action, clear),
+        // Framework 次/选中按钮与设置页选择器、输入槽同款：sheet 底 + line 1px 描边。
+        Tone::Secondary if framework => (palette.surface1, palette.hairline_strong),
         Tone::Secondary if figma => (palette.surface2, clear),
         Tone::Secondary if glass => (palette.glass, palette.glass_rim_bottom),
         Tone::Secondary => (palette.control, palette.hairline_strong),
+        Tone::Select if framework => (palette.surface1, palette.hairline_strong),
         Tone::Select if figma => (palette.surface2, clear),
         Tone::Select => (palette.accent.opacity(0.12), palette.accent.opacity(0.36)),
         Tone::Ghost => (clear, clear),
         Tone::Danger => (palette.urgent, clear),
     };
     let height = control_height(&palette);
-    // Figma 字段按钮与皮肤选择器同为字段圆角（5），幽灵/危险保持 full 胶囊。
-    let radius = if figma_field {
-        palette
-            .figma
-            .map_or(palette.shape.control_radius, |skin| skin.field_radius)
-    } else {
-        palette.shape.control_radius
-    };
+    let radius = button_radius(&palette, tone);
     let face = Button::new(id)
         .relative()
         .h(px(height))
-        .px(px(if glass || figma { 14. } else { 11. }))
+        .px(px(if glass || figma || framework {
+            14.
+        } else {
+            11.
+        }))
         .flex_shrink_0()
         .gap(px(6.))
         .justify_center()
@@ -113,15 +135,17 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         .border_color(border)
         .bg(bg)
         .text_color(tone.foreground(&palette))
-        .text_size(theme::font(13.))
-        .font_weight(if glass || figma {
+        .text_size(theme::font(if framework { 13.5 } else { 13. }))
+        .font_weight(if framework && matches!(tone, Tone::Primary) {
+            FontWeight::SEMIBOLD
+        } else if framework || glass || figma {
             FontWeight::MEDIUM
         } else {
             theme::LABEL_WEIGHT
         })
         .whitespace_nowrap();
-    // Figma：与 Tauri 端 `.btn:disabled` 一致，禁用态整体降到 40% 不透明度。
-    let face = if figma {
+    // Figma / Framework：禁用态整体降到 40% 不透明度。
+    let face = if figma || framework {
         face.styles(|styles| styles.disabled(|style| style.opacity(0.4)))
     } else {
         face
@@ -137,8 +161,10 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         face
     };
     face.hover(move |style| match tone {
+        Tone::Primary if framework => style.bg(palette.action_hover),
         Tone::Primary if figma => style.bg(palette.control_hover),
         Tone::Primary => style.bg(palette.action_hover),
+        Tone::Secondary if framework => style.bg(palette.surface2).border_color(palette.ink),
         Tone::Secondary => {
             if glass {
                 style.bg(palette.glass_hover)
@@ -146,6 +172,7 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
                 style.bg(palette.control_hover)
             }
         }
+        Tone::Select if framework => style.bg(palette.surface2).border_color(palette.ink),
         Tone::Select if figma => style.bg(palette.control_hover),
         Tone::Select => style.bg(theme::mix(palette.canvas, palette.accent, 0.16)),
         Tone::Ghost => style
@@ -155,6 +182,7 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
                 palette.hover
             })
             .text_color(palette.ink),
+        Tone::Danger if framework => style.bg(palette.action_hover),
         Tone::Danger => {
             let hover = if palette.shape.flat {
                 palette.urgent.opacity(0.85)
@@ -165,15 +193,19 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         }
     })
     .active(move |style| match tone {
+        Tone::Primary if framework => style.bg(palette.action_active),
         Tone::Primary if figma => style.bg(palette.press),
         Tone::Primary => style.bg(palette.action_active),
+        Tone::Secondary if framework => style.bg(palette.press).border_color(palette.ink),
         Tone::Secondary | Tone::Ghost => style.bg(if glass {
             palette.glass_press
         } else {
             palette.press
         }),
+        Tone::Select if framework => style.bg(palette.press).border_color(palette.ink),
         Tone::Select if figma => style.bg(palette.press),
         Tone::Select => style.bg(theme::mix(palette.canvas, palette.accent, 0.24)),
+        Tone::Danger if framework => style.bg(palette.action_active),
         Tone::Danger => {
             let active = if palette.shape.flat {
                 palette.urgent.opacity(0.76)
@@ -250,7 +282,12 @@ pub fn tool_button(
         .w(px(side))
         .px(px(0.))
         .when(toggled, |this| {
-            if palette.figma.is_some() {
+            if palette.framework.is_some() {
+                // Framework：已装槽位 = sheet 底 + ink 轮廓。
+                this.bg(palette.surface1)
+                    .border_color(palette.ink)
+                    .text_color(palette.ink)
+            } else if palette.figma.is_some() {
                 // Figma UI3 当前工具：select 蓝底 + 白色图标（沿用按钮的 full 胶囊，即圆形）。
                 this.bg(palette.accent)
                     .border_color(palette.accent)
@@ -323,6 +360,25 @@ pub fn dot(color: Hsla, size: f32) -> Div {
 /// 列表行左侧图标块：28px、7px 圆角、surface-2 底 + hairline 描边（Linear 列表行图标）。
 /// Figma 皮肤为中性 board 方块、圆角 = 边长 × 0.25、无描边。
 pub fn row_icon(palette: &Palette, icon: IconName, size: f32, icon_color: Hsla) -> AnyElement {
+    if palette.framework.is_some() {
+        // Framework 模块卡：槽位/模块圆角、well 底 + 1pt 轮廓，平涂无高光。
+        return div()
+            .size(px(size))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px((size * 0.25).round().clamp(4., 8.)))
+            .border_1()
+            .border_color(palette.hairline_strong)
+            .bg(palette.surface2)
+            .child(
+                Icon::new(icon)
+                    .size(px((size * 0.5).round()))
+                    .text_color(icon_color),
+            )
+            .into_any_element();
+    }
     if palette.figma.is_some() {
         return div()
             .size(px(size))
@@ -412,6 +468,155 @@ pub fn figma_dots(palette: &Palette) -> AnyElement {
     .into_any_element()
 }
 
+/// Framework 图纸点阵：8pt 间距、1pt 圆点的 `grid` 色点阵，只铺在「图」面板里。
+pub fn framework_dots(palette: &Palette) -> AnyElement {
+    let color = palette.hairline;
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let width = f32::from(bounds.size.width);
+            let height = f32::from(bounds.size.height);
+            let mut path = PathBuilder::fill();
+            let mut y = 8.0_f32;
+            while y < height {
+                let mut x = 8.0_f32;
+                while x < width {
+                    push_circle(
+                        &mut path,
+                        point(bounds.left() + px(x), bounds.top() + px(y)),
+                        px(1.),
+                    );
+                    x += 8.0;
+                }
+                y += 8.0;
+            }
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+/// Framework 空槽斜线阴影：45°、间距 5pt 的 `line` 色细线，铺满父容器。
+pub fn framework_hatch(palette: &Palette) -> AnyElement {
+    let color = palette.hairline_strong;
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let width = f32::from(bounds.size.width);
+            let height = f32::from(bounds.size.height);
+            let mut path = PathBuilder::stroke(px(1.));
+            let mut x = -height;
+            while x < width {
+                path.move_to(point(bounds.left() + px(x), bounds.top() + px(height)));
+                path.line_to(point(bounds.left() + px(x + height), bounds.top() + px(0.)));
+                x += 5.0;
+            }
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+/// Framework 状态符号：语义色只有 ok 一个——最新/已同步为 ok 圆点，落后为 ink 圆点，
+/// 领先为空心环，异常为 ink 告警（无红色），检查中为静默旋转环，未知为 mute 空心点。
+pub fn framework_status_symbol(palette: &Palette, kind: StatusKind, size: f32) -> AnyElement {
+    let framework = palette.framework;
+    let ok = framework.map_or(palette.ok, |skin| skin.ok);
+    let body: AnyElement = match kind {
+        StatusKind::Latest | StatusKind::Synced => dot(ok, 6.).into_any_element(),
+        StatusKind::Behind => dot(palette.ink, 6.).into_any_element(),
+        StatusKind::Ahead => div()
+            .size(px((size * 0.62).max(8.)))
+            .rounded_full()
+            .border_1()
+            .border_color(palette.ink2)
+            .into_any_element(),
+        StatusKind::Problem => Icon::new(IconName::TriangleAlert)
+            .size(px(size))
+            .text_color(palette.ink)
+            .into_any_element(),
+        StatusKind::Checking => Icon::new(IconName::LoaderCircle)
+            .size(px(size))
+            .text_color(palette.ink2)
+            .into_any_element(),
+        StatusKind::Unknown => div()
+            .size(px(6.))
+            .rounded_full()
+            .border_1()
+            .border_color(palette.ink3)
+            .into_any_element(),
+    };
+    div()
+        .size(px(size))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(body)
+        .into_any_element()
+}
+
+/// Framework 图签：mono 9.5 的 `DWG / PCS / REV` 小表格，让一张面板成为「图纸」。
+pub fn framework_title_tag(palette: &Palette, code: &str, count: Option<usize>) -> AnyElement {
+    let cell = |label: &str, value: String| {
+        div()
+            .h(px(24.))
+            .px(px(8.))
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .child(
+                div()
+                    .font_family(theme::mono())
+                    .text_size(theme::font(9.))
+                    .line_height(relative(1.))
+                    .text_color(palette.ink3)
+                    .child(label.to_owned()),
+            )
+            .child(
+                div()
+                    .font_family(theme::mono())
+                    .text_size(theme::font(10.5))
+                    .line_height(relative(1.))
+                    .text_color(palette.ink2)
+                    .child(value),
+            )
+    };
+    let mut tag = div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .rounded(px(palette.shape.chip_radius))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
+        .overflow_hidden()
+        .child(cell("DWG", code.to_owned()));
+    if let Some(count) = count {
+        tag = tag.child(
+            div()
+                .border_l_1()
+                .border_color(palette.hairline)
+                .child(cell("PCS", format!("{count:02}"))),
+        );
+    }
+    tag.child(
+        div()
+            .border_l_1()
+            .border_color(palette.hairline)
+            .child(cell("REV", "1.0".to_owned())),
+    )
+    .into_any_element()
+}
+
 /// 详情页属性 chip：默认皮肤高 26、radius 6、hairline 描边；Apple 皮肤为 tile 胶囊。
 pub fn chip(
     palette: &Palette,
@@ -419,6 +624,28 @@ pub fn chip(
     text: impl Into<SharedString>,
 ) -> AnyElement {
     let glass = palette.glass_effect;
+    if palette.framework.is_some() {
+        // 料号/规格标签：sheet 底 + 发丝线描边 + 4px 圆角。
+        return div()
+            .h(px(22.))
+            .px(px(6.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .flex_shrink_0()
+            .rounded(px(palette.shape.chip_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.surface1)
+            .text_size(theme::font(11.5))
+            .text_color(palette.ink2)
+            .whitespace_nowrap()
+            .when_some(icon, |this, icon| {
+                this.child(Icon::new(icon).size(px(11.)).text_color(palette.ink3))
+            })
+            .child(text.into())
+            .into_any_element();
+    }
     if palette.figma.is_some() {
         return div()
             .h(px(18.))
@@ -467,6 +694,14 @@ pub fn chip(
 
 /// 分区标签：默认 13 ink-3；Apple 为 12.5 medium 钛色说明文字；Figma 为 11 ink-3 框名。
 pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
+    if palette.framework.is_some() {
+        // 中文标注：11.5 Medium mute，丝印式不强行大写。
+        return div()
+            .text_size(theme::font(11.5))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(palette.ink3)
+            .child(text.into());
+    }
     if palette.figma.is_some() {
         div()
             .text_size(theme::font(11.))
@@ -492,6 +727,23 @@ pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
 /// Figma 为白底发丝线小方键。
 pub fn kbd(palette: &Palette, label: impl Into<SharedString>) -> Div {
     let glass = palette.glass_effect;
+    if palette.framework.is_some() {
+        return div()
+            .h(px(18.))
+            .px(px(5.))
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(palette.shape.chip_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.surface1)
+            .font_family(theme::mono())
+            .text_size(theme::font(10.5))
+            .line_height(relative(1.))
+            .text_color(palette.ink3)
+            .child(label.into());
+    }
     if palette.figma.is_some() {
         return div()
             .h(px(18.))
@@ -552,6 +804,9 @@ pub fn figma_status_color(palette: &Palette, kind: StatusKind) -> Hsla {
 /// - `Checking`：accent-ink 旋转环
 /// - `Unknown`：ink-3 空心环
 pub fn status_symbol(palette: &Palette, kind: StatusKind, behind: u32, size: f32) -> AnyElement {
+    if palette.framework.is_some() {
+        return framework_status_symbol(palette, kind, size);
+    }
     if palette.motif.status_symbol == StatusSymbolStyle::Monochrome {
         return mono_status_symbol(palette, kind, size);
     }
@@ -679,6 +934,9 @@ pub fn page_header(
 ) -> AnyElement {
     let title: SharedString = title.into();
     let meta: SharedString = meta.into();
+    if palette.framework.is_some() {
+        return framework_page_header(palette, eyebrow, title, count, meta, actions);
+    }
     if palette.figma.is_some() {
         return div()
             .flex_shrink_0()
@@ -852,6 +1110,94 @@ pub fn page_header(
     }
 }
 
+/// Framework 页头：mono 10.5 墨点标注 + 28 Semibold 标题 + 15 号副标；右侧图签
+/// （DWG 图号 / PCS 数量 / REV 版本）与 ink 胶囊操作。
+fn framework_page_header(
+    palette: &Palette,
+    eyebrow: &str,
+    title: SharedString,
+    count: Option<usize>,
+    meta: SharedString,
+    actions: impl IntoElement,
+) -> AnyElement {
+    let code = match eyebrow {
+        "REPOSITORIES" => "RS-01",
+        "TOKENS" => "TK-01",
+        "SETTINGS" => "ST-01",
+        _ => "GEN-01",
+    };
+    div()
+        .flex_shrink_0()
+        .flex()
+        .items_end()
+        .gap(px(16.))
+        .pb(px(12.))
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(div().size(px(7.)).flex_shrink_0().bg(palette.ink))
+                        .child(
+                            div()
+                                .whitespace_nowrap()
+                                .font_family(theme::mono())
+                                .text_size(theme::font(10.5))
+                                .font_weight(FontWeight::MEDIUM)
+                                .line_height(relative(1.2))
+                                .text_color(palette.ink3)
+                                .child(eyebrow.to_uppercase()),
+                        ),
+                )
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex()
+                        .items_baseline()
+                        .gap(px(12.))
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .whitespace_nowrap()
+                                .font_family(theme::display())
+                                .text_size(theme::font(palette.typography.page_title_size))
+                                .font_weight(palette.weight(palette.typography.page_title_weight))
+                                .line_height(relative(1.08))
+                                .text_color(palette.ink)
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .min_w(px(0.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .text_size(theme::font(13.5))
+                                .text_color(palette.ink2)
+                                .child(meta),
+                        ),
+                ),
+        )
+        .child(div().flex_1())
+        .child(
+            div()
+                .flex_shrink_0()
+                .pb(px(2.))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(framework_title_tag(palette, code, count))
+                .child(actions),
+        )
+        .into_any_element()
+}
+
 /// 加载指示器的几何尺寸（描边 8%、绕行半径 42%、点半径 34%）。
 struct SpinnerGeometry {
     stroke: f32,
@@ -928,6 +1274,9 @@ pub fn loading_state(
     title: impl Into<SharedString>,
     hint: impl Into<SharedString>,
 ) -> AnyElement {
+    if palette.framework.is_some() {
+        return framework_state(palette, None, title.into(), hint.into(), None, true);
+    }
     if palette.figma.is_some() {
         return figma_state(palette, None, title.into(), hint.into(), None);
     }
@@ -959,6 +1308,16 @@ pub fn empty_state(
     hint: impl Into<SharedString>,
     action: Option<AnyElement>,
 ) -> AnyElement {
+    if palette.framework.is_some() {
+        return framework_state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
     if palette.figma.is_some() {
         return figma_state(palette, Some((icon, 0)), title.into(), hint.into(), action);
     }
@@ -1079,6 +1438,75 @@ fn figma_state(
                     this.child(div().mt(px(6.)).child(action))
                 }),
         )
+        .into_any_element()
+}
+
+/// Framework 占位状态：空槽（well 底 + 斜线阴影）与一句话；加载中在槽内放墨色转环。
+fn framework_state(
+    palette: &Palette,
+    leading: Option<IconName>,
+    title: SharedString,
+    hint: SharedString,
+    action: Option<AnyElement>,
+    loading: bool,
+) -> AnyElement {
+    let slot = div()
+        .relative()
+        .w(px(132.))
+        .h(px(84.))
+        .flex_shrink_0()
+        .rounded(px(palette.shape.segment_track_radius))
+        .border_1()
+        .border_color(palette.hairline_strong)
+        .bg(palette.surface2)
+        .overflow_hidden()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(framework_hatch(palette))
+        .child(if loading {
+            div()
+                .relative()
+                .child(loading_spinner("page-loading", 28., palette.ink2))
+                .into_any_element()
+        } else if let Some(icon) = leading {
+            Icon::new(icon)
+                .size(px(26.))
+                .text_color(palette.ink2)
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        });
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(10.))
+        .child(slot)
+        .child(
+            div()
+                .pt(px(2.))
+                .font_family(theme::display())
+                .text_size(theme::font(palette.typography.empty_title_size))
+                .font_weight(palette.weight(palette.typography.empty_title_weight))
+                .line_height(relative(1.2))
+                .text_color(palette.ink)
+                .child(title),
+        )
+        .child(
+            div()
+                .max_w(px(380.))
+                .text_center()
+                .text_size(theme::font(13.))
+                .line_height(relative(1.55))
+                .text_color(palette.ink2)
+                .child(hint),
+        )
+        .when_some(action, |this, action| {
+            this.child(div().mt(px(4.)).child(action))
+        })
         .into_any_element()
 }
 
@@ -1310,7 +1738,20 @@ pub fn segmented(
     let flat = palette.shape.flat;
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
-    let (track_bg, pill_bg, pill_border, selected_fg, selected_muted, unselected_fg) = if figma {
+    let framework = palette.framework.is_some();
+    let (track_bg, pill_bg, pill_border, selected_fg, selected_muted, unselected_fg) = if framework
+    {
+        // Framework：well 轨道（槽位）+ 1pt ink 描边的 sheet 选中键。
+        let cp = palette.components;
+        (
+            cp.choice_track,
+            cp.choice_pill,
+            cp.choice_pill_border,
+            cp.choice_pill_text,
+            palette.ink2,
+            cp.choice_text,
+        )
+    } else if figma {
         let cp = palette.components;
         (
             cp.choice_track,
@@ -1356,14 +1797,20 @@ pub fn segmented(
             if flat { palette.ink2 } else { palette.ink3 },
         )
     };
-    let hover_bg = if flat { palette.press } else { palette.hover };
-    let hover_fg = if flat || glass || figma {
+    let hover_bg = palette.hover;
+    let hover_fg = if flat || glass || figma || framework {
         palette.ink
     } else {
         palette.ink2
     };
     let pad = if glass { 3. } else { 2. };
-    let option_h = if glass { 34. } else { 26. };
+    let option_h = if glass {
+        34.
+    } else if framework {
+        28.
+    } else {
+        26.
+    };
     let control: SharedString = control.into();
     let selected = segments
         .iter()
@@ -1479,7 +1926,7 @@ pub fn segmented(
                 if glass { 0. } else { 8. }
             } else if glass {
                 12.
-            } else if figma {
+            } else if figma || framework {
                 10.
             } else {
                 9.
@@ -1496,7 +1943,7 @@ pub fn segmented(
                     FontWeight::MEDIUM
                 })
             })
-            .when(figma, |this| {
+            .when(figma || framework, |this| {
                 this.font_weight(if chosen {
                     FontWeight::MEDIUM
                 } else {
@@ -1537,7 +1984,10 @@ pub fn segmented(
         {
             option = option.child(
                 div()
-                    .text_size(theme::font(12.))
+                    .when(framework, |this| {
+                        this.font_family(theme::mono()).text_size(theme::font(10.5))
+                    })
+                    .when(!framework, |this| this.text_size(theme::font(12.)))
                     .text_color(if chosen {
                         selected_muted
                     } else {
@@ -1568,6 +2018,46 @@ pub fn input_face(
     let palette = *palette;
     let flat = palette.shape.flat;
     let glass = palette.glass_effect;
+    if palette.framework.is_some() {
+        let border = if focused {
+            palette.components.input_focus_border
+        } else {
+            palette.components.input_border
+        };
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.segment_track_radius))
+            .border_1()
+            .border_color(border)
+            .bg(palette.components.input_bg)
+            .text_color(palette.ink)
+            .when(!focused, |this| {
+                this.hover(move |style| style.bg(palette.control_hover))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(32.)).child(face);
+    }
     if let Some(skin) = palette.figma {
         let border = if focused {
             palette.accent
@@ -1702,7 +2192,42 @@ pub fn input_face(
 
 #[cfg(test)]
 mod tests {
-    use super::{Pill, SegmentStyle, Slide, segment_style, spinner_geometry, update_slide};
+    use super::{
+        Pill, SegmentStyle, Slide, Tone, button_radius, segment_style, spinner_geometry,
+        update_slide,
+    };
+    use crate::theme::Palette;
+    use gfs_settings::SkinPref;
+
+    #[test]
+    fn framework_and_figma_buttons_follow_their_field_radius() {
+        let framework = Palette::resolve(SkinPref::new("framework"), false);
+        for tone in [
+            Tone::Primary,
+            Tone::Secondary,
+            Tone::Select,
+            Tone::Ghost,
+            Tone::Danger,
+        ] {
+            assert_eq!(
+                button_radius(&framework, tone),
+                framework.shape.segment_track_radius
+            );
+            assert_ne!(
+                button_radius(&framework, tone),
+                framework.shape.control_radius
+            );
+        }
+        let figma = Palette::resolve(SkinPref::new("figma"), false);
+        let field = figma.figma.unwrap().field_radius;
+        assert_eq!(button_radius(&figma, Tone::Primary), field);
+        assert_eq!(button_radius(&figma, Tone::Secondary), field);
+        assert_eq!(button_radius(&figma, Tone::Select), field);
+        assert_eq!(
+            button_radius(&figma, Tone::Ghost),
+            figma.shape.control_radius
+        );
+    }
 
     #[test]
     fn spinner_geometry_keeps_the_dot_inside_the_track() {

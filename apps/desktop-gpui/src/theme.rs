@@ -13,7 +13,7 @@ use gfs_settings::SkinPref;
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 
-use crate::skin::{self, FigmaTokens, MotifTokens, ShapeTokens, TypographyTokens};
+use crate::skin::{self, FigmaTokens, FrameworkTokens, MotifTokens, ShapeTokens, TypographyTokens};
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
 pub use gfs_state::layout::{
@@ -38,6 +38,8 @@ pub const TOOLBAR_HEIGHT: f32 = 44.;
 pub fn header_height(palette: &Palette) -> f32 {
     if palette.glass_effect {
         44.
+    } else if palette.framework.is_some() {
+        40.
     } else if palette.figma.is_some() {
         52.
     } else {
@@ -49,7 +51,7 @@ pub fn header_height(palette: &Palette) -> f32 {
 pub fn toolbar_height(palette: &Palette) -> f32 {
     if palette.glass_effect {
         54.
-    } else if palette.figma.is_some() {
+    } else if palette.figma.is_some() || palette.framework.is_some() {
         48.
     } else {
         TOOLBAR_HEIGHT
@@ -94,6 +96,36 @@ impl FigmaSkin {
             BoxShadow::new(px(0.), px(2.), self.shadow.opacity(0.75)).blur_radius(px(8.)),
             BoxShadow::new(px(0.), px(0.), self.shadow_ring.opacity(0.8)).blur_radius(px(0.5)),
         ]
+    }
+}
+
+/// Framework 皮肤的扩展色板：铝件表面、每屏唯一的工业橙与接触线阴影。
+#[derive(Clone, Copy, Debug)]
+pub struct FrameworkSkin {
+    pub steel: Hsla,
+    pub orange: Hsla,
+    pub orange_ink: Hsla,
+    pub orange_wash: Hsla,
+    pub ok: Hsla,
+    pub contact: Hsla,
+}
+
+impl FrameworkSkin {
+    /// 全系统唯一允许的阴影：被拿起模块下方的 `0 1 0` 接触线。
+    pub fn contact_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(1.), self.contact).blur_radius(px(0.))]
+    }
+}
+
+fn framework_skin(tokens: FrameworkTokens) -> FrameworkSkin {
+    let color = skin::color;
+    FrameworkSkin {
+        steel: color(tokens.steel),
+        orange: color(tokens.orange),
+        orange_ink: color(tokens.orange_ink),
+        orange_wash: color(tokens.orange_wash),
+        ok: color(tokens.ok),
+        contact: color(tokens.contact),
     }
 }
 
@@ -334,6 +366,8 @@ pub struct Palette {
     pub components: Components,
     /// Figma 皮肤扩展色板；其他皮肤为 `None`。
     pub figma: Option<FigmaSkin>,
+    /// Framework 皮肤扩展色板；其他皮肤为 `None`。
+    pub framework: Option<FrameworkSkin>,
     pub dark: bool,
 }
 
@@ -453,6 +487,7 @@ impl Palette {
                 shadow: cp.shadow,
             },
             figma: resolved.figma.map(figma_skin),
+            framework: resolved.framework.map(framework_skin),
             dark,
         }
     }
@@ -475,6 +510,14 @@ impl Palette {
     /// 内容卡片：Apple 使用近白半透明层 + 受光描边 + 极轻投影；Figma 为白底 + 1px 发丝线；
     /// 其他皮肤保持不透明面板。
     pub fn card(&self, div: Div) -> Div {
+        if self.framework.is_some() {
+            // 工程纸面：sheet 底 + 发丝线描边 + 图纸面板圆角 12，不加投影。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_1()
+                .border_color(self.hairline)
+                .bg(self.surface1);
+        }
         if self.figma.is_some() {
             return div
                 .rounded(px(self.shape.panel_radius))
@@ -613,7 +656,15 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
     theme.colors.table_head = clear;
     theme.colors.table_head_foreground = p.ink3;
     theme.colors.table_hover = p.hover;
-    theme.colors.table_row_border = if p.shape.flat { p.hairline } else { clear };
+    // Framework 自己画行间横线：内置表格的 table_row_border 同时用于表头列缘竖线，
+    // 设为透明以保持规格表「无竖线」。
+    theme.colors.table_row_border = if p.framework.is_some() {
+        clear
+    } else if p.shape.flat {
+        p.hairline
+    } else {
+        clear
+    };
     theme.colors.table_active = p.surface2;
     theme.colors.table_active_border = clear;
     theme.colors.table_even = clear;
@@ -898,6 +949,63 @@ mod tests {
         assert_eq!(dark.components.choice_pill, parse("#333333"));
         assert_eq!(dark.components.nav_selected_bg, parse("#0F2F47"));
         assert_eq!(dark.figma.unwrap().dot, parse("#333333"));
+    }
+
+    #[test]
+    fn framework_skin_maps_engineering_paper_and_orange_tokens() {
+        let light = Palette::resolve(SkinPref::new("framework"), false);
+        assert_eq!(light.skin, "framework");
+        assert_eq!(light.canvas, parse("#F4F6F8"));
+        assert_eq!(light.surface1, parse("#FFFFFF"));
+        assert_eq!(light.surface2, parse("#E9EDF1"));
+        assert_eq!(light.hairline, parse("#E1E5EA"));
+        assert_eq!(light.hairline_strong, parse("#B9C0C8"));
+        assert_eq!(light.ink, parse("#15181C"));
+        assert_eq!(light.ink2, parse("#565D66"));
+        assert_eq!(light.ink3, parse("#8A929B"));
+        assert_eq!(light.accent, parse("#15181C"));
+        assert_eq!(light.action, parse("#15181C"));
+        assert_eq!(light.on_action, parse("#FFFFFF"));
+        assert_eq!(light.urgent, parse("#15181C"));
+        assert_eq!(light.ok, parse("#2E8B57"));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 12.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.metrics_height, 140.);
+        assert_eq!(light.components.choice_pill_border, parse("#15181C"));
+        assert_eq!(light.components.input_focus_border, parse("#15181C"));
+        assert_eq!(light.components.nav_selected_border, parse("#15181C"));
+        assert!(!light.glass_effect);
+        let framework = light.framework.expect("framework tokens");
+        assert_eq!(framework.steel, parse("#D3D8DE"));
+        assert_eq!(framework.orange, parse("#F45A27"));
+        assert_eq!(framework.orange_ink, parse("#C8431A"));
+        assert_eq!(framework.orange_wash, parse("#FDEBE3"));
+        assert_eq!(framework.ok, parse("#2E8B57"));
+        assert_eq!(super::row_height(&light), 40.);
+        assert_eq!(super::header_height(&light), 40.);
+        assert_eq!(super::toolbar_height(&light), 48.);
+
+        let dark = Palette::resolve(SkinPref::new("framework"), true);
+        assert_eq!(dark.canvas, parse("#101214"));
+        assert_eq!(dark.surface1, parse("#181B1F"));
+        assert_eq!(dark.surface2, parse("#0C0E10"));
+        assert_eq!(dark.ink, parse("#EEF1F4"));
+        assert_eq!(dark.action, parse("#EEF1F4"));
+        assert_eq!(dark.on_action, parse("#101214"));
+        assert_eq!(dark.components.choice_pill, parse("#181B1F"));
+        assert_eq!(dark.framework.unwrap().orange_wash, parse("#3A1C10"));
+
+        assert!(
+            Palette::resolve(SkinPref::new("figma"), false)
+                .framework
+                .is_none()
+        );
+        assert!(
+            Palette::resolve(SkinPref::default(), false)
+                .framework
+                .is_none()
+        );
     }
 
     #[test]

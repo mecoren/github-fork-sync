@@ -14,6 +14,9 @@ use crate::{
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
     let metrics = app.metrics();
+    if palette.framework.is_some() {
+        return framework_metrics(&palette, metrics, app.detail_id.is_some());
+    }
     if palette.motif.metric_layout == MetricLayout::CanvasBand {
         return figma_metrics(&palette, metrics);
     }
@@ -61,6 +64,335 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "将参与批量同步",
             palette.accent_ink,
         ))
+        .into_any_element()
+}
+
+/// Framework 装配图纸带：点阵图纸面板内先画出四个固定槽位 A–D，再放巨型「落后上游」
+/// 数字与细轨。全屏唯一一处工业橙指向当前需要处理的那个槽（落后 > 0 指 B，否则指已选 C）。
+fn framework_metrics(palette: &Palette, metrics: Metrics, has_selection: bool) -> AnyElement {
+    let framework = palette.framework.expect("framework metrics");
+    let has_repos = metrics.repos > 0;
+    // 每屏唯一一处工业橙：选中仓库时归表格当前行，否则归装配带里当前要处理的槽位。
+    let highlight = if has_selection {
+        None
+    } else if metrics.behind > 0 {
+        Some(1usize)
+    } else if metrics.selected > 0 {
+        Some(2)
+    } else {
+        None
+    };
+    let slot =
+        |index: usize, code: &str, label: &str, value: usize, installed: bool| -> AnyElement {
+            if highlight == Some(index) {
+                // 橙件：白字 ≥13 Medium，槽位代号反白成 sheet 底橙字小标签。
+                return div()
+                    .w(px(76.))
+                    .h(px(66.))
+                    .flex_shrink_0()
+                    .rounded(px(palette.shape.segment_track_radius))
+                    .border_1()
+                    .border_color(framework.orange)
+                    .bg(framework.orange)
+                    .px(px(8.))
+                    .py(px(6.))
+                    .flex()
+                    .flex_col()
+                    .justify_between()
+                    .child(
+                        div()
+                            .h(px(15.))
+                            .px(px(4.))
+                            .self_start()
+                            .flex()
+                            .items_center()
+                            .rounded(px(3.))
+                            .bg(palette.surface1)
+                            .font_family(theme::mono())
+                            .text_size(theme::font(9.5))
+                            .line_height(relative(1.))
+                            .text_color(framework.orange_ink)
+                            .child(code.to_owned()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .font_family(theme::display())
+                                    .text_size(theme::font(18.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .line_height(relative(1.05))
+                                    .text_color(palette.on_accent)
+                                    .child(value.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .whitespace_nowrap()
+                                    .text_size(theme::font(13.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .line_height(relative(1.15))
+                                    .text_color(palette.on_accent)
+                                    .child(label.to_owned()),
+                            ),
+                    )
+                    .into_any_element();
+            }
+            if installed {
+                // 已装槽位：sheet 底 + ink 轮廓。
+                return div()
+                    .w(px(76.))
+                    .h(px(66.))
+                    .flex_shrink_0()
+                    .rounded(px(palette.shape.segment_track_radius))
+                    .border_1()
+                    .border_color(palette.ink)
+                    .bg(palette.surface1)
+                    .px(px(8.))
+                    .py(px(6.))
+                    .flex()
+                    .flex_col()
+                    .justify_between()
+                    .child(
+                        div()
+                            .font_family(theme::mono())
+                            .text_size(theme::font(10.))
+                            .line_height(relative(1.))
+                            .text_color(palette.ink3)
+                            .child(code.to_owned()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .font_family(theme::display())
+                                    .text_size(theme::font(18.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .line_height(relative(1.05))
+                                    .text_color(palette.ink)
+                                    .child(value.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .whitespace_nowrap()
+                                    .text_size(theme::font(12.))
+                                    .line_height(relative(1.15))
+                                    .text_color(palette.ink2)
+                                    .child(label.to_owned()),
+                            ),
+                    )
+                    .into_any_element();
+            }
+            // 空槽：well 底 + 斜线阴影 + 「+」。
+            div()
+                .w(px(76.))
+                .h(px(66.))
+                .flex_shrink_0()
+                .rounded(px(palette.shape.segment_track_radius))
+                .border_1()
+                .border_color(palette.hairline_strong)
+                .bg(palette.surface2)
+                .overflow_hidden()
+                .px(px(8.))
+                .py(px(6.))
+                .flex()
+                .flex_col()
+                .justify_between()
+                .child(widgets::framework_hatch(palette))
+                .child(
+                    div()
+                        .relative()
+                        .font_family(theme::mono())
+                        .text_size(theme::font(10.))
+                        .line_height(relative(1.))
+                        .text_color(palette.ink3)
+                        .child(code.to_owned()),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(theme::font(15.))
+                        .line_height(relative(1.))
+                        .text_color(palette.ink3)
+                        .child("+"),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.15))
+                        .text_color(palette.ink3)
+                        .child(label.to_owned()),
+                )
+                .into_any_element()
+        };
+    let ratio = if has_repos {
+        (metrics.behind as f32 / metrics.repos as f32).clamp(0., 1.)
+    } else {
+        0.
+    };
+    div()
+        .relative()
+        .h(px(palette.shape.metrics_height))
+        .flex_shrink_0()
+        .my(px(12.))
+        .overflow_hidden()
+        .rounded(px(palette.shape.panel_radius))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
+        .child(widgets::framework_dots(palette))
+        .child(
+            div()
+                .relative()
+                .size_full()
+                .px(px(16.))
+                .py(px(10.))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(
+                                    div()
+                                        .font_family(theme::mono())
+                                        .text_size(theme::font(10.))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(palette.ink3)
+                                        .child("ASSEMBLY SHEET"),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(theme::font(11.5))
+                                        .text_color(palette.ink2)
+                                        .child("仓库概览"),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .font_family(theme::mono())
+                                .text_size(theme::font(9.5))
+                                .text_color(palette.ink3)
+                                .child("DWG RS-01 · REV 1.0"),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .items_center()
+                        .gap(px(20.))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .child(slot(0, "A", "仓库总数", metrics.repos, has_repos))
+                                .child(slot(
+                                    1,
+                                    "B",
+                                    "落后上游",
+                                    metrics.behind,
+                                    has_repos || metrics.behind > 0,
+                                ))
+                                .child(slot(
+                                    2,
+                                    "C",
+                                    "已选 Fork",
+                                    metrics.selected,
+                                    metrics.selected > 0,
+                                ))
+                                .child(slot(3, "D", "Fork 数", metrics.forks, metrics.forks > 0)),
+                        )
+                        .child(
+                            div()
+                                .w(px(1.))
+                                .h(px(56.))
+                                .flex_shrink_0()
+                                .bg(palette.hairline),
+                        )
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(3.))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.))
+                                        .child(
+                                            div()
+                                                .font_family(theme::mono())
+                                                .text_size(theme::font(10.5))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .text_color(palette.ink3)
+                                                .child("BEHIND"),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(theme::font(12.))
+                                                .text_color(palette.ink2)
+                                                .child("落后上游"),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_baseline()
+                                        .gap(px(6.))
+                                        .child(
+                                            div()
+                                                .font_family(theme::display())
+                                                .text_size(theme::font(40.))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .line_height(relative(1.))
+                                                .text_color(palette.ink)
+                                                .child(metrics.behind.to_string()),
+                                        )
+                                        .child(
+                                            div()
+                                                .font_family(theme::mono())
+                                                .text_size(theme::font(11.))
+                                                .text_color(palette.ink3)
+                                                .child("repos"),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .w(px(150.))
+                                        .h(px(2.))
+                                        .bg(palette.surface2)
+                                        .child(div().h_full().w(relative(ratio)).bg(palette.ink)),
+                                )
+                                .child(
+                                    div()
+                                        .whitespace_nowrap()
+                                        .text_size(theme::font(12.))
+                                        .text_color(palette.ink2)
+                                        .child("默认分支落后于上游"),
+                                ),
+                        )
+                        .child(div().flex_1()),
+                ),
+        )
         .into_any_element()
 }
 

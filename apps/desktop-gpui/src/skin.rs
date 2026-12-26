@@ -4,9 +4,9 @@
 //! 与 GPUI 类型映射，页面继续通过 `crate::skin::*` 使用同一组语义类型。
 
 pub use gfs_skin::{
-    ColorScheme, EmptyStateStyle, FigmaTokens, FontWeightToken, InvertedSurfaceStyle, MetricLayout,
-    MotifTokens, NumberStyle, PageHeaderStyle, ResolvedSkin, Rgba, ShapeTokens, SkinPref,
-    StatusSymbolStyle, TypographyTokens,
+    ColorScheme, EmptyStateStyle, FigmaTokens, FontWeightToken, FrameworkTokens,
+    InvertedSurfaceStyle, MetricLayout, MotifTokens, NumberStyle, PageHeaderStyle, ResolvedSkin,
+    Rgba, ShapeTokens, SkinPref, StatusSymbolStyle, TypographyTokens,
 };
 
 use gpui_kit::*;
@@ -25,6 +25,7 @@ pub fn weight(weight: FontWeightToken) -> FontWeight {
         FontWeightToken::Light => FontWeight::LIGHT,
         FontWeightToken::Normal => FontWeight::NORMAL,
         FontWeightToken::Medium => FontWeight::MEDIUM,
+        FontWeightToken::Semibold => FontWeight::SEMIBOLD,
         FontWeightToken::Bold => FontWeight::BOLD,
     }
 }

@@ -13,6 +13,41 @@ pub use gfs_session::{Toast, ToastKind};
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> Option<AnyElement> {
     let toast = app.toast.as_ref()?;
     let palette = Palette::current(cx);
+    if let Some(framework) = palette.framework {
+        let (icon, color) = match toast.kind {
+            ToastKind::Info => (IconName::Info, palette.ink),
+            ToastKind::Success => (IconName::CircleCheck, framework.ok),
+            ToastKind::Error => (IconName::CircleX, palette.ink),
+        };
+        return Some(
+            div()
+                .absolute()
+                .right(px(20.))
+                .bottom(px(42.))
+                .w(px(360.))
+                .rounded(px(palette.shape.toast_radius))
+                .border_1()
+                .border_color(palette.components.toast_border)
+                .bg(palette.components.toast_bg)
+                .shadow(framework.contact_shadow())
+                .px(px(14.))
+                .py(px(12.))
+                .flex()
+                .items_start()
+                .gap(px(8.))
+                .child(Icon::new(icon).small().text_color(color))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(theme::font(12.5))
+                        .line_height(relative(1.5))
+                        .text_color(palette.components.toast_fg)
+                        .child(toast.text.clone()),
+                )
+                .into_any_element(),
+        );
+    }
     if let Some(figma) = palette.figma {
         let (icon, color) = match toast.kind {
             ToastKind::Info => (IconName::Info, palette.ink),

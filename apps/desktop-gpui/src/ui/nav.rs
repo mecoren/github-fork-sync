@@ -30,6 +30,9 @@ pub fn render(
     if palette.figma.is_some() {
         return figma_nav(app, &palette, cx);
     }
+    if palette.framework.is_some() {
+        return framework_nav(app, &palette, cx);
+    }
     let width = if app.nav_expanded {
         theme::NAV_WIDTH
     } else {
@@ -549,6 +552,367 @@ fn figma_token_menu(
     )
 }
 
+/// Framework 皮肤侧栏：工程纸底 + 右缘发丝线；顶部 `PAGES` 等宽标注；导航项 36px 高、
+/// 6px 槽位圆角，选中为 sheet 底 + ink 轮廓（已装槽位）+ 右侧等宽序号；底部 Token 入口为
+/// sheet 槽位 + ok/mute 状态点。
+fn framework_nav(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    div()
+        .w(px(width))
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .px(px(8.))
+        .py(px(10.))
+        .bg(palette.canvas)
+        .border_r_1()
+        .border_color(palette.hairline)
+        .child(framework_nav_header(app, palette, cx))
+        .children(
+            PAGES
+                .iter()
+                .enumerate()
+                .map(|(index, &page)| framework_nav_item(app, palette, page, index, cx)),
+        )
+        .child(div().flex_1())
+        .child(framework_token_footer(app, palette, cx))
+        .into_any_element()
+}
+
+fn framework_nav_header(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let expanded = app.nav_expanded;
+    let toggle = div()
+        .id("nav-toggle")
+        .relative()
+        .size(px(26.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(palette.shape.chip_radius))
+        .cursor_pointer()
+        .text_color(palette.ink2)
+        .hover(move |style| {
+            style
+                .bg(palette.surface2)
+                .border_color(palette.hairline_strong)
+                .text_color(palette.ink)
+        })
+        .active(move |style| style.bg(palette.press))
+        .tooltip(widgets::text_tooltip(if expanded {
+            "收起导航"
+        } else {
+            "展开导航"
+        }))
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_nav(window, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    "nav-toggle",
+                    IconName::Menu,
+                    None,
+                    Some(px(14.)),
+                )),
+        )
+        .child(icon_motion::icon_probe("nav-toggle"));
+    if expanded {
+        div()
+            .h(px(32.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(8.))
+            .pr(px(2.))
+            .child(
+                div()
+                    .font_family(theme::mono())
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(theme::font(10.))
+                    .line_height(relative(1.))
+                    .text_color(palette.ink3)
+                    .child("PAGES"),
+            )
+            .child(toggle)
+            .into_any_element()
+    } else {
+        div()
+            .h(px(32.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(toggle)
+            .into_any_element()
+    }
+}
+
+fn framework_nav_item(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    page: Page,
+    index: usize,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let selected = app.page == page;
+    let expanded = app.nav_expanded;
+    let control = SharedString::from(format!("nav-{}", page_label(page)));
+    let foreground = if selected { palette.ink } else { palette.ink2 };
+    let clear = palette.canvas.opacity(0.);
+    div()
+        .id(control.clone())
+        .relative()
+        .h(px(36.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(9.))
+        .rounded(px(palette.shape.segment_track_radius))
+        .border_1()
+        .border_color(if selected { palette.ink } else { clear })
+        .cursor_pointer()
+        .text_color(foreground)
+        .when(selected, |this| this.bg(palette.surface1))
+        .when(expanded, |this| this.px(px(10.)))
+        .when(!expanded, |this| this.justify_center().px(px(0.)))
+        .when(!selected, |this| {
+            this.hover(move |style| {
+                style
+                    .bg(palette.hover)
+                    .border_color(palette.hairline)
+                    .text_color(palette.ink)
+            })
+        })
+        .active(move |style| style.bg(palette.press))
+        .on_click(cx.listener(move |this, _, _, cx| this.set_page(page, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    &control,
+                    page_icon(page),
+                    Some(foreground),
+                    Some(px(15.)),
+                )),
+        )
+        .when(expanded, |this| {
+            this.child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(13.))
+                    .font_weight(if selected {
+                        FontWeight::MEDIUM
+                    } else {
+                        theme::LABEL_WEIGHT
+                    })
+                    .child(page_label(page)),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .font_family(theme::mono())
+                    .text_size(theme::font(9.5))
+                    .line_height(relative(1.))
+                    .text_color(if selected { palette.ink2 } else { palette.ink3 })
+                    .child(format!("{:02}", index + 1)),
+            )
+        })
+        .child(icon_motion::icon_probe(&control))
+        .into_any_element()
+}
+
+fn framework_token_footer(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let palette = *palette;
+    let name = app.active_token_name().unwrap_or("未选择 Token");
+    let expanded = app.nav_expanded;
+    let empty = app.vault.tokens.is_empty();
+    let has_token = app.active_token_name().is_some();
+    let ok = palette.framework.map_or(palette.ok, |skin| skin.ok);
+    div()
+        .id("nav-token-footer")
+        .h(px(36.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .rounded(px(palette.shape.segment_track_radius))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(palette.surface1)
+        .cursor_pointer()
+        .px(px(if expanded { 8. } else { 0. }))
+        .when(!expanded, |this| this.justify_center())
+        .text_color(palette.ink2)
+        .hover(move |style| {
+            style
+                .bg(palette.hover)
+                .border_color(palette.hairline_strong)
+        })
+        .active(move |style| style.bg(palette.press))
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.vault.tokens.is_empty() {
+                this.set_page(Page::Tokens, cx);
+            } else {
+                this.toggle_token_menu(cx);
+            }
+        }))
+        .child(widgets::dot(if has_token { ok } else { palette.ink3 }, 6.))
+        .when(expanded, |this| {
+            this.child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(theme::font(12.))
+                    .text_color(if has_token { palette.ink } else { palette.ink3 })
+                    .child(name.to_owned()),
+            )
+        })
+        .when(expanded && !empty, |this| {
+            this.child(
+                div().flex_shrink_0().child(
+                    Icon::new(IconName::ChevronDown)
+                        .size(px(12.))
+                        .text_color(palette.ink3),
+                ),
+            )
+        })
+        .into_any_element()
+}
+
+/// Framework Token 下拉：sheet 浮层 + 发丝线 + 接触线阴影；当前项 well 底 + ink 勾选。
+fn framework_token_menu(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> Option<AnyElement> {
+    const ROW: f32 = 32.;
+    const INSET: f32 = 4.;
+    const GAP: f32 = 6.;
+    let palette = *palette;
+    let framework = palette.framework.expect("framework token menu");
+    let viewport = window.viewport_size();
+    let height = app.vault.tokens.len() as f32 * ROW + INSET * 2.;
+    // 侧栏底部 10px 内边距 + 36px Token 入口 + 6px 间距。
+    let top = f32::from(viewport.height) - 10. - 36. - GAP - height;
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let active_id = app.vault.active().map(|token| token.id.clone());
+    let rows = app
+        .vault
+        .tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let id = token.id.clone();
+            let selected = active_id.as_deref() == Some(token.id.as_str());
+            div()
+                .id(("token-menu-row", index))
+                .relative()
+                .h(px(ROW))
+                .px(px(10.))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(8.))
+                .rounded(px(palette.shape.menu_item_radius))
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .text_color(if selected { palette.ink } else { palette.ink2 })
+                .when(selected, |this| this.bg(palette.surface2))
+                .hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+                .active(move |style| style.bg(palette.press))
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx)))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex_1()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(token.name.clone()),
+                )
+                .when(selected, |this| {
+                    this.child(
+                        Icon::new(IconName::Check)
+                            .size(px(14.))
+                            .text_color(palette.ink),
+                    )
+                })
+        })
+        .collect::<Vec<_>>();
+    let list = div()
+        .id("token-menu")
+        .absolute()
+        .left(px(8.))
+        .top(px(top))
+        .min_w(px(width - 16.))
+        .max_w(px(280.))
+        .p(px(INSET))
+        .flex()
+        .flex_col()
+        .border_1()
+        .border_color(palette.hairline_strong)
+        .rounded(px(palette.shape.menu_radius))
+        .bg(palette.components.menu_bg)
+        .shadow(framework.contact_shadow())
+        .text_size(theme::font(13.))
+        .text_color(palette.ink)
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(rows);
+    let layer = div()
+        .id("token-menu-layer")
+        .absolute()
+        .left_0()
+        .top_0()
+        .w(viewport.width)
+        .h(viewport.height)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.close_token_menu(cx);
+            }),
+        )
+        .child(list);
+    Some(
+        deferred(anchored().position(point(px(0.), px(0.))).child(layer))
+            .with_priority(gpui_kit::base::POPUP_PRIORITY + 200)
+            .into_any_element(),
+    )
+}
+
 /// Apple 皮肤侧栏：26pt 悬浮玻璃面板（展开 inset 10 / 收起 inset 3），
 /// 选中项用组件令牌的墨色胶囊，底部 Token 入口为玻璃胶囊。
 fn apple_nav(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
@@ -1018,6 +1382,9 @@ pub fn render_token_menu(
     }
     if palette.figma.is_some() {
         return figma_token_menu(app, &palette, window, cx);
+    }
+    if palette.framework.is_some() {
+        return framework_token_menu(app, &palette, window, cx);
     }
     let flat = palette.shape.flat;
     let selected_bg = if flat {
