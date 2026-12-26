@@ -40,9 +40,15 @@ fn brighter(color: Hsla) -> Hsla {
     }
 }
 
-/// 控件高度：Apple / Figma / Framework 34px，其余皮肤保持 30px 紧凑桌面密度。
+/// 控件高度：Apple / Figma / Framework / Feishu 34px，其余皮肤保持 30px 紧凑桌面密度。
 pub fn control_height(palette: &Palette) -> f32 {
-    if palette.glass_effect || palette.figma.is_some() || palette.framework.is_some() {
+    if palette.glass_effect
+        || palette.figma.is_some()
+        || palette.framework.is_some()
+        || palette.feishu.is_some()
+        || palette.teenage.is_some()
+        || palette.nomos.is_some()
+    {
         34.
     } else {
         30.
@@ -62,15 +68,35 @@ fn rim_shadow(color: Hsla) -> BoxShadow {
 
 impl Tone {
     fn foreground(self, palette: &Palette) -> Hsla {
+        if let Some(nomos) = palette.nomos {
+            // Nomos：蓝钢只给主行动 / 选中态的文字与描边；危险操作不写红字。
+            return match self {
+                Tone::Primary | Tone::Select => nomos.blue,
+                Tone::Secondary | Tone::Danger => palette.ink,
+                Tone::Ghost => palette.ink2,
+            };
+        }
+        if palette.teenage.is_some() {
+            // TE 按键：主橙键反白、次键墨字、选中键黑底反白、幽灵用次级墨色。
+            return match self {
+                Tone::Primary | Tone::Danger => palette.on_action,
+                Tone::Select => palette.on_accent,
+                Tone::Secondary => palette.ink,
+                Tone::Ghost => palette.ink2,
+            };
+        }
         let figma = palette.figma.is_some();
         let framework = palette.framework.is_some();
+        let feishu = palette.feishu.is_some();
         match self {
             Tone::Primary if framework => palette.on_action,
             Tone::Primary if figma => palette.ink,
             Tone::Primary => palette.on_action,
             Tone::Danger if framework => palette.on_urgent,
+            Tone::Secondary if feishu => palette.accent_ink,
             Tone::Secondary | Tone::Danger => palette.ink,
             Tone::Select if figma || framework => palette.ink,
+            Tone::Select if feishu => palette.accent_ink,
             Tone::Select => palette.accent,
             Tone::Ghost => palette.ink2,
         }
@@ -78,7 +104,8 @@ impl Tone {
 }
 
 /// 按钮圆角：Figma 主/次级/选中与皮肤选择器同用字段圆角；Framework 全部按钮都走
-/// 槽位圆角 6（与设置页皮肤选择器 / 输入槽一致），不再退回 999 胶囊。
+/// 槽位圆角 6（与设置页皮肤选择器 / 输入槽一致），不再退回 999 胶囊；
+/// Feishu 按钮统一用 8px 圆角（与输入框、消息卡片按钮一致）。
 pub fn button_radius(palette: &Palette, tone: Tone) -> f32 {
     if let Some(skin) = palette.figma {
         if matches!(tone, Tone::Primary | Tone::Secondary | Tone::Select) {
@@ -97,10 +124,17 @@ pub fn button_radius(palette: &Palette, tone: Tone) -> f32 {
 /// 三档字段按钮（`board` 填充、字段圆角 5、无描边，与设置页皮肤选择器同款），
 /// Framework 皮肤为槽位式按钮（圆角 6、sheet + line 描边，主按钮 ink 填充）。
 pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    if palette.nomos.is_some() {
+        return nomos_button(id, palette, tone);
+    }
+    if palette.teenage.is_some() {
+        return teenage_button(id, palette, tone);
+    }
     let palette = *palette;
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
     let framework = palette.framework.is_some();
+    let feishu = palette.feishu.is_some();
     let clear = palette.canvas.opacity(0.);
     let (bg, border) = match tone {
         Tone::Primary if framework => (palette.action, clear),
@@ -109,10 +143,18 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         // Framework 次/选中按钮与设置页选择器、输入槽同款：sheet 底 + line 1px 描边。
         Tone::Secondary if framework => (palette.surface1, palette.hairline_strong),
         Tone::Secondary if figma => (palette.surface2, clear),
+        // Feishu 次按钮：白底 + 主蓝描边 + 蓝字（消息卡片底部蓝色描边按钮）。
+        Tone::Secondary if feishu => (palette.surface1, palette.accent),
         Tone::Secondary if glass => (palette.glass, palette.glass_rim_bottom),
         Tone::Secondary => (palette.control, palette.hairline_strong),
         Tone::Select if framework => (palette.surface1, palette.hairline_strong),
         Tone::Select if figma => (palette.surface2, clear),
+        Tone::Select if feishu => (
+            palette
+                .feishu
+                .map_or(palette.surface2, |skin| skin.blue_wash),
+            clear,
+        ),
         Tone::Select => (palette.accent.opacity(0.12), palette.accent.opacity(0.36)),
         Tone::Ghost => (clear, clear),
         Tone::Danger => (palette.urgent, clear),
@@ -122,7 +164,7 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
     let face = Button::new(id)
         .relative()
         .h(px(height))
-        .px(px(if glass || figma || framework {
+        .px(px(if glass || figma || framework || feishu {
             14.
         } else {
             11.
@@ -138,14 +180,14 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         .text_size(theme::font(if framework { 13.5 } else { 13. }))
         .font_weight(if framework && matches!(tone, Tone::Primary) {
             FontWeight::SEMIBOLD
-        } else if framework || glass || figma {
+        } else if framework || glass || figma || feishu {
             FontWeight::MEDIUM
         } else {
             theme::LABEL_WEIGHT
         })
         .whitespace_nowrap();
-    // Figma / Framework：禁用态整体降到 40% 不透明度。
-    let face = if figma || framework {
+    // Figma / Framework / Feishu：禁用态整体降到 40% 不透明度。
+    let face = if figma || framework || feishu {
         face.styles(|styles| styles.disabled(|style| style.opacity(0.4)))
     } else {
         face
@@ -164,6 +206,9 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         Tone::Primary if framework => style.bg(palette.action_hover),
         Tone::Primary if figma => style.bg(palette.control_hover),
         Tone::Primary => style.bg(palette.action_hover),
+        Tone::Secondary if feishu => style.bg(palette
+            .feishu
+            .map_or(palette.surface2, |skin| skin.blue_wash)),
         Tone::Secondary if framework => style.bg(palette.surface2).border_color(palette.ink),
         Tone::Secondary => {
             if glass {
@@ -174,7 +219,13 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         }
         Tone::Select if framework => style.bg(palette.surface2).border_color(palette.ink),
         Tone::Select if figma => style.bg(palette.control_hover),
+        Tone::Select if feishu => style.bg(palette
+            .feishu
+            .map_or(palette.surface2, |skin| skin.blue_tint)),
         Tone::Select => style.bg(theme::mix(palette.canvas, palette.accent, 0.16)),
+        Tone::Ghost if feishu => style
+            .bg(palette.feishu.map_or(palette.hover, |skin| skin.blue_wash))
+            .text_color(palette.accent_ink),
         Tone::Ghost => style
             .bg(if glass {
                 palette.glass_hover
@@ -196,6 +247,9 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         Tone::Primary if framework => style.bg(palette.action_active),
         Tone::Primary if figma => style.bg(palette.press),
         Tone::Primary => style.bg(palette.action_active),
+        Tone::Secondary if feishu => {
+            style.bg(palette.feishu.map_or(palette.press, |skin| skin.blue_tint))
+        }
         Tone::Secondary if framework => style.bg(palette.press).border_color(palette.ink),
         Tone::Secondary | Tone::Ghost => style.bg(if glass {
             palette.glass_press
@@ -204,6 +258,9 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         }),
         Tone::Select if framework => style.bg(palette.press).border_color(palette.ink),
         Tone::Select if figma => style.bg(palette.press),
+        Tone::Select if feishu => {
+            style.bg(palette.feishu.map_or(palette.press, |skin| skin.blue_tint))
+        }
         Tone::Select => style.bg(theme::mix(palette.canvas, palette.accent, 0.24)),
         Tone::Danger if framework => style.bg(palette.action_active),
         Tone::Danger => {
@@ -215,6 +272,51 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
             style.bg(active)
         }
     })
+}
+
+/// Nomos 按钮：完整胶囊（圆角 999）；主行动 / 选中 = 蓝钢细框 + 蓝钢文字（蓝是线不是面），
+/// 次级 = 发丝细框 + 墨字，幽灵 = 纯文字，危险 = 墨色细框（红永远是点，不写红字）；禁用态 40%。
+fn nomos_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let Some(nomos) = palette.nomos else {
+        unreachable!("nomos_button called without nomos palette");
+    };
+    let palette = *palette;
+    let clear = palette.canvas.opacity(0.);
+    let (border, fg) = match tone {
+        Tone::Primary | Tone::Select => (nomos.blue, nomos.blue),
+        Tone::Secondary => (nomos.rule, palette.ink),
+        Tone::Ghost => (clear, palette.ink2),
+        Tone::Danger => (palette.ink, palette.ink),
+    };
+    let face = Button::new(id)
+        .relative()
+        .h(px(control_height(&palette)))
+        .px(px(if matches!(tone, Tone::Ghost) {
+            10.
+        } else {
+            14.
+        }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(border)
+        .bg(clear)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(match tone {
+            Tone::Primary | Tone::Select => FontWeight::MEDIUM,
+            _ => FontWeight::NORMAL,
+        })
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .whitespace_nowrap();
+    face.hover(move |style| match tone {
+        Tone::Primary | Tone::Select => style.bg(palette.hover),
+        Tone::Secondary | Tone::Danger => style.bg(palette.hover).border_color(nomos.print),
+        Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
+    })
+    .active(move |style| style.bg(palette.press))
 }
 
 /// 带图标与文字的按钮：图标在前、文字在后，图标可播放悬浮动效。
@@ -282,7 +384,21 @@ pub fn tool_button(
         .w(px(side))
         .px(px(0.))
         .when(toggled, |this| {
-            if palette.framework.is_some() {
+            if palette.teenage.is_some() {
+                // TE：当前工具键翻成墨色键，仅用黑白表达开关。
+                this.bg(palette.ink)
+                    .border_color(palette.ink)
+                    .text_color(palette.canvas)
+            } else if palette.nomos.is_some() {
+                // Nomos：当前工具只把图标转成蓝钢指针色，不铺色块。
+                this.border_color(palette.canvas.opacity(0.))
+                    .text_color(palette.nomos.map_or(palette.ink, |skin| skin.blue))
+            } else if palette.feishu.is_some() {
+                // Feishu：当前视图按钮 = B50 浅蓝底 + 主蓝图标（无描边）。
+                this.bg(palette.feishu.map_or(palette.hover, |skin| skin.blue_wash))
+                    .border_color(palette.canvas.opacity(0.))
+                    .text_color(palette.accent_ink)
+            } else if palette.framework.is_some() {
                 // Framework：已装槽位 = sheet 底 + ink 轮廓。
                 this.bg(palette.surface1)
                     .border_color(palette.ink)
@@ -339,6 +455,1054 @@ pub fn air_mesh(palette: &Palette) -> Div {
         )))
 }
 
+/// Feishu 页面的晨雾光晕层：三团径向衰减的蓝 / 青 / 淡紫柔光，只做背景、不参与布局。
+/// 放在根视图 `.absolute()` 层内并裁切，由页面容器确定尺寸。
+pub fn feishu_aura(palette: &Palette) -> AnyElement {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(px(420.))
+        .overflow_hidden()
+        .child(feishu_aura_canvas(palette, false))
+        .into_any_element()
+}
+
+/// Feishu 文档封面：清透青蓝斜向渐变 + 光晕，硬边结束（下方不再渐隐成灰）。
+pub fn feishu_cover_aura(palette: &Palette) -> AnyElement {
+    let Some(feishu) = palette.feishu else {
+        return div()
+            .absolute()
+            .inset_0()
+            .bg(palette.surface2)
+            .into_any_element();
+    };
+    div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .bg(linear_gradient(
+            135.,
+            linear_color_stop(feishu.blue_wash, 0.),
+            linear_color_stop(feishu.teal_wash, 1.),
+        ))
+        .child(feishu_aura_canvas(palette, true))
+        .into_any_element()
+}
+
+/// 用多圈低透明度同心圆模拟高斯模糊光晕。每圈透明度按 `1-(1-a)^(1/n)` 反推，
+/// 让中心累计透明度等于令牌 alpha、边缘平滑衰减到 0；圆的直径按容器宽度比例计算。
+fn feishu_aura_canvas(palette: &Palette, cover: bool) -> AnyElement {
+    let Some(feishu) = palette.feishu else {
+        return div().into_any_element();
+    };
+    let blobs: [(f32, f32, f32, Hsla); 3] = if cover {
+        [
+            (0.84, -0.08, 0.46, feishu.aura_blue),
+            (0.12, 0.16, 0.40, feishu.aura_teal),
+            (0.50, -0.28, 0.30, feishu.aura_lilac),
+        ]
+    } else {
+        [
+            (0.86, -0.06, 0.46, feishu.aura_blue),
+            (0.10, 0.12, 0.38, feishu.aura_teal),
+            (0.52, -0.22, 0.30, feishu.aura_lilac),
+        ]
+    };
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let width = f32::from(bounds.size.width);
+            let height = f32::from(bounds.size.height);
+            if width <= 0. || height <= 0. {
+                return;
+            }
+            for (cx, cy, fraction, color) in blobs {
+                let center = point(
+                    bounds.left() + px(width * cx),
+                    bounds.top() + px(width * cy),
+                );
+                let radius = width * fraction;
+                let rings = 24u32;
+                let base_alpha = color.a.clamp(0., 1.);
+                let step = 1. - (1. - base_alpha).powf(1. / rings as f32);
+                // 外层先画、内层后画：半径由大到小叠加出平滑的径向衰减。
+                for ring in 0..rings {
+                    let r = radius * (1. - ring as f32 / rings as f32);
+                    if r <= 0.5 {
+                        break;
+                    }
+                    let mut path = PathBuilder::fill();
+                    push_circle(&mut path, center, px(r));
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, color.opacity(step));
+                    }
+                }
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+/// Feishu 三色签名条：主蓝 / 青 / 深靛三段 24×3 圆头色条，只出现在页脚 / 分节。
+pub fn feishu_brand_bar(palette: &Palette) -> Div {
+    let Some(feishu) = palette.feishu else {
+        return div();
+    };
+    let seg = |color: Hsla| div().w(px(8.)).h(px(3.)).rounded(px(1.5)).bg(color);
+    div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .flex_shrink_0()
+        .child(seg(feishu.primary))
+        .child(seg(feishu.teal))
+        .child(seg(feishu.indigo))
+}
+
+/// Feishu 标签色调：浅底 + 同色系深字，不描边、不用白字实心。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum FeishuTag {
+    Blue,
+    Teal,
+    Orange,
+    Purple,
+    Red,
+    Neutral,
+}
+
+fn feishu_tag_colors(palette: &Palette, tone: FeishuTag) -> (Hsla, Hsla) {
+    let Some(feishu) = palette.feishu else {
+        return (palette.surface2, palette.ink2);
+    };
+    match tone {
+        FeishuTag::Blue => (feishu.blue_wash, feishu.primary),
+        FeishuTag::Teal => (feishu.teal_wash, feishu.teal_ink),
+        FeishuTag::Orange => (feishu.orange_wash, feishu.orange_ink),
+        FeishuTag::Purple => (feishu.purple_wash, feishu.purple_ink),
+        FeishuTag::Red => (feishu.red_wash, feishu.red_ink),
+        FeishuTag::Neutral => (palette.surface2, palette.ink2),
+    }
+}
+
+/// Feishu 标签：22px 高、圆角 4、12 Medium、浅底同色系深字。
+pub fn feishu_tag_inner(
+    palette: &Palette,
+    tone: FeishuTag,
+    icon: Option<IconName>,
+    text: SharedString,
+) -> AnyElement {
+    let (bg, fg) = feishu_tag_colors(palette, tone);
+    div()
+        .h(px(22.))
+        .px(px(7.))
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .flex_shrink_0()
+        .rounded(px(palette.shape.chip_radius))
+        .bg(bg)
+        .text_size(theme::font(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .line_height(relative(1.))
+        .text_color(fg)
+        .whitespace_nowrap()
+        .when_some(icon, |this, icon| {
+            this.child(Icon::new(icon).size(px(11.)).text_color(fg))
+        })
+        .child(text)
+        .into_any_element()
+}
+
+pub fn feishu_tag(palette: &Palette, tone: FeishuTag, text: impl Into<SharedString>) -> AnyElement {
+    feishu_tag_inner(palette, tone, None, text.into())
+}
+
+/// Feishu 状态标签：落后橙、最新青、领先蓝、异常红、检查中蓝、未知中性，均为浅底深字。
+pub fn feishu_status_tag(
+    palette: &Palette,
+    kind: StatusKind,
+    text: impl Into<SharedString>,
+) -> AnyElement {
+    let tone = match kind {
+        StatusKind::Behind => FeishuTag::Orange,
+        StatusKind::Ahead | StatusKind::Checking => FeishuTag::Blue,
+        StatusKind::Latest | StatusKind::Synced => FeishuTag::Teal,
+        StatusKind::Problem => FeishuTag::Red,
+        StatusKind::Unknown => FeishuTag::Neutral,
+    };
+    let (bg, fg) = feishu_tag_colors(palette, tone);
+    div()
+        .h(px(22.))
+        .px(px(7.))
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .flex_shrink_0()
+        .rounded(px(palette.shape.chip_radius))
+        .bg(bg)
+        .text_size(theme::font(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .line_height(relative(1.))
+        .text_color(fg)
+        .whitespace_nowrap()
+        .child(dot(fg, 5.))
+        .child(text.into())
+        .into_any_element()
+}
+
+/// Feishu @提及胶囊：B100 浅蓝底 + 主蓝文字 + 全圆角，用于 Token / 作者引用。
+pub fn feishu_mention(palette: &Palette, text: impl Into<SharedString>) -> AnyElement {
+    let Some(feishu) = palette.feishu else {
+        return div()
+            .text_color(palette.ink2)
+            .child(text.into())
+            .into_any_element();
+    };
+    div()
+        .h(px(20.))
+        .px(px(7.))
+        .flex()
+        .items_center()
+        .flex_shrink_0()
+        .rounded_full()
+        .bg(feishu.blue_tint)
+        .text_size(theme::font(11.5))
+        .font_weight(FontWeight::MEDIUM)
+        .line_height(relative(1.))
+        .text_color(feishu.primary)
+        .whitespace_nowrap()
+        .child(text.into())
+        .into_any_element()
+}
+
+/// Feishu 高亮块（Callout）：B50 浅蓝底 + 圆角 8 + 左侧主蓝线性图标。
+pub fn feishu_callout(
+    palette: &Palette,
+    icon: IconName,
+    text: impl Into<SharedString>,
+) -> AnyElement {
+    let Some(feishu) = palette.feishu else {
+        return div().child(text.into()).into_any_element();
+    };
+    div()
+        .flex()
+        .items_start()
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(9.))
+        .rounded(px(8.))
+        .bg(feishu.blue_wash)
+        .child(
+            Icon::new(icon)
+                .size(px(16.))
+                .flex_shrink_0()
+                .text_color(feishu.primary),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .text_size(theme::font(13.))
+                .line_height(relative(1.5))
+                .text_color(palette.ink)
+                .child(text.into()),
+        )
+        .into_any_element()
+}
+
+/// Feishu 彩色图标块：圆角 10 左右、浅底 + 同色系深字；按 index 稳定取蓝 / 青 / 橙 / 紫 / 靛 / 红。
+pub fn feishu_tile(palette: &Palette, index: usize, icon: IconName, size: f32) -> AnyElement {
+    let Some(feishu) = palette.feishu else {
+        return row_icon(palette, icon, size, palette.ink3);
+    };
+    let tones = [
+        (feishu.blue_wash, feishu.primary),
+        (feishu.teal_wash, feishu.teal_ink),
+        (feishu.orange_wash, feishu.orange_ink),
+        (feishu.purple_wash, feishu.purple_ink),
+        (feishu.blue_wash, feishu.indigo),
+        (feishu.red_wash, feishu.red_ink),
+    ];
+    let (bg, fg) = tones[index % tones.len()];
+    div()
+        .size(px(size))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px((size * 0.28).round().clamp(6., 12.)))
+        .bg(bg)
+        .child(
+            Icon::new(icon)
+                .size(px((size * 0.5).round()))
+                .text_color(fg),
+        )
+        .into_any_element()
+}
+
+/// TE 按键的下沿：1.5pt 深一档阴影，不画描边、不做投影。
+pub fn teenage_key_edge(edge: Hsla, height: f32) -> BoxShadow {
+    BoxShadow::new(px(0.), px(height), edge).blur_radius(px(0.))
+}
+
+/// TE 键面色：白键只上机身条，白页上的灰键用 `Grey`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TeenageKey {
+    White,
+    Grey,
+    Orange,
+}
+
+/// TE 带文字按键：8pt 圆角方键 + 1.5pt 下沿；白键 / 灰键 / 橙色信号键，禁用态 40%。
+pub fn teenage_key_button(
+    id: impl Into<ElementId>,
+    control: impl Into<SharedString>,
+    icon: Option<IconName>,
+    label: impl Into<SharedString>,
+    palette: &Palette,
+    face: TeenageKey,
+    busy: bool,
+) -> Button {
+    teenage_key(
+        id,
+        control.into(),
+        icon,
+        Some(label.into()),
+        palette,
+        face,
+        busy,
+    )
+}
+
+/// TE 正方形按键：只放一个图标，用于橙色主操作键。
+pub fn teenage_square_key(
+    id: impl Into<ElementId>,
+    control: impl Into<SharedString>,
+    icon: IconName,
+    palette: &Palette,
+    face: TeenageKey,
+    busy: bool,
+) -> Button {
+    teenage_key(id, control.into(), Some(icon), None, palette, face, busy)
+}
+
+fn teenage_key(
+    id: impl Into<ElementId>,
+    control: SharedString,
+    icon: Option<IconName>,
+    label: Option<SharedString>,
+    palette: &Palette,
+    face: TeenageKey,
+    busy: bool,
+) -> Button {
+    let Some(teenage) = palette.teenage else {
+        return button(id, palette, Tone::Secondary);
+    };
+    let height = control_height(palette);
+    let (bg, fg, edge, hover_bg, active_bg) = match face {
+        TeenageKey::White => (
+            teenage.key_white,
+            palette.ink,
+            teenage.key_edge,
+            theme::mix(teenage.key_white, palette.ink, 0.05),
+            palette.control,
+        ),
+        TeenageKey::Grey => (
+            teenage.key,
+            palette.ink,
+            teenage.key_edge,
+            palette.control_hover,
+            palette.press,
+        ),
+        TeenageKey::Orange => (
+            teenage.orange,
+            palette.on_action,
+            teenage.orange_ink,
+            palette.action_hover,
+            palette.action_active,
+        ),
+    };
+    let foreground = fg;
+    let leading = if busy {
+        loading_spinner(&control, 14., foreground).into_any_element()
+    } else if let Some(icon) = icon {
+        icon_motion::moving_icon(&control, icon, Some(foreground), None).into_any_element()
+    } else {
+        div().into_any_element()
+    };
+    let mut key = Button::new(id)
+        .relative()
+        .h(px(height))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .bg(bg)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(FontWeight::LIGHT)
+        .whitespace_nowrap()
+        .shadow(vec![teenage_key_edge(edge, 1.5)])
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .hover(move |style| style.bg(hover_bg))
+        .active(move |style| style.bg(active_bg));
+    if let Some(label) = &label {
+        key = key.px(px(12.)).accessibility_label(label.clone());
+    } else {
+        key = key
+            .w(px(height))
+            .px(px(0.))
+            .accessibility_label(control.clone());
+    }
+    if icon.is_some() || busy {
+        key = key.child(leading);
+    }
+    if let Some(label) = label {
+        key = key.child(div().whitespace_nowrap().child(label));
+    }
+    key
+}
+
+/// TE 普通按钮：白页上灰键面（body）、墨色选中键、橙色主键 / 红色危险键，统一 8pt 圆角 + 下沿。
+fn teenage_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let Some(teenage) = palette.teenage else {
+        return Button::new(id).h(px(control_height(palette)));
+    };
+    let height = control_height(palette);
+    let clear = palette.canvas.opacity(0.);
+    let (bg, fg, edge, hover_bg, active_bg) = match tone {
+        Tone::Primary => (
+            teenage.orange,
+            palette.on_action,
+            teenage.orange_ink,
+            palette.action_hover,
+            palette.action_active,
+        ),
+        Tone::Secondary => (
+            teenage.key,
+            palette.ink,
+            teenage.key_edge,
+            palette.control_hover,
+            palette.press,
+        ),
+        Tone::Select => (
+            palette.ink,
+            palette.on_accent,
+            palette.hairline_strong,
+            palette.ink2,
+            palette.ink2,
+        ),
+        Tone::Ghost => (clear, palette.ink2, clear, teenage.body, palette.press),
+        Tone::Danger => (
+            teenage.red,
+            palette.on_urgent,
+            palette.urgent.opacity(0.7),
+            palette.urgent.opacity(0.88),
+            palette.urgent.opacity(0.76),
+        ),
+    };
+    Button::new(id)
+        .relative()
+        .h(px(height))
+        .px(px(if tone == Tone::Ghost { 10. } else { 12. }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .bg(bg)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(FontWeight::LIGHT)
+        .whitespace_nowrap()
+        .when(tone != Tone::Ghost, |this| {
+            this.shadow(vec![teenage_key_edge(edge, 1.5)])
+        })
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .hover(move |style| style.bg(hover_bg))
+        .active(move |style| style.bg(active_bg))
+}
+
+/// TE 状态小圆点语义色：落后橙、领先蓝、最新绿、异常红、检查黄、未知灰。
+pub fn teenage_status_color(palette: &Palette, kind: StatusKind) -> Hsla {
+    let Some(teenage) = palette.teenage else {
+        return palette.status(kind);
+    };
+    match kind {
+        StatusKind::Behind => teenage.orange,
+        StatusKind::Ahead => teenage.blue,
+        StatusKind::Latest | StatusKind::Synced => teenage.green,
+        StatusKind::Problem => teenage.red,
+        StatusKind::Checking => teenage.yellow,
+        StatusKind::Unknown => palette.ink3,
+    }
+}
+
+/// TE 点阵柱状图：每根柱由 3pt 方点组成，未亮点 7% 白，亮起为屏幕白 / 强调柱橙。
+/// `values` 按最大值归一化到 `rows` 行；`labels` 与列一一对应（小写，屏幕内等宽字）。
+#[allow(clippy::too_many_arguments)]
+pub fn teenage_dot_bars(
+    palette: &Palette,
+    values: &[f32],
+    labels: &[&str],
+    highlight: Option<usize>,
+    rows: usize,
+    dot: f32,
+    gap: f32,
+    bar_gap: f32,
+) -> AnyElement {
+    let Some(teenage) = palette.teenage else {
+        return div().into_any_element();
+    };
+    let max = values.iter().copied().fold(0.0_f32, f32::max);
+    let chart_h = rows as f32 * dot + rows.saturating_sub(1) as f32 * gap;
+    let mut columns = Vec::with_capacity(values.len());
+    for (index, value) in values.iter().enumerate() {
+        let lit = if max <= 0. || *value <= 0. {
+            0
+        } else {
+            ((value / max) * rows as f32).ceil().clamp(1., rows as f32) as usize
+        };
+        let lit_color = if highlight == Some(index) {
+            teenage.orange
+        } else {
+            teenage.screen_ink
+        };
+        let mut chart = div()
+            .h(px(chart_h))
+            .flex()
+            .flex_col()
+            .gap(px(gap))
+            .flex_shrink_0();
+        for row in 0..rows {
+            let on = row >= rows - lit;
+            chart = chart.child(div().size(px(dot)).flex_shrink_0().bg(if on {
+                lit_color
+            } else {
+                teenage.screen_off
+            }));
+        }
+        let label = labels.get(index).copied().unwrap_or("");
+        columns.push(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(4.))
+                .flex_shrink_0()
+                .child(chart)
+                .child(
+                    div()
+                        .font_family(theme::mono())
+                        .text_size(theme::font(8.5))
+                        .line_height(relative(1.))
+                        .text_color(if highlight == Some(index) {
+                            teenage.orange
+                        } else {
+                            teenage.screen_dim
+                        })
+                        .child(label.to_owned()),
+                )
+                .into_any_element(),
+        );
+    }
+    div()
+        .flex()
+        .items_end()
+        .gap(px(bar_gap))
+        .flex_shrink_0()
+        .children(columns)
+        .into_any_element()
+}
+
+/// TE 参数条：四格固定蓝 / 绿 / 白 / 橙编码器，每格 = 小圆点 + 小写标签 + 等宽数值。
+/// 参数条不画分隔线；橙格标签随屏上的橙色声明一起亮起。
+pub fn teenage_encoder_strip(palette: &Palette, cells: [(&str, String); 4]) -> Div {
+    let Some(teenage) = palette.teenage else {
+        return div();
+    };
+    let dots = [
+        teenage.blue,
+        teenage.green,
+        teenage.screen_ink,
+        teenage.orange,
+    ];
+    div()
+        .flex()
+        .items_start()
+        .gap(px(6.))
+        .w_full()
+        .children(
+            cells
+                .into_iter()
+                .enumerate()
+                .map(|(index, (label, value))| {
+                    let is_orange = index == 3;
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(3.))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(5.))
+                                .child(dot(dots[index], 6.))
+                                .child(
+                                    div()
+                                        .min_w(px(0.))
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
+                                        .text_ellipsis()
+                                        .text_size(theme::font(10.5))
+                                        .line_height(relative(1.))
+                                        .text_color(if is_orange {
+                                            teenage.orange
+                                        } else {
+                                            teenage.screen_dim
+                                        })
+                                        .child(label.to_owned()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .font_family(theme::mono())
+                                .text_size(theme::font(11.5))
+                                .line_height(relative(1.1))
+                                .text_color(teenage.screen_ink)
+                                .whitespace_nowrap()
+                                .child(value),
+                        )
+                        .into_any_element()
+                }),
+        )
+}
+
+/// TE 旋钮读数：圆形刻度 270°，指针角度按 log(1 + value) / log(1 + max) 定位；
+/// 离群值（当前项）指针为橙色，其余为墨色。
+pub fn teenage_knob(palette: &Palette, value: f32, max: f32, hot: bool, size: f32) -> AnyElement {
+    let ink = palette.ink;
+    let tick = palette.ink3;
+    let orange = palette.teenage.map_or(palette.accent, |skin| skin.orange);
+    let t = if max <= 0. || value <= 0. {
+        0.0_f32
+    } else {
+        ((1. + value).ln() / (1. + max).ln()).clamp(0., 1.)
+    };
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let width = f32::from(bounds.size.width);
+            let height = f32::from(bounds.size.height);
+            let side = width.min(height);
+            if side <= 2. {
+                return;
+            }
+            let center = point(
+                bounds.left() + px(width / 2.),
+                bounds.top() + px(height / 2.),
+            );
+            let radius = side * 0.38;
+            let start = 135.0_f32.to_radians();
+            let sweep = 270.0_f32.to_radians();
+            let point_at = |angle: f32, r: f32| {
+                point(
+                    center.x + px(r * angle.cos()),
+                    center.y + px(r * angle.sin()),
+                )
+            };
+            // 270° 圆弧刻度：细环 + 7 根短刻度。
+            let mut path = PathBuilder::stroke(px(1.));
+            for step in 0..=28 {
+                let angle = start + sweep * step as f32 / 28.;
+                let p = point_at(angle, radius);
+                if step == 0 {
+                    path.move_to(p);
+                } else {
+                    path.line_to(p);
+                }
+            }
+            if let Ok(path) = path.build() {
+                window.paint_path(path, tick.opacity(0.75));
+            }
+            let mut ticks = PathBuilder::stroke(px(1.));
+            for step in 0..=6 {
+                let angle = start + sweep * step as f32 / 6.;
+                ticks.move_to(point_at(angle, radius - 2.2));
+                ticks.line_to(point_at(angle, radius + 1.6));
+            }
+            if let Ok(path) = ticks.build() {
+                window.paint_path(path, tick.opacity(0.65));
+            }
+            let needle_angle = start + sweep * t;
+            let color = if hot { orange } else { ink };
+            let mut needle = PathBuilder::stroke(px(if hot { 1.6 } else { 1.3 }));
+            needle.move_to(center);
+            needle.line_to(point_at(needle_angle, radius * 0.68));
+            if let Ok(path) = needle.build() {
+                window.paint_path(path, color);
+            }
+            let mut hub = PathBuilder::fill();
+            push_circle(&mut hub, center, px((side * 0.09).max(1.5)));
+            if let Ok(path) = hub.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .size(px(size))
+    .flex_shrink_0()
+    .into_any_element()
+}
+
+/// TE 页头：`ST–1` 型号 + 小写页名 + 右侧日期；下方超细巨型数字 / 标题、元信息与动作键。
+fn teenage_page_header(
+    palette: &Palette,
+    eyebrow: &str,
+    title: SharedString,
+    count: Option<usize>,
+    meta: SharedString,
+    actions: impl IntoElement,
+) -> AnyElement {
+    let word = match eyebrow {
+        "REPOSITORIES" => "repos",
+        "TOKENS" => "tokens",
+        "SETTINGS" => "settings",
+        _ => "system",
+    };
+    let now = time::OffsetDateTime::now_utc();
+    let date = format!("{:02}月{:02}日", now.month() as u8, now.day());
+    let model_line = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .pb(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::NORMAL)
+                        .line_height(relative(1.2))
+                        .text_color(palette.ink)
+                        .child("ST–1"),
+                )
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(11.))
+                        .font_weight(FontWeight::LIGHT)
+                        .line_height(relative(1.2))
+                        .text_color(palette.ink2)
+                        .child(word),
+                ),
+        )
+        .child(
+            div()
+                .whitespace_nowrap()
+                .text_size(theme::font(10.5))
+                .font_weight(FontWeight::LIGHT)
+                .text_color(palette.ink3)
+                .child(date),
+        );
+    let main = if let Some(count) = count {
+        div()
+            .min_w(px(0.))
+            .flex()
+            .items_end()
+            .gap(px(14.))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .font_family(theme::display())
+                    .text_size(theme::font(52.))
+                    .font_weight(FontWeight::THIN)
+                    .line_height(relative(0.9))
+                    .text_color(palette.ink)
+                    .child(count.to_string()),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .pb(px(3.))
+                    .child(
+                        div()
+                            .whitespace_nowrap()
+                            .text_size(theme::font(20.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.05))
+                            .text_color(palette.ink)
+                            .child(word),
+                    )
+                    .child(
+                        div()
+                            .whitespace_nowrap()
+                            .text_size(theme::font(12.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.3))
+                            .text_color(palette.ink2)
+                            .child(title.clone()),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(12.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.35))
+                            .text_color(palette.ink3)
+                            .child(meta),
+                    ),
+            )
+    } else {
+        div()
+            .min_w(px(0.))
+            .flex()
+            .items_end()
+            .gap(px(14.))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .whitespace_nowrap()
+                    .font_family(theme::display())
+                    .text_size(theme::font(palette.typography.page_title_size))
+                    .font_weight(palette.weight(palette.typography.page_title_weight))
+                    .line_height(relative(1.02))
+                    .text_color(palette.ink)
+                    .child(title),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .pb(px(4.))
+                    .child(
+                        div()
+                            .whitespace_nowrap()
+                            .text_size(theme::font(14.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.1))
+                            .text_color(palette.ink2)
+                            .child(word),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(12.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.35))
+                            .text_color(palette.ink3)
+                            .child(meta),
+                    ),
+            )
+    };
+    div()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .pb(px(12.))
+        .border_b_1()
+        .border_color(palette.hairline)
+        .child(model_line)
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(16.))
+                .child(main)
+                .child(div().flex_1())
+                .child(div().flex_shrink_0().pb(px(4.)).child(actions)),
+        )
+        .into_any_element()
+}
+
+/// TE 空态 / 加载态：黑色小屏 + 点阵柱 + Thin 标题 + 说明 + 可选按键。
+fn teenage_state(
+    palette: &Palette,
+    leading: Option<IconName>,
+    title: SharedString,
+    hint: SharedString,
+    action: Option<AnyElement>,
+    loading: bool,
+) -> AnyElement {
+    let Some(teenage) = palette.teenage else {
+        return div().into_any_element();
+    };
+    let screen = div()
+        .w(px(264.))
+        .h(px(116.))
+        .flex_shrink_0()
+        .rounded(px(10.))
+        .bg(teenage.screen)
+        .px(px(14.))
+        .py(px(11.))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .font_family(theme::mono())
+                .text_size(theme::font(9.5))
+                .line_height(relative(1.))
+                .text_color(teenage.screen_dim)
+                .child(if loading { "loading…" } else { "ready" })
+                .child("ST–1"),
+        )
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .justify_between()
+                .child(if loading {
+                    loading_spinner("page-loading", 26., teenage.screen_ink).into_any_element()
+                } else if let Some(icon) = leading {
+                    div()
+                        .size(px(34.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(teenage.screen_off)
+                        .child(Icon::new(icon).size(px(18.)).text_color(teenage.screen_ink))
+                        .into_any_element()
+                } else {
+                    div().into_any_element()
+                })
+                .child(teenage_dot_bars(
+                    palette,
+                    &[0.35, 0.62, 0.48, 0.9, 0.55, 0.28],
+                    &["a", "b", "c", "d", "e", "f"],
+                    Some(3),
+                    7,
+                    3.,
+                    2.,
+                    5.,
+                )),
+        );
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(10.))
+        .child(screen)
+        .child(
+            div()
+                .pt(px(2.))
+                .font_family(theme::display())
+                .text_size(theme::font(palette.typography.empty_title_size))
+                .font_weight(palette.weight(palette.typography.empty_title_weight))
+                .line_height(relative(1.2))
+                .text_color(palette.ink)
+                .child(title),
+        )
+        .child(
+            div()
+                .max_w(px(380.))
+                .text_center()
+                .text_size(theme::font(13.))
+                .font_weight(FontWeight::LIGHT)
+                .line_height(relative(1.55))
+                .text_color(palette.ink2)
+                .child(hint),
+        )
+        .when_some(action, |this, action| {
+            this.child(div().mt(px(4.)).child(action))
+        })
+        .into_any_element()
+}
+
+/// TE 分段：无轨道 / 无胶囊，小写细字标签 + 当前项下 4pt 橙色 LED 点。
+/// TE 分段没有图标，任何宽度下都保留文字标签；计数只进 tooltip，不挤占标签行。
+fn teenage_segmented(
+    control: SharedString,
+    palette: &Palette,
+    _style: SegmentStyle,
+    segments: Vec<Segment>,
+) -> AnyElement {
+    let orange = palette.teenage.map_or(palette.accent, |skin| skin.orange);
+    let mut track = div()
+        .id(SharedString::from(format!("segmented:{control}")))
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .flex_shrink_0();
+    for segment in segments {
+        let Segment {
+            id,
+            label,
+            icon: _,
+            symbol: _,
+            count,
+            selected,
+            on_click,
+        } = segment;
+        let text = label.to_string().to_ascii_lowercase();
+        let chosen = selected;
+        let tip: SharedString = match count {
+            Some(count) => format!("{text} {count}").into(),
+            None => text.clone().into(),
+        };
+        let mut option = div()
+            .id(id)
+            .relative()
+            .h(px(30.))
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(2.))
+            .px(px(8.))
+            .rounded(px(palette.shape.control_radius))
+            .cursor_pointer()
+            .whitespace_nowrap()
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::LIGHT)
+            .text_color(if chosen { palette.ink } else { palette.ink2 })
+            .when(!chosen, |this| {
+                this.hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+            })
+            .tooltip(text_tooltip(tip))
+            .on_click(move |event, window, cx| {
+                if let Some(handler) = &on_click {
+                    handler(event, window, cx);
+                }
+            });
+        option = option.child(div().flex().items_baseline().gap(px(4.)).child(text));
+        option = option.child(div().size(px(4.)).rounded_full().bg(if chosen {
+            orange
+        } else {
+            palette.canvas.opacity(0.)
+        }));
+        track = track.child(option);
+    }
+    track.into_any_element()
+}
+
 /// 数据面板（surface-1 + 14px 圆角 + hairline 描边）。
 pub fn panel(palette: &Palette) -> Div {
     div()
@@ -360,6 +1524,42 @@ pub fn dot(color: Hsla, size: f32) -> Div {
 /// 列表行左侧图标块：28px、7px 圆角、surface-2 底 + hairline 描边（Linear 列表行图标）。
 /// Figma 皮肤为中性 board 方块、圆角 = 边长 × 0.25、无描边。
 pub fn row_icon(palette: &Palette, icon: IconName, size: f32, icon_color: Hsla) -> AnyElement {
+    if palette.teenage.is_some() {
+        // TE 产品图标框：机身灰底 + 0.5pt 发丝线 + 8pt 圆角，白图标不会再消失在白页上。
+        return div()
+            .size(px(size))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px((size * 0.28).round().clamp(5., 8.)))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.control)
+            .child(
+                Icon::new(icon)
+                    .size(px((size * 0.5).round()))
+                    .text_color(icon_color),
+            )
+            .into_any_element();
+    }
+    if let Some(feishu) = palette.feishu {
+        // Feishu 图标块：浅蓝底、圆角约 10、无描边。
+        return div()
+            .size(px(size))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px((size * 0.28).round().clamp(6., 12.)))
+            .bg(feishu.blue_wash)
+            .child(
+                Icon::new(icon)
+                    .size(px((size * 0.5).round()))
+                    .text_color(icon_color),
+            )
+            .into_any_element();
+    }
     if palette.framework.is_some() {
         // Framework 模块卡：槽位/模块圆角、well 底 + 1pt 轮廓，平涂无高光。
         return div()
@@ -416,6 +1616,12 @@ pub fn row_icon(palette: &Palette, icon: IconName, size: f32, icon_color: Hsla) 
 /// Figma 产品图标块：浅色圆角方块（圆角 = 边长 × 0.25）+ 同色系饱和图形。
 /// 按 `index % 7` 稳定取蓝 / 紫 / 粉 / 绿 / 橙 / 靛 / 石板七组；其他皮肤回退中性图标块。
 pub fn tile_icon(palette: &Palette, index: usize, icon: IconName, size: f32) -> AnyElement {
+    if palette.teenage.is_some() {
+        return row_icon(palette, icon, size, palette.ink2);
+    }
+    if palette.feishu.is_some() {
+        return feishu_tile(palette, index, icon, size);
+    }
     let Some(figma) = palette.figma else {
         return row_icon(palette, icon, size, palette.ink3);
     };
@@ -624,6 +1830,58 @@ pub fn chip(
     text: impl Into<SharedString>,
 ) -> AnyElement {
     let glass = palette.glass_effect;
+    if palette.nomos.is_some() {
+        // Nomos：没有标签胶囊，只把信息印成石墨灰小字（可选 11px 线性图标）。
+        return div()
+            .h(px(22.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .flex_shrink_0()
+            .text_size(theme::font(12.))
+            .line_height(relative(1.2))
+            .text_color(palette.ink2)
+            .whitespace_nowrap()
+            .when_some(icon, |this, icon| {
+                this.child(Icon::new(icon).size(px(11.)).text_color(palette.ink3))
+            })
+            .child(text.into())
+            .into_any_element();
+    }
+    if palette.teenage.is_some() {
+        // 规格标签：机身灰底 + 发丝线描边 + 4px 圆角，不加投影与胶囊。
+        return div()
+            .h(px(22.))
+            .px(px(6.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .flex_shrink_0()
+            .rounded(px(palette.shape.chip_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.control)
+            .text_size(theme::font(11.5))
+            .line_height(relative(1.))
+            .text_color(palette.ink2)
+            .whitespace_nowrap()
+            .when_some(icon, |this, icon| {
+                this.child(Icon::new(icon).size(px(11.)).text_color(palette.ink3))
+            })
+            .child(text.into())
+            .into_any_element();
+    }
+    if palette.feishu.is_some() {
+        // 多维表格选项标签：按字段图标取浅底深字色调，无描边。
+        let tone = match icon {
+            Some(IconName::GitBranch) => FeishuTag::Blue,
+            Some(IconName::Code) => FeishuTag::Teal,
+            Some(IconName::Star) => FeishuTag::Orange,
+            Some(IconName::Clock) => FeishuTag::Purple,
+            _ => FeishuTag::Neutral,
+        };
+        return feishu_tag_inner(palette, tone, icon, text.into());
+    }
     if palette.framework.is_some() {
         // 料号/规格标签：sheet 底 + 发丝线描边 + 4px 圆角。
         return div()
@@ -694,6 +1952,34 @@ pub fn chip(
 
 /// 分区标签：默认 13 ink-3；Apple 为 12.5 medium 钛色说明文字；Figma 为 11 ink-3 框名。
 pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
+    if palette.nomos.is_some() {
+        // 表背铭文式眉题：10.5 Medium、细字距、石墨灰。
+        let text: SharedString = text.into();
+        return div()
+            .text_size(theme::font(10.5))
+            .font_weight(FontWeight::MEDIUM)
+            .line_height(relative(1.3))
+            .text_color(palette.ink3)
+            .child(crate::ui::nomos::tracked(text.as_ref()));
+    }
+    if palette.teenage.is_some() {
+        // TE 说明小标题：小写、细字、墨三等，编号 `((n))` 由调用方排在同一行。
+        return div()
+            .text_size(theme::font(11.5))
+            .font_weight(FontWeight::LIGHT)
+            .line_height(relative(1.3))
+            .text_color(palette.ink3)
+            .child(text.into());
+    }
+    if palette.feishu.is_some() {
+        // 文档 H3 语汇：13 Medium 次级文字，不做大写丝印。
+        return div()
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .line_height(relative(1.3))
+            .text_color(palette.ink2)
+            .child(text.into());
+    }
     if palette.framework.is_some() {
         // 中文标注：11.5 Medium mute，丝印式不强行大写。
         return div()
@@ -727,6 +2013,60 @@ pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
 /// Figma 为白底发丝线小方键。
 pub fn kbd(palette: &Palette, label: impl Into<SharedString>) -> Div {
     let glass = palette.glass_effect;
+    if let Some(nomos) = palette.nomos {
+        return div()
+            .h(px(18.))
+            .px(px(5.))
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(palette.shape.chip_radius))
+            .border_1()
+            .border_color(nomos.rule)
+            .font_family(theme::mono())
+            .text_size(theme::font(10.))
+            .line_height(relative(1.))
+            .text_color(palette.ink3)
+            .child(label.into());
+    }
+    if palette.teenage.is_some() {
+        // 小键帽：与机身键同一套灰面 + 1.5pt 下沿。
+        return div()
+            .h(px(18.))
+            .px(px(5.))
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(4.))
+            .bg(palette.control)
+            .text_size(theme::font(10.5))
+            .line_height(relative(1.))
+            .text_color(palette.ink2)
+            .shadow(vec![teenage_key_edge(
+                palette
+                    .teenage
+                    .map_or(palette.hairline_strong, |skin| skin.key_edge),
+                1.,
+            )])
+            .child(label.into());
+    }
+    if palette.feishu.is_some() {
+        return div()
+            .h(px(18.))
+            .px(px(5.))
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(palette.shape.chip_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.surface1)
+            .font_family(theme::mono())
+            .text_size(theme::font(10.5))
+            .line_height(relative(1.))
+            .text_color(palette.ink3)
+            .child(label.into());
+    }
     if palette.framework.is_some() {
         return div()
             .h(px(18.))
@@ -804,6 +2144,16 @@ pub fn figma_status_color(palette: &Palette, kind: StatusKind) -> Hsla {
 /// - `Checking`：accent-ink 旋转环
 /// - `Unknown`：ink-3 空心环
 pub fn status_symbol(palette: &Palette, kind: StatusKind, behind: u32, size: f32) -> AnyElement {
+    if palette.teenage.is_some() {
+        return div()
+            .size(px(size))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(dot(teenage_status_color(palette, kind), 6.))
+            .into_any_element();
+    }
     if palette.framework.is_some() {
         return framework_status_symbol(palette, kind, size);
     }
@@ -934,6 +2284,15 @@ pub fn page_header(
 ) -> AnyElement {
     let title: SharedString = title.into();
     let meta: SharedString = meta.into();
+    if palette.nomos.is_some() {
+        return crate::ui::nomos::page_header(palette, eyebrow, title, count, meta, actions);
+    }
+    if palette.teenage.is_some() {
+        return teenage_page_header(palette, eyebrow, title, count, meta, actions);
+    }
+    if palette.feishu.is_some() {
+        return feishu_page_header(palette, eyebrow, title, count, meta, actions);
+    }
     if palette.framework.is_some() {
         return framework_page_header(palette, eyebrow, title, count, meta, actions);
     }
@@ -1110,6 +2469,110 @@ pub fn page_header(
     }
 }
 
+/// Feishu 文档头：面包屑 → 36px 文档图标 + 26 Semibold 标题 + 元信息行（含统计标签）。
+fn feishu_page_header(
+    palette: &Palette,
+    eyebrow: &str,
+    title: SharedString,
+    count: Option<usize>,
+    meta: SharedString,
+    actions: impl IntoElement,
+) -> AnyElement {
+    let (icon, section) = match eyebrow {
+        "REPOSITORIES" => (IconName::GitFork, "仓库"),
+        "TOKENS" => (IconName::KeyRound, "令牌"),
+        "SETTINGS" => (IconName::Settings, "设置"),
+        _ => (IconName::Book, "文档"),
+    };
+    let mut meta_row = div().min_w(px(0.)).flex().items_center().gap(px(8.)).child(
+        div()
+            .min_w(px(0.))
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .text_size(theme::font(13.))
+            .line_height(relative(1.4))
+            .text_color(palette.ink2)
+            .child(meta),
+    );
+    if let Some(count) = count {
+        meta_row = meta_row.child(feishu_tag(
+            palette,
+            FeishuTag::Blue,
+            format!("共 {count} 项"),
+        ));
+    }
+    div()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .pb(px(12.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(5.))
+                .text_size(theme::font(12.))
+                .line_height(relative(1.2))
+                .text_color(palette.ink3)
+                .child("GitHub Fork 同步")
+                .child(
+                    Icon::new(IconName::ChevronRight)
+                        .size(px(11.))
+                        .text_color(palette.ink3),
+                )
+                .child(div().text_color(palette.ink2).child(section.to_owned())),
+        )
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .child(
+                            div()
+                                .size(px(36.))
+                                .flex_shrink_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(10.))
+                                .bg(palette.accent)
+                                .child(Icon::new(icon).size(px(18.)).text_color(palette.on_accent)),
+                        )
+                        .child(
+                            div()
+                                .min_w(px(0.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.))
+                                .child(
+                                    div()
+                                        .whitespace_nowrap()
+                                        .font_family(theme::display())
+                                        .text_size(theme::font(palette.typography.page_title_size))
+                                        .font_weight(
+                                            palette.weight(palette.typography.page_title_weight),
+                                        )
+                                        .line_height(relative(1.05))
+                                        .text_color(palette.ink)
+                                        .child(title),
+                                )
+                                .child(meta_row),
+                        ),
+                )
+                .child(div().flex_1())
+                .child(div().flex_shrink_0().pb(px(2.)).child(actions)),
+        )
+        .into_any_element()
+}
+
 /// Framework 页头：mono 10.5 墨点标注 + 28 Semibold 标题 + 15 号副标；右侧图签
 /// （DWG 图号 / PCS 数量 / REV 版本）与 ink 胶囊操作。
 fn framework_page_header(
@@ -1274,6 +2737,15 @@ pub fn loading_state(
     title: impl Into<SharedString>,
     hint: impl Into<SharedString>,
 ) -> AnyElement {
+    if palette.nomos.is_some() {
+        return crate::ui::nomos::state(palette, None, title.into(), hint.into(), None, true);
+    }
+    if palette.teenage.is_some() {
+        return teenage_state(palette, None, title.into(), hint.into(), None, true);
+    }
+    if palette.feishu.is_some() {
+        return feishu_state(palette, None, title.into(), hint.into(), None, true);
+    }
     if palette.framework.is_some() {
         return framework_state(palette, None, title.into(), hint.into(), None, true);
     }
@@ -1308,6 +2780,36 @@ pub fn empty_state(
     hint: impl Into<SharedString>,
     action: Option<AnyElement>,
 ) -> AnyElement {
+    if palette.nomos.is_some() {
+        return crate::ui::nomos::state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
+    if palette.teenage.is_some() {
+        return teenage_state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
+    if palette.feishu.is_some() {
+        return feishu_state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
     if palette.framework.is_some() {
         return framework_state(
             palette,
@@ -1438,6 +2940,71 @@ fn figma_state(
                     this.child(div().mt(px(6.)).child(action))
                 }),
         )
+        .into_any_element()
+}
+
+/// Feishu 占位状态：浅蓝圆角图标块 + 16 Medium 标题 + 13 说明；加载中在块内放主蓝转环。
+fn feishu_state(
+    palette: &Palette,
+    leading: Option<IconName>,
+    title: SharedString,
+    hint: SharedString,
+    action: Option<AnyElement>,
+    loading: bool,
+) -> AnyElement {
+    let Some(feishu) = palette.feishu else {
+        return div().into_any_element();
+    };
+    let glyph = if loading {
+        loading_spinner("page-loading", 26., palette.accent_ink)
+    } else {
+        Icon::new(leading.unwrap_or(IconName::Inbox))
+            .size(px(26.))
+            .text_color(palette.accent_ink)
+            .into_any_element()
+    };
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(10.))
+        .child(
+            div()
+                .size(px(64.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(18.))
+                .border_1()
+                .border_color(feishu.blue_tint)
+                .bg(feishu.blue_wash)
+                .child(glyph),
+        )
+        .child(
+            div()
+                .pt(px(2.))
+                .font_family(theme::display())
+                .text_size(theme::font(palette.typography.empty_title_size))
+                .font_weight(palette.weight(palette.typography.empty_title_weight))
+                .line_height(relative(1.25))
+                .text_color(palette.ink)
+                .child(title),
+        )
+        .child(
+            div()
+                .max_w(px(380.))
+                .text_center()
+                .text_size(theme::font(13.))
+                .line_height(relative(1.55))
+                .text_color(palette.ink2)
+                .child(hint),
+        )
+        .when_some(action, |this, action| {
+            this.child(div().mt(px(4.)).child(action))
+        })
         .into_any_element()
 }
 
@@ -1614,6 +3181,146 @@ fn state_layout(
 type SegmentClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 /// 分段控件的一个选项。
+/// Nomos 分段选择：一排文字、无轨道底；选中项文字转墨 Medium，下方一根 16×2 蓝钢短针
+/// 随选项滑动；计数降为 10.5 细体石墨灰。
+fn nomos_segmented(
+    control: SharedString,
+    palette: &Palette,
+    style: SegmentStyle,
+    segments: Vec<Segment>,
+) -> AnyElement {
+    let Some(nomos) = palette.nomos else {
+        return div().into_any_element();
+    };
+    const NEEDLE: f32 = 16.;
+    let selected = segments
+        .iter()
+        .position(|segment| segment.selected)
+        .unwrap_or(0);
+    let track_key = SharedString::from(format!("seg:{control}"));
+    let item_key = |index: usize| SharedString::from(format!("seg:{control}:{index}"));
+    let geometry = SEGMENT_ANCHORS.with(|anchors| {
+        let anchors = anchors.borrow();
+        let track = anchors.get(&track_key)?;
+        let item = anchors.get(&item_key(selected))?;
+        Some(Pill {
+            left: f32::from(item.left() - track.left()),
+            width: f32::from(item.size.width),
+        })
+    });
+    let (from, to, generation) = SEGMENT_SLIDES.with(|slides| {
+        let mut slides = slides.borrow_mut();
+        let slide = slides.entry(control.clone()).or_insert(Slide {
+            selected,
+            generation: 0,
+            from: None,
+            to: geometry,
+        });
+        update_slide(slide, selected, geometry)
+    });
+    let mut track = div()
+        .id(SharedString::from(format!("segmented:{control}")))
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(18.))
+        .h(px(34.))
+        .flex_shrink_0()
+        .on_prepaint(remember_segment_anchor(track_key.clone()));
+    if let Some(to) = to {
+        let centered = (to.width - NEEDLE).max(0.) / 2.;
+        let needle = div()
+            .absolute()
+            .left(px(to.left + centered))
+            .bottom(px(0.))
+            .w(px(NEEDLE))
+            .h(px(2.))
+            .rounded(px(1.))
+            .bg(nomos.blue);
+        let needle = match (from, generation > 0) {
+            (Some(from), true) if !icon_motion::still() && from != to => {
+                let from_left = from.left + (from.width - NEEDLE).max(0.) / 2.;
+                let to_left = to.left + centered;
+                needle
+                    .with_animation(
+                        ElementId::NamedInteger(
+                            SharedString::from(format!("seg-slide:{control}")),
+                            generation,
+                        ),
+                        Animation::new(Duration::from_millis(250)),
+                        move |needle, delta| {
+                            let t = theme::ease_move(delta);
+                            needle.left(px(from_left + (to_left - from_left) * t))
+                        },
+                    )
+                    .into_any_element()
+            }
+            _ => needle.into_any_element(),
+        };
+        track = track.child(needle);
+    }
+    for (index, segment) in segments.into_iter().enumerate() {
+        let Segment {
+            id,
+            label,
+            icon,
+            symbol,
+            count,
+            selected: _,
+            on_click,
+        } = segment;
+        let chosen = index == selected;
+        let option_control = SharedString::from(format!("{track_key}:{index}"));
+        let mut option = div()
+            .id(id)
+            .relative()
+            .h(px(34.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(5.))
+            .cursor_pointer()
+            .whitespace_nowrap()
+            .text_size(theme::font(13.5))
+            .font_weight(if chosen {
+                FontWeight::MEDIUM
+            } else {
+                FontWeight::NORMAL
+            })
+            .text_color(if chosen { palette.ink } else { palette.ink2 })
+            .when(!chosen, |this| {
+                this.hover(move |style| style.text_color(palette.ink))
+            })
+            .on_click(move |event, window, cx| {
+                if let Some(handler) = &on_click {
+                    handler(event, window, cx);
+                }
+            })
+            .on_prepaint(remember_segment_anchor(item_key(index)));
+        if style.shows_label() {
+            option = option.child(label);
+        }
+        if let Some(count) = count
+            && style.shows_count()
+        {
+            option = option.child(
+                div()
+                    .font_family(theme::display())
+                    .text_size(theme::font(10.5))
+                    .font_weight(FontWeight::LIGHT)
+                    .text_color(nomos.graphite)
+                    .child(count.to_string()),
+            );
+        }
+        if !chosen && icon.is_some() && symbol.is_none() {
+            option = option.child(icon_motion::icon_probe(&option_control));
+        }
+        track = track.child(option);
+    }
+    track.into_any_element()
+}
+
 pub struct Segment {
     id: SharedString,
     label: SharedString,
@@ -1734,13 +3441,30 @@ pub fn segmented(
     style: SegmentStyle,
     segments: Vec<Segment>,
 ) -> AnyElement {
+    if palette.teenage.is_some() {
+        return teenage_segmented(control.into(), palette, style, segments);
+    }
+    if palette.nomos.is_some() {
+        return nomos_segmented(control.into(), palette, style, segments);
+    }
     let palette = *palette;
     let flat = palette.shape.flat;
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
     let framework = palette.framework.is_some();
-    let (track_bg, pill_bg, pill_border, selected_fg, selected_muted, unselected_fg) = if framework
-    {
+    let feishu = palette.feishu.is_some();
+    let (track_bg, pill_bg, pill_border, selected_fg, selected_muted, unselected_fg) = if feishu {
+        // Feishu 视图标签栏：无轨道底，未选 N600，选中主蓝 Medium + 2pt 蓝色下划线。
+        let feishu_skin = palette.feishu.expect("feishu segmented");
+        (
+            palette.canvas.opacity(0.),
+            feishu_skin.primary,
+            palette.canvas.opacity(0.),
+            feishu_skin.primary,
+            feishu_skin.primary.opacity(0.72),
+            palette.ink2,
+        )
+    } else if framework {
         // Framework：well 轨道（槽位）+ 1pt ink 描边的 sheet 选中键。
         let cp = palette.components;
         (
@@ -1797,15 +3521,27 @@ pub fn segmented(
             if flat { palette.ink2 } else { palette.ink3 },
         )
     };
-    let hover_bg = palette.hover;
-    let hover_fg = if flat || glass || figma || framework {
+    let hover_bg = if feishu {
+        palette.feishu.map_or(palette.hover, |skin| skin.blue_wash)
+    } else {
+        palette.hover
+    };
+    let hover_fg = if flat || glass || figma || framework || feishu {
         palette.ink
     } else {
         palette.ink2
     };
-    let pad = if glass { 3. } else { 2. };
+    let pad = if feishu {
+        0.
+    } else if glass {
+        3.
+    } else {
+        2.
+    };
     let option_h = if glass {
         34.
+    } else if feishu {
+        32.
     } else if framework {
         28.
     } else {
@@ -1843,11 +3579,12 @@ pub fn segmented(
         .relative()
         .flex()
         .items_center()
-        .gap(px(2.))
+        .gap(px(if feishu { 4. } else { 2. }))
         .p(px(pad))
         .flex_shrink_0()
         .rounded(px(palette.shape.segment_track_radius))
         .bg(track_bg)
+        .when(feishu, |this| this.h(px(34.)))
         .when(glass, |this| {
             this.h(px(40.))
                 .border_1()
@@ -1856,25 +3593,37 @@ pub fn segmented(
         })
         .on_prepaint(remember_segment_anchor(track_key.clone()));
     if let Some(to) = to {
-        let pill = div()
-            .absolute()
-            .top(px(pad))
-            .bottom(px(pad))
-            .left(px(to.left))
-            .w(px(to.width))
-            .rounded(px(palette.shape.segment_pill_radius))
-            .bg(pill_bg)
-            .border_1()
-            .border_color(pill_border)
-            .when(glass, |this| {
-                this.shadow(vec![rim_shadow(palette.ink_rim_top)])
-            })
-            .when(figma, |this| {
-                let shadow = palette.figma.map_or(palette.hairline, |skin| skin.shadow);
-                this.shadow(vec![
-                    BoxShadow::new(px(0.), px(1.), shadow.opacity(0.65)).blur_radius(px(2.)),
-                ])
-            });
+        let pill = if feishu {
+            // 视图标签栏的选中标记：2pt 主蓝下划线，随选项滑动。
+            div()
+                .absolute()
+                .left(px(to.left))
+                .bottom(px(0.))
+                .w(px(to.width))
+                .h(px(2.))
+                .rounded(px(1.))
+                .bg(pill_bg)
+        } else {
+            div()
+                .absolute()
+                .top(px(pad))
+                .bottom(px(pad))
+                .left(px(to.left))
+                .w(px(to.width))
+                .rounded(px(palette.shape.segment_pill_radius))
+                .bg(pill_bg)
+                .border_1()
+                .border_color(pill_border)
+                .when(glass, |this| {
+                    this.shadow(vec![rim_shadow(palette.ink_rim_top)])
+                })
+                .when(figma, |this| {
+                    let shadow = palette.figma.map_or(palette.hairline, |skin| skin.shadow);
+                    this.shadow(vec![
+                        BoxShadow::new(px(0.), px(1.), shadow.opacity(0.65)).blur_radius(px(2.)),
+                    ])
+                })
+        };
         let pill = match (from, generation > 0) {
             (Some(from), true) if !icon_motion::still() && from != to => pill
                 .with_animation(
@@ -1926,7 +3675,7 @@ pub fn segmented(
                 if glass { 0. } else { 8. }
             } else if glass {
                 12.
-            } else if figma || framework {
+            } else if figma || framework || feishu {
                 10.
             } else {
                 9.
@@ -1943,7 +3692,7 @@ pub fn segmented(
                     FontWeight::MEDIUM
                 })
             })
-            .when(figma || framework, |this| {
+            .when(figma || framework || feishu, |this| {
                 this.font_weight(if chosen {
                     FontWeight::MEDIUM
                 } else {
@@ -1952,7 +3701,8 @@ pub fn segmented(
             })
             .text_color(if chosen { selected_fg } else { unselected_fg })
             // 首帧还没有测量结果：由选中项自己先画胶囊面，下一帧换成真正的胶囊。
-            .when(chosen && to.is_none(), |this| this.bg(pill_bg))
+            // Feishu 的选中标记是下划线，首帧不铺底色。
+            .when(chosen && to.is_none() && !feishu, |this| this.bg(pill_bg))
             .when(!chosen, |this| {
                 this.hover(move |style| style.bg(hover_bg).text_color(hover_fg))
             })
@@ -2018,6 +3768,138 @@ pub fn input_face(
     let palette = *palette;
     let flat = palette.shape.flat;
     let glass = palette.glass_effect;
+    if let Some(nomos) = palette.nomos {
+        // Nomos 输入框：34px 高、磨砂镀层面、完整胶囊（细框发丝线）；聚焦换成蓝钢细框，无光晕。
+        let border = if focused {
+            palette.components.input_focus_border
+        } else {
+            palette.components.input_border
+        };
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(border)
+            .bg(nomos.frosted)
+            .text_color(palette.ink)
+            .when(!focused, |this| {
+                this.hover(move |style| style.border_color(palette.hairline_strong))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(34.)).child(face);
+    }
+    if palette.teenage.is_some() {
+        // TE 输入框：34px 高、圆角 8、机身灰底 + 发丝线，聚焦切成墨色描边；无光晕。
+        let border = if focused {
+            palette.components.input_focus_border
+        } else {
+            palette.components.input_border
+        };
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(border)
+            .bg(palette.components.input_bg)
+            .text_color(palette.ink)
+            .when(!focused, |this| {
+                this.hover(move |style| style.bg(palette.control_hover))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(34.)).child(face);
+    }
+    if palette.feishu.is_some() {
+        // Feishu 输入框：34px 高、圆角 8、白底 + #DEE0E3 描边，聚焦主蓝描边 + 浅蓝焦点环。
+        let border = if focused {
+            palette.components.input_focus_border
+        } else {
+            palette.components.input_border
+        };
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(border)
+            .bg(palette.components.input_bg)
+            .text_color(palette.ink)
+            .when(focused, |this| {
+                this.shadow(vec![BoxShadow {
+                    color: palette.accent.opacity(0.16),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(0.),
+                    spread_radius: px(2.),
+                    inset: false,
+                }])
+            })
+            .when(!focused, |this| {
+                this.hover(move |style| style.border_color(palette.hairline_strong))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(34.)).child(face);
+    }
     if palette.framework.is_some() {
         let border = if focused {
             palette.components.input_focus_border
@@ -2227,6 +4109,33 @@ mod tests {
             button_radius(&figma, Tone::Ghost),
             figma.shape.control_radius
         );
+        let feishu = Palette::resolve(SkinPref::new("feishu"), false);
+        for tone in [
+            Tone::Primary,
+            Tone::Secondary,
+            Tone::Select,
+            Tone::Ghost,
+            Tone::Danger,
+        ] {
+            assert_eq!(button_radius(&feishu, tone), 8.);
+        }
+        assert_eq!(super::control_height(&feishu), 34.);
+    }
+
+    #[test]
+    fn nomos_buttons_are_capsules_with_34px_control_height() {
+        let nomos = Palette::resolve(SkinPref::new("nomos"), false);
+        assert_eq!(super::control_height(&nomos), 34.);
+        for tone in [
+            Tone::Primary,
+            Tone::Secondary,
+            Tone::Select,
+            Tone::Ghost,
+            Tone::Danger,
+        ] {
+            assert_eq!(button_radius(&nomos, tone), 999.);
+        }
+        assert_eq!(nomos.typography.page_title_size, 34.);
     }
 
     #[test]

@@ -5,19 +5,25 @@
 
 pub mod apple;
 pub mod default;
+pub mod feishu;
 pub mod figma;
 pub mod framework;
+pub mod nomos;
 pub mod nothing;
+pub mod teenage;
 
 use crate::color::ColorScheme;
 use crate::tokens::{DEFAULT_SKIN_ID, MaterialTokens, ResolvedSkin, SkinPref, SkinSpec};
 
-static SKINS: [SkinSpec; 5] = [
+static SKINS: [SkinSpec; 8] = [
     default::SPEC,
     nothing::SPEC,
     apple::SPEC,
     figma::SPEC,
     framework::SPEC,
+    feishu::SPEC,
+    teenage::SPEC,
+    nomos::SPEC,
 ];
 
 /// 所有内置皮肤，按显示顺序排列。
@@ -51,6 +57,9 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
             .unwrap_or_else(|| MaterialTokens::from_palette(&palette, spec.shape.flat)),
         figma: spec.figma.map(|figma| figma[index]),
         framework: spec.framework.map(|framework| framework[index]),
+        feishu: spec.feishu.map(|feishu| feishu[index]),
+        teenage: spec.teenage.map(|teenage| teenage[index]),
+        nomos: spec.nomos.map(|nomos| nomos[index]),
     }
 }
 
@@ -70,8 +79,9 @@ mod tests {
     use crate::color::ColorScheme::{Dark, Light};
     use crate::color::Rgba;
     use crate::tokens::{
-        APPLE_SKIN_ID, FIGMA_SKIN_ID, FRAMEWORK_SKIN_ID, MetricLayout, NOTHING_SKIN_ID,
-        NumberStyle, PageHeaderStyle,
+        APPLE_SKIN_ID, FEISHU_SKIN_ID, FIGMA_SKIN_ID, FRAMEWORK_SKIN_ID, FontWeightToken,
+        MetricLayout, NOMOS_SKIN_ID, NOTHING_SKIN_ID, NumberStyle, PageHeaderStyle,
+        TEENAGE_SKIN_ID,
     };
 
     const fn c(hex: u32) -> Rgba {
@@ -88,7 +98,10 @@ mod tests {
                 NOTHING_SKIN_ID,
                 APPLE_SKIN_ID,
                 FIGMA_SKIN_ID,
-                FRAMEWORK_SKIN_ID
+                FRAMEWORK_SKIN_ID,
+                FEISHU_SKIN_ID,
+                TEENAGE_SKIN_ID,
+                NOMOS_SKIN_ID
             ]
         );
         let mut names: Vec<_> = skins().iter().map(|skin| skin.name).collect();
@@ -108,6 +121,12 @@ mod tests {
         assert_eq!(SkinPref::new("  FIGMA ").as_str(), FIGMA_SKIN_ID);
         assert_eq!(SkinPref::new("Framework").as_str(), FRAMEWORK_SKIN_ID);
         assert_eq!(SkinPref::new("  FRAMEWORK ").as_str(), FRAMEWORK_SKIN_ID);
+        assert_eq!(SkinPref::new("Feishu").as_str(), FEISHU_SKIN_ID);
+        assert_eq!(SkinPref::new("  FEISHU ").as_str(), FEISHU_SKIN_ID);
+        assert_eq!(SkinPref::new("Teenage").as_str(), TEENAGE_SKIN_ID);
+        assert_eq!(SkinPref::new("  TEENAGE ").as_str(), TEENAGE_SKIN_ID);
+        assert_eq!(SkinPref::new("Nomos").as_str(), NOMOS_SKIN_ID);
+        assert_eq!(SkinPref::new("  NOMOS ").as_str(), NOMOS_SKIN_ID);
         assert!(find("future-skin").is_none());
     }
 
@@ -296,6 +315,203 @@ mod tests {
 
         assert!(resolve(DEFAULT_SKIN_ID, Light).framework.is_none());
         assert!(resolve(APPLE_SKIN_ID, Light).framework.is_none());
+    }
+
+    #[test]
+    fn feishu_skin_matches_the_morning_mist_document_baseline() {
+        let light = resolve(FEISHU_SKIN_ID, Light);
+        assert_eq!(light.name, "Feishu");
+        assert_eq!(light.palette.canvas, c(0xf7f9fc));
+        assert_eq!(light.palette.surface1, c(0xffffff));
+        assert_eq!(light.palette.surface2, c(0xf0f2f5));
+        assert_eq!(light.palette.hairline, c(0xdee0e3));
+        assert_eq!(light.palette.ink, c(0x1f2329));
+        assert_eq!(light.palette.ink2, c(0x646a73));
+        assert_eq!(light.palette.ink3, c(0x8f959e));
+        assert_eq!(light.palette.accent, c(0x3370ff));
+        assert_eq!(light.palette.action, c(0x3370ff));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        assert_eq!(light.palette.ok, c(0x00a28e));
+        assert_eq!(light.palette.warn, c(0xde7802));
+        assert_eq!(light.palette.urgent, c(0xf54a45));
+        assert_eq!(light.shape.panel_radius, 12.);
+        assert_eq!(light.shape.control_radius, 8.);
+        assert_eq!(light.shape.chip_radius, 4.);
+        assert_eq!(light.shape.metrics_height, 104.);
+        assert!(light.shape.flat);
+        assert_eq!(light.motif.metric_layout, MetricLayout::DocCards);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Document);
+        assert_eq!(light.typography.page_title_size, 26.);
+        assert_eq!(
+            light.typography.page_title_weight,
+            FontWeightToken::Semibold
+        );
+        assert_eq!(light.typography.empty_title_size, 16.);
+        assert_eq!(light.typography.empty_title_weight, FontWeightToken::Medium);
+        assert!(light.typography.detail_eyebrow);
+        let feishu = light.feishu.expect("feishu tokens");
+        assert_eq!(feishu.primary, c(0x3370ff));
+        assert_eq!(feishu.teal, c(0x00d6b9));
+        assert_eq!(feishu.teal_ink, c(0x00a28e));
+        assert_eq!(feishu.indigo, c(0x133c9a));
+        assert_eq!(feishu.ai_lilac, c(0x8e6cff));
+        assert_eq!(feishu.blue_wash, c(0xf0f4ff));
+        assert_eq!(feishu.blue_tint, c(0xe1eaff));
+        assert_eq!(feishu.wathet, c(0xebf1ff));
+        assert_eq!(feishu.teal_wash, c(0xd9f5f0));
+        assert_eq!(feishu.orange_wash, c(0xfff1e5));
+        assert_eq!(feishu.orange_ink, c(0xde7802));
+        assert_eq!(feishu.purple_wash, c(0xf2edff));
+        assert_eq!(feishu.purple_ink, c(0x7f3bf5));
+        assert_eq!(feishu.red_wash, c(0xffece8));
+        assert_eq!(feishu.red_ink, c(0xd83931));
+        assert_eq!(feishu.card_border, c(0xe4e6ea));
+        assert_eq!(feishu.line_soft, c(0xeff0f1));
+        assert_eq!(feishu.aura_blue, Rgba::rgb_with_alpha(0x3370ff, 46));
+        assert_eq!(feishu.aura_teal, Rgba::rgb_with_alpha(0x00d6b9, 56));
+        assert_eq!(feishu.card_shadow, Rgba::rgb_with_alpha(0x1f2329, 15));
+        assert_eq!(light.components.nav_selected_bg, c(0xf0f4ff));
+        assert_eq!(light.components.input_focus_border, c(0x3370ff));
+        assert_eq!(light.components.menu_hover, c(0xf0f4ff));
+
+        let dark = resolve(FEISHU_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x0f1216));
+        assert_eq!(dark.palette.surface1, c(0x171b21));
+        assert_eq!(dark.palette.ink, c(0xedeff2));
+        assert_eq!(dark.palette.action, c(0x3370ff));
+        assert_eq!(dark.palette.on_action, c(0xffffff));
+        let dark_feishu = dark.feishu.expect("feishu dark tokens");
+        assert_eq!(dark_feishu.primary, c(0x4e83fd));
+        assert_eq!(dark_feishu.blue_wash, c(0x16233f));
+        assert_eq!(dark_feishu.card_border, c(0x2a3038));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Light).feishu.is_none());
+        assert!(resolve(APPLE_SKIN_ID, Light).feishu.is_none());
+        assert!(resolve(FIGMA_SKIN_ID, Light).feishu.is_none());
+        assert!(resolve(FRAMEWORK_SKIN_ID, Light).feishu.is_none());
+    }
+
+    #[test]
+    fn teenage_skin_matches_the_aluminium_screen_baseline() {
+        let light = resolve(TEENAGE_SKIN_ID, Light);
+        assert_eq!(light.name, "Teenage Engineering");
+        assert_eq!(light.palette.canvas, c(0xffffff));
+        assert_eq!(light.palette.surface1, c(0xffffff));
+        assert_eq!(light.palette.surface2, c(0xf5f5f5));
+        assert_eq!(light.palette.hairline, c(0xe5e5e5));
+        assert_eq!(light.palette.hairline_strong, c(0xcccccc));
+        assert_eq!(light.palette.ink, c(0x0f0e12));
+        assert_eq!(light.palette.ink2, c(0x767676));
+        assert_eq!(light.palette.ink3, c(0xb2b2b2));
+        assert_eq!(light.palette.accent, c(0x0f0e12));
+        assert_eq!(light.palette.action, c(0xf05a24));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        assert_eq!(light.palette.ok, c(0x006837));
+        assert_eq!(light.palette.urgent, c(0xb81d13));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 12.);
+        assert_eq!(light.shape.control_radius, 8.);
+        assert_eq!(light.shape.chip_radius, 4.);
+        assert_eq!(light.shape.metrics_height, 158.);
+        assert_eq!(light.motif.metric_layout, MetricLayout::ScreenBoard);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Model);
+        assert_eq!(light.typography.page_title_size, 34.);
+        assert_eq!(light.typography.page_title_weight, FontWeightToken::Thin);
+        assert_eq!(light.typography.detail_title_weight, FontWeightToken::Light);
+        assert_eq!(light.typography.dialog_title_weight, FontWeightToken::Light);
+        let teenage = light.teenage.expect("teenage tokens");
+        assert_eq!(teenage.body, c(0xf5f5f5));
+        assert_eq!(teenage.rule, c(0xe5e5e5));
+        assert_eq!(teenage.key_edge, c(0xcccccc));
+        assert_eq!(teenage.key_white, c(0xffffff));
+        assert_eq!(teenage.screen, c(0x0f0e12));
+        assert_eq!(teenage.orange, c(0xf05a24));
+        assert_eq!(teenage.blue, c(0x0071bb));
+        assert_eq!(teenage.green, c(0x006837));
+        assert_eq!(teenage.yellow, c(0xfab413));
+        assert_eq!(teenage.red, c(0xb81d13));
+        assert_eq!(teenage.screen_off, Rgba::rgb_with_alpha(0xffffff, 18));
+        assert_eq!(light.components.input_bg, c(0xf5f5f5));
+        assert_eq!(light.components.input_focus_border, c(0x0f0e12));
+
+        let dark = resolve(TEENAGE_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x0f0e12));
+        assert_eq!(dark.palette.surface1, c(0x17161b));
+        assert_eq!(dark.palette.ink, c(0xf5f5f2));
+        assert_eq!(dark.palette.action, c(0xf05a24));
+        let dark_teenage = dark.teenage.expect("teenage dark tokens");
+        assert_eq!(dark_teenage.body, c(0x1e1c22));
+        assert_eq!(dark_teenage.screen, c(0x08070a));
+        assert_eq!(dark_teenage.orange, c(0xff6b33));
+        assert_eq!(dark_teenage.blue, c(0x4ba8e8));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Light).teenage.is_none());
+        assert!(resolve(APPLE_SKIN_ID, Light).teenage.is_none());
+        assert!(resolve(FIGMA_SKIN_ID, Light).teenage.is_none());
+        assert!(resolve(FRAMEWORK_SKIN_ID, Light).teenage.is_none());
+        assert!(resolve(FEISHU_SKIN_ID, Light).teenage.is_none());
+    }
+
+    #[test]
+    fn nomos_skin_matches_the_silver_dial_baseline() {
+        let light = resolve(NOMOS_SKIN_ID, Light);
+        assert_eq!(light.name, "Nomos");
+        assert_eq!(light.palette.canvas, c(0xf2f1ec));
+        assert_eq!(light.palette.surface1, c(0xfaf9f6));
+        assert_eq!(light.palette.surface2, c(0xe9e7e0));
+        assert_eq!(light.palette.hairline, Rgba::rgb_with_alpha(0x151515, 46));
+        assert_eq!(light.palette.ink, c(0x151515));
+        assert_eq!(light.palette.ink2, c(0x6b6a66));
+        assert_eq!(light.palette.accent, c(0x2a4b9b));
+        assert_eq!(light.palette.action, c(0x2a4b9b));
+        assert_eq!(light.palette.on_action, c(0xf2f1ec));
+        assert_eq!(light.palette.red, c(0xd23a2a));
+        assert_eq!(light.shape.panel_radius, 2.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.chip_radius, 2.);
+        assert_eq!(light.shape.metrics_height, 236.);
+        assert!(light.shape.flat);
+        assert_eq!(light.motif.metric_layout, MetricLayout::DialBand);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Dial);
+        assert_eq!(light.typography.page_title_size, 34.);
+        assert_eq!(light.typography.page_title_weight, FontWeightToken::Light);
+        assert_eq!(light.typography.detail_title_weight, FontWeightToken::Light);
+        assert_eq!(light.typography.dialog_title_weight, FontWeightToken::Light);
+        assert!(light.typography.detail_eyebrow);
+        let nomos = light.nomos.expect("nomos tokens");
+        assert_eq!(nomos.silver, c(0xf2f1ec));
+        assert_eq!(nomos.frosted, c(0xfaf9f6));
+        assert_eq!(nomos.print, c(0x151515));
+        assert_eq!(nomos.graphite, c(0x6b6a66));
+        assert_eq!(nomos.blue, c(0x2a4b9b));
+        assert_eq!(nomos.red, c(0xd23a2a));
+        assert_eq!(nomos.rule, Rgba::rgb_with_alpha(0x151515, 46));
+        assert_eq!(nomos.rule_soft, Rgba::rgb_with_alpha(0x151515, 31));
+        assert_eq!(nomos.stripe, Rgba::rgb_with_alpha(0x151515, 8));
+        assert_eq!(light.components.input_bg, c(0xfaf9f6));
+        assert_eq!(light.components.input_focus_border, c(0x2a4b9b));
+        assert_eq!(light.components.toast_bg, c(0xfaf9f6));
+        assert_eq!(light.components.menu_bg, c(0xfaf9f6));
+        assert!(!light.components.shadow);
+
+        let dark = resolve(NOMOS_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x161615));
+        assert_eq!(dark.palette.surface1, c(0x1d1d1b));
+        assert_eq!(dark.palette.ink, c(0xf1efe8));
+        assert_eq!(dark.palette.accent, c(0x8fa8e0));
+        assert_eq!(dark.palette.red, c(0xe05b4d));
+        let dark_nomos = dark.nomos.expect("nomos dark tokens");
+        assert_eq!(dark_nomos.silver, c(0x161615));
+        assert_eq!(dark_nomos.frosted, c(0x1d1d1b));
+        assert_eq!(dark_nomos.blue, c(0x8fa8e0));
+        assert_eq!(dark_nomos.red, c(0xe05b4d));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Light).nomos.is_none());
+        assert!(resolve(APPLE_SKIN_ID, Light).nomos.is_none());
+        assert!(resolve(FIGMA_SKIN_ID, Light).nomos.is_none());
+        assert!(resolve(FRAMEWORK_SKIN_ID, Light).nomos.is_none());
+        assert!(resolve(FEISHU_SKIN_ID, Light).nomos.is_none());
+        assert!(resolve(TEENAGE_SKIN_ID, Light).nomos.is_none());
     }
 
     #[test]

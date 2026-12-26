@@ -1,4 +1,5 @@
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -22,12 +23,129 @@ pub fn render(
     let body = dialog.body();
     let confirm_label = dialog.confirm_label();
     let danger = dialog.danger();
+    if let Some(nomos) = palette.nomos {
+        // Nomos 对话框：磨砂镀层面 + 发丝细框、2px 直角、无投影；危险操作只用一颗红点提示，
+        // 确认按钮走墨色细框（红不写字），取消为发丝细框。
+        return Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(palette.scrim)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .w(px(440.))
+                        .p(px(24.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(16.))
+                        .rounded(px(palette.shape.panel_radius))
+                        .border_1()
+                        .border_color(nomos.rule)
+                        .bg(nomos.frosted)
+                        .child(
+                            div()
+                                .flex()
+                                .items_start()
+                                .gap(px(10.))
+                                .when(danger, |this| {
+                                    this.child(
+                                        div()
+                                            .mt(px(5.))
+                                            .size(px(4.))
+                                            .flex_shrink_0()
+                                            .rounded_full()
+                                            .bg(nomos.red),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .min_w(px(0.))
+                                        .flex_1()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(6.))
+                                        .child(crate::ui::nomos::eyebrow(
+                                            &palette,
+                                            if danger {
+                                                "CONFIRM · 请确认"
+                                            } else {
+                                                "CONFIRM · 确认"
+                                            },
+                                        ))
+                                        .child(
+                                            div()
+                                                .text_size(theme::font(
+                                                    palette.typography.dialog_title_size,
+                                                ))
+                                                .font_weight(
+                                                    palette.weight(
+                                                        palette.typography.dialog_title_weight,
+                                                    ),
+                                                )
+                                                .line_height(relative(1.3))
+                                                .text_color(palette.ink)
+                                                .child(title.to_owned()),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::font(13.))
+                                .line_height(relative(1.6))
+                                .text_color(palette.ink2)
+                                .child(body),
+                        )
+                        .child(
+                            div()
+                                .pt(px(4.))
+                                .flex()
+                                .justify_end()
+                                .gap(px(8.))
+                                .child(
+                                    widgets::button(
+                                        "dialog-cancel",
+                                        &palette,
+                                        widgets::Tone::Secondary,
+                                    )
+                                    .child("取消")
+                                    .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
+                                )
+                                .child(
+                                    widgets::button(
+                                        "dialog-confirm",
+                                        &palette,
+                                        if danger {
+                                            widgets::Tone::Danger
+                                        } else {
+                                            widgets::Tone::Primary
+                                        },
+                                    )
+                                    .child(confirm_label)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.confirm_dialog(cx)),
+                                    ),
+                                ),
+                        ),
+                )
+                .into_any_element(),
+        );
+    }
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
     let framework = palette.framework.is_some();
+    let feishu = palette.feishu.is_some();
+    let teenage = palette.teenage.is_some();
     let base = div()
-        .w(px(if figma || framework { 440. } else { 420. }))
-        .p(px(if figma || framework {
+        .w(px(if figma || framework || feishu || teenage {
+            440.
+        } else {
+            420.
+        }))
+        .p(px(if figma || framework || feishu || teenage {
             24.
         } else if glass {
             20.
@@ -36,14 +154,26 @@ pub fn render(
         }))
         .flex()
         .flex_col()
-        .gap(px(if figma || framework {
+        .gap(px(if figma || framework || feishu || teenage {
             16.
         } else if glass {
             14.
         } else {
             12.
         }));
-    let panel = if framework {
+    let panel = if palette.teenage.is_some() {
+        // TE 浮层：白纸 + 发丝线 + 12pt 圆角，无投影；按键用白页灰键 / 橙色主键。
+        base.rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.flyout)
+    } else if let Some(skin) = palette.feishu {
+        base.rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(skin.card_border)
+            .bg(palette.flyout)
+            .shadow(skin.float_shadow())
+    } else if framework {
         let skin = palette.framework.expect("framework dialog");
         base.rounded(px(palette.shape.panel_radius))
             .border_1()
@@ -90,7 +220,28 @@ pub fn render(
                             .flex()
                             .items_center()
                             .gap(px(10.))
-                            .child(if framework {
+                            .child(if let Some(skin) = palette.feishu {
+                                let icon = if danger {
+                                    IconName::TriangleAlert
+                                } else {
+                                    IconName::GitFork
+                                };
+                                let (bg, fg) = if danger {
+                                    (skin.red_wash, skin.red_ink)
+                                } else {
+                                    (skin.blue_wash, skin.primary)
+                                };
+                                div()
+                                    .size(px(36.))
+                                    .flex_shrink_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(10.))
+                                    .bg(bg)
+                                    .child(Icon::new(icon).size(px(18.)).text_color(fg))
+                                    .into_any_element()
+                            } else if framework {
                                 widgets::row_icon(
                                     &palette,
                                     if danger {
@@ -163,14 +314,18 @@ pub fn render(
                     )
                     .child(
                         div()
-                            .text_size(theme::font(if figma || framework {
+                            .text_size(theme::font(if figma || framework || feishu || teenage {
                                 13.
                             } else if glass {
                                 13.5
                             } else {
                                 13.
                             }))
-                            .line_height(relative(if figma || framework { 1.6 } else { 1.55 }))
+                            .line_height(relative(if figma || framework || feishu || teenage {
+                                1.6
+                            } else {
+                                1.55
+                            }))
                             .text_color(palette.ink2)
                             .child(body),
                     )

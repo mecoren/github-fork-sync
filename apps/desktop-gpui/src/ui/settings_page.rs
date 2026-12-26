@@ -25,6 +25,15 @@ const DOCS_URL: &str =
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.nomos.is_some() {
+        return nomos_page(app, &palette, window, cx);
+    }
+    if palette.teenage.is_some() {
+        return teenage_page(app, &palette, window, cx);
+    }
+    if palette.feishu.is_some() {
+        return feishu_page(app, &palette, window, cx);
+    }
     if palette.framework.is_some() {
         return framework_page(app, &palette, window, cx);
     }
@@ -330,9 +339,99 @@ fn picker_button(
     cx: &mut Context<ForkSyncApp>,
     on_press: impl Fn(&mut ForkSyncApp, Point<Pixels>, &mut Window, &mut Context<ForkSyncApp>) + 'static,
 ) -> AnyElement {
+    if let Some(nomos) = palette.nomos {
+        // Nomos 选择器：34px 高发丝细框胶囊，磨砂底 + 墨字，聚焦式蓝钢描边只留给主按钮。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .h(px(34.))
+            .px(px(14.))
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(nomos.rule)
+            .bg(nomos.frosted)
+            .text_size(theme::font(13.))
+            .line_height(relative(1.))
+            .text_color(palette.ink)
+            .cursor_pointer()
+            .hover(move |style| {
+                style
+                    .bg(palette.hover)
+                    .border_color(palette.hairline_strong)
+            })
+            .active(move |style| style.bg(palette.press))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(palette.ink3),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
+    if let Some(teenage) = palette.teenage {
+        // TE 选择器：白页上的灰键面 + 1.5pt 下沿，8pt 圆角；值与箭头同色。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .h(px(widgets::control_height(palette)))
+            .px(px(12.))
+            .rounded(px(palette.shape.control_radius))
+            .bg(teenage.key)
+            .shadow(vec![widgets::teenage_key_edge(teenage.key_edge, 1.5)])
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::LIGHT)
+            .text_color(palette.ink)
+            .cursor_pointer()
+            .hover(move |style| style.bg(palette.control_hover))
+            .active(move |style| style.bg(palette.press))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(palette.ink3),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
     let framework = palette.framework.is_some();
+    let feishu = palette.feishu.is_some();
+    let feishu_wash = palette
+        .feishu
+        .map_or(palette.surface2, |skin| skin.blue_wash);
+    let feishu_tint = palette.feishu.map_or(palette.press, |skin| skin.blue_tint);
     let button = div()
         .id(id)
         .flex()
@@ -340,12 +439,12 @@ fn picker_button(
         .gap(px(6.))
         .h(px(if figma {
             32.
-        } else if framework {
+        } else if framework || feishu {
             34.
         } else {
             widgets::control_height(palette)
         }))
-        .px(px(if glass { 14. } else { 10. }))
+        .px(px(if glass || feishu { 14. } else { 10. }))
         .rounded(px(if let Some(skin) = palette.figma {
             skin.field_radius
         } else if framework {
@@ -365,24 +464,36 @@ fn picker_button(
                     inset: true,
                 }])
         })
+        .when(feishu, |this| {
+            // Feishu 选择器：白底 + 主蓝描边 + 主蓝文字（消息卡片底部蓝色描边按钮同款）。
+            this.bg(palette.surface1)
+                .border_1()
+                .border_color(palette.accent)
+        })
         .when(framework, |this| {
             this.bg(palette.surface2)
                 .border_1()
                 .border_color(palette.hairline_strong)
         })
         .when(figma, |this| this.bg(palette.surface2))
-        .when(!glass && !figma && !framework, |this| {
+        .when(!glass && !figma && !framework && !feishu, |this| {
             this.border_1()
                 .border_color(palette.hairline_strong)
                 .bg(palette.control)
         })
         .text_size(theme::font(13.))
         .when(glass, |this| this.font_weight(FontWeight::MEDIUM))
-        .text_color(palette.ink)
+        .when(feishu, |this| {
+            this.font_weight(FontWeight::MEDIUM)
+                .text_color(palette.accent_ink)
+        })
+        .when(!feishu, |this| this.text_color(palette.ink))
         .cursor_pointer()
         .hover(move |style| {
             if framework {
                 style.bg(palette.control_hover).border_color(palette.ink)
+            } else if feishu {
+                style.bg(feishu_wash).border_color(palette.accent)
             } else {
                 style.bg(if glass {
                     palette.glass_hover
@@ -392,7 +503,9 @@ fn picker_button(
             }
         })
         .active(move |style| {
-            style.bg(if glass {
+            style.bg(if feishu {
+                feishu_tint
+            } else if glass {
                 palette.glass_press
             } else {
                 palette.press
@@ -402,7 +515,11 @@ fn picker_button(
         .child(
             Icon::new(IconName::ChevronDown)
                 .size(px(12.))
-                .text_color(palette.ink3),
+                .text_color(if feishu {
+                    palette.accent_ink
+                } else {
+                    palette.ink3
+                }),
         )
         .on_mouse_down(
             MouseButton::Left,
@@ -450,6 +567,754 @@ fn browser_choice(
             }
         },
     )
+}
+
+/// Feishu 设置页：晨雾光晕上的文档头 + 880px 居中列：「外观与偏好」白纸分组（彩色图标块行 +
+/// 下划线分段 / 蓝描边选择器）、「关于」分组与底部蓝 / 青 / 深靛三段色条签名。
+/// Nomos 设置页：24px 页边距、880px 居中列；「外观与偏好」为参数表式发丝线行（文字分段下方
+/// 蓝钢短针、细框胶囊选择器）、「关于」为薄框登记卡 + 蓝钢圆箭头，页脚为 60 格刻度尺与
+/// 带波纹带的表背铭文（上弧中文名、下弧正向拉丁名、圆心版本号与红点）。
+fn nomos_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let rows = vec![
+        nomos_setting_row(
+            palette,
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ),
+        nomos_setting_row(
+            palette,
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            theme_choices(app, palette, window, cx),
+        ),
+        nomos_setting_row(
+            palette,
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+        ),
+        nomos_setting_row(
+            palette,
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+        ),
+        nomos_setting_row(
+            palette,
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ),
+    ];
+    let mut preferences = div()
+        .flex()
+        .flex_col()
+        .border_t_1()
+        .border_color(palette.nomos.map_or(palette.hairline, |skin| skin.rule))
+        .children(rows);
+    if let Some(nomos) = palette.nomos {
+        preferences = preferences.border_color(nomos.rule);
+    }
+    let docs = div()
+        .id("nomos-open-docs")
+        .flex_shrink_0()
+        .cursor_pointer()
+        .rounded_full()
+        .tooltip(widgets::text_tooltip("打开 GitHub API 文档"))
+        .hover(move |style| style.bg(palette.hover))
+        .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx)))
+        .child(crate::ui::nomos::blue_circle_arrow(palette, 38.));
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(24.))
+                .pt(px(16.))
+                .child(widgets::page_header(
+                    palette,
+                    "SETTINGS",
+                    "设置",
+                    None,
+                    "外观、字号、并发与关于信息",
+                    div(),
+                )),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(crate::ui::nomos::COLUMN))
+                    .mx_auto()
+                    .px(px(24.))
+                    .pt(px(0.))
+                    .pb(px(12.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .child(crate::ui::nomos::eyebrow(
+                                palette,
+                                "外观与偏好 · PREFERENCES",
+                            ))
+                            .child(preferences),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .child(crate::ui::nomos::eyebrow(palette, "关于 · ABOUT"))
+                            .child(crate::ui::nomos::thin_frame(
+                                palette,
+                                div()
+                                    .px(px(18.))
+                                    .py(px(10.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(16.))
+                                    .child(
+                                        div()
+                                            .min_w(px(0.))
+                                            .flex_1()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(4.))
+                                            .child(crate::ui::nomos::eyebrow(
+                                                palette,
+                                                "应用 · APPLICATION",
+                                            ))
+                                            .child(
+                                                div()
+                                                    .text_size(theme::font(22.))
+                                                    .font_weight(FontWeight::LIGHT)
+                                                    .line_height(relative(1.25))
+                                                    .text_color(palette.ink)
+                                                    .child("GitHub Fork 同步"),
+                                            )
+                                            .child(
+                                                div()
+                                                    .text_size(theme::font(12.5))
+                                                    .line_height(relative(1.5))
+                                                    .text_color(palette.ink2)
+                                                    .child(
+                                                        "Rust + GPUI Kit · Windows 原生单文件应用",
+                                                    ),
+                                            ),
+                                    )
+                                    .child(docs),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .max_w(px(440.))
+                                    .child(crate::ui::nomos::minute_ruler(palette, 10.)),
+                            )
+                            .child(crate::ui::nomos::caseback(
+                                palette,
+                                130.,
+                                "仓库同步",
+                                "FORK SYNC",
+                                format!("v{}", env!("CARGO_PKG_VERSION")),
+                            )),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// Nomos 参数表式设置行：左列 14 号标题 + 12 号说明，右列控件，行间发丝线。
+fn nomos_setting_row(
+    palette: &Palette,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+) -> AnyElement {
+    div()
+        .min_h(px(52.))
+        .py(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(16.))
+        .border_b_1()
+        .border_color(
+            palette
+                .nomos
+                .map_or(palette.hairline, |skin| skin.rule_soft),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::NORMAL)
+                        .line_height(relative(1.35))
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.4))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_shrink_0().flex().justify_end().child(control))
+        .into_any_element()
+}
+
+fn feishu_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let rows = vec![
+        feishu_setting_row(
+            palette,
+            IconName::Palette,
+            0,
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ),
+        feishu_setting_row(
+            palette,
+            IconName::Contrast,
+            1,
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            theme_choices(app, palette, window, cx),
+        ),
+        feishu_setting_row(
+            palette,
+            IconName::ALargeSmall,
+            2,
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+        ),
+        feishu_setting_row(
+            palette,
+            IconName::Gauge,
+            3,
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+        ),
+        feishu_setting_row(
+            palette,
+            IconName::Globe,
+            4,
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ),
+    ];
+    let mut preferences = div().flex().flex_col();
+    for (index, row) in rows.into_iter().enumerate() {
+        if index > 0 {
+            preferences = preferences.child(
+                div().h(px(1.)).mx(px(14.)).flex_shrink_0().bg(palette
+                    .feishu
+                    .map_or(palette.hairline, |skin| skin.line_soft)),
+            );
+        }
+        preferences = preferences.child(row);
+    }
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(18.))
+                .pt(px(14.))
+                .child(widgets::page_header(
+                    palette,
+                    "SETTINGS",
+                    "设置",
+                    None,
+                    "外观、字号、并发与关于信息",
+                    div(),
+                )),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(880.))
+                    .mx_auto()
+                    .px(px(18.))
+                    .pt(px(4.))
+                    .pb(px(24.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(18.))
+                    .child(feishu_group(palette, "外观与偏好", preferences))
+                    .child(feishu_group(palette, "关于", feishu_about_row(palette, cx)))
+                    .child(
+                        div()
+                            .pt(px(4.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(8.))
+                            .child(widgets::feishu_brand_bar(palette))
+                            .child(
+                                div()
+                                    .text_size(theme::font(12.))
+                                    .text_color(palette.ink3)
+                                    .child(format!(
+                                        "GitHub Fork Sync · GPUI · v{}",
+                                        env!("CARGO_PKG_VERSION")
+                                    )),
+                            ),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+fn feishu_group(palette: &Palette, label: &'static str, body: impl IntoElement) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
+            div()
+                .px(px(2.))
+                .child(widgets::section_label(palette, label)),
+        )
+        .child(
+            palette
+                .card(div().flex().flex_col().overflow_hidden())
+                .child(body),
+        )
+        .into_any_element()
+}
+
+/// Feishu 设置行：32px 彩色圆角图标块 + 240px 标签块（14 Medium 标题 + 12 说明）+ 右对齐控件。
+fn feishu_setting_row(
+    palette: &Palette,
+    icon: IconName,
+    tile_index: usize,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+) -> AnyElement {
+    div()
+        .px(px(14.))
+        .py(px(12.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(widgets::feishu_tile(palette, tile_index, icon, 32.))
+        .child(
+            div()
+                .w(px(240.))
+                .flex_shrink_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_1().flex().justify_end().child(control))
+        .into_any_element()
+}
+
+fn feishu_about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    div()
+        .px(px(14.))
+        .py(px(14.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(
+            div()
+                .size(px(40.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(11.))
+                .bg(palette.accent)
+                .child(
+                    Icon::new(IconName::GitFork)
+                        .size(px(20.))
+                        .text_color(palette.on_accent),
+                ),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .text_size(theme::font(14.5))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(palette.ink)
+                                .child(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION"))),
+                        )
+                        .child(widgets::feishu_tag(
+                            palette,
+                            widgets::FeishuTag::Blue,
+                            format!("v{}", env!("CARGO_PKG_VERSION")),
+                        )),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child("Rust + GPUI Kit · Windows 原生单文件应用"),
+                ),
+        )
+        .child(div().flex_1())
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "open-docs",
+                "open-docs",
+                IconName::SquareArrowOutUpRight,
+                "GitHub API 文档",
+                palette,
+                widgets::Tone::Secondary,
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
+            "open-docs",
+        ))
+        .into_any_element()
+}
+
+/// TE 设置页：白页 + 20px 边距、880px 居中列；`((1))` 规格表行（行首四色编码器圆点 +
+/// 细体标题 + 右对齐分段 / 灰键选择器）、`((2))` 关于规格表与底部四色刻字。
+fn teenage_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let rows = vec![
+        teenage_setting_row(
+            palette,
+            0,
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ),
+        teenage_setting_row(
+            palette,
+            1,
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            theme_choices(app, palette, window, cx),
+        ),
+        teenage_setting_row(
+            palette,
+            2,
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+        ),
+        teenage_setting_row(
+            palette,
+            3,
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+        ),
+        teenage_setting_row(
+            palette,
+            4,
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ),
+    ];
+    let mut preferences = div().flex().flex_col();
+    for (index, row) in rows.into_iter().enumerate() {
+        if index > 0 {
+            preferences = preferences.child(div().h(px(1.)).flex_shrink_0().bg(palette.hairline));
+        }
+        preferences = preferences.child(row);
+    }
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .px(px(20.))
+        .pt(px(14.))
+        .child(widgets::page_header(
+            palette,
+            "SETTINGS",
+            "设置",
+            None,
+            "外观、字号、并发与关于信息",
+            div(),
+        ))
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(880.))
+                    .mx_auto()
+                    .pt(px(16.))
+                    .pb(px(24.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(22.))
+                    .child(teenage_group(palette, 1, "preferences", preferences))
+                    .child(teenage_group(
+                        palette,
+                        2,
+                        "about",
+                        teenage_about_row(palette, cx),
+                    ))
+                    .child(
+                        div()
+                            .pt(px(4.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_size(theme::font(11.))
+                                    .font_weight(FontWeight::LIGHT)
+                                    .text_color(palette.ink3)
+                                    .child(format!(
+                                        "github fork sync · ST–1 · v{}",
+                                        env!("CARGO_PKG_VERSION")
+                                    )),
+                            )
+                            .child(teenage_encoder_dots(palette)),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+fn teenage_encoder_dots(palette: &Palette) -> Div {
+    let Some(teenage) = palette.teenage else {
+        return div();
+    };
+    let mark = |color: Hsla, ring: bool| {
+        let mut d = div().size(px(5.)).flex_shrink_0().rounded_full().bg(color);
+        if ring {
+            d = d.border_1().border_color(palette.hairline_strong);
+        }
+        d
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(3.))
+        .child(mark(teenage.blue, false))
+        .child(mark(teenage.green, false))
+        .child(mark(teenage.screen_ink, true))
+        .child(mark(teenage.orange, false))
+}
+
+fn teenage_group(
+    palette: &Palette,
+    number: usize,
+    label: &'static str,
+    body: impl IntoElement,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .gap(px(6.))
+                .px(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(10.5))
+                        .font_weight(FontWeight::LIGHT)
+                        .text_color(palette.ink3)
+                        .child(format!("(({number}))")),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.5))
+                        .font_weight(FontWeight::LIGHT)
+                        .text_color(palette.ink2)
+                        .child(label),
+                ),
+        )
+        .child(
+            palette
+                .card(div().flex().flex_col().overflow_hidden())
+                .child(body),
+        )
+        .into_any_element()
+}
+
+/// TE 设置行：行首 6pt 四色编码器圆点（白点补发丝环），细体标题 + 说明，右对齐控件。
+fn teenage_setting_row(
+    palette: &Palette,
+    encoder: usize,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+) -> AnyElement {
+    let Some(teenage) = palette.teenage else {
+        return div().into_any_element();
+    };
+    let colors = [
+        teenage.blue,
+        teenage.green,
+        teenage.screen_ink,
+        teenage.orange,
+    ];
+    let dot = div()
+        .size(px(6.))
+        .flex_shrink_0()
+        .rounded_full()
+        .bg(colors[encoder % 4]);
+    let dot = if encoder % 4 == 2 {
+        dot.border_1().border_color(palette.hairline_strong)
+    } else {
+        dot
+    };
+    div()
+        .px(px(14.))
+        .py(px(12.))
+        .flex()
+        .items_center()
+        .gap(px(11.))
+        .child(dot)
+        .child(
+            div()
+                .w(px(240.))
+                .flex_shrink_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(13.5))
+                        .font_weight(FontWeight::LIGHT)
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::LIGHT)
+                        .line_height(relative(1.3))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_1().flex().justify_end().child(control))
+        .into_any_element()
+}
+
+fn teenage_about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    div()
+        .px(px(14.))
+        .py(px(14.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(widgets::row_icon(
+            palette,
+            IconName::GitFork,
+            34.,
+            palette.ink2,
+        ))
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(15.))
+                        .font_weight(FontWeight::LIGHT)
+                        .text_color(palette.ink)
+                        .child(format!("GitHub Fork 同步 {}", env!("CARGO_PKG_VERSION"))),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::LIGHT)
+                        .text_color(palette.ink2)
+                        .child(
+                            "github fork sync · ST–1 · Rust + GPUI Kit · windows 原生单文件应用",
+                        ),
+                ),
+        )
+        .child(div().flex_1())
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "open-docs",
+                "open-docs",
+                IconName::SquareArrowOutUpRight,
+                "GitHub API 文档",
+                palette,
+                widgets::Tone::Secondary,
+                false,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
+            "open-docs",
+        ))
+        .into_any_element()
 }
 
 /// Framework 设置页：工程纸底 + 20px 页边距，880px 居中列：「首选项 05」分组

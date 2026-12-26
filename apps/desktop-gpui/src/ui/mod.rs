@@ -4,6 +4,7 @@ pub mod dot_matrix;
 pub mod icon_motion;
 pub mod metrics;
 pub mod nav;
+pub mod nomos;
 pub mod repo_page;
 pub mod repo_table;
 pub mod scroll_glide;

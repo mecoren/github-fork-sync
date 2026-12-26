@@ -1094,11 +1094,17 @@ impl Render for ForkSyncApp {
             .flex_col()
             .text_size(theme::font(theme::BASE_FONT))
             .line_height(theme::line_height())
+            .when(palette.nomos.is_some(), |this| {
+                this.line_height(gpui_kit::relative(1.45))
+            })
             .text_color(palette.ink)
             // 始终铺画布底色，不由 Mica 透出桌面底色；Apple 在其上叠加空气网格光晕。
             .bg(palette.canvas)
             .when(palette.glass_effect, |this| {
                 this.child(crate::ui::widgets::air_mesh(&palette))
+            })
+            .when(palette.feishu.is_some(), |this| {
+                this.child(crate::ui::widgets::feishu_aura(&palette))
             })
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.handle_key(event, window, cx)

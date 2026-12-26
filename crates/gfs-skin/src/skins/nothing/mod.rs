@@ -16,5 +16,8 @@ pub const SPEC: SkinSpec = SkinSpec {
     components: [palette::COMPONENTS_LIGHT, palette::COMPONENTS_DARK],
     figma: None,
     framework: None,
+    feishu: None,
+    teenage: None,
     materials: None,
+    nomos: None,
 };

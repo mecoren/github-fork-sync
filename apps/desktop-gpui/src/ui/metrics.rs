@@ -2,6 +2,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use gfs_model::StatusKind;
 use gfs_session::Metrics;
 
 use crate::{
@@ -14,6 +15,15 @@ use crate::{
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
     let metrics = app.metrics();
+    if palette.nomos.is_some() {
+        return nomos_metrics(&palette, metrics);
+    }
+    if palette.teenage.is_some() {
+        return teenage_metrics(app, &palette, metrics);
+    }
+    if palette.feishu.is_some() {
+        return feishu_metrics(&palette, metrics);
+    }
     if palette.framework.is_some() {
         return framework_metrics(&palette, metrics, app.detail_id.is_some());
     }
@@ -64,6 +74,344 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "将参与批量同步",
             palette.accent_ink,
         ))
+        .into_any_element()
+}
+
+/// Nomos 表盘带：左侧 204px 增长表盘（分针 = 落后上游、时针 = 已选 Fork、
+/// 6 点副表盘 = 落后占比），右侧三栏指针读数与一行说明；上下各一条发丝线，没有卡片。
+fn nomos_metrics(palette: &Palette, metrics: Metrics) -> AnyElement {
+    let Some(nomos) = palette.nomos else {
+        return div().into_any_element();
+    };
+    let total = metrics.repos.max(1);
+    let percent = if metrics.repos > 0 {
+        (metrics.behind * 100 + total / 2) / total
+    } else {
+        0
+    };
+    let reading = |label: &'static str, value: String, unit: &'static str, note: SharedString| {
+        div()
+            .min_w(px(132.))
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(crate::ui::nomos::eyebrow(palette, label))
+            .child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(px(5.))
+                    .child(
+                        div()
+                            .font_family(theme::display())
+                            .text_size(theme::font(32.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.))
+                            .text_color(palette.ink)
+                            .child(value),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::font(11.))
+                            .text_color(palette.ink3)
+                            .child(unit),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(theme::font(11.5))
+                    .line_height(relative(1.4))
+                    .text_color(palette.ink2)
+                    .child(note),
+            )
+    };
+    div()
+        .h(px(palette.shape.metrics_height))
+        .flex_shrink_0()
+        .border_t_1()
+        .border_b_1()
+        .border_color(nomos.rule)
+        .py(px(14.))
+        .flex()
+        .items_center()
+        .gap(px(40.))
+        .child(crate::ui::nomos::dial(
+            palette,
+            204.,
+            metrics.selected.min(u32::MAX as usize) as u32,
+            metrics.behind.min(u32::MAX as usize) as u32,
+            format!("{percent}%"),
+            "落后占比",
+            "FORK SYNC",
+        ))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .flex()
+                .flex_col()
+                .gap(px(18.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(crate::ui::nomos::eyebrow(palette, "01 · 同步表盘"))
+                        .child(crate::ui::nomos::eyebrow(palette, "对数刻度 1 – 1000")),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap(px(40.))
+                        .child(reading(
+                            "分针 · 落后上游",
+                            metrics.behind.to_string(),
+                            "个仓库",
+                            "默认分支落后于上游".into(),
+                        ))
+                        .child(reading(
+                            "时针 · 已选 Fork",
+                            metrics.selected.to_string(),
+                            "个仓库",
+                            "将参与批量同步".into(),
+                        ))
+                        .child(reading(
+                            "仓库总数",
+                            metrics.repos.to_string(),
+                            "个仓库",
+                            format!("其中 {} 个 Fork", metrics.forks).into(),
+                        )),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.55))
+                        .text_color(palette.ink2)
+                        .child("分针指向落后上游，时针指向已选 Fork；6 点副表盘显示落后占比。"),
+                ),
+        )
+        .into_any_element()
+}
+
+/// TE 状态小屏：黑底 10pt 圆角，内部等宽字 + 3pt 方点点阵柱，下沿四色编码器参数条。
+/// 巨型细数字只给仓库总数；参数条给 forks / latest / pick / behind 四格，
+/// 橙格 behind 对应屏上唯一橙色柱，不重复巨型数字。
+fn teenage_metrics(app: &ForkSyncApp, palette: &Palette, metrics: Metrics) -> AnyElement {
+    let Some(teenage) = palette.teenage else {
+        return div().into_any_element();
+    };
+    // 六根点阵柱：状态分布 + 已选数量；落后柱为全屏唯一橙色声明。
+    let mut behind = 0usize;
+    let mut ahead = 0usize;
+    let mut latest = 0usize;
+    let mut problem = 0usize;
+    let mut unknown = 0usize;
+    for row in app.repos.iter() {
+        match app.statuses.get(&row.id).map(|status| status.kind) {
+            Some(StatusKind::Behind) => behind += 1,
+            Some(StatusKind::Ahead) => ahead += 1,
+            Some(StatusKind::Latest | StatusKind::Synced) => latest += 1,
+            Some(StatusKind::Problem) => problem += 1,
+            _ => unknown += 1,
+        }
+    }
+    let values = [
+        behind as f32,
+        ahead as f32,
+        latest as f32,
+        problem as f32,
+        unknown as f32,
+        metrics.selected as f32,
+    ];
+    let labels = ["behind", "ahead", "latest", "problem", "unknown", "pick"];
+    div()
+        .h(px(palette.shape.metrics_height))
+        .flex_shrink_0()
+        .my(px(12.))
+        .rounded(px(10.))
+        .bg(teenage.screen)
+        .px(px(16.))
+        .py(px(12.))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .overflow_hidden()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .font_family(theme::mono())
+                .text_size(theme::font(9.5))
+                .line_height(relative(1.))
+                .text_color(teenage.screen_dim)
+                .child("((01))  status board")
+                .child("ST–1"),
+        )
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(20.))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(1.))
+                        .child(
+                            div()
+                                .font_family(theme::display())
+                                .text_size(theme::font(56.))
+                                .font_weight(FontWeight::THIN)
+                                .line_height(relative(0.86))
+                                .text_color(teenage.screen_ink)
+                                .child(metrics.repos.to_string()),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::font(11.))
+                                .font_weight(FontWeight::LIGHT)
+                                .line_height(relative(1.15))
+                                .text_color(teenage.screen_dim)
+                                .child("repos"),
+                        ),
+                )
+                .child(div().flex_1().min_w(px(0.)).flex().justify_end().child(
+                    widgets::teenage_dot_bars(palette, &values, &labels, Some(0), 8, 3., 2., 8.),
+                )),
+        )
+        .child(widgets::teenage_encoder_strip(
+            palette,
+            [
+                ("forks", metrics.forks.to_string()),
+                ("latest", latest.to_string()),
+                ("pick", metrics.selected.to_string()),
+                ("behind", metrics.behind.to_string()),
+            ],
+        ))
+        .into_any_element()
+}
+
+/// Feishu 仪表盘指标卡：四张白纸卡片，小字段名 + 24 Semibold 数字 + 注释；
+/// 「落后上游」数字用深靛，其余为墨色，彩色只落在 22px 圆角图标块上。
+fn feishu_metrics(palette: &Palette, metrics: Metrics) -> AnyElement {
+    let Some(feishu) = palette.feishu else {
+        return div().into_any_element();
+    };
+    let cards = [
+        (
+            "仓库总数",
+            metrics.repos,
+            "已加载到本地的仓库",
+            0usize,
+            IconName::Book,
+            palette.ink,
+        ),
+        (
+            "Fork 数",
+            metrics.forks,
+            "可检查与同步的 Fork",
+            3,
+            IconName::GitFork,
+            palette.ink,
+        ),
+        (
+            "落后上游",
+            metrics.behind,
+            "默认分支落后于上游",
+            2,
+            IconName::CircleAlert,
+            feishu.indigo,
+        ),
+        (
+            "已选 Fork",
+            metrics.selected,
+            "将参与批量同步",
+            1,
+            IconName::CheckCheck,
+            palette.ink,
+        ),
+    ];
+    div()
+        .h(px(palette.shape.metrics_height))
+        .flex_shrink_0()
+        .my(px(12.))
+        .flex()
+        .gap(px(10.))
+        .children(
+            cards
+                .into_iter()
+                .map(|(label, value, note, tile_index, icon, value_color)| {
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .h_full()
+                        .rounded(px(10.))
+                        .border_1()
+                        .border_color(feishu.card_border)
+                        .bg(palette.surface1)
+                        .shadow(feishu.card_shadow())
+                        .px(px(12.))
+                        .py(px(10.))
+                        .flex()
+                        .flex_col()
+                        .justify_between()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(7.))
+                                .child(widgets::feishu_tile(palette, tile_index, icon, 22.))
+                                .child(
+                                    div()
+                                        .min_w(px(0.))
+                                        .whitespace_nowrap()
+                                        .text_size(theme::font(12.))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .line_height(relative(1.2))
+                                        .text_color(palette.ink2)
+                                        .child(label),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(1.))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_baseline()
+                                        .gap(px(4.))
+                                        .child(
+                                            div()
+                                                .font_family(theme::display())
+                                                .text_size(theme::font(24.))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .line_height(relative(1.))
+                                                .text_color(value_color)
+                                                .child(value.to_string()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(theme::font(12.))
+                                                .text_color(palette.ink3)
+                                                .child("个"),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .whitespace_nowrap()
+                                        .text_size(theme::font(12.))
+                                        .line_height(relative(1.35))
+                                        .text_color(palette.ink3)
+                                        .child(note),
+                                ),
+                        )
+                }),
+        )
         .into_any_element()
 }
 

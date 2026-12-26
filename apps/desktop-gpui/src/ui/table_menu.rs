@@ -210,8 +210,15 @@ fn surface(
     let figma_skin = palette.figma;
     let figma = figma_skin.is_some();
     let framework = palette.framework.is_some();
-    let surface = if glass || figma || framework {
-        palette.components.menu_bg
+    let feishu = palette.feishu;
+    let teenage = palette.teenage.is_some();
+    let nomos = palette.nomos;
+    let surface = if glass || figma || framework || feishu.is_some() || teenage || nomos.is_some() {
+        if let Some(skin) = nomos {
+            skin.frosted
+        } else {
+            palette.components.menu_bg
+        }
     } else if palette.shape.flat {
         palette.flyout
     } else {
@@ -219,7 +226,11 @@ fn surface(
     };
     let border_color = if glass {
         palette.glass_rim_bottom
-    } else if figma || framework {
+    } else if let Some(skin) = feishu {
+        skin.card_border
+    } else if let Some(skin) = nomos {
+        skin.rule
+    } else if figma || framework || teenage {
         palette.hairline
     } else {
         palette.hairline_strong
@@ -237,15 +248,17 @@ fn surface(
         .border_color(border_color)
         .rounded(px(palette.shape.menu_radius))
         .bg(surface)
+        .when_some(feishu, |this, skin| this.shadow(skin.float_shadow()))
         .when(figma, |this| {
             this.shadow(figma_skin.expect("figma menu").float_shadow())
         })
         .when(framework, |this| {
             this.shadow(palette.framework.expect("framework menu").contact_shadow())
         })
-        .when(!palette.shape.flat && !figma && !framework, |this| {
-            this.shadow_lg()
-        })
+        .when(
+            !palette.shape.flat && !figma && !framework && feishu.is_none(),
+            |this| this.shadow_lg(),
+        )
         .text_size(theme::font(13.))
         .line_height(relative(1.4))
         .whitespace_nowrap()
@@ -293,14 +306,18 @@ fn row(
     }
     let figma = palette.figma.is_some();
     let framework = palette.framework.is_some();
+    let feishu = palette.feishu.is_some();
+    let teenage = palette.teenage.is_some();
+    let nomos = palette.nomos;
+    let nomos_checked = nomos.is_some() && item.checked;
     let color = if item.disabled {
         palette.ink3
-    } else if figma || framework {
+    } else if figma || framework || feishu || teenage || nomos.is_some() {
         palette.ink
     } else {
         palette.ink2
     };
-    let glyph = if item.checked {
+    let glyph = if item.checked && !nomos_checked {
         Some(IconName::Check)
     } else {
         item.icon.map(icon_name)
@@ -311,7 +328,7 @@ fn row(
         Kind::Skin => "skin-menu-row",
         Kind::Table => "table-menu-row",
     };
-    let hover_bg = if palette.glass_effect || figma || framework {
+    let hover_bg = if palette.glass_effect || figma || framework || feishu || teenage {
         palette.components.menu_hover
     } else if palette.shape.flat {
         palette.surface1
@@ -340,8 +357,22 @@ fn row(
                 .flex()
                 .flex_shrink_0()
                 .size(px(ICON))
+                .when(nomos_checked, |d| {
+                    // Nomos 当前项：用 2pt × 12 蓝钢短针代替勾选图标。
+                    d.flex().items_center().child(
+                        div()
+                            .w(px(2.))
+                            .h(px(12.))
+                            .bg(nomos.map_or(palette.accent, |skin| skin.blue)),
+                    )
+                })
                 .when_some(glyph, |d, glyph| {
-                    d.child(Icon::new(glyph).size(px(ICON)).text_color(color))
+                    let glyph_color = if feishu && item.checked {
+                        palette.accent_ink
+                    } else {
+                        color
+                    };
+                    d.child(Icon::new(glyph).size(px(ICON)).text_color(glyph_color))
                 }),
         )
         .child(item.label.clone())

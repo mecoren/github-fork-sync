@@ -46,7 +46,13 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 div()
                     .w(px(pane_width))
                     .h_full()
-                    .ml(px(12.))
+                    .when(palette.nomos.is_some(), |this| {
+                        this.ml(px(20.))
+                            .pl(px(20.))
+                            .border_l_1()
+                            .border_color(palette.nomos.map_or(palette.hairline, |skin| skin.rule))
+                    })
+                    .when(palette.nomos.is_none(), |this| this.ml(px(12.)))
                     .flex_shrink_0()
                     .flex()
                     .flex_col()
@@ -68,9 +74,22 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .when(palette.framework.is_some(), |this| {
             this.px(px(20.)).pt(px(14.)).pb(px(12.))
         })
-        .when(palette.framework.is_none(), |this| {
-            this.p(px(theme::PAGE_PADDING))
+        .when(palette.feishu.is_some(), |this| {
+            this.px(px(18.)).pt(px(14.)).pb(px(12.))
         })
+        .when(palette.teenage.is_some(), |this| {
+            this.px(px(20.)).pt(px(14.)).pb(px(12.))
+        })
+        .when(palette.nomos.is_some(), |this| {
+            this.px(px(24.)).pt(px(16.)).pb(px(14.))
+        })
+        .when(
+            palette.framework.is_none()
+                && palette.feishu.is_none()
+                && palette.teenage.is_none()
+                && palette.nomos.is_none(),
+            |this| this.p(px(theme::PAGE_PADDING)),
+        )
         .child(widgets::page_header(
             &palette,
             "REPOSITORIES",
@@ -79,6 +98,17 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
             "批量同步 Fork 到上游默认分支",
             page_actions(app, &palette, cx),
         ))
+        .when(palette.feishu.is_some(), |this| {
+            let metrics = app.metrics();
+            this.child(widgets::feishu_callout(
+                &palette,
+                IconName::Lightbulb,
+                format!(
+                    "今日概览：共 {} 个仓库，{} 个落后上游，已选 {} 个待同步。",
+                    metrics.repos, metrics.behind, metrics.selected
+                ),
+            ))
+        })
         .child(metrics::render(app, cx))
         .child(content)
         .when(app.details_drag.is_some(), |this| {
@@ -90,6 +120,14 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
 /// 页面标题栏右侧的唯一操作组：重新加载、检查状态为次级按钮，
 /// 同步选中是整页唯一的主题蓝主按钮。
 fn page_actions(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> Div {
+    if palette.teenage.is_some() {
+        return teenage_page_actions(app, palette, cx);
+    }
+    let secondary_tone = if palette.nomos.is_some() {
+        widgets::Tone::Ghost
+    } else {
+        widgets::Tone::Secondary
+    };
     let reload = widgets::with_icon_probe(
         widgets::icon_text_button(
             "reload-repos",
@@ -97,7 +135,7 @@ fn page_actions(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncA
             IconName::RefreshCw,
             "重新加载",
             palette,
-            widgets::Tone::Secondary,
+            secondary_tone,
             app.loading,
         )
         .disabled(app.loading)
@@ -112,7 +150,7 @@ fn page_actions(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncA
             IconName::ListCheck,
             "检查状态",
             palette,
-            widgets::Tone::Secondary,
+            secondary_tone,
             app.checking,
         )
         .disabled(check_disabled)
@@ -141,6 +179,90 @@ fn page_actions(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncA
         .child(reload)
         .child(check)
         .child(sync)
+}
+
+/// TE 页面动作组：一条机身灰键盘条，放白键（重新加载 / 检查状态 / 同步选中）
+/// 与一颗只画右箭头的橙色方键，构成页面唯一主动作。
+fn teenage_page_actions(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> Div {
+    let Some(teenage) = palette.teenage else {
+        return div();
+    };
+    let sync_disabled = app.checking || app.syncing || app.sync_selected.is_empty();
+    let reload = widgets::with_icon_probe(
+        widgets::teenage_key_button(
+            "reload-repos",
+            "reload-repos",
+            Some(IconName::RefreshCw),
+            "重新加载",
+            palette,
+            widgets::TeenageKey::White,
+            app.loading,
+        )
+        .disabled(app.loading)
+        .on_click(cx.listener(|this, _, _, cx| this.load_repos(cx))),
+        "reload-repos",
+    );
+    let check_disabled = app.loading || app.checking || app.syncing || app.repos.is_empty();
+    let check = widgets::with_icon_probe(
+        widgets::teenage_key_button(
+            "check-status",
+            "check-status",
+            Some(IconName::ListCheck),
+            "检查状态",
+            palette,
+            widgets::TeenageKey::White,
+            app.checking,
+        )
+        .disabled(check_disabled)
+        .on_click(cx.listener(|this, _, _, cx| this.check_status(cx))),
+        "check-status",
+    );
+    let sync_label = format!("同步选中 ({})", app.sync_selected.len());
+    let sync = widgets::with_icon_probe(
+        widgets::teenage_key_button(
+            "sync-selected",
+            "sync-selected",
+            Some(IconName::GitFork),
+            sync_label,
+            palette,
+            widgets::TeenageKey::White,
+            app.syncing,
+        )
+        .disabled(sync_disabled)
+        .on_click(cx.listener(|this, _, _, cx| this.request_sync(cx))),
+        "sync-selected",
+    );
+    let sync_go = widgets::with_icon_probe(
+        widgets::teenage_square_key(
+            "sync-selected-go",
+            "sync-selected-go",
+            IconName::ChevronRight,
+            palette,
+            widgets::TeenageKey::Orange,
+            app.syncing,
+        )
+        .disabled(sync_disabled)
+        .tooltip(widgets::text_tooltip("同步选中的 Fork 到上游默认分支"))
+        .on_click(cx.listener(|this, _, _, cx| this.request_sync(cx))),
+        "sync-selected-go",
+    );
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .p(px(4.))
+        .rounded(px(palette.shape.menu_radius))
+        .border_1()
+        .border_color(teenage.rule)
+        .bg(teenage.body)
+        .child(reload)
+        .child(check)
+        .child(sync)
+        .child(sync_go)
 }
 
 /// 拖动详情栏分隔条时接管整个窗口的移动与松开事件，指针离开分隔条也不会丢拖。
@@ -267,24 +389,46 @@ fn table_panel(
     } else {
         theme::NAV_RAIL
     };
-    let gap = if pane_width > 0.5 { 12. } else { 0. };
+    let page_margin = if palette.nomos.is_some() {
+        24.
+    } else {
+        theme::PAGE_PADDING
+    };
+    let gap = if pane_width > 0.5 {
+        if palette.nomos.is_some() { 20. } else { 12. }
+    } else {
+        0.
+    };
     let table_width =
-        f32::from(window.viewport_size().width) - nav - 2. * theme::PAGE_PADDING - pane_width - gap;
-    let filter_style = widgets::segment_style(table_width);
+        f32::from(window.viewport_size().width) - nav - 2. * page_margin - pane_width - gap;
+    // Feishu 视图标签栏是文字下划线标签：略放宽阈值，详情栏展开时仍保留文字标签。
+    // Nomos 分段是一排文字 + 蓝色短针：始终显示文字与计数。
+    let filter_style = if palette.nomos.is_some() {
+        widgets::SegmentStyle::Full
+    } else if palette.feishu.is_some() {
+        widgets::segment_style(table_width + 160.)
+    } else {
+        widgets::segment_style(table_width)
+    };
     let header_height = theme::header_height(&palette);
     let toolbar = div()
         .h(px(theme::toolbar_height(&palette)))
         .flex_shrink_0()
         .flex()
         .items_center()
-        .gap(px(8.))
-        .px(px(
-            if palette.glass_effect || palette.figma.is_some() || palette.framework.is_some() {
-                12.
-            } else {
-                10.
-            },
-        ))
+        .gap(px(if palette.nomos.is_some() { 18. } else { 8. }))
+        .px(px(if palette.nomos.is_some() {
+            0.
+        } else if palette.glass_effect
+            || palette.figma.is_some()
+            || palette.framework.is_some()
+            || palette.feishu.is_some()
+            || palette.teenage.is_some()
+        {
+            12.
+        } else {
+            10.
+        }))
         .child(widgets::segmented(
             "repo-scope",
             &palette,
@@ -309,6 +453,15 @@ fn table_panel(
             })
             .collect(),
         ))
+        .when(palette.nomos.is_some(), |this| {
+            this.child(
+                div()
+                    .h(px(14.))
+                    .w(px(1.))
+                    .flex_shrink_0()
+                    .bg(palette.nomos.map_or(palette.hairline, |skin| skin.rule)),
+            )
+        })
         .child(widgets::segmented(
             "repo-filter",
             &palette,
@@ -388,7 +541,9 @@ fn table_panel(
                     .left_0()
                     .right_0()
                     .h(px(1.))
-                    .bg(palette.hairline),
+                    .bg(palette
+                        .feishu
+                        .map_or(palette.hairline, |skin| skin.line_soft)),
             )
             .child(column_edge_overlay(cx))
             .into_any_element()

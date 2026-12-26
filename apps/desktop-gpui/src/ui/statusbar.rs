@@ -10,10 +10,245 @@ use crate::{
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
     let status = app.statusbar();
-    let figma = palette.figma.is_some();
-    let framework = palette.framework.is_some();
     let progress_text = status.progress_text.clone().unwrap_or_default();
     let progress_share = status.progress_share;
+    if let Some(nomos) = palette.nomos {
+        // Nomos 页脚：镀银表盘底 + 上缘发丝线；进度是一条 2pt 蓝钢细线，不铺色块。
+        return div()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(24.))
+            .pt(px(7.))
+            .pb(px(9.))
+            .bg(palette.canvas)
+            .border_t_1()
+            .border_color(nomos.rule)
+            .text_size(theme::font(11.5))
+            .text_color(palette.ink2)
+            .child(if status.token.is_some() {
+                widgets::dot(palette.ink2, 5.)
+            } else {
+                widgets::dot(palette.ink3, 5.)
+            })
+            .child(status.token.unwrap_or_else(|| "未选择 Token".into()))
+            .child(div().text_color(palette.ink3).child("·"))
+            .child(format!(
+                "{} 个仓库 / {} 个 Fork",
+                status.repos, status.forks
+            ))
+            .child(div().flex_1())
+            .when_some(app.progress, |this, _| {
+                this.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(format!(
+                            "{} {}",
+                            progress_text,
+                            app.progress
+                                .map(|(phase, _, _)| gfs_session::phase_label(phase))
+                                .unwrap_or("")
+                        ))
+                        .child(
+                            div().relative().w(px(128.)).h(px(1.)).bg(nomos.rule).child(
+                                div()
+                                    .absolute()
+                                    .left_0()
+                                    .top(px(-0.5))
+                                    .h(px(2.))
+                                    .w(relative(progress_share))
+                                    .bg(nomos.blue),
+                            ),
+                        ),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(eyebrow_token(&palette, "已选"))
+                    .child(
+                        div()
+                            .font_family(theme::display())
+                            .font_weight(FontWeight::LIGHT)
+                            .text_color(palette.ink)
+                            .child(status.selected.to_string()),
+                    )
+                    .child(div().text_color(palette.ink3).child("·"))
+                    .child(format!("{} 并发", status.concurrency)),
+            )
+            .into_any_element();
+    }
+    if let Some(feishu) = palette.feishu {
+        // Feishu 页脚：白纸底 + 上缘发丝线、青色在线点、细进度轨与蓝 / 青 / 深靛三段签名色条。
+        return div()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(18.))
+            .pt(px(6.))
+            .pb(px(8.))
+            .bg(palette.surface1)
+            .border_t_1()
+            .border_color(feishu.line_soft)
+            .text_size(theme::font(12.))
+            .text_color(palette.ink2)
+            .child(widgets::dot(
+                if status.token.is_some() {
+                    feishu.teal_ink
+                } else {
+                    palette.ink3
+                },
+                6.,
+            ))
+            .child(status.token.unwrap_or_else(|| "未选择 Token".into()))
+            .child(div().text_color(palette.ink3).child("·"))
+            .child(format!(
+                "{} 个仓库 / {} 个 Fork",
+                status.repos, status.forks
+            ))
+            .child(div().flex_1())
+            .when_some(app.progress, |this, _| {
+                this.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(widgets::loading_spinner(
+                            "statusbar-progress",
+                            12.,
+                            palette.accent_ink,
+                        ))
+                        .child(format!(
+                            "{} {}",
+                            progress_text,
+                            app.progress
+                                .map(|(phase, _, _)| gfs_session::phase_label(phase))
+                                .unwrap_or("")
+                        ))
+                        .child(
+                            div()
+                                .w(px(120.))
+                                .h(px(2.))
+                                .rounded(px(1.))
+                                .bg(feishu.line_soft)
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(relative(progress_share))
+                                        .rounded(px(1.))
+                                        .bg(palette.accent),
+                                ),
+                        ),
+                )
+            })
+            .child(widgets::feishu_brand_bar(&palette))
+            .child(format!(
+                "已选 {} · {} 并发",
+                status.selected, status.concurrency
+            ))
+            .into_any_element();
+    }
+    if let Some(teenage) = palette.teenage {
+        // TE 页脚：机身灰条 + 上缘发丝线；进度放进黑色小屏的点阵轨，右侧四色编码器刻字。
+        let segments = 18usize;
+        let lit = ((progress_share.clamp(0., 1.)) * segments as f32).round() as usize;
+        return div()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(20.))
+            .pt(px(6.))
+            .pb(px(8.))
+            .bg(teenage.body)
+            .border_t_1()
+            .border_color(teenage.rule)
+            .text_size(theme::font(12.))
+            .font_weight(FontWeight::LIGHT)
+            .text_color(palette.ink2)
+            .child(widgets::dot(
+                if status.token.is_some() {
+                    teenage.green
+                } else {
+                    palette.ink3
+                },
+                6.,
+            ))
+            .child(status.token.unwrap_or_else(|| "未选择 Token".into()))
+            .child(div().text_color(palette.ink3).child("·"))
+            .child(format!(
+                "{} 个仓库 / {} 个 Fork",
+                status.repos, status.forks
+            ))
+            .child(div().flex_1())
+            .when_some(app.progress, |this, _| {
+                this.child(
+                    div()
+                        .h(px(22.))
+                        .px(px(7.))
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .rounded(px(6.))
+                        .bg(teenage.screen)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .font_family(theme::mono())
+                                .text_size(theme::font(9.))
+                                .line_height(relative(1.))
+                                .text_color(teenage.screen_dim)
+                                .child(progress_text.clone()),
+                        )
+                        .child(div().flex().items_center().gap(px(1.5)).children(
+                            (0..segments).map(|index| {
+                                div().size(px(3.)).flex_shrink_0().bg(if index < lit {
+                                    teenage.screen_ink
+                                } else {
+                                    teenage.screen_off
+                                })
+                            }),
+                        ))
+                        .child(
+                            div()
+                                .font_family(theme::mono())
+                                .text_size(theme::font(9.))
+                                .line_height(relative(1.))
+                                .text_color(teenage.orange)
+                                .child(
+                                    app.progress
+                                        .map(|(phase, _, _)| gfs_session::phase_label(phase))
+                                        .unwrap_or(""),
+                                ),
+                        ),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .flex_shrink_0()
+                    .child(widgets::dot(teenage.blue, 5.))
+                    .child(widgets::dot(teenage.green, 5.))
+                    .child(widgets::dot(teenage.screen_ink, 5.))
+                    .child(widgets::dot(teenage.orange, 5.)),
+            )
+            .child(format!(
+                "已选 {} · {} 并发",
+                status.selected, status.concurrency
+            ))
+            .into_any_element();
+    }
+    let figma = palette.figma.is_some();
+    let framework = palette.framework.is_some();
     div()
         .flex_shrink_0()
         .flex()
@@ -97,4 +332,14 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             status.selected, status.concurrency
         ))
         .into_any_element()
+}
+
+/// 页脚小铭文：10px Medium、细字距（Nomos 使用）。
+fn eyebrow_token(palette: &Palette, text: &str) -> Div {
+    div()
+        .text_size(theme::font(10.))
+        .font_weight(FontWeight::MEDIUM)
+        .line_height(relative(1.3))
+        .text_color(palette.ink3)
+        .child(crate::ui::nomos::tracked(text))
 }

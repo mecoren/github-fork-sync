@@ -198,6 +198,7 @@ impl Palette {
 
     pub fn weight(&self, weight: FontWeightToken) -> FontWeight {
         match weight {
+            FontWeightToken::Thin => FontWeight::THIN,
             FontWeightToken::Light => FontWeight::LIGHT,
             FontWeightToken::Normal => FontWeight::NORMAL,
             FontWeightToken::Medium => FontWeight::MEDIUM,

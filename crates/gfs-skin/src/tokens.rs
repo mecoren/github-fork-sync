@@ -11,6 +11,9 @@ pub const NOTHING_SKIN_ID: &str = "nothing";
 pub const APPLE_SKIN_ID: &str = "apple";
 pub const FIGMA_SKIN_ID: &str = "figma";
 pub const FRAMEWORK_SKIN_ID: &str = "framework";
+pub const FEISHU_SKIN_ID: &str = "feishu";
+pub const TEENAGE_SKIN_ID: &str = "teenage";
+pub const NOMOS_SKIN_ID: &str = "nomos";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -30,6 +33,12 @@ impl SkinPref {
             FIGMA_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(FRAMEWORK_SKIN_ID) {
             FRAMEWORK_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(FEISHU_SKIN_ID) {
+            FEISHU_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(TEENAGE_SKIN_ID) {
+            TEENAGE_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(NOMOS_SKIN_ID) {
+            NOMOS_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -122,6 +131,10 @@ pub enum MetricLayout {
     WidgetTiles,
     CanvasBand,
     SlotStrip,
+    DocCards,
+    ScreenBoard,
+    /// 银白表盘上的增长表盘带（Nomos-inspired）。
+    DialBand,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,6 +153,10 @@ pub enum InvertedSurfaceStyle {
 pub enum PageHeaderStyle {
     Plain,
     Labeled,
+    Document,
+    Model,
+    /// 铭文眉题 + 细体页名 + 日期窗（Nomos-inspired）。
+    Dial,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,6 +171,7 @@ pub struct MotifTokens {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FontWeightToken {
+    Thin,
     Light,
     Normal,
     Medium,
@@ -281,6 +299,113 @@ pub struct FrameworkTokens {
     pub contact: Rgba,
 }
 
+/// Feishu-inspired 皮肤的扩展令牌：清透青蓝三色品牌、浅底深字标签、光晕与纸面轻影。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FeishuTokens {
+    /// 主蓝 `#3370FF`：链接、主按钮、选中态与数据。
+    pub primary: Rgba,
+    /// 青 `#00D6B9`：第二品牌色，只用于增长 / 成功与签名色条。
+    pub teal: Rgba,
+    /// 青深 `#00A28E`：增长 / 成功小字与标签文字。
+    pub teal_ink: Rgba,
+    /// 深靛 `#133C9A`：极少量大数字与卡片头文字。
+    pub indigo: Rgba,
+    /// AI 渐变的淡紫端 `#8E6CFF`。
+    pub ai_lilac: Rgba,
+    /// B50 高亮块 / 选中底 `#F0F4FF`。
+    pub blue_wash: Rgba,
+    /// B100 @提及胶囊底 `#E1EAFF`。
+    pub blue_tint: Rgba,
+    /// wathet 消息卡片头 `#EBF1FF`。
+    pub wathet: Rgba,
+    /// 青色标签底 `#D9F5F0`。
+    pub teal_wash: Rgba,
+    /// 橙色标签底 `#FFF1E5`。
+    pub orange_wash: Rgba,
+    /// 橙色标签字 `#DE7802`。
+    pub orange_ink: Rgba,
+    /// 紫色标签底 `#F2EDFF`。
+    pub purple_wash: Rgba,
+    /// 紫色标签字 `#7F3BF5`。
+    pub purple_ink: Rgba,
+    /// 红色标签底（异常 / 私有）。
+    pub red_wash: Rgba,
+    /// 红色标签字（异常 / 私有）。
+    pub red_ink: Rgba,
+    /// 白纸卡片描边 `#E4E6EA`。
+    pub card_border: Rgba,
+    /// 表格内行线 `#EFF0F1`。
+    pub line_soft: Rgba,
+    /// 顶部晨雾光晕：主蓝 18%。
+    pub aura_blue: Rgba,
+    /// 顶部晨雾光晕：青 22%。
+    pub aura_teal: Rgba,
+    /// 顶部晨雾光晕：淡紫。
+    pub aura_lilac: Rgba,
+    /// 白纸卡片轻影 `0 1 2 rgba(31,35,41,.06)`。
+    pub card_shadow: Rgba,
+    /// 浮层投影（菜单 / Toast / 对话框）。
+    pub float_shadow: Rgba,
+}
+
+/// Teenage Engineering-inspired 皮肤的扩展令牌：铝壳机身、发丝线、点阵黑屏与四色编码器。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeenageTokens {
+    /// 机身灰 `#F5F5F5`：侧栏 / 页脚 / 动作条等机器块。
+    pub body: Rgba,
+    /// 发丝线 `#E5E5E5`。
+    pub rule: Rgba,
+    /// 白页上的灰键面 `#F5F5F5`（白键只放在机身条上）。
+    pub key: Rgba,
+    /// 按键 1.5pt 深一档下沿 `#CCCCCC`。
+    pub key_edge: Rgba,
+    /// 机身条上的白面按键。
+    pub key_white: Rgba,
+    /// 嵌入式黑色小屏 `#0F0E12`。
+    pub screen: Rgba,
+    /// 屏幕亮字 / 点阵亮起。
+    pub screen_ink: Rgba,
+    /// 屏幕次级小字。
+    pub screen_dim: Rgba,
+    /// 屏幕未亮像素（7% 白）。
+    pub screen_off: Rgba,
+    /// 唯一信号橙 `#F05A24`：动作键、LED、当前项。
+    pub orange: Rgba,
+    /// 橙色深一档 `#C8431A`：橙键下沿 / 橙色小字。
+    pub orange_ink: Rgba,
+    /// 编码器 1 蓝 `#0071BB`。
+    pub blue: Rgba,
+    /// 编码器 2 绿 `#006837`。
+    pub green: Rgba,
+    /// 屏内高亮黄 `#FAB413`。
+    pub yellow: Rgba,
+    /// 警示红 `#B81D13`（只作 ≤14pt 圆点 / 小字）。
+    pub red: Rgba,
+}
+
+/// Nomos-inspired 皮肤的扩展令牌：镀银表盘、蓝钢指针、日历红点与表背波纹。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NomosTokens {
+    /// 镀银表盘 `#F2F1EC`：全局底色，绝不用纯白。
+    pub silver: Rgba,
+    /// 磨砂镀层 `#FAF9F6`：输入框、浮层与副表盘。
+    pub frosted: Rgba,
+    /// 印刷黑 `#151515`：主文字、刻度与数字。
+    pub print: Rgba,
+    /// 石墨灰 `#6B6A66`：说明文字、单位与次级刻度。
+    pub graphite: Rgba,
+    /// 回火蓝 `#2A4B9B`：指针、选中短针、链接与唯一主行动。
+    pub blue: Rgba,
+    /// 日历红 `#D23A2A`：只做 ≤6pt 圆点，不写字。
+    pub red: Rgba,
+    /// 0.5pt 发丝线（印刷黑 18%）。
+    pub rule: Rgba,
+    /// 次级分隔（印刷黑 12%）。
+    pub rule_soft: Rgba,
+    /// 表背平行波纹带（≤5% 不透明度）。
+    pub stripe: Rgba,
+}
+
 /// 玻璃 / 空气材质令牌；非玻璃皮肤使用不透明回退。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialTokens {
@@ -367,6 +492,12 @@ pub struct SkinSpec {
     pub figma: Option<[FigmaTokens; 2]>,
     /// 只有 Framework-inspired 皮肤提供墨线 / 橙色警示令牌。
     pub framework: Option<[FrameworkTokens; 2]>,
+    /// 只有 Feishu-inspired 皮肤提供三色品牌 / 标签 / 光晕令牌。
+    pub feishu: Option<[FeishuTokens; 2]>,
+    /// 只有 Teenage Engineering-inspired 皮肤提供机身 / 屏幕 / 四色编码器令牌。
+    pub teenage: Option<[TeenageTokens; 2]>,
+    /// 只有 Nomos-inspired 皮肤提供表盘 / 蓝钢 / 日历红令牌。
+    pub nomos: Option<[NomosTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -383,4 +514,7 @@ pub struct ResolvedSkin {
     pub materials: MaterialTokens,
     pub figma: Option<FigmaTokens>,
     pub framework: Option<FrameworkTokens>,
+    pub feishu: Option<FeishuTokens>,
+    pub teenage: Option<TeenageTokens>,
+    pub nomos: Option<NomosTokens>,
 }

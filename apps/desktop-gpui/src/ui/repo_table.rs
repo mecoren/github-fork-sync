@@ -319,7 +319,108 @@ impl TableDelegate for RepoDelegate {
             .unwrap_or((false, false));
         let framework = palette.framework.is_some();
         let figma = palette.figma.is_some();
-        let content = if framework {
+        let content = if palette.nomos.is_some() {
+            // Nomos 规格表表头：11 Medium 石墨灰列名，激活列转墨并带蓝钢小箭头。
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(3.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(11.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if active { palette.ink } else { palette.ink3 })
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(10.))
+                            .text_color(palette.nomos.map_or(palette.accent, |skin| skin.blue)),
+                        )
+                    }),
+            );
+            col
+        } else if palette.teenage.is_some() {
+            // TE 规格表表头：小写英文列名、细字、墨三；激活列转墨并带排序箭头。
+            let word = match key.as_str() {
+                "name" => "name",
+                "status" => "status",
+                "updated" => "updated",
+                "description" => "description",
+                "homepage" => "homepage",
+                _ => "",
+            };
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(3.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(11.))
+                    .font_weight(FontWeight::LIGHT)
+                    .text_color(if active { palette.ink } else { palette.ink2 })
+                    .child(word)
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(11.))
+                            .text_color(palette.ink2),
+                        )
+                    }),
+            );
+            col
+        } else if let Some(feishu) = palette.feishu {
+            // Feishu 表格表头：12 Medium 字段名，激活列转主蓝；无竖线、无斑马纹。
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(3.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if active { feishu.primary } else { palette.ink3 })
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(11.))
+                            .text_color(feishu.primary),
+                        )
+                    }),
+            );
+            col
+        } else if framework {
             // Framework 规格表表头：11.5 Medium 丝印列名，无斑马纹、无竖线。
             let mut col = div()
                 .w_full()
@@ -549,34 +650,104 @@ impl TableDelegate for RepoDelegate {
         let figma_skin = palette.figma;
         let figma = figma_skin.is_some();
         let framework_skin = palette.framework;
+        let feishu_skin = palette.feishu;
+        let teenage_skin = palette.teenage;
+        let teenage = teenage_skin.is_some();
+        let nomos_skin = palette.nomos;
+        let nomos = nomos_skin.is_some();
+        let feishu = feishu_skin.is_some();
         div()
             .id(SharedString::from(cells.row_id.clone()))
             .relative()
-            .rounded(px(palette.shape.table_radius))
+            .rounded(px(0.))
+            .when(nomos, |this| {
+                this.border_b_1()
+                    .border_color(nomos_skin.map_or(palette.hairline, |skin| skin.rule_soft))
+            })
+            .when(teenage, |this| {
+                this.border_b_1()
+                    .border_color(teenage_skin.map_or(palette.hairline, |skin| skin.rule))
+            })
             .when(framework_skin.is_some(), |this| {
                 this.border_b_1().border_color(palette.hairline)
             })
-            .text_color(if figma || framework_skin.is_some() {
-                palette.ink
-            } else {
-                palette.ink2
+            .when(feishu, |this| {
+                this.border_b_1()
+                    .border_color(feishu_skin.map_or(palette.hairline, |skin| skin.line_soft))
             })
-            .when(detail_selected, |this| match (framework_skin, figma_skin) {
-                (Some(skin), _) => this.bg(skin.orange_wash).text_color(palette.ink),
-                (None, Some(skin)) => this.bg(skin.select_tint).text_color(palette.ink),
-                (None, None) => this
-                    .bg(palette.accent.opacity(0.14))
-                    .text_color(palette.ink),
+            .text_color(
+                if figma || framework_skin.is_some() || feishu || teenage || nomos {
+                    palette.ink
+                } else {
+                    palette.ink2
+                },
+            )
+            .when(detail_selected, |this| {
+                if nomos {
+                    // 页面就是表盘：选中行不铺底色，只由左侧短蓝针指出。
+                    this.text_color(palette.ink)
+                } else if let Some(skin) = teenage_skin {
+                    this.bg(skin.body).text_color(palette.ink)
+                } else if let Some(skin) = feishu_skin {
+                    this.bg(skin.blue_wash).text_color(palette.ink)
+                } else if let Some(skin) = framework_skin {
+                    this.bg(skin.orange_wash).text_color(palette.ink)
+                } else if let Some(skin) = figma_skin {
+                    this.bg(skin.select_tint).text_color(palette.ink)
+                } else {
+                    this.bg(palette.accent.opacity(0.14))
+                        .text_color(palette.ink)
+                }
             })
             .when(!detail_selected && sync_selected, |this| {
-                match (framework_skin, figma_skin) {
-                    (Some(_), _) => this.bg(palette.hover),
-                    (None, Some(skin)) => this.bg(skin.row_sync),
-                    (None, None) => this.bg(palette.hover),
+                if nomos {
+                    this
+                } else if teenage {
+                    this.bg(palette.hover)
+                } else {
+                    match (framework_skin, figma_skin) {
+                        (Some(_), _) => this.bg(palette.hover),
+                        (None, Some(skin)) => this.bg(skin.row_sync),
+                        (None, None) => this.bg(palette.hover),
+                    }
                 }
             })
             .when(detail_selected, |this| {
-                if let Some(skin) = framework_skin {
+                if let Some(skin) = nomos_skin {
+                    // Nomos：当前行只由左侧 2pt × 20 的蓝钢短针指出。
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(px(0.))
+                            .top(px(12.))
+                            .bottom(px(12.))
+                            .w(px(2.))
+                            .bg(skin.blue),
+                    )
+                } else if let Some(skin) = teenage_skin {
+                    // TE：当前行只亮一颗 6pt 橙色 LED，不铺橙色大面积底。
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(px(6.))
+                            .top(px(19.))
+                            .size(px(6.))
+                            .rounded_full()
+                            .bg(skin.orange),
+                    )
+                } else if let Some(skin) = feishu_skin {
+                    // Feishu：选中行浅蓝底 + 左侧 2pt 主蓝竖线（上下各留 9px）。
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(px(0.))
+                            .top(px(9.))
+                            .bottom(px(9.))
+                            .w(px(2.))
+                            .rounded(px(1.))
+                            .bg(skin.primary),
+                    )
+                } else if let Some(skin) = framework_skin {
                     // 每屏唯一一处工业橙：2pt 竖线标出当前仓库。
                     this.child(
                         div()
@@ -668,31 +839,53 @@ impl TableDelegate for RepoDelegate {
                     .owner
                     .upgrade()
                     .is_some_and(|app| app.read(cx).detail_id == Some(cells.id));
-                name_cell(cells, &palette, selected)
+                name_cell(cells, &palette, selected, row_ix + 1)
             }
             "status" => {
                 let behind = self
-                    .owner
-                    .upgrade()
-                    .and_then(|app| app.read(cx).status_of(cells.id).map(|status| status.behind))
+                    .data
+                    .statuses
+                    .get(&cells.id)
+                    .map_or(0, |status| status.behind);
+                // 旋钮读数按全榜最大落后数归一，离群行（最大落后数）指针亮橙。
+                let max_behind = self
+                    .data
+                    .cells
+                    .iter()
+                    .filter_map(|cell| self.data.statuses.get(&cell.id))
+                    .map(|status| status.behind)
+                    .max()
                     .unwrap_or(0);
-                status_cell(cells, &palette, behind)
+                status_cell(cells, &palette, behind, max_behind)
             }
             "updated" => div()
                 .size_full()
                 .flex()
                 .items_center()
                 .justify_end()
-                .text_size(theme::font(if palette.framework.is_some() {
-                    12.5
-                } else {
-                    12.
-                }))
-                .text_color(if palette.figma.is_some() || palette.framework.is_some() {
-                    palette.ink2
-                } else {
-                    palette.ink3
-                })
+                .text_size(theme::font(
+                    if palette.framework.is_some()
+                        || palette.feishu.is_some()
+                        || palette.teenage.is_some()
+                        || palette.nomos.is_some()
+                    {
+                        12.5
+                    } else {
+                        12.
+                    },
+                ))
+                .text_color(
+                    if palette.figma.is_some()
+                        || palette.framework.is_some()
+                        || palette.feishu.is_some()
+                        || palette.teenage.is_some()
+                        || palette.nomos.is_some()
+                    {
+                        palette.ink2
+                    } else {
+                        palette.ink3
+                    },
+                )
                 .child(SharedString::from(cells.updated.clone()))
                 .into_any_element(),
             "description" => {
@@ -705,11 +898,17 @@ impl TableDelegate for RepoDelegate {
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .text_size(theme::font(if palette.framework.is_some() {
-                        13.
-                    } else {
-                        12.
-                    }))
+                    .text_size(theme::font(
+                        if palette.framework.is_some()
+                            || palette.feishu.is_some()
+                            || palette.teenage.is_some()
+                            || palette.nomos.is_some()
+                        {
+                            13.
+                        } else {
+                            12.
+                        },
+                    ))
                     .text_color(color)
                     .child(text)
                     .into_any_element()
@@ -754,6 +953,33 @@ impl TableDelegate for RepoDelegate {
 fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
     let active = checked || indeterminate;
     let clear = palette.canvas.opacity(0.);
+    if let Some(nomos) = palette.nomos {
+        // Nomos：1px 直角小方框，选中翻成印刷黑（蓝只留给指针）。
+        return div()
+            .w(px(15.))
+            .h(px(15.))
+            .rounded(px(palette.shape.checkbox_radius))
+            .border_1()
+            .border_color(if active {
+                nomos.print
+            } else {
+                palette.hairline_strong
+            })
+            .bg(if active { nomos.print } else { clear })
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(checked, |this| {
+                this.child(
+                    Icon::new(IconName::Check)
+                        .size(px(10.))
+                        .text_color(palette.canvas),
+                )
+            })
+            .when(!checked && indeterminate, |this| {
+                this.child(div().w(px(7.)).h(px(1.5)).bg(palette.canvas))
+            });
+    }
     div()
         .w(px(16.))
         .h(px(16.))
@@ -828,7 +1054,174 @@ fn select_all_checkbox(
         .into_any_element()
 }
 
-fn name_cell(cells: &RowCells, palette: &Palette, selected: bool) -> AnyElement {
+fn name_cell(cells: &RowCells, palette: &Palette, selected: bool, number: usize) -> AnyElement {
+    if palette.nomos.is_some() {
+        // Nomos 编号列表：窄衬线序号 + 线性图标 + 细体仓库名 + 石墨灰 owner。
+        let icon = if cells.fork {
+            IconName::GitFork
+        } else {
+            IconName::Book
+        };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .child(
+                div()
+                    .w(px(22.))
+                    .flex_shrink_0()
+                    .font_family(crate::ui::nomos::serif())
+                    .text_size(theme::font(13.))
+                    .line_height(relative(1.))
+                    .text_color(palette.ink3)
+                    .child(format!("{number:02}")),
+            )
+            .child(
+                Icon::new(icon)
+                    .size(px(14.))
+                    .flex_shrink_0()
+                    .text_color(if selected { palette.ink } else { palette.ink2 }),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .items_center()
+                    .gap(px(7.))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(14.))
+                            .font_weight(if selected {
+                                FontWeight::MEDIUM
+                            } else {
+                                FontWeight::NORMAL
+                            })
+                            .text_color(palette.ink)
+                            .child(SharedString::from(cells.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .max_w(px(150.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(12.))
+                            .text_color(palette.ink3)
+                            .child(SharedString::from(cells.owner.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
+    if palette.teenage.is_some() {
+        // TE 列表行：图标框 + 姓名上方 `((01)) owner` 小字行 + 细体仓库名。
+        let icon = if cells.fork {
+            IconName::GitFork
+        } else {
+            IconName::Book
+        };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(9.))
+            .child(widgets::row_icon(palette, icon, 26., palette.ink2))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(10.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.15))
+                            .text_color(palette.ink3)
+                            .child(format!("(({:02}))  {}", number, cells.owner)),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(15.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.15))
+                            .text_color(palette.ink)
+                            .child(SharedString::from(cells.name.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
+    if palette.feishu.is_some() {
+        let icon = if cells.fork {
+            IconName::GitFork
+        } else {
+            IconName::Book
+        };
+        // 当前题名行：28px 彩色图标块改为实心主蓝白字；其余按仓库 ID 稳定取浅底深字色。
+        let tile = if selected {
+            div()
+                .size(px(28.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(8.))
+                .bg(palette.accent)
+                .child(Icon::new(icon).size(px(14.)).text_color(palette.on_accent))
+                .into_any_element()
+        } else {
+            widgets::feishu_tile(palette, (cells.id % 5) as usize, icon, 28.)
+        };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(9.))
+            .child(tile)
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .items_center()
+                    .gap(px(7.))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.ink)
+                            .child(SharedString::from(cells.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .max_w(px(150.))
+                            .flex_shrink_0()
+                            .overflow_hidden()
+                            .child(widgets::feishu_mention(
+                                palette,
+                                format!("@{}", cells.owner),
+                            )),
+                    ),
+            )
+            .into_any_element();
+    }
     if let Some(framework) = palette.framework {
         // 模块卡图标：普通行 sheet 底 + line 轮廓；当前仓库整块变橙（全屏唯一橙色陈述）。
         let (module_bg, module_border, icon_color) = if selected {
@@ -995,7 +1388,54 @@ fn name_cell(cells: &RowCells, palette: &Palette, selected: bool) -> AnyElement 
         .into_any_element()
 }
 
-fn status_cell(cells: &RowCells, palette: &Palette, behind: u32) -> AnyElement {
+fn status_cell(cells: &RowCells, palette: &Palette, behind: u32, max_behind: u32) -> AnyElement {
+    if palette.teenage.is_some() {
+        // TE 状态列：6pt 编码器色点 + 细字状态 + 最右 24pt 旋钮读数（指针按 log(落后提交数)）。
+        let hot = behind > 0 && behind == max_behind;
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap(px(6.))
+            .text_size(theme::font(12.5))
+            .font_weight(FontWeight::LIGHT)
+            .text_color(palette.ink2)
+            .child(widgets::dot(
+                widgets::teenage_status_color(palette, cells.status_kind),
+                6.,
+            ))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(SharedString::from(cells.status_text.clone())),
+            )
+            .child(widgets::teenage_knob(
+                palette,
+                behind as f32,
+                max_behind as f32,
+                hot,
+                24.,
+            ))
+            .into_any_element();
+    }
+    if palette.feishu.is_some() {
+        // 多维表格选项标签：浅底深字 + 同色圆点，无描边。
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_end()
+            .child(widgets::feishu_status_tag(
+                palette,
+                cells.status_kind,
+                cells.status_text.to_string(),
+            ))
+            .into_any_element();
+    }
     if palette.framework.is_some() {
         let color = match cells.status_kind {
             StatusKind::Latest | StatusKind::Synced | StatusKind::Behind | StatusKind::Problem => {
@@ -1092,6 +1532,7 @@ fn homepage_cell(
     // 左键与右键两个回调各持一份实体句柄。
     let click_owner = owner.clone();
     let menu_owner = owner.clone();
+    let feishu = palette.feishu.is_some();
     div()
         .id(SharedString::from(
             cells.homepage_id.clone().unwrap_or_default(),
@@ -1102,6 +1543,8 @@ fn homepage_cell(
         .text_ellipsis()
         .text_size(theme::font(if palette.framework.is_some() {
             11.
+        } else if feishu || palette.teenage.is_some() || palette.nomos.is_some() {
+            12.5
         } else {
             12.
         }))
@@ -1113,6 +1556,8 @@ fn homepage_cell(
         .hover(move |style| {
             style.text_color(if palette.framework.is_some() {
                 palette.ink2
+            } else if feishu {
+                palette.action_active
             } else {
                 palette.ink
             })

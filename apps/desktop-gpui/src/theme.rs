@@ -13,7 +13,10 @@ use gfs_settings::SkinPref;
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 
-use crate::skin::{self, FigmaTokens, FrameworkTokens, MotifTokens, ShapeTokens, TypographyTokens};
+use crate::skin::{
+    self, FeishuTokens, FigmaTokens, FrameworkTokens, MotifTokens, NomosTokens, ShapeTokens,
+    TeenageTokens, TypographyTokens,
+};
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
 pub use gfs_state::layout::{
@@ -25,6 +28,8 @@ pub const ROW_HEIGHT: f32 = 40.;
 pub fn row_height(palette: &Palette) -> f32 {
     if palette.figma.is_some() {
         30.
+    } else if palette.feishu.is_some() || palette.teenage.is_some() || palette.nomos.is_some() {
+        44.
     } else {
         ROW_HEIGHT
     }
@@ -38,7 +43,7 @@ pub const TOOLBAR_HEIGHT: f32 = 44.;
 pub fn header_height(palette: &Palette) -> f32 {
     if palette.glass_effect {
         44.
-    } else if palette.framework.is_some() {
+    } else if palette.framework.is_some() || palette.feishu.is_some() || palette.nomos.is_some() {
         40.
     } else if palette.figma.is_some() {
         52.
@@ -51,7 +56,11 @@ pub fn header_height(palette: &Palette) -> f32 {
 pub fn toolbar_height(palette: &Palette) -> f32 {
     if palette.glass_effect {
         54.
-    } else if palette.figma.is_some() || palette.framework.is_some() {
+    } else if palette.figma.is_some()
+        || palette.framework.is_some()
+        || palette.feishu.is_some()
+        || palette.nomos.is_some()
+    {
         48.
     } else {
         TOOLBAR_HEIGHT
@@ -114,6 +123,143 @@ impl FrameworkSkin {
     /// 全系统唯一允许的阴影：被拿起模块下方的 `0 1 0` 接触线。
     pub fn contact_shadow(&self) -> Vec<BoxShadow> {
         vec![BoxShadow::new(px(0.), px(1.), self.contact).blur_radius(px(0.))]
+    }
+}
+
+/// Feishu 皮肤的扩展色板：清透青蓝三色品牌、浅底深字标签、光晕与纸面轻影。
+#[derive(Clone, Copy, Debug)]
+pub struct FeishuSkin {
+    pub primary: Hsla,
+    pub teal: Hsla,
+    pub teal_ink: Hsla,
+    pub indigo: Hsla,
+    pub ai_lilac: Hsla,
+    pub blue_wash: Hsla,
+    pub blue_tint: Hsla,
+    pub wathet: Hsla,
+    pub teal_wash: Hsla,
+    pub orange_wash: Hsla,
+    pub orange_ink: Hsla,
+    pub purple_wash: Hsla,
+    pub purple_ink: Hsla,
+    pub red_wash: Hsla,
+    pub red_ink: Hsla,
+    pub card_border: Hsla,
+    pub line_soft: Hsla,
+    pub aura_blue: Hsla,
+    pub aura_teal: Hsla,
+    pub aura_lilac: Hsla,
+    pub card_shadow: Hsla,
+    pub float_shadow: Hsla,
+}
+
+impl FeishuSkin {
+    /// 白纸卡片轻影：`0 1 2 rgba(31,35,41,.06)`，不浮夸。
+    pub fn card_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(1.), self.card_shadow).blur_radius(px(2.))]
+    }
+
+    /// 浮层投影（菜单 / Toast / 对话框）：`0 8 24`。
+    pub fn float_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(8.), self.float_shadow).blur_radius(px(24.))]
+    }
+}
+
+/// Teenage Engineering 皮肤的扩展色板：铝壳机身、发丝线、黑色点阵屏与四色编码器。
+#[derive(Clone, Copy, Debug)]
+pub struct TeenageSkin {
+    pub body: Hsla,
+    pub rule: Hsla,
+    pub key: Hsla,
+    pub key_edge: Hsla,
+    pub key_white: Hsla,
+    pub screen: Hsla,
+    pub screen_ink: Hsla,
+    pub screen_dim: Hsla,
+    pub screen_off: Hsla,
+    pub orange: Hsla,
+    pub orange_ink: Hsla,
+    pub blue: Hsla,
+    pub green: Hsla,
+    pub yellow: Hsla,
+    pub red: Hsla,
+}
+
+/// Nomos 皮肤的扩展色板：镀银表盘、磨砂镀层、印刷黑、石墨灰、回火蓝钢与日历红。
+#[derive(Clone, Copy, Debug)]
+pub struct NomosSkin {
+    pub silver: Hsla,
+    pub frosted: Hsla,
+    pub print: Hsla,
+    pub graphite: Hsla,
+    pub blue: Hsla,
+    pub red: Hsla,
+    pub rule: Hsla,
+    pub rule_soft: Hsla,
+    pub stripe: Hsla,
+}
+
+fn nomos_skin(tokens: NomosTokens) -> NomosSkin {
+    let color = skin::color;
+    NomosSkin {
+        silver: color(tokens.silver),
+        frosted: color(tokens.frosted),
+        print: color(tokens.print),
+        graphite: color(tokens.graphite),
+        blue: color(tokens.blue),
+        red: color(tokens.red),
+        rule: color(tokens.rule),
+        rule_soft: color(tokens.rule_soft),
+        stripe: color(tokens.stripe),
+    }
+}
+
+fn teenage_skin(tokens: TeenageTokens) -> TeenageSkin {
+    let color = skin::color;
+    TeenageSkin {
+        body: color(tokens.body),
+        rule: color(tokens.rule),
+        key: color(tokens.key),
+        key_edge: color(tokens.key_edge),
+        key_white: color(tokens.key_white),
+        screen: color(tokens.screen),
+        screen_ink: color(tokens.screen_ink),
+        screen_dim: color(tokens.screen_dim),
+        screen_off: color(tokens.screen_off),
+        orange: color(tokens.orange),
+        orange_ink: color(tokens.orange_ink),
+        blue: color(tokens.blue),
+        green: color(tokens.green),
+        yellow: color(tokens.yellow),
+        red: color(tokens.red),
+    }
+}
+
+fn feishu_skin(tokens: FeishuTokens) -> FeishuSkin {
+    let color = skin::color;
+    FeishuSkin {
+        primary: color(tokens.primary),
+        teal: color(tokens.teal),
+        teal_ink: color(tokens.teal_ink),
+        indigo: color(tokens.indigo),
+        ai_lilac: color(tokens.ai_lilac),
+        blue_wash: color(tokens.blue_wash),
+        blue_tint: color(tokens.blue_tint),
+        wathet: color(tokens.wathet),
+        teal_wash: color(tokens.teal_wash),
+        orange_wash: color(tokens.orange_wash),
+        orange_ink: color(tokens.orange_ink),
+        purple_wash: color(tokens.purple_wash),
+        purple_ink: color(tokens.purple_ink),
+        red_wash: color(tokens.red_wash),
+        red_ink: color(tokens.red_ink),
+        card_border: color(tokens.card_border),
+        line_soft: color(tokens.line_soft),
+        aura_blue: color(tokens.aura_blue),
+        aura_teal: color(tokens.aura_teal),
+        aura_lilac: color(tokens.aura_lilac),
+        card_shadow: color(tokens.card_shadow),
+        float_shadow: color(tokens.float_shadow),
     }
 }
 
@@ -368,6 +514,12 @@ pub struct Palette {
     pub figma: Option<FigmaSkin>,
     /// Framework 皮肤扩展色板；其他皮肤为 `None`。
     pub framework: Option<FrameworkSkin>,
+    /// Feishu 皮肤扩展色板；其他皮肤为 `None`。
+    pub feishu: Option<FeishuSkin>,
+    /// Teenage Engineering 皮肤扩展色板；其他皮肤为 `None`。
+    pub teenage: Option<TeenageSkin>,
+    /// Nomos 皮肤扩展色板；其他皮肤为 `None`。
+    pub nomos: Option<NomosSkin>,
     pub dark: bool,
 }
 
@@ -488,6 +640,9 @@ impl Palette {
             },
             figma: resolved.figma.map(figma_skin),
             framework: resolved.framework.map(framework_skin),
+            feishu: resolved.feishu.map(feishu_skin),
+            teenage: resolved.teenage.map(teenage_skin),
+            nomos: resolved.nomos.map(nomos_skin),
             dark,
         }
     }
@@ -510,6 +665,27 @@ impl Palette {
     /// 内容卡片：Apple 使用近白半透明层 + 受光描边 + 极轻投影；Figma 为白底 + 1px 发丝线；
     /// 其他皮肤保持不透明面板。
     pub fn card(&self, div: Div) -> Div {
+        if self.nomos.is_some() {
+            // 页面就是表盘：没有卡片、没有描边、没有阴影，内容直接印在镀银底色上。
+            return div;
+        }
+        if self.teenage.is_some() {
+            // 铝壳说明书：白页 / 机身块平涂 + 1px 发丝线 + tile 圆角 12，无投影。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_1()
+                .border_color(self.hairline)
+                .bg(self.surface1);
+        }
+        if let Some(skin) = self.feishu {
+            // 白纸卡片：白底 + 1px #E4E6EA 描边 + 圆角 12 + 极轻阴影。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_1()
+                .border_color(skin.card_border)
+                .bg(self.surface1)
+                .shadow(skin.card_shadow());
+        }
         if self.framework.is_some() {
             // 工程纸面：sheet 底 + 发丝线描边 + 图纸面板圆角 12，不加投影。
             return div
@@ -653,12 +829,22 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
     theme.colors.link_hover = p.ink;
     // 表头透明、无斑马纹；单色皮肤加发丝线行分隔，其余只靠悬停/选中着色。
     theme.colors.table = clear;
-    theme.colors.table_head = clear;
-    theme.colors.table_head_foreground = p.ink3;
+    if p.teenage.is_some() {
+        // TE 表头是机身灰键盘条，列名用小写细字。
+        theme.colors.table_head = p.surface2;
+        theme.colors.table_head_foreground = p.ink2;
+    } else {
+        theme.colors.table_head = clear;
+        theme.colors.table_head_foreground = p.ink3;
+    }
     theme.colors.table_hover = p.hover;
     // Framework 自己画行间横线：内置表格的 table_row_border 同时用于表头列缘竖线，
     // 设为透明以保持规格表「无竖线」。
-    theme.colors.table_row_border = if p.framework.is_some() {
+    theme.colors.table_row_border = if p.framework.is_some()
+        || p.feishu.is_some()
+        || p.teenage.is_some()
+        || p.nomos.is_some()
+    {
         clear
     } else if p.shape.flat {
         p.hairline
@@ -1006,6 +1192,187 @@ mod tests {
                 .framework
                 .is_none()
         );
+    }
+
+    #[test]
+    fn feishu_skin_maps_morning_mist_and_tag_tokens() {
+        let light = Palette::resolve(SkinPref::new("feishu"), false);
+        assert_eq!(light.skin, "feishu");
+        assert_eq!(light.canvas, parse("#F7F9FC"));
+        assert_eq!(light.surface1, parse("#FFFFFF"));
+        assert_eq!(light.surface2, parse("#F0F2F5"));
+        assert_eq!(light.hairline, parse("#DEE0E3"));
+        assert_eq!(light.ink, parse("#1F2329"));
+        assert_eq!(light.ink2, parse("#646A73"));
+        assert_eq!(light.ink3, parse("#8F959E"));
+        assert_eq!(light.accent, parse("#3370FF"));
+        assert_eq!(light.action, parse("#3370FF"));
+        assert_eq!(light.on_action, parse("#FFFFFF"));
+        assert_eq!(light.ok, parse("#00A28E"));
+        assert_eq!(light.warn, parse("#DE7802"));
+        assert_eq!(light.urgent, parse("#F54A45"));
+        assert_eq!(light.shape.panel_radius, 12.);
+        assert_eq!(light.shape.control_radius, 8.);
+        assert_eq!(light.shape.metrics_height, 104.);
+        assert_eq!(light.components.input_focus_border, parse("#3370FF"));
+        assert_eq!(light.components.nav_selected_bg, parse("#F0F4FF"));
+        assert_eq!(light.typography.page_title_size, 26.);
+        assert!(!light.glass_effect);
+        let feishu = light.feishu.expect("feishu tokens");
+        assert_eq!(feishu.primary, parse("#3370FF"));
+        assert_eq!(feishu.teal_ink, parse("#00A28E"));
+        assert_eq!(feishu.indigo, parse("#133C9A"));
+        assert_eq!(feishu.blue_wash, parse("#F0F4FF"));
+        assert_eq!(feishu.blue_tint, parse("#E1EAFF"));
+        assert_eq!(feishu.wathet, parse("#EBF1FF"));
+        assert_eq!(feishu.teal_wash, parse("#D9F5F0"));
+        assert_eq!(feishu.orange_wash, parse("#FFF1E5"));
+        assert_eq!(feishu.orange_ink, parse("#DE7802"));
+        assert_eq!(feishu.purple_wash, parse("#F2EDFF"));
+        assert_eq!(feishu.purple_ink, parse("#7F3BF5"));
+        assert_eq!(feishu.card_border, parse("#E4E6EA"));
+        assert_eq!(feishu.line_soft, parse("#EFF0F1"));
+        assert_eq!(super::row_height(&light), 44.);
+        assert_eq!(super::header_height(&light), 40.);
+        assert_eq!(super::toolbar_height(&light), 48.);
+
+        let dark = Palette::resolve(SkinPref::new("feishu"), true);
+        assert_eq!(dark.canvas, parse("#0F1216"));
+        assert_eq!(dark.surface1, parse("#171B21"));
+        assert_eq!(dark.ink, parse("#EDEFF2"));
+        assert_eq!(dark.action, parse("#3370FF"));
+        assert_eq!(dark.on_action, parse("#FFFFFF"));
+        assert_eq!(dark.feishu.unwrap().blue_wash, parse("#16233F"));
+
+        assert!(
+            Palette::resolve(SkinPref::new("framework"), false)
+                .feishu
+                .is_none()
+        );
+        assert!(
+            Palette::resolve(SkinPref::default(), false)
+                .feishu
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn teenage_skin_maps_aluminium_screen_and_encoder_tokens() {
+        let light = Palette::resolve(SkinPref::new("teenage"), false);
+        assert_eq!(light.skin, "teenage");
+        assert_eq!(light.canvas, parse("#FFFFFF"));
+        assert_eq!(light.surface1, parse("#FFFFFF"));
+        assert_eq!(light.surface2, parse("#F5F5F5"));
+        assert_eq!(light.hairline, parse("#E5E5E5"));
+        assert_eq!(light.hairline_strong, parse("#CCCCCC"));
+        assert_eq!(light.ink, parse("#0F0E12"));
+        assert_eq!(light.ink2, parse("#767676"));
+        assert_eq!(light.ink3, parse("#B2B2B2"));
+        assert_eq!(light.accent, parse("#0F0E12"));
+        assert_eq!(light.action, parse("#F05A24"));
+        assert_eq!(light.on_action, parse("#FFFFFF"));
+        assert_eq!(light.ok, parse("#006837"));
+        assert_eq!(light.urgent, parse("#B81D13"));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 12.);
+        assert_eq!(light.shape.control_radius, 8.);
+        assert_eq!(light.shape.metrics_height, 158.);
+        assert_eq!(super::row_height(&light), 44.);
+        assert_eq!(super::header_height(&light), 36.);
+        assert_eq!(super::toolbar_height(&light), 44.);
+        assert_eq!(light.components.input_bg, parse("#F5F5F5"));
+        assert_eq!(light.components.input_focus_border, parse("#0F0E12"));
+        assert_eq!(light.typography.page_title_size, 34.);
+        assert!(!light.glass_effect);
+        let teenage = light.teenage.expect("teenage tokens");
+        assert_eq!(teenage.body, parse("#F5F5F5"));
+        assert_eq!(teenage.rule, parse("#E5E5E5"));
+        assert_eq!(teenage.key_edge, parse("#CCCCCC"));
+        assert_eq!(teenage.screen, parse("#0F0E12"));
+        assert_eq!(teenage.screen_ink, parse("#F5F5F2"));
+        assert_eq!(teenage.orange, parse("#F05A24"));
+        assert_eq!(teenage.orange_ink, parse("#C8431A"));
+        assert_eq!(teenage.blue, parse("#0071BB"));
+        assert_eq!(teenage.green, parse("#006837"));
+        assert_eq!(teenage.yellow, parse("#FAB413"));
+        assert_eq!(teenage.red, parse("#B81D13"));
+        assert_eq!(teenage.screen_off, parse("#FFFFFF12"));
+
+        let dark = Palette::resolve(SkinPref::new("teenage"), true);
+        assert_eq!(dark.canvas, parse("#0F0E12"));
+        assert_eq!(dark.surface1, parse("#17161B"));
+        assert_eq!(dark.ink, parse("#F5F5F2"));
+        assert_eq!(dark.action, parse("#F05A24"));
+        let dark_teenage = dark.teenage.expect("teenage dark tokens");
+        assert_eq!(dark_teenage.body, parse("#1E1C22"));
+        assert_eq!(dark_teenage.screen, parse("#08070A"));
+        assert_eq!(dark_teenage.orange, parse("#FF6B33"));
+        assert_eq!(dark_teenage.blue, parse("#4BA8E8"));
+
+        assert!(
+            Palette::resolve(SkinPref::new("feishu"), false)
+                .teenage
+                .is_none()
+        );
+        assert!(
+            Palette::resolve(SkinPref::default(), false)
+                .teenage
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn nomos_skin_maps_silver_dial_and_blue_steel_tokens() {
+        let light = Palette::resolve(SkinPref::new("nomos"), false);
+        assert_eq!(light.skin, "nomos");
+        assert_eq!(light.canvas, parse("#F2F1EC"));
+        assert_eq!(light.surface1, parse("#FAF9F6"));
+        assert_eq!(light.surface2, parse("#E9E7E0"));
+        assert_eq!(light.ink, parse("#151515"));
+        assert_eq!(light.ink2, parse("#6B6A66"));
+        assert_eq!(light.accent, parse("#2A4B9B"));
+        assert_eq!(light.action, parse("#2A4B9B"));
+        assert_eq!(light.on_action, parse("#F2F1EC"));
+        assert_eq!(light.red, parse("#D23A2A"));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 2.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.metrics_height, 236.);
+        assert_eq!(light.typography.page_title_size, 34.);
+        assert_eq!(
+            light.typography.page_title_weight,
+            crate::skin::FontWeightToken::Light
+        );
+        assert_eq!(super::row_height(&light), 44.);
+        assert_eq!(super::header_height(&light), 40.);
+        assert_eq!(super::toolbar_height(&light), 48.);
+        assert_eq!(light.components.input_bg, parse("#FAF9F6"));
+        assert_eq!(light.components.input_focus_border, parse("#2A4B9B"));
+        assert!(!light.glass_effect);
+        let nomos = light.nomos.expect("nomos tokens");
+        assert_eq!(nomos.silver, parse("#F2F1EC"));
+        assert_eq!(nomos.frosted, parse("#FAF9F6"));
+        assert_eq!(nomos.print, parse("#151515"));
+        assert_eq!(nomos.graphite, parse("#6B6A66"));
+        assert_eq!(nomos.blue, parse("#2A4B9B"));
+        assert_eq!(nomos.red, parse("#D23A2A"));
+        assert_eq!(nomos.rule, parse("#1515152E"));
+        assert_eq!(nomos.rule_soft, parse("#1515151F"));
+        assert_eq!(nomos.stripe, parse("#15151508"));
+
+        let dark = Palette::resolve(SkinPref::new("nomos"), true);
+        assert_eq!(dark.canvas, parse("#161615"));
+        assert_eq!(dark.surface1, parse("#1D1D1B"));
+        assert_eq!(dark.ink, parse("#F1EFE8"));
+        assert_eq!(dark.accent, parse("#8FA8E0"));
+        assert_eq!(dark.nomos.unwrap().blue, parse("#8FA8E0"));
+
+        assert!(
+            Palette::resolve(SkinPref::new("teenage"), false)
+                .nomos
+                .is_none()
+        );
+        assert!(Palette::resolve(SkinPref::default(), false).nomos.is_none());
     }
 
     #[test]
