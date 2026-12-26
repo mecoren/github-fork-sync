@@ -20,7 +20,8 @@ use crate::skin::{PageHeaderStyle, StatusSymbolStyle};
 use crate::theme::{self, Palette};
 use crate::ui::{dot_matrix, icon_motion};
 
-/// 按钮色调：主按钮（主题蓝 / Figma 黑色胶囊）、次级、蓝调选中、幽灵、危险。
+/// 按钮色调：主按钮（主题蓝）、次级、蓝调选中、幽灵、危险。
+/// Figma 皮肤下主/次级/选中三档统一为与设置页皮肤选择器同款的字段按钮。
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
     Primary,
@@ -60,44 +61,46 @@ fn rim_shadow(color: Hsla) -> BoxShadow {
 
 impl Tone {
     fn foreground(self, palette: &Palette) -> Hsla {
+        let figma = palette.figma.is_some();
         match self {
+            Tone::Primary if figma => palette.ink,
             Tone::Primary => palette.on_action,
             Tone::Secondary | Tone::Danger => palette.ink,
+            Tone::Select if figma => palette.ink,
             Tone::Select => palette.accent,
             Tone::Ghost => palette.ink2,
         }
     }
 }
 
-/// 紧凑胶囊按钮；Apple 皮肤为 34px 玻璃/墨色玻璃胶囊，其余皮肤保持原样式。
+/// 紧凑胶囊按钮；Apple 皮肤为 34px 玻璃/墨色玻璃胶囊，Figma 皮肤为主/次级/选中
+/// 三档字段按钮（`board` 填充、字段圆角 5、无描边，与设置页皮肤选择器同款）。
 pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
     let palette = *palette;
     let glass = palette.glass_effect;
     let figma = palette.figma.is_some();
     let clear = palette.canvas.opacity(0.);
+    let figma_field = figma && matches!(tone, Tone::Primary | Tone::Secondary | Tone::Select);
     let (bg, border) = match tone {
+        Tone::Primary if figma => (palette.surface2, clear),
         Tone::Primary => (palette.action, clear),
-        Tone::Secondary => {
-            if glass {
-                (palette.glass, palette.glass_rim_bottom)
-            } else if figma {
-                (palette.surface1, palette.hairline)
-            } else {
-                (palette.control, palette.hairline_strong)
-            }
-        }
-        Tone::Select => (
-            palette
-                .figma
-                .map_or(palette.accent.opacity(0.12), |skin| skin.select_tint),
-            palette.accent.opacity(0.36),
-        ),
+        Tone::Secondary if figma => (palette.surface2, clear),
+        Tone::Secondary if glass => (palette.glass, palette.glass_rim_bottom),
+        Tone::Secondary => (palette.control, palette.hairline_strong),
+        Tone::Select if figma => (palette.surface2, clear),
+        Tone::Select => (palette.accent.opacity(0.12), palette.accent.opacity(0.36)),
         Tone::Ghost => (clear, clear),
         Tone::Danger => (palette.urgent, clear),
     };
     let height = control_height(&palette);
-    // Figma：与 Tauri 端 `.btn` 一致，全部按钮使用 full 胶囊（一屏只保留一枚黑色主行动）。
-    let radius = palette.shape.control_radius;
+    // Figma 字段按钮与皮肤选择器同为字段圆角（5），幽灵/危险保持 full 胶囊。
+    let radius = if figma_field {
+        palette
+            .figma
+            .map_or(palette.shape.control_radius, |skin| skin.field_radius)
+    } else {
+        palette.shape.control_radius
+    };
     let face = Button::new(id)
         .relative()
         .h(px(height))
@@ -134,18 +137,16 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         face
     };
     face.hover(move |style| match tone {
+        Tone::Primary if figma => style.bg(palette.control_hover),
         Tone::Primary => style.bg(palette.action_hover),
         Tone::Secondary => {
             if glass {
                 style.bg(palette.glass_hover)
-            } else if figma {
-                style
-                    .bg(palette.hover)
-                    .border_color(palette.hairline_strong)
             } else {
                 style.bg(palette.control_hover)
             }
         }
+        Tone::Select if figma => style.bg(palette.control_hover),
         Tone::Select => style.bg(theme::mix(palette.canvas, palette.accent, 0.16)),
         Tone::Ghost => style
             .bg(if glass {
@@ -164,12 +165,14 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
         }
     })
     .active(move |style| match tone {
+        Tone::Primary if figma => style.bg(palette.press),
         Tone::Primary => style.bg(palette.action_active),
         Tone::Secondary | Tone::Ghost => style.bg(if glass {
             palette.glass_press
         } else {
             palette.press
         }),
+        Tone::Select if figma => style.bg(palette.press),
         Tone::Select => style.bg(theme::mix(palette.canvas, palette.accent, 0.24)),
         Tone::Danger => {
             let active = if palette.shape.flat {

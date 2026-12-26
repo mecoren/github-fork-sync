@@ -34,7 +34,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
-| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、黑色胶囊主操作）；两套皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
+| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；两套皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
 | Tauri 2.13 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（仅借鉴设计语言，不使用 Figma 商标、Logo 或业务素材） |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
@@ -97,8 +97,9 @@ Apple 皮肤启用空气网格底、近白内容卡片（受光描边与柔影�
 受 Apple 设计语言启发的色彩、字体、圆角与排版规范，不使用 Apple 的商标、Logo 或业务素材。
 Figma 皮肤参考 Tauri 端的「画布 + 检查器」视觉体系：白底黑字与 `board` 点阵画布、仓库页
 通栏画布带（巨型「落后上游」被蓝色选框贴住，带四角方手柄、`behind / repos` 尺寸标签与紫色
-协作者光标「你」）、三枚 `board` 属性字段、产品图标块、UI3 分段、黑色胶囊主操作与白色画框
-检查器；令牌页与设置页为铺满点阵画布上的 844px 画框堆栈。只借鉴色彩、字体、圆角与排版语言，
+协作者光标「你」）、三枚 `board` 属性字段、产品图标块、UI3 分段、与皮肤选择器同款的字段式
+按钮（`board` 填充、字段圆角 5、无描边）与白色画框检查器；令牌页与设置页为铺满点阵画布上的
+844px 画框堆栈。只借鉴色彩、字体、圆角与排版语言，
 不使用 Figma 的商标、Logo 或业务素材。
 
 ### CPUI

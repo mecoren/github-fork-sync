@@ -64,11 +64,11 @@ apps/desktop-gpui/src/ui/*
 - **UI3 分段**：`board` 轨道圆角 8 + 2px 内边距，选中白块（暗色 `#333333`）圆角 6 +
   `hairline` 描边 + 1px 浅阴影；13px，选中 Medium。
 - **「当前」徽章**：`select` 蓝底、白字 11 Medium、圆角 3，与尺寸标签同一套蓝底白字规则。
-- **按钮**：`control_height = 34`；与 Tauri 端 `.btn` 一致，所有色调统一 full 胶囊
-  （`control_radius = 999`）：`Primary` 为黑色主行动胶囊（暗色反相白底黑字）、
-  `Secondary`（白底发丝线）、`Select`（`select-tint` + 蓝字蓝边）、`Danger`（红底白字）、
-  `Ghost`（幽灵）同样使用 full 胶囊；禁用态与 `.btn:disabled` 一致，整体降到 40%
-  不透明度；工具栏当前项（`tool_button` toggled）为 select 蓝底白图标圆形。
+- **按钮**：`control_height = 34`；Figma 皮肤下 `Primary` / `Secondary` / `Select` 三档
+  统一为与设置页皮肤选择器同款的字段按钮：字段圆角 5（`field_radius`）、`board`
+  （`surface2`）填充、无描边、`ink` 文字与图标，悬停 `control_hover`、按下 `press`，
+  禁用态整体降到 40% 不透明度；`Danger` 保持红底白字、`Ghost` 保持幽灵并沿用 full
+  胶囊；工具栏当前项（`tool_button` toggled）为 select 蓝底白图标圆形。
 - **下拉选择器**：设置页皮肤/浏览器选择器采用字段形态：32px 高、`board` 填充、字段圆角 5、
   无描边、悬停 `control_hover`。
 - **输入框**：32px、字段圆角 5、`board` 底无描边，悬停 `control_hover`，聚焦 1px 蓝边
@@ -91,25 +91,17 @@ apps/desktop-gpui/src/ui/*
 Figma 检查器使用；`row_height()` / `header_height()` / `toolbar_height()` 对其他皮肤
 返回原常量。
 
-## 5. 验证（2026-12-25）
+## 5. 验证（2026-12-26）
 
-- `cargo fmt -p gfs-skin -p github-fork-sync-gpui -- --check`：通过。
-- `cargo clippy -p gfs-skin -p github-fork-sync-gpui --all-targets`：0 warning。
-- `cargo test -p gfs-skin -p gfs-settings -p github-fork-sync-gpui`：gfs-skin 11 passed、
-  gfs-settings 9 passed、GPUI 19 passed。
-- `cargo check --workspace`：通过（仅 desktop-dioxus 原有未使用项警告）。
+- `cargo fmt --check`：通过。
+- `cargo clippy -p github-fork-sync-gpui --all-targets`：0 warning。
+- `cargo test -p gfs-skin -p github-fork-sync-gpui`：gfs-skin 11 passed、GPUI 19 passed。
 - `cargo build -p github-fork-sync-gpui`：成功，`target/debug/github-fork-sync.exe`。
-- fixture 截图（`/.screenshots/`，隔离配置 `GFS_CONFIG_DIR=.tmp/figma-config`）：
-  - `gpui-figma-repos-light.png`、`gpui-figma-repos-dark.png`：页头、画布带选框/尺寸标签/
-    光标/属性字段、52px 表头汇总、30px 行与图标块/状态点、`INSPECTOR` 检查器、Toast；
-  - `gpui-figma-tokens-light.png`、`gpui-figma-tokens-dark.png`：铺满画布、新增/已保存
-    画框、黑色/白色胶囊保存按钮、`select-tint` 当前行 + 蓝底黑字「当前」、评论卡；
-  - `gpui-figma-settings-light.png`、`gpui-figma-settings-dark.png`：首选项/关于画框、
-    32px 图标块、UI3 分段、皮肤下拉显示 Figma、版本铭牌；
-  - `gpui-figma-empty-light.png`：点阵画布 + 白画框 + 蓝色图标块 + 黑色胶囊「添加 Token」、
-    0 数据时选框降透明度且无光标；
-  - `gpui-figma-fix-check.png`、`gpui-figma-fix-check-dark.png`、`gpui-figma-fix-disabled.png`
-    （`GFS_CONFIG_DIR=.tmp/figma-check` / `.tmp/figma-check-dark` / `.tmp/figma-check-disabled`）：
-    页头按钮修正为 full 胶囊（次级白底发丝线、主行动黑色/暗色白色胶囊）、禁用态 40% 不透明度。
+- fixture 截图（`/.screenshots/`，隔离配置 `GFS_CONFIG_DIR=.tmp/figma-field-<page>`）：
+  - `gpui-figma-field-repos.png`：页头操作按钮（重新加载/检查状态/同步选中）与检查器操作
+    按钮（打开/检查/同步）统一为字段按钮（`board` 填充、字段圆角 5、无描边、`ink` 文字）；
+  - `gpui-figma-field-tokens.png`：新增 Token 画框的「保存 Token」为字段按钮；
+  - `gpui-figma-field-settings.png`：皮肤选择器「Figma」与「GitHub API 文档」按钮同款字段形态。
+  - 禁用态整体 40% 不透明度、暗色同结构反相不变。
 - 未单独验证：对话框与右键菜单的鼠标交互截图（GPUI 窗口自动化注入受限）；对应分支与样式
   由 `cargo test` / `clippy` 与 Tauri 端同源配方核对。

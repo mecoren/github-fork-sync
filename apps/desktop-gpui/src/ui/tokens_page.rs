@@ -604,7 +604,7 @@ fn figma_field_label(palette: &Palette, text: &'static str) -> Div {
 }
 
 /// 「新增/编辑 Token」画框：名称 240px + Token 自适应输入框（`board` 底、圆角 5、
-/// 聚焦蓝色描边）+ 黑色胶囊「保存 Token」。
+/// 聚焦蓝色描边）+ 字段式「保存 Token」。
 fn figma_add_frame(
     app: &ForkSyncApp,
     palette: &Palette,
