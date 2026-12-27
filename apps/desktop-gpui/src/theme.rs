@@ -14,8 +14,8 @@ use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 
 use crate::skin::{
-    self, FeishuTokens, FigmaTokens, FrameworkTokens, MotifTokens, NomosTokens, ShapeTokens,
-    TeenageTokens, TypographyTokens,
+    self, FeishuTokens, FigmaTokens, FrameworkTokens, IkeaTokens, MotifTokens, NomosTokens,
+    PlaydateTokens, RemarkableTokens, ShapeTokens, TeenageTokens, TypographyTokens,
 };
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
@@ -26,9 +26,17 @@ pub use gfs_state::layout::{
 /// 表格行高（图标 28 + 上下各 6）；Figma 皮肤按桌面端 Figma 规范收紧到 30px。
 pub const ROW_HEIGHT: f32 = 40.;
 pub fn row_height(palette: &Palette) -> f32 {
-    if palette.figma.is_some() {
+    if palette.ikea.is_some() {
+        56.
+    } else if palette.remarkable.is_some() {
+        52.
+    } else if palette.figma.is_some() {
         30.
-    } else if palette.feishu.is_some() || palette.teenage.is_some() || palette.nomos.is_some() {
+    } else if palette.feishu.is_some()
+        || palette.teenage.is_some()
+        || palette.nomos.is_some()
+        || palette.playdate.is_some()
+    {
         44.
     } else {
         ROW_HEIGHT
@@ -41,7 +49,9 @@ pub const TOOLBAR_HEIGHT: f32 = 44.;
 
 /// 表头高度：Apple 玻璃皮肤更宽松（44px），Figma 皮肤对齐 Tauri 的 52px，其余保持 36px。
 pub fn header_height(palette: &Palette) -> f32 {
-    if palette.glass_effect {
+    if palette.ikea.is_some() || palette.remarkable.is_some() {
+        40.
+    } else if palette.glass_effect {
         44.
     } else if palette.framework.is_some() || palette.feishu.is_some() || palette.nomos.is_some() {
         40.
@@ -54,7 +64,11 @@ pub fn header_height(palette: &Palette) -> f32 {
 
 /// 工具栏高度：Apple 玻璃皮肤 54px、Figma 皮肤 48px，其余皮肤保持 44px。
 pub fn toolbar_height(palette: &Palette) -> f32 {
-    if palette.glass_effect {
+    if palette.ikea.is_some() {
+        48.
+    } else if palette.remarkable.is_some() {
+        44.
+    } else if palette.glass_effect {
         54.
     } else if palette.figma.is_some()
         || palette.framework.is_some()
@@ -185,6 +199,39 @@ pub struct TeenageSkin {
     pub red: Hsla,
 }
 
+/// IKEA 皮肤的扩展色板：纸面黄价签、黑框吊牌、装配说明书与购物清单。
+#[derive(Clone, Copy, Debug)]
+pub struct IkeaSkin {
+    pub ink: Hsla,
+    pub shelf: Hsla,
+    pub line: Hsla,
+    pub rule: Hsla,
+    pub blue: Hsla,
+    pub yellow: Hsla,
+    pub on_yellow: Hsla,
+    pub new: Hsla,
+    pub pencil_wood: Hsla,
+    pub pencil_tip: Hsla,
+    pub pencil_lead: Hsla,
+}
+
+fn ikea_skin(tokens: IkeaTokens) -> IkeaSkin {
+    let color = skin::color;
+    IkeaSkin {
+        ink: color(tokens.ink),
+        shelf: color(tokens.shelf),
+        line: color(tokens.line),
+        rule: color(tokens.rule),
+        blue: color(tokens.blue),
+        yellow: color(tokens.yellow),
+        on_yellow: color(tokens.on_yellow),
+        new: color(tokens.new),
+        pencil_wood: color(tokens.pencil_wood),
+        pencil_tip: color(tokens.pencil_tip),
+        pencil_lead: color(tokens.pencil_lead),
+    }
+}
+
 /// Nomos 皮肤的扩展色板：镀银表盘、磨砂镀层、印刷黑、石墨灰、回火蓝钢与日历红。
 #[derive(Clone, Copy, Debug)]
 pub struct NomosSkin {
@@ -197,6 +244,72 @@ pub struct NomosSkin {
     pub rule: Hsla,
     pub rule_soft: Hsla,
     pub stripe: Hsla,
+}
+
+/// Playdate 皮肤的扩展色板：明黄机身、1-bit 反射屏、丝印黑、机身暗部与像素黑。
+#[derive(Clone, Copy, Debug)]
+pub struct PlaydateSkin {
+    pub body: Hsla,
+    pub screen: Hsla,
+    pub ink: Hsla,
+    pub shade: Hsla,
+    pub pixel: Hsla,
+}
+
+fn playdate_skin(tokens: PlaydateTokens) -> PlaydateSkin {
+    let color = skin::color;
+    PlaydateSkin {
+        body: color(tokens.body),
+        screen: color(tokens.screen),
+        ink: color(tokens.ink),
+        shade: color(tokens.shade),
+        pixel: color(tokens.pixel),
+    }
+}
+
+/// reMarkable-inspired 皮肤的扩展色板：纸、墨、石墨灰、荧光笔与 Folio 布面纹理。
+#[derive(Clone, Copy, Debug)]
+pub struct RemarkableSkin {
+    pub paper: Hsla,
+    pub sheet: Hsla,
+    pub ink: Hsla,
+    pub graphite: Hsla,
+    pub highlighter: Hsla,
+    pub dot: Hsla,
+    pub rule: Hsla,
+    pub hairline: Hsla,
+    pub contact: Hsla,
+    pub folio: Hsla,
+    pub weave: Hsla,
+    /// 荧光笔笔触起点 / 终点不透明度：亮色 0.58→0.82，暗色降到 0.30→0.42 保住浅墨字对比度。
+    pub hl_alpha_start: f32,
+    pub hl_alpha_end: f32,
+}
+
+impl RemarkableSkin {
+    /// 纸的接触投影：规范 `0 1 0`，Ink 6%，模糊半径 0（纸几乎没有厚度）。
+    pub fn paper_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(1.), self.contact).blur_radius(px(0.))]
+    }
+}
+
+fn remarkable_skin(tokens: RemarkableTokens, dark: bool) -> RemarkableSkin {
+    let color = skin::color;
+    RemarkableSkin {
+        paper: color(tokens.paper),
+        sheet: color(tokens.sheet),
+        ink: color(tokens.ink),
+        graphite: color(tokens.graphite),
+        highlighter: color(tokens.highlighter),
+        dot: color(tokens.dot),
+        rule: color(tokens.rule),
+        hairline: color(tokens.hairline),
+        contact: color(tokens.contact),
+        folio: color(tokens.folio),
+        weave: color(tokens.weave),
+        hl_alpha_start: if dark { 0.33 } else { 0.58 },
+        hl_alpha_end: if dark { 0.46 } else { 0.82 },
+    }
 }
 
 fn nomos_skin(tokens: NomosTokens) -> NomosSkin {
@@ -520,6 +633,12 @@ pub struct Palette {
     pub teenage: Option<TeenageSkin>,
     /// Nomos 皮肤扩展色板；其他皮肤为 `None`。
     pub nomos: Option<NomosSkin>,
+    /// reMarkable-inspired 皮肤扩展色板；其他皮肤为 `None`。
+    pub remarkable: Option<RemarkableSkin>,
+    /// Playdate 皮肤扩展色板；其他皮肤为 `None`。
+    pub playdate: Option<PlaydateSkin>,
+    /// IKEA 皮肤扩展色板；其他皮肤为 `None`。
+    pub ikea: Option<IkeaSkin>,
     pub dark: bool,
 }
 
@@ -554,6 +673,7 @@ impl Palette {
         let color = skin::color;
         let canvas = color(p.canvas);
         let layer = color(m.layer);
+        let is_remarkable = resolved.remarkable.is_some();
         Self {
             ink: color(p.ink),
             ink2: color(p.ink2),
@@ -614,7 +734,9 @@ impl Palette {
             shadow: color(m.shadow),
             shadow_strong: color(m.shadow_strong),
             glass_effect: m.glass_effect,
-            surface: if m.glass_effect {
+            surface: if is_remarkable {
+                canvas
+            } else if m.glass_effect {
                 blend_over(canvas, layer)
             } else {
                 color(p.surface1)
@@ -643,6 +765,11 @@ impl Palette {
             feishu: resolved.feishu.map(feishu_skin),
             teenage: resolved.teenage.map(teenage_skin),
             nomos: resolved.nomos.map(nomos_skin),
+            remarkable: resolved
+                .remarkable
+                .map(|tokens| remarkable_skin(tokens, dark)),
+            playdate: resolved.playdate.map(playdate_skin),
+            ikea: resolved.ikea.map(ikea_skin),
             dark,
         }
     }
@@ -665,6 +792,26 @@ impl Palette {
     /// 内容卡片：Apple 使用近白半透明层 + 受光描边 + 极轻投影；Figma 为白底 + 1px 发丝线；
     /// 其他皮肤保持不透明面板。
     pub fn card(&self, div: Div) -> Div {
+        if self.ikea.is_some() {
+            // 纸面物件：直角白纸 + 1.5pt 墨线框（以 2px 近似），无投影、无渐变。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_2()
+                .border_color(self.ink)
+                .bg(self.surface1);
+        }
+        if self.playdate.is_some() {
+            // 掌机语言：内容放进一块反射屏——银灰底 + 2pt 丝印墨描边 + 8pt 圆角，无模糊投影。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_2()
+                .border_color(self.ink)
+                .bg(self.surface1);
+        }
+        if self.remarkable.is_some() {
+            // 一页被认真写过的纸：页面本体直接印在 Paper 底上，模板只画在 Sheet 纸页内部。
+            return div;
+        }
         if self.nomos.is_some() {
             // 页面就是表盘：没有卡片、没有描边、没有阴影，内容直接印在镀银底色上。
             return div;
@@ -833,6 +980,10 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         // TE 表头是机身灰键盘条，列名用小写细字。
         theme.colors.table_head = p.surface2;
         theme.colors.table_head_foreground = p.ink2;
+    } else if let Some(playdate) = p.playdate {
+        // 掌机屏内表头：与屏同色，反白状态条已在上方，不再铺第三色。
+        theme.colors.table_head = playdate.screen;
+        theme.colors.table_head_foreground = playdate.pixel;
     } else {
         theme.colors.table_head = clear;
         theme.colors.table_head_foreground = p.ink3;
@@ -844,6 +995,9 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         || p.feishu.is_some()
         || p.teenage.is_some()
         || p.nomos.is_some()
+        || p.remarkable.is_some()
+        || p.playdate.is_some()
+        || p.ikea.is_some()
     {
         clear
     } else if p.shape.flat {
@@ -851,7 +1005,17 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
     } else {
         clear
     };
-    theme.colors.table_active = p.surface2;
+    // 屏内只有两色：掌机的行悬停 / 选中由控件的像素抖动自绘，不铺第三色。
+    theme.colors.table_hover = if p.playdate.is_some() {
+        p.surface1
+    } else {
+        p.hover
+    };
+    theme.colors.table_active = if p.playdate.is_some() {
+        p.surface1
+    } else {
+        p.surface2
+    };
     theme.colors.table_active_border = clear;
     theme.colors.table_even = clear;
     theme.list.active_highlight = true;
@@ -1383,5 +1547,148 @@ mod tests {
         assert_eq!(dark.accent_ink, dark.accent);
         assert!(!dark.shape.flat);
         assert_eq!(dark.shape.panel_radius, 14.);
+    }
+
+    #[test]
+    fn remarkable_skin_maps_paper_ink_and_highlighter_tokens() {
+        let light = Palette::resolve(SkinPref::new("remarkable"), false);
+        assert_eq!(light.skin, "remarkable");
+        assert_eq!(light.canvas, parse("#EEEDE8"));
+        assert_eq!(light.surface1, parse("#F7F6F2"));
+        assert_eq!(light.ink, parse("#1C1C1A"));
+        assert_eq!(light.ink2, parse("#77756F"));
+        assert_eq!(light.accent, parse("#1C1C1A"));
+        assert_eq!(light.accent_ink, parse("#1C1C1A"));
+        assert_eq!(light.action, parse("#1C1C1A"));
+        assert_eq!(light.on_action, parse("#F7F6F2"));
+        assert_eq!(light.urgent, parse("#1C1C1A"));
+        assert_eq!(light.shape.panel_radius, 2.);
+        assert_eq!(light.shape.control_radius, 4.);
+        assert!(light.shape.flat);
+        let skin = light.remarkable.expect("remarkable skin");
+        assert_eq!(skin.highlighter, parse("#EED65C"));
+        assert_eq!(skin.dot, parse("#1C1C1A29"));
+        assert_eq!(skin.rule, parse("#1C1C1A17"));
+        assert_eq!(skin.hairline, parse("#1C1C1A1A"));
+        assert_eq!(skin.contact, parse("#1C1C1A0F"));
+        assert!((skin.hl_alpha_start - 0.58).abs() < 1e-6);
+        assert!((skin.hl_alpha_end - 0.82).abs() < 1e-6);
+        assert_eq!(skin.paper_shadow().len(), 1);
+        assert!(light.surface == light.canvas);
+
+        let dark = Palette::resolve(SkinPref::new("remarkable"), true);
+        let dark_skin = dark.remarkable.expect("dark remarkable skin");
+        assert!((dark_skin.hl_alpha_end - 0.46).abs() < 1e-6);
+        assert_eq!(dark.canvas, parse("#22211F"));
+        assert_eq!(dark.ink, parse("#ECEAE2"));
+
+        assert!(
+            Palette::resolve(SkinPref::default(), false)
+                .remarkable
+                .is_none()
+        );
+        assert!(
+            Palette::resolve(SkinPref::new("nomos"), false)
+                .remarkable
+                .is_none()
+        );
+        assert_eq!(super::row_height(&light), 52.);
+        assert_eq!(super::header_height(&light), 40.);
+        assert_eq!(super::toolbar_height(&light), 44.);
+    }
+
+    #[test]
+    fn ikea_skin_maps_price_tag_and_notepad_tokens() {
+        let light = Palette::resolve(SkinPref::new("ikea"), false);
+        assert_eq!(light.skin, "ikea");
+        assert_eq!(light.canvas, parse("#FFFFFF"));
+        assert_eq!(light.surface2, parse("#F5F5F5"));
+        assert_eq!(light.hairline, parse("#DFDFDF"));
+        assert_eq!(light.hairline_strong, parse("#111111"));
+        assert_eq!(light.ink, parse("#111111"));
+        assert_eq!(light.ink2, parse("#484848"));
+        assert_eq!(light.ink3, parse("#767676"));
+        assert_eq!(light.action, parse("#0058A3"));
+        assert_eq!(light.on_action, parse("#FFFFFF"));
+        assert_eq!(light.urgent, parse("#CC0008"));
+        assert_eq!(light.components.choice_pill, parse("#111111"));
+        assert_eq!(light.components.input_bg, parse("#F5F5F5"));
+        assert_eq!(light.components.menu_bg, parse("#FFFFFF"));
+        assert!(!light.components.shadow);
+        let ikea = light.ikea.expect("ikea tokens");
+        assert_eq!(ikea.ink, parse("#111111"));
+        assert_eq!(ikea.shelf, parse("#F5F5F5"));
+        assert_eq!(ikea.line, parse("#DFDFDF"));
+        assert_eq!(ikea.rule, parse("#C9D7E6"));
+        assert_eq!(ikea.blue, parse("#0058A3"));
+        assert_eq!(ikea.yellow, parse("#FFDB00"));
+        assert_eq!(ikea.on_yellow, parse("#111111"));
+        assert_eq!(ikea.new, parse("#CC0008"));
+        assert_eq!(ikea.pencil_wood, parse("#E8C48A"));
+        assert_eq!(ikea.pencil_tip, parse("#F2D9A8"));
+        assert_eq!(ikea.pencil_lead, parse("#3A3A3A"));
+        assert_eq!(light.card_radius(), 0.);
+        assert_eq!(super::row_height(&light), 56.);
+        assert_eq!(super::header_height(&light), 40.);
+        assert_eq!(super::toolbar_height(&light), 48.);
+
+        let dark = Palette::resolve(SkinPref::new("ikea"), true);
+        assert_eq!(dark.canvas, parse("#1A1917"));
+        assert_eq!(dark.ink, parse("#F2EFE6"));
+        assert_eq!(dark.action, parse("#0058A3"));
+        let dark_ikea = dark.ikea.expect("dark ikea tokens");
+        assert_eq!(dark_ikea.yellow, parse("#FFDB00"));
+        assert_eq!(dark_ikea.on_yellow, parse("#111111"));
+        assert_eq!(dark_ikea.blue, parse("#4C9AD6"));
+        assert_eq!(dark_ikea.new, parse("#FF5F55"));
+
+        assert!(Palette::resolve(SkinPref::default(), false).ikea.is_none());
+        assert!(
+            Palette::resolve(SkinPref::new("nomos"), false)
+                .ikea
+                .is_none()
+        );
+        assert!(
+            Palette::resolve(SkinPref::new("playdate"), false)
+                .ikea
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn playdate_skin_maps_yellow_body_and_reflective_screen_tokens() {
+        let light = Palette::resolve(SkinPref::new("playdate"), false);
+        assert_eq!(light.skin, "playdate");
+        assert_eq!(light.canvas, parse("#FFC72C"));
+        assert_eq!(light.surface1, parse("#B1AEA7"));
+        assert_eq!(light.ink, parse("#1D1C18"));
+        assert_eq!(light.ink2, parse("#1D1C18"));
+        assert_eq!(light.action, parse("#1D1C18"));
+        assert_eq!(light.on_action, parse("#FFC72C"));
+        assert_eq!(light.accent, parse("#312F28"));
+        assert_eq!(light.urgent, parse("#1D1C18"));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 8.);
+        assert_eq!(super::row_height(&light), 44.);
+        assert_eq!(crate::ui::widgets::control_height(&light), 34.);
+        let pd = light.playdate.expect("playdate tokens");
+        assert_eq!(pd.body, parse("#FFC72C"));
+        assert_eq!(pd.screen, parse("#B1AEA7"));
+        assert_eq!(pd.ink, parse("#1D1C18"));
+        assert_eq!(pd.shade, parse("#E2A700"));
+        assert_eq!(pd.pixel, parse("#312F28"));
+
+        // 暗色 = 关机态：机身变暗，反射屏与像素黑保持不变。
+        let dark = Palette::resolve(SkinPref::new("playdate"), true);
+        assert_eq!(dark.canvas, parse("#322A16"));
+        assert_eq!(dark.surface1, parse("#B1AEA7"));
+        let dark_pd = dark.playdate.expect("playdate dark tokens");
+        assert_eq!(dark_pd.screen, parse("#B1AEA7"));
+        assert_eq!(dark_pd.pixel, parse("#312F28"));
+        assert!(
+            Palette::resolve(SkinPref::new("default"), false)
+                .playdate
+                .is_none()
+        );
     }
 }

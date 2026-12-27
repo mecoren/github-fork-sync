@@ -24,6 +24,15 @@ pub fn render(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.playdate.is_some() {
+        return playdate_nav(app, &palette, cx);
+    }
+    if palette.ikea.is_some() {
+        return ikea_nav(app, &palette, cx);
+    }
+    if palette.remarkable.is_some() {
+        return remarkable_nav(app, &palette, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_nav(app, &palette, cx);
     }
@@ -922,6 +931,367 @@ fn framework_token_menu(
     )
 }
 
+/// 纸墨侧栏（墨水 Tab 的桌面侧栏形态）：Paper 底 + 右缘发丝线；44px 条目为灰阶线性图标 + 小字，
+/// 选中项墨色并在文字下方画一道手绘墨线，无胶囊底色、无全大写眉题。
+fn remarkable_nav(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(rm) = palette.remarkable else {
+        return div().into_any_element();
+    };
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let expanded = app.nav_expanded;
+    let toggle = div()
+        .id("nav-toggle")
+        .relative()
+        .size(px(24.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .text_color(palette.ink3)
+        .hover(move |style| style.text_color(palette.ink))
+        .tooltip(widgets::text_tooltip(if expanded {
+            "收起导航"
+        } else {
+            "展开导航"
+        }))
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_nav(window, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    "nav-toggle",
+                    IconName::Menu,
+                    None,
+                    Some(px(14.)),
+                )),
+        )
+        .child(icon_motion::icon_probe("nav-toggle"));
+    let header = if expanded {
+        div()
+            .h(px(38.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(20.))
+            .pr(px(12.))
+            .child(
+                div()
+                    .text_size(theme::font(12.5))
+                    .text_color(palette.ink2)
+                    .child("目录"),
+            )
+            .child(toggle)
+            .into_any_element()
+    } else {
+        div()
+            .h(px(38.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(toggle)
+            .into_any_element()
+    };
+    div()
+        .w(px(width))
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .pt(px(8.))
+        .pb(px(10.))
+        .border_r_1()
+        .border_color(rm.hairline)
+        .bg(palette.canvas)
+        .child(header)
+        .children(
+            PAGES
+                .iter()
+                .map(|&page| remarkable_nav_item(app, palette, page, cx)),
+        )
+        .child(div().flex_1())
+        .child(
+            div()
+                .w_full()
+                .px(px(if expanded { 14. } else { 6. }))
+                .pt(px(8.))
+                .border_t_1()
+                .border_color(rm.hairline)
+                .child(remarkable_token_footer(app, palette, cx)),
+        )
+        .into_any_element()
+}
+
+fn remarkable_nav_item(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    page: Page,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(rm) = palette.remarkable else {
+        return div().into_any_element();
+    };
+    let selected = app.page == page;
+    let expanded = app.nav_expanded;
+    let control = SharedString::from(format!("nav-{}", page_label(page)));
+    let foreground = if selected { rm.ink } else { rm.graphite };
+    let label_block = div()
+        .flex()
+        .flex_col()
+        .items_start()
+        .child(
+            div()
+                .whitespace_nowrap()
+                .text_size(theme::font(13.5))
+                .font_weight(FontWeight::NORMAL)
+                .child(page_label(page)),
+        )
+        .when(selected, |this| {
+            this.child(
+                div()
+                    .w(px(22.))
+                    .mt(px(-1.))
+                    .h(px(4.))
+                    .child(crate::ui::remarkable::ink_underline(palette)),
+            )
+        });
+    div()
+        .id(control.clone())
+        .relative()
+        .h(px(44.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .cursor_pointer()
+        .text_color(foreground)
+        .when(expanded, |this| this.pl(px(24.)).pr(px(12.)))
+        .when(!expanded, |this| this.justify_center().px(px(0.)))
+        .when(!selected, |this| {
+            this.hover(move |style| style.text_color(palette.ink))
+        })
+        .on_click(cx.listener(move |this, _, _, cx| this.set_page(page, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    &control,
+                    page_icon(page),
+                    Some(foreground),
+                    Some(px(15.)),
+                )),
+        )
+        .when(expanded, |this| this.child(label_block))
+        .when(!expanded && selected, |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .bottom(px(4.))
+                    .left_0()
+                    .right_0()
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .w(px(16.))
+                            .h(px(4.))
+                            .child(crate::ui::remarkable::ink_underline(palette)),
+                    ),
+            )
+        })
+        .child(icon_motion::icon_probe(&control))
+        .into_any_element()
+}
+
+fn remarkable_token_footer(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let name = app.active_token_name().unwrap_or("未选择 Token");
+    let expanded = app.nav_expanded;
+    let empty = app.vault.tokens.is_empty();
+    let has_token = app.active_token_name().is_some();
+    let footer = div()
+        .id("nav-token-footer")
+        .h(px(44.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .cursor_pointer()
+        .when(!expanded, |this| this.justify_center())
+        .hover(move |style| style.bg(palette.hover))
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.vault.tokens.is_empty() {
+                this.set_page(Page::Tokens, cx);
+            } else {
+                this.toggle_token_menu(cx);
+            }
+        }));
+    if expanded {
+        footer
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.))
+                    .child(
+                        div()
+                            .text_size(theme::font(11.))
+                            .text_color(palette.ink3)
+                            .child("当前凭据"),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(12.5))
+                            .text_color(if has_token { palette.ink } else { palette.ink3 })
+                            .child(name.to_owned()),
+                    ),
+            )
+            .when(!empty, |this| {
+                this.child(
+                    Icon::new(IconName::ChevronDown)
+                        .size(px(12.))
+                        .text_color(palette.ink3),
+                )
+            })
+            .into_any_element()
+    } else {
+        footer
+            .child(
+                Icon::new(IconName::KeyRound)
+                    .size(px(15.))
+                    .text_color(if has_token { palette.ink } else { palette.ink3 }),
+            )
+            .into_any_element()
+    }
+}
+
+/// 纸墨 Token 下拉：Sheet 纸底、发丝细框、2px 圆角、纸接触影；当前项左侧一颗墨点，无投影堆叠。
+fn remarkable_token_menu(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> Option<AnyElement> {
+    const ROW: f32 = 34.;
+    const INSET: f32 = 4.;
+    let rm = palette.remarkable?;
+    let viewport = window.viewport_size();
+    let height = app.vault.tokens.len() as f32 * ROW + INSET * 2.;
+    // 侧栏底部内边距 10 + 底部入口容器上内距 8 与边框 1 + 入口高 44 + 间距 6。
+    let top = f32::from(viewport.height) - 10. - 9. - 44. - 6. - height;
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let active_id = app.vault.active().map(|token| token.id.clone());
+    let rows = app
+        .vault
+        .tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let id = token.id.clone();
+            let selected = active_id.as_deref() == Some(token.id.as_str());
+            div()
+                .id(("token-menu-row", index))
+                .h(px(ROW))
+                .px(px(8.))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(8.))
+                .rounded(px(palette.shape.menu_item_radius))
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .font_weight(FontWeight::NORMAL)
+                .text_color(if selected { rm.ink } else { palette.ink2 })
+                .hover(move |style| style.bg(palette.hover).text_color(rm.ink))
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx)))
+                .child(
+                    div()
+                        .size(px(12.))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(selected, |d| {
+                            d.child(div().size(px(5.)).rounded_full().bg(rm.ink))
+                        }),
+                )
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex_1()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(token.name.clone()),
+                )
+        })
+        .collect::<Vec<_>>();
+    let list = div()
+        .id("token-menu")
+        .absolute()
+        .left(px(8.))
+        .top(px(top))
+        .min_w(px(width - 16.))
+        .max_w(px(280.))
+        .p(px(INSET))
+        .border_1()
+        .border_color(palette.hairline)
+        .rounded(px(palette.shape.menu_radius))
+        .bg(rm.sheet)
+        .shadow(rm.paper_shadow())
+        .text_size(theme::font(13.))
+        .text_color(rm.ink)
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(rows);
+    let layer = div()
+        .id("token-menu-layer")
+        .absolute()
+        .left_0()
+        .top_0()
+        .w(viewport.width)
+        .h(viewport.height)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.close_token_menu(cx);
+            }),
+        )
+        .child(list);
+    Some(
+        deferred(anchored().position(point(px(0.), px(0.))).child(layer))
+            .with_priority(gpui_kit::base::POPUP_PRIORITY + 200)
+            .into_any_element(),
+    )
+}
+
 /// Nomos 侧栏：镀银表盘底 + 右缘发丝线；条目 40px 高、无底色，选中项仅由左侧 2pt
 /// 蓝钢短针与墨色文字指出；底部 Token 入口是一条带发丝上沿的铭文栏。
 fn nomos_nav(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
@@ -1181,9 +1551,7 @@ fn nomos_token_menu(
     const ROW: f32 = 32.;
     const INSET: f32 = 4.;
     const GAP: f32 = 6.;
-    let Some(nomos) = palette.nomos else {
-        return None;
-    };
+    let nomos = palette.nomos?;
     let viewport = window.viewport_size();
     let height = app.vault.tokens.len() as f32 * ROW + INSET * 2.;
     // 侧栏底部 12px 内边距 + 10px 上沿内距 + 40px Token 入口 + 6px 间距。
@@ -1255,6 +1623,370 @@ fn nomos_token_menu(
         .border_color(nomos.rule)
         .rounded(px(palette.shape.menu_radius))
         .bg(nomos.frosted)
+        .text_size(theme::font(13.))
+        .text_color(palette.ink)
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(rows);
+    let layer = div()
+        .id("token-menu-layer")
+        .absolute()
+        .left_0()
+        .top_0()
+        .w(viewport.width)
+        .h(viewport.height)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.close_token_menu(cx);
+            }),
+        )
+        .child(list);
+    Some(
+        deferred(anchored().position(point(px(0.), px(0.))).child(layer))
+            .with_priority(gpui_kit::base::POPUP_PRIORITY + 200)
+            .into_any_element(),
+    )
+}
+
+/// IKEA 皮肤侧栏：白纸底 + 右缘浅灰线；导航项 40px 高，选中项为货架浅灰底 + 左侧 3pt 蓝针 +
+/// 粗体墨字；底部 Token 入口为 1px 细框小牌。
+fn ikea_nav(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    let Some(ikea) = palette.ikea else {
+        return div().into_any_element();
+    };
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    div()
+        .w(px(width))
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .px(px(8.))
+        .py(px(12.))
+        .border_r_1()
+        .border_color(ikea.line)
+        .bg(palette.canvas)
+        .child(ikea_nav_header(app, palette, cx))
+        .children(
+            PAGES
+                .iter()
+                .map(|&page| ikea_nav_item(app, palette, page, cx)),
+        )
+        .child(div().flex_1())
+        .child(ikea_token_footer(app, palette, cx))
+        .into_any_element()
+}
+
+fn ikea_nav_header(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let expanded = app.nav_expanded;
+    let toggle = div()
+        .id("nav-toggle")
+        .relative()
+        .size(px(26.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .text_color(palette.ink2)
+        .hover(move |style| style.text_color(palette.ink))
+        .tooltip(widgets::text_tooltip(if expanded {
+            "收起导航"
+        } else {
+            "展开导航"
+        }))
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_nav(window, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    "nav-toggle",
+                    IconName::Menu,
+                    None,
+                    Some(px(15.)),
+                )),
+        )
+        .child(icon_motion::icon_probe("nav-toggle"));
+    if expanded {
+        div()
+            .h(px(36.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(8.))
+            .pr(px(2.))
+            .child(
+                div()
+                    .text_size(theme::font(11.5))
+                    .font_weight(FontWeight::BOLD)
+                    .line_height(relative(1.3))
+                    .text_color(palette.ink3)
+                    .child("工作区"),
+            )
+            .child(toggle)
+            .into_any_element()
+    } else {
+        div()
+            .h(px(36.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(toggle)
+            .into_any_element()
+    }
+}
+
+fn ikea_nav_item(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    page: Page,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(ikea) = palette.ikea else {
+        return div().into_any_element();
+    };
+    let selected = app.page == page;
+    let expanded = app.nav_expanded;
+    let control = SharedString::from(format!("nav-{}", page_label(page)));
+    let foreground = if selected { palette.ink } else { palette.ink2 };
+    div()
+        .id(control.clone())
+        .relative()
+        .h(px(40.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .cursor_pointer()
+        .text_color(foreground)
+        .when(selected, |this| {
+            this.bg(ikea.shelf).child(
+                div()
+                    .absolute()
+                    .left(px(0.))
+                    .top(px(8.))
+                    .bottom(px(8.))
+                    .w(px(3.))
+                    .bg(ikea.blue),
+            )
+        })
+        .when(expanded, |this| this.pl(px(16.)).pr(px(12.)))
+        .when(!expanded, |this| this.justify_center().px(px(0.)))
+        .when(!selected, |this| {
+            this.hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+        })
+        .on_click(cx.listener(move |this, _, _, cx| this.set_page(page, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    &control,
+                    page_icon(page),
+                    Some(foreground),
+                    Some(px(16.)),
+                )),
+        )
+        .when(expanded, |this| {
+            this.child(
+                div()
+                    .whitespace_nowrap()
+                    .text_size(theme::font(13.5))
+                    .font_weight(if selected {
+                        FontWeight::BOLD
+                    } else {
+                        FontWeight::NORMAL
+                    })
+                    .child(page_label(page)),
+            )
+        })
+        .child(icon_motion::icon_probe(&control))
+        .into_any_element()
+}
+
+fn ikea_token_footer(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(ikea) = palette.ikea else {
+        return div().into_any_element();
+    };
+    let name = app.active_token_name().unwrap_or("未选择 Token");
+    let expanded = app.nav_expanded;
+    let empty = app.vault.tokens.is_empty();
+    let has_token = app.active_token_name().is_some();
+    let footer = div()
+        .id("nav-token-footer")
+        .h(px(38.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(7.))
+        .cursor_pointer()
+        .rounded(px(0.))
+        .border_1()
+        .border_color(ikea.line)
+        .bg(palette.surface1)
+        .when(expanded, |this| this.px(px(10.)))
+        .when(!expanded, |this| this.justify_center())
+        .hover(move |style| style.bg(ikea.shelf))
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.vault.tokens.is_empty() {
+                this.set_page(Page::Tokens, cx);
+            } else {
+                this.toggle_token_menu(cx);
+            }
+        }));
+    if expanded {
+        footer
+            .child(
+                div()
+                    .size(px(7.))
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .bg(if has_token { ikea.blue } else { palette.ink3 }),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .font_family(crate::ui::ikea::numeric())
+                    .text_size(theme::font(10.))
+                    .font_weight(FontWeight::BOLD)
+                    .line_height(relative(1.))
+                    .text_color(palette.ink2)
+                    .child("TOKEN"),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(theme::font(12.))
+                    .text_color(if has_token { palette.ink } else { palette.ink3 })
+                    .child(name.to_owned()),
+            )
+            .when(!empty, |this| {
+                this.child(
+                    div().flex_shrink_0().child(
+                        Icon::new(IconName::ChevronDown)
+                            .size(px(12.))
+                            .text_color(palette.ink3),
+                    ),
+                )
+            })
+            .into_any_element()
+    } else {
+        footer
+            .child(
+                Icon::new(IconName::KeyRound)
+                    .size(px(16.))
+                    .text_color(if has_token { ikea.blue } else { palette.ink3 }),
+            )
+            .into_any_element()
+    }
+}
+
+/// IKEA Token 下拉：白纸 + 1.5pt 墨框直角牌、无投影；当前项浅灰底 + 蓝针。
+fn ikea_token_menu(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> Option<AnyElement> {
+    const ROW: f32 = 32.;
+    const INSET: f32 = 4.;
+    const GAP: f32 = 6.;
+    let ikea = palette.ikea?;
+    let viewport = window.viewport_size();
+    let height = app.vault.tokens.len() as f32 * ROW + INSET * 2. + 4.;
+    // 侧栏底部 12px 内边距 + 38px Token 入口 + 6px 间距。
+    let top = f32::from(viewport.height) - 12. - 38. - GAP - height;
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let active_id = app.vault.active().map(|token| token.id.clone());
+    let rows = app
+        .vault
+        .tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let id = token.id.clone();
+            let selected = active_id.as_deref() == Some(token.id.as_str());
+            div()
+                .id(("token-menu-row", index))
+                .relative()
+                .h(px(ROW))
+                .px(px(10.))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(7.))
+                .rounded(px(0.))
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .font_weight(if selected {
+                    FontWeight::BOLD
+                } else {
+                    FontWeight::NORMAL
+                })
+                .text_color(if selected { palette.ink } else { palette.ink2 })
+                .when(selected, |this| {
+                    this.bg(ikea.shelf).child(
+                        div()
+                            .absolute()
+                            .left(px(0.))
+                            .top(px(8.))
+                            .bottom(px(8.))
+                            .w(px(3.))
+                            .bg(ikea.blue),
+                    )
+                })
+                .hover(move |style| style.bg(ikea.shelf).text_color(palette.ink))
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx)))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex_1()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(token.name.clone()),
+                )
+        })
+        .collect::<Vec<_>>();
+    let list = div()
+        .id("token-menu")
+        .absolute()
+        .left(px(8.))
+        .top(px(top))
+        .min_w(px(width - 16.))
+        .max_w(px(280.))
+        .p(px(INSET))
+        .border_2()
+        .border_color(ikea.ink)
+        .rounded(px(0.))
+        .bg(palette.surface1)
         .text_size(theme::font(13.))
         .text_color(palette.ink)
         .occlude()
@@ -2534,6 +3266,333 @@ fn token_footer(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncA
 
 /// 侧栏底部 Token 下拉列表：surface-1 面板、12px 圆角、30px 行高、
 /// 6px 行圆角，当前项以 surface-2 胶囊与勾选标记标出。
+/// Playdate 侧栏：明黄机身底 + 右缘 2pt 丝印墨线；三颗键帽导航（选中 = 按下去的墨黑键 + 黄字，
+/// 未选 = 黄面键帽 + 底部 4pt 墨黑厚度）；底部一小块反射屏显示当前 Token。
+fn playdate_nav(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    div()
+        .w(px(width))
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .px(px(8.))
+        .py(px(10.))
+        .border_r_2()
+        .border_color(pd.ink)
+        .bg(pd.body)
+        .child(playdate_nav_header(app, palette, cx))
+        .children(
+            PAGES
+                .iter()
+                .map(|&page| playdate_nav_item(app, palette, page, cx)),
+        )
+        .child(div().flex_1())
+        .child(playdate_token_footer(app, palette, cx))
+        .into_any_element()
+}
+
+fn playdate_nav_header(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let expanded = app.nav_expanded;
+    let toggle = div()
+        .id("nav-toggle")
+        .size(px(28.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(6.))
+        .border_2()
+        .border_color(pd.ink)
+        .bg(pd.body)
+        .cursor_pointer()
+        .text_color(pd.ink)
+        .tooltip(widgets::text_tooltip(if expanded {
+            "收起导航"
+        } else {
+            "展开导航"
+        }))
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_nav(window, cx)))
+        .child(
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(icon_motion::moving_icon(
+                    "nav-toggle",
+                    IconName::Menu,
+                    Some(pd.ink),
+                    Some(px(14.)),
+                )),
+        )
+        .child(icon_motion::icon_probe("nav-toggle"));
+    if expanded {
+        div()
+            .h(px(30.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(4.))
+            .child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pd.ink)
+                    .child("导航"),
+            )
+            .child(toggle)
+            .into_any_element()
+    } else {
+        div()
+            .h(px(30.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(toggle)
+            .into_any_element()
+    }
+}
+
+fn playdate_nav_item(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    page: Page,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let selected = app.page == page;
+    let expanded = app.nav_expanded;
+    let control = SharedString::from(format!("nav-{}", page_label(page)));
+    let icon = page_icon(page);
+    let face = if expanded {
+        crate::ui::playdate::keycap_face(palette, page_label(page), Some(icon), selected).w_full()
+    } else {
+        crate::ui::playdate::keycap_face(palette, "", Some(icon), selected)
+            .w(px(36.))
+            .px(px(0.))
+    };
+    let item = div()
+        .id(control.clone())
+        .w_full()
+        .relative()
+        .flex()
+        .items_center()
+        .cursor_pointer()
+        .when(expanded, |this| this.justify_start())
+        .when(!expanded, |this| this.justify_center())
+        .hover(move |style| style.opacity(0.88))
+        .on_click(cx.listener(move |this, _, _, cx| this.set_page(page, cx)))
+        .child(face)
+        .child(icon_motion::icon_probe(&control));
+    let _ = pd;
+    item.into_any_element()
+}
+
+/// 侧栏底部 Token 入口：一小块反射屏，显示像素黑标签与当前 Token 名。
+fn playdate_token_footer(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let name = app.active_token_name().unwrap_or("未选择 Token");
+    let expanded = app.nav_expanded;
+    let empty = app.vault.tokens.is_empty();
+    let has_token = app.active_token_name().is_some();
+    let mut screen = div()
+        .id("nav-token-footer")
+        .h(px(if expanded { 46. } else { 36. }))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .rounded(px(8.))
+        .border_2()
+        .border_color(pd.ink)
+        .bg(pd.screen)
+        .cursor_pointer()
+        .px(px(if expanded { 8. } else { 0. }))
+        .when(!expanded, |this| this.justify_center())
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.vault.tokens.is_empty() {
+                this.set_page(Page::Tokens, cx);
+            } else {
+                this.toggle_token_menu(cx);
+            }
+        }));
+    screen = if expanded {
+        screen
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .text_size(theme::font(10.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .line_height(relative(1.))
+                            .text_color(pd.pixel)
+                            .child("TOKEN"),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(12.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .line_height(relative(1.15))
+                            .text_color(pd.pixel)
+                            .child(name.to_owned()),
+                    ),
+            )
+            .when(!empty, |this| {
+                this.child(
+                    Icon::new(IconName::ChevronDown)
+                        .size(px(12.))
+                        .text_color(pd.pixel),
+                )
+            })
+    } else {
+        screen.child(
+            Icon::new(IconName::KeyRound)
+                .size(px(15.))
+                .text_color(if has_token { pd.pixel } else { pd.pixel }),
+        )
+    };
+    screen.into_any_element()
+}
+
+/// Playdate Token 下拉：明黄线稿浮层 + 2pt 描边 + 抖动硬投影；当前项为墨黑反白条 + 黄字。
+fn playdate_token_menu(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> Option<AnyElement> {
+    const ROW: f32 = 32.;
+    const INSET: f32 = 4.;
+    const GAP: f32 = 8.;
+    let palette = *palette;
+    let pd = palette.playdate?;
+    let viewport = window.viewport_size();
+    let height = app.vault.tokens.len() as f32 * ROW + INSET * 2.;
+    // 侧栏底部 10px 内边距 + 46px Token 小屏 + 8px 间距。
+    let top = f32::from(viewport.height) - 10. - 46. - GAP - height;
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let active_id = app.vault.active().map(|token| token.id.clone());
+    let rows = app
+        .vault
+        .tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let id = token.id.clone();
+            let selected = active_id.as_deref() == Some(token.id.as_str());
+            div()
+                .id(("token-menu-row", index))
+                .h(px(ROW))
+                .px(px(9.))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(7.))
+                .rounded(px(4.))
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::NORMAL
+                })
+                .text_color(if selected { pd.body } else { pd.ink })
+                .when(selected, |this| this.bg(pd.ink))
+                .when(!selected, |this| {
+                    this.hover(move |style| style.opacity(0.72))
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx)))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex_1()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(token.name.clone()),
+                )
+        })
+        .collect::<Vec<_>>();
+    let panel = div()
+        .id("token-menu")
+        .min_w(px(width - 16.))
+        .max_w(px(280.))
+        .p(px(INSET))
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .child(crate::ui::playdate::sheet(
+            &palette,
+            div().flex().flex_col().gap(px(2.)).children(rows),
+        ));
+    let list = div()
+        .absolute()
+        .left(px(8.))
+        .top(px(top))
+        .text_size(theme::font(13.))
+        .text_color(pd.ink)
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(panel);
+    let layer = div()
+        .id("token-menu-layer")
+        .absolute()
+        .left_0()
+        .top_0()
+        .w(viewport.width)
+        .h(viewport.height)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.close_token_menu(cx);
+            }),
+        )
+        .child(list);
+    Some(
+        deferred(anchored().position(point(px(0.), px(0.))).child(layer))
+            .with_priority(gpui_kit::base::POPUP_PRIORITY + 200)
+            .into_any_element(),
+    )
+}
+
 pub fn render_token_menu(
     app: &ForkSyncApp,
     window: &mut Window,
@@ -2546,6 +3605,15 @@ pub fn render_token_menu(
     const INSET: f32 = 4.;
     const GAP: f32 = 6.;
     let palette = Palette::current(cx);
+    if palette.playdate.is_some() {
+        return playdate_token_menu(app, &palette, window, cx);
+    }
+    if palette.ikea.is_some() {
+        return ikea_token_menu(app, &palette, window, cx);
+    }
+    if palette.remarkable.is_some() {
+        return remarkable_token_menu(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_token_menu(app, &palette, window, cx);
     }

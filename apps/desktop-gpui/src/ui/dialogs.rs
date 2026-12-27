@@ -23,6 +23,210 @@ pub fn render(
     let body = dialog.body();
     let confirm_label = dialog.confirm_label();
     let danger = dialog.danger();
+    if let Some(rm) = palette.remarkable {
+        // 纸墨对话框：Sheet 纸底、发丝细框、2px 圆角、纸接触影；危险只用文字提示与墨框确认，不写红字。
+        return Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(palette.scrim)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .w(px(440.))
+                        .p(px(24.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(16.))
+                        .rounded(px(palette.shape.panel_radius))
+                        .border_1()
+                        .border_color(palette.hairline)
+                        .bg(rm.sheet)
+                        .shadow(rm.paper_shadow())
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.))
+                                .child(crate::ui::remarkable::note_label(
+                                    &palette,
+                                    if danger {
+                                        "请确认 · 此操作需谨慎"
+                                    } else {
+                                        "请确认"
+                                    },
+                                ))
+                                .child(
+                                    div()
+                                        .text_size(theme::font(
+                                            palette.typography.dialog_title_size,
+                                        ))
+                                        .font_weight(FontWeight::LIGHT)
+                                        .line_height(relative(1.3))
+                                        .text_color(rm.ink)
+                                        .child(title.to_owned()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::font(13.))
+                                .line_height(relative(1.6))
+                                .text_color(palette.ink2)
+                                .child(body),
+                        )
+                        .child(
+                            div()
+                                .pt(px(4.))
+                                .flex()
+                                .justify_end()
+                                .gap(px(8.))
+                                .child(
+                                    widgets::button(
+                                        "dialog-cancel",
+                                        &palette,
+                                        widgets::Tone::Secondary,
+                                    )
+                                    .child("取消")
+                                    .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
+                                )
+                                .child(
+                                    widgets::button(
+                                        "dialog-confirm",
+                                        &palette,
+                                        if danger {
+                                            widgets::Tone::Danger
+                                        } else {
+                                            widgets::Tone::Primary
+                                        },
+                                    )
+                                    .child(confirm_label)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.confirm_dialog(cx)),
+                                    ),
+                                ),
+                        ),
+                )
+                .into_any_element(),
+        );
+    }
+    if let Some(ikea) = palette.ikea {
+        // IKEA 对话框：白纸直角牌 + 1.5pt 墨框、无投影；危险操作在眉题前放一颗「新品」红点，
+        // 取消为白底墨框胶囊，确认走动作蓝 / 红底白字胶囊。
+        return Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(palette.scrim)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .w(px(440.))
+                        .p(px(24.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(16.))
+                        .rounded(px(0.))
+                        .border_2()
+                        .border_color(ikea.ink)
+                        .bg(palette.surface1)
+                        .child(
+                            div()
+                                .flex()
+                                .items_start()
+                                .gap(px(9.))
+                                .when(danger, |this| {
+                                    this.child(
+                                        div()
+                                            .mt(px(6.))
+                                            .size(px(6.))
+                                            .flex_shrink_0()
+                                            .rounded_full()
+                                            .bg(ikea.new),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .min_w(px(0.))
+                                        .flex_1()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(5.))
+                                        .child(
+                                            div()
+                                                .text_size(theme::font(11.5))
+                                                .font_weight(FontWeight::BOLD)
+                                                .line_height(relative(1.3))
+                                                .text_color(palette.ink2)
+                                                .child(if danger {
+                                                    "请确认 · CONFIRM"
+                                                } else {
+                                                    "确认 · CONFIRM"
+                                                }),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(theme::font(
+                                                    palette.typography.dialog_title_size,
+                                                ))
+                                                .font_weight(
+                                                    palette.weight(
+                                                        palette.typography.dialog_title_weight,
+                                                    ),
+                                                )
+                                                .line_height(relative(1.25))
+                                                .text_color(palette.ink)
+                                                .child(title.to_owned()),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::font(13.))
+                                .line_height(relative(1.6))
+                                .text_color(palette.ink2)
+                                .child(body),
+                        )
+                        .child(
+                            div()
+                                .pt(px(4.))
+                                .flex()
+                                .justify_end()
+                                .gap(px(8.))
+                                .child(
+                                    widgets::button(
+                                        "dialog-cancel",
+                                        &palette,
+                                        widgets::Tone::Secondary,
+                                    )
+                                    .child("取消")
+                                    .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
+                                )
+                                .child(
+                                    widgets::button(
+                                        "dialog-confirm",
+                                        &palette,
+                                        if danger {
+                                            widgets::Tone::Danger
+                                        } else {
+                                            widgets::Tone::Primary
+                                        },
+                                    )
+                                    .child(confirm_label)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.confirm_dialog(cx)),
+                                    ),
+                                ),
+                        ),
+                )
+                .into_any_element(),
+        );
+    }
     if let Some(nomos) = palette.nomos {
         // Nomos 对话框：磨砂镀层面 + 发丝细框、2px 直角、无投影；危险操作只用一颗红点提示，
         // 确认按钮走墨色细框（红不写字），取消为发丝细框。
@@ -161,7 +365,13 @@ pub fn render(
         } else {
             12.
         }));
-    let panel = if palette.teenage.is_some() {
+    let panel = if let Some(pd) = palette.playdate {
+        // Playdate 浮层：黄机身线稿卡 + 2pt 丝印墨描边 + 8pt 圆角，无模糊投影。
+        base.rounded(px(palette.shape.panel_radius))
+            .border_2()
+            .border_color(pd.ink)
+            .bg(pd.body)
+    } else if palette.teenage.is_some() {
         // TE 浮层：白纸 + 发丝线 + 12pt 圆角，无投影；按键用白页灰键 / 橙色主键。
         base.rounded(px(palette.shape.panel_radius))
             .border_1()

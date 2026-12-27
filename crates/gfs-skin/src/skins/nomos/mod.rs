@@ -23,4 +23,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     feishu: None,
     teenage: None,
     nomos: Some([palette::NOMOS_LIGHT, palette::NOMOS_DARK]),
+    remarkable: None,
+    playdate: None,
+    ikea: None,
 };

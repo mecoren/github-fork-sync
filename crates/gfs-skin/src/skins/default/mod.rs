@@ -20,4 +20,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     teenage: None,
     materials: None,
     nomos: None,
+    remarkable: None,
+    playdate: None,
+    ikea: None,
 };

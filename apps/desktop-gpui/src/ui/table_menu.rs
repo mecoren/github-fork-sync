@@ -213,7 +213,18 @@ fn surface(
     let feishu = palette.feishu;
     let teenage = palette.teenage.is_some();
     let nomos = palette.nomos;
-    let surface = if glass || figma || framework || feishu.is_some() || teenage || nomos.is_some() {
+    let ikea = palette.ikea;
+    let surface = if let Some(rm) = palette.remarkable {
+        rm.sheet
+    } else if glass
+        || figma
+        || framework
+        || feishu.is_some()
+        || teenage
+        || nomos.is_some()
+        || ikea.is_some()
+        || palette.playdate.is_some()
+    {
         if let Some(skin) = nomos {
             skin.frosted
         } else {
@@ -224,13 +235,17 @@ fn surface(
     } else {
         palette.surface1
     };
-    let border_color = if glass {
+    let border_color = if palette.remarkable.is_some() {
+        palette.hairline
+    } else if glass {
         palette.glass_rim_bottom
     } else if let Some(skin) = feishu {
         skin.card_border
     } else if let Some(skin) = nomos {
         skin.rule
-    } else if figma || framework || teenage {
+    } else if let Some(skin) = ikea {
+        skin.ink
+    } else if figma || framework || teenage || palette.playdate.is_some() {
         palette.hairline
     } else {
         palette.hairline_strong
@@ -246,8 +261,13 @@ fn surface(
         .p(px(INSET))
         .border_1()
         .border_color(border_color)
+        .when(ikea.is_some(), |this| this.border_2())
+        .when(palette.playdate.is_some(), |this| this.border_2())
         .rounded(px(palette.shape.menu_radius))
         .bg(surface)
+        .when(palette.remarkable.is_some(), |this| {
+            this.shadow(palette.remarkable.expect("remarkable menu").paper_shadow())
+        })
         .when_some(feishu, |this, skin| this.shadow(skin.float_shadow()))
         .when(figma, |this| {
             this.shadow(figma_skin.expect("figma menu").float_shadow())
@@ -310,14 +330,24 @@ fn row(
     let teenage = palette.teenage.is_some();
     let nomos = palette.nomos;
     let nomos_checked = nomos.is_some() && item.checked;
+    let remarkable_checked = palette.remarkable.is_some() && item.checked;
+    let ikea = palette.ikea;
     let color = if item.disabled {
         palette.ink3
-    } else if figma || framework || feishu || teenage || nomos.is_some() {
+    } else if figma
+        || framework
+        || feishu
+        || teenage
+        || nomos.is_some()
+        || ikea.is_some()
+        || palette.remarkable.is_some()
+        || palette.playdate.is_some()
+    {
         palette.ink
     } else {
         palette.ink2
     };
-    let glyph = if item.checked && !nomos_checked {
+    let glyph = if item.checked && !nomos_checked && !remarkable_checked {
         Some(IconName::Check)
     } else {
         item.icon.map(icon_name)
@@ -328,7 +358,15 @@ fn row(
         Kind::Skin => "skin-menu-row",
         Kind::Table => "table-menu-row",
     };
-    let hover_bg = if palette.glass_effect || figma || framework || feishu || teenage {
+    let hover_bg = if palette.glass_effect
+        || figma
+        || framework
+        || feishu
+        || teenage
+        || ikea.is_some()
+        || palette.remarkable.is_some()
+        || palette.playdate.is_some()
+    {
         palette.components.menu_hover
     } else if palette.shape.flat {
         palette.surface1
@@ -357,6 +395,13 @@ fn row(
                 .flex()
                 .flex_shrink_0()
                 .size(px(ICON))
+                .when(remarkable_checked, |d| {
+                    // 纸墨当前项：一颗小墨点代替勾选图标。
+                    d.flex()
+                        .items_center()
+                        .justify_center()
+                        .child(div().size(px(5.)).rounded_full().bg(palette.ink))
+                })
                 .when(nomos_checked, |d| {
                     // Nomos 当前项：用 2pt × 12 蓝钢短针代替勾选图标。
                     d.flex().items_center().child(
@@ -369,6 +414,8 @@ fn row(
                 .when_some(glyph, |d, glyph| {
                     let glyph_color = if feishu && item.checked {
                         palette.accent_ink
+                    } else if ikea.is_some() && item.checked {
+                        ikea.map_or(palette.accent_ink, |skin| skin.blue)
                     } else {
                         color
                     };

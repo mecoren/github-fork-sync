@@ -9,11 +9,20 @@ use gfs_model::format;
 use crate::{
     app::ForkSyncApp,
     theme::{self, Palette},
-    ui::widgets,
+    ui::{ikea, widgets},
 };
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.playdate.is_some() {
+        return playdate_page(app, &palette, window, cx);
+    }
+    if palette.remarkable.is_some() {
+        return remarkable_tokens_page(app, &palette, window, cx);
+    }
+    if palette.ikea.is_some() {
+        return ikea_page(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
     }
@@ -557,6 +566,1004 @@ fn token_row(
 /// 与底部 B50 高亮块说明。
 /// Nomos 令牌页：24px 页边距、880px 居中列；薄框登记卡式新增面板（磨砂胶囊输入框 +
 /// 蓝钢细框主按钮）、带窄衬线编号的发丝线列表、当前项左侧蓝钢短针，底部 60 格刻度尺与说明。
+fn ikea_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let count = app.vault.tokens.len();
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(ikea::MARGIN))
+                .pt(px(14.))
+                .child(widgets::page_header(
+                    palette,
+                    "TOKENS · 凭据",
+                    "令牌",
+                    Some(count),
+                    "Token 使用当前 Windows 用户的 DPAPI 加密保存在本机",
+                    div(),
+                )),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(ikea::COLUMN))
+                    .mx_auto()
+                    .px(px(ikea::MARGIN))
+                    .pt(px(4.))
+                    .pb(px(28.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(20.))
+                    .child(ikea_add_panel(app, palette, window, cx))
+                    .child(ikea_list_panel(app, palette, cx))
+                    .child(
+                        div()
+                            .text_size(theme::font(12.))
+                            .line_height(relative(1.55))
+                            .text_color(palette.ink2)
+                            .child("Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。"),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// IKEA 说明书式新增 / 编辑 Token 面板：1.5pt 墨框 + 共用 1px 墨线分隔的格子，
+/// 左上角 Verdana Bold 大号步骤号「1」当无字插图旁注。
+fn ikea_add_panel(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(ikea) = palette.ikea else {
+        return div().into_any_element();
+    };
+    let editing = app.editing_token.is_some();
+    let (name_empty, name_focused, token_empty, token_focused) = {
+        let name = app.token_name_input.read(cx);
+        let token = app.token_value_input.read(cx);
+        (
+            name.value().trim().is_empty(),
+            name.focus_handle(cx).is_focused(window),
+            token.value().trim().is_empty(),
+            token.focus_handle(cx).is_focused(window),
+        )
+    };
+    let actions = div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .when(editing, |this| {
+            this.child(
+                widgets::button("cancel-token-edit", palette, widgets::Tone::Secondary)
+                    .child("取消")
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.cancel_edit_token(window, cx)),
+                    ),
+            )
+        })
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "save-token",
+                "save-token",
+                IconName::Check,
+                if editing {
+                    "保存修改"
+                } else {
+                    "保存 Token"
+                },
+                palette,
+                widgets::Tone::Primary,
+                false,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.save_token(window, cx))),
+            "save-token",
+        ));
+    let frame = ikea::frame(
+        palette,
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .px(px(16.))
+                    .py(px(10.))
+                    .flex()
+                    .items_center()
+                    .gap(px(14.))
+                    .child(
+                        div()
+                            .font_family(ikea::numeric())
+                            .text_size(theme::font(40.))
+                            .font_weight(FontWeight::BOLD)
+                            .line_height(relative(0.9))
+                            .text_color(palette.ink)
+                            .child(if editing { "2" } else { "1" }),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .flex_1()
+                            .flex()
+                            .flex_col()
+                            .gap(px(1.))
+                            .child(
+                                div()
+                                    .text_size(theme::font(17.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .line_height(relative(1.25))
+                                    .text_color(palette.ink)
+                                    .child(if editing {
+                                        "编辑 Token"
+                                    } else {
+                                        "新增 Token"
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .text_size(theme::font(12.))
+                                    .text_color(palette.ink2)
+                                    .child("粘贴 GitHub Personal Access Token，保存后只留在本机。"),
+                            ),
+                    )
+                    .child(ikea::sku_text(palette, "DPAPI · 本机加密")),
+            )
+            .child(div().h(px(1.)).bg(ikea.ink))
+            .child(
+                div()
+                    .px(px(16.))
+                    .py(px(14.))
+                    .flex()
+                    .items_start()
+                    .gap(px(16.))
+                    .child(
+                        div()
+                            .w(px(220.))
+                            .flex_shrink_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(5.))
+                            .child(ikea_field_label(palette, "名称"))
+                            .child(
+                                widgets::input_face(
+                                    "token-name-field",
+                                    palette,
+                                    name_focused,
+                                    !name_empty,
+                                    name_empty.then_some(("名称", px(14.), px(14.))),
+                                    Input::new(&app.token_name_input)
+                                        .appearance(false)
+                                        .cleanable(true)
+                                        .h_full()
+                                        .pl(px(12.))
+                                        .text_size(theme::font(13.))
+                                        .aria_label("名称"),
+                                )
+                                .w_full(),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(5.))
+                            .child(ikea_field_label(palette, "Token"))
+                            .child(
+                                widgets::input_face(
+                                    "token-value-field",
+                                    palette,
+                                    token_focused,
+                                    !token_empty,
+                                    token_empty.then_some(("Token（ghp_…）", px(14.), px(34.))),
+                                    Input::new(&app.token_value_input)
+                                        .appearance(false)
+                                        .mask_toggle()
+                                        .cleanable(true)
+                                        .h_full()
+                                        .pl(px(12.))
+                                        .text_size(theme::font(13.))
+                                        .aria_label("Token"),
+                                )
+                                .w_full(),
+                            ),
+                    ),
+            )
+            .child(div().h(px(1.)).bg(ikea.ink))
+            .child(
+                div()
+                    .px(px(16.))
+                    .py(px(10.))
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .text_size(theme::font(12.))
+                            .line_height(relative(1.5))
+                            .text_color(palette.ink2)
+                            .child("建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。"),
+                    )
+                    .child(actions),
+            ),
+    );
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(ikea::eyebrow(palette, "凭据 · CREDENTIAL"))
+        .child(frame)
+        .into_any_element()
+}
+
+fn ikea_field_label(palette: &Palette, text: &'static str) -> Div {
+    div()
+        .text_size(theme::font(11.5))
+        .font_weight(FontWeight::BOLD)
+        .line_height(relative(1.3))
+        .text_color(palette.ink2)
+        .child(text)
+}
+
+/// IKEA 购物清单便签：顶部「清单」+ 日期，条目写在浅蓝横线（背景绘制，56px 行距）上，
+/// 前面是小圆点而不是勾选框；小铅笔斜放在纸的右下；清单撑满剩余高度。
+fn ikea_list_panel(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let count = app.vault.tokens.len();
+    let rows: AnyElement = if count == 0 {
+        div()
+            .h(px(150.))
+            .w_full()
+            .child(widgets::empty_state(
+                palette,
+                IconName::KeyRound,
+                "还没有保存任何 Token",
+                "在上方添加一个 Token，开始加载与同步仓库。",
+                None,
+            ))
+            .into_any_element()
+    } else {
+        div()
+            .flex()
+            .flex_col()
+            .children(
+                app.vault
+                    .tokens
+                    .iter()
+                    .enumerate()
+                    .map(|(index, token)| ikea_token_row(app, palette, token, index + 1, cx)),
+            )
+            .into_any_element()
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(ikea::eyebrow(palette, "已保存 · SAVED"))
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child(format!("{count} 项")),
+                ),
+        )
+        .child(ikea::frame(
+            palette,
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .child(ikea::ruled_lines(palette))
+                .child(
+                    div()
+                        .relative()
+                        .h(px(56.))
+                        .px(px(16.))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_size(theme::font(18.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(palette.ink)
+                                .child("清单"),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::font(12.))
+                                .text_color(palette.ink2)
+                                .child(ikea::today()),
+                        ),
+                )
+                .child(rows)
+                .child(
+                    div().relative().h(px(78.)).w_full().child(
+                        div()
+                            .absolute()
+                            .right(px(18.))
+                            .bottom(px(8.))
+                            .child(ikea::pencil(palette, 150., 54.)),
+                    ),
+                ),
+        ))
+        .into_any_element()
+}
+
+fn ikea_token_row(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    token: &gfs_vault::TokenEntry,
+    number: usize,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(ikea) = palette.ikea else {
+        return div().into_any_element();
+    };
+    let active = app.vault.active_id.as_deref() == Some(token.id.as_str());
+    let revealed = app.revealed_token.as_deref() == Some(token.id.as_str());
+    let shown = if revealed {
+        token.value.clone()
+    } else {
+        format::mask_token(&token.value)
+    };
+    let id = token.id.clone();
+    let id_edit = token.id.clone();
+    let id_delete = token.id.clone();
+    let id_reveal = token.id.clone();
+    div()
+        .relative()
+        .h(px(56.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .px(px(16.))
+        .pr(px(8.))
+        .when(active, |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .left(px(0.))
+                    .top(px(10.))
+                    .bottom(px(10.))
+                    .w(px(3.))
+                    .bg(ikea.blue),
+            )
+        })
+        .child(
+            div()
+                .size(px(6.))
+                .flex_shrink_0()
+                .rounded_full()
+                .bg(if active { ikea.blue } else { palette.ink }),
+        )
+        .child(
+            div()
+                .w(px(20.))
+                .flex_shrink_0()
+                .font_family(ikea::numeric())
+                .text_size(theme::font(11.))
+                .font_weight(FontWeight::BOLD)
+                .line_height(relative(1.))
+                .text_color(palette.ink3)
+                .child(format!("{number:02}")),
+        )
+        .child(
+            div()
+                .w(px(150.))
+                .flex_shrink_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::font(14.))
+                .font_weight(if active {
+                    FontWeight::BOLD
+                } else {
+                    FontWeight::NORMAL
+                })
+                .text_color(palette.ink)
+                .child(token.name.clone()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::font(12.))
+                .text_color(palette.ink3)
+                .child(shown),
+        )
+        .when(active, |this| {
+            this.child(
+                div()
+                    .flex_shrink_0()
+                    .px(px(8.))
+                    .h(px(22.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(999.))
+                    .bg(ikea.blue)
+                    .text_size(theme::font(10.5))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(palette.on_action)
+                    .child("当前"),
+            )
+        })
+        .when(!active, |this| {
+            this.child(
+                widgets::button(
+                    SharedString::from(format!("use-{id}")),
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .child("设为当前")
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx))),
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("reveal-{id_reveal}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    if revealed {
+                        IconName::EyeOff
+                    } else {
+                        IconName::Eye
+                    },
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip(if revealed {
+                    "隐藏 Token"
+                } else {
+                    "显示 Token"
+                }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.toggle_revealed_token(&id_reveal, cx);
+                })),
+                control,
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("edit-{id_edit}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    IconName::Pencil,
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip("编辑"))
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.edit_token(&id_edit, window, cx)),
+                ),
+                control,
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("delete-{id_delete}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    IconName::Trash,
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip("删除"))
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.open_delete_token(&id_delete, cx)),
+                ),
+                control,
+            )
+        })
+        .into_any_element()
+}
+
+fn remarkable_tokens_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let count = app.vault.tokens.len();
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(24.))
+                .pt(px(14.))
+                .child(widgets::page_header(
+                    palette,
+                    "TOKENS",
+                    "令牌",
+                    Some(count),
+                    "Token 使用当前 Windows 用户的 DPAPI 加密保存在本机",
+                    div(),
+                )),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(crate::ui::remarkable::COLUMN))
+                    .mx_auto()
+                    .px(px(24.))
+                    .pt(px(6.))
+                    .pb(px(28.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(26.))
+                    .child(remarkable_writing_page(app, palette, window, cx))
+                    .child(remarkable_token_list(app, palette, cx))
+                    .child(
+                        // 页脚紧跟列表，剩余空白留给页面底部 Paper（规范 §6 me / 版式）。
+                        div()
+                            .pt(px(2.))
+                            .text_size(theme::font(12.))
+                            .line_height(relative(1.6))
+                            .text_color(palette.ink2)
+                            .child("Token 仅以密文保存在 %APPDATA%\\github-fork-sync\\tokens.dat，所有请求只发送给 api.github.com。"),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// 书写页 Writing Page：一页横线纸，标题坐在第一条横线上，输入行无外框直接写在后续横线上
+/// （聚焦时该行横线被墨笔描重）；页右下角放一枚墨色小圆发送键。
+fn remarkable_writing_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let editing = app.editing_token.is_some();
+    let (name_empty, name_focused, token_empty, token_focused) = {
+        let name = app.token_name_input.read(cx);
+        let token = app.token_value_input.read(cx);
+        (
+            name.value().trim().is_empty(),
+            name.focus_handle(cx).is_focused(window),
+            token.value().trim().is_empty(),
+            token.focus_handle(cx).is_focused(window),
+        )
+    };
+    let gap = crate::ui::remarkable::RULE_GAP;
+    // 每行高严格等于横线间距 30px：标题行底在 40px，其后每行底部依次在 70/100/130/160px。
+    let row_h = gap;
+    let line_top: f32 = 10.;
+
+    let focus_ink = |focused: bool| {
+        div()
+            .absolute()
+            .left(px(52.))
+            .right(px(0.))
+            .bottom(px(1.))
+            .h(px(5.))
+            .when(focused, |this| {
+                this.child(crate::ui::remarkable::ink_underline(palette))
+            })
+            .into_any_element()
+    };
+    let name_line = div()
+        .relative()
+        .h(px(row_h))
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .w(px(48.))
+                .flex_shrink_0()
+                .text_size(theme::font(12.5))
+                .text_color(palette.ink2)
+                .child("名称"),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .h_full()
+                .flex()
+                .items_center()
+                .child(
+                    Input::new(&app.token_name_input)
+                        .appearance(false)
+                        .cleanable(true)
+                        .h_full()
+                        .text_size(theme::font(13.))
+                        .aria_label("名称"),
+                ),
+        )
+        .when(name_empty, |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .left(px(54.))
+                    .top_0()
+                    .bottom_0()
+                    .flex()
+                    .items_center()
+                    .text_size(theme::font(12.5))
+                    .text_color(palette.ink3)
+                    .child("写下一个便于辨认的名称"),
+            )
+        })
+        .child(focus_ink(name_focused));
+
+    let token_line = div()
+        .relative()
+        .h(px(row_h))
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .w(px(48.))
+                .flex_shrink_0()
+                .text_size(theme::font(12.5))
+                .text_color(palette.ink2)
+                .child("Token"),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .h_full()
+                .flex()
+                .items_center()
+                .child(
+                    Input::new(&app.token_value_input)
+                        .appearance(false)
+                        .mask_toggle()
+                        .cleanable(true)
+                        .h_full()
+                        .text_size(theme::font(13.))
+                        .aria_label("Token"),
+                ),
+        )
+        .when(token_empty, |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .left(px(54.))
+                    .top_0()
+                    .bottom_0()
+                    .flex()
+                    .items_center()
+                    .text_size(theme::font(12.5))
+                    .text_color(palette.ink3)
+                    .child("粘贴 Token（ghp_…）"),
+            )
+        })
+        .child(focus_ink(token_focused));
+
+    let save_circle = crate::ui::remarkable::ink_circle_button("save-token", palette)
+        .tooltip(widgets::text_tooltip(if editing {
+            "保存修改"
+        } else {
+            "保存 Token"
+        }))
+        .on_click(cx.listener(|this, _, window, cx| this.save_token(window, cx)))
+        .child(
+            Icon::new(IconName::Check)
+                .size(px(15.))
+                .text_color(palette.on_action),
+        );
+
+    let inner = div()
+        .px(px(20.))
+        .pt(px(line_top))
+        .pb(px(12.))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .h(px(row_h))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .font_family(crate::ui::remarkable::serif_cjk())
+                        .text_size(theme::font(16.))
+                        .font_weight(FontWeight::NORMAL)
+                        .line_height(relative(1.2))
+                        .text_color(palette.ink)
+                        .child(if editing { "编辑 Token" } else { "新增 Token" }),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(11.5))
+                        .text_color(palette.ink3)
+                        .child("DPAPI 本机加密"),
+                ),
+        )
+        .child(name_line)
+        .child(token_line)
+        .child(
+            div()
+                .h(px(row_h))
+                .flex()
+                .items_center()
+                .text_size(theme::font(11.5))
+                .text_color(palette.ink3)
+                .child("建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。"),
+        )
+        .child(
+            div()
+                .h(px(row_h))
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(px(8.))
+                .when(editing, |this| {
+                    this.child(
+                        widgets::button("cancel-token-edit", palette, widgets::Tone::Secondary)
+                            .h(px(28.))
+                            .child("取消")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.cancel_edit_token(window, cx)
+                            })),
+                    )
+                })
+                .child(save_circle),
+        );
+
+    crate::ui::remarkable::paper_sheet(
+        palette,
+        crate::ui::remarkable::Template::Ruled {
+            gap: row_h,
+            // 30px 行内垂直居中的 13px 字基线约在行顶下 20.5px，横线画在行顶下 23px 使字坐在线上。
+            start_y: line_top + 23.,
+        },
+        inner,
+    )
+    .into_any_element()
+}
+
+/// 已保存 Token 的编号纸签列表：Garamond Italic 斜体编号 + 名称 + 非等宽掩码；
+/// 当前项用「当前」墨字与手绘小墨线标出，不使用彩色或胶囊。
+fn remarkable_token_list(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let count = app.vault.tokens.len();
+    let body: AnyElement =
+        if count == 0 {
+            div()
+                .h(px(180.))
+                .w_full()
+                .child(widgets::empty_state(
+                    palette,
+                    IconName::KeyRound,
+                    "还没有保存任何 Token",
+                    "在上方横线纸上写一个名称与 Token，保存后开始加载仓库。",
+                    None,
+                ))
+                .into_any_element()
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .children(
+                    app.vault.tokens.iter().enumerate().map(|(index, token)| {
+                        remarkable_token_row(app, palette, token, index + 1, cx)
+                    }),
+                )
+                .into_any_element()
+        };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(theme::font(14.))
+                        .text_color(palette.ink)
+                        .child("已保存的 Token"),
+                )
+                .child(
+                    div()
+                        .font_family(crate::ui::remarkable::serif())
+                        .text_size(theme::font(14.))
+                        .text_color(palette.ink2)
+                        .child(format!("{count} 项")),
+                ),
+        )
+        .child(crate::ui::remarkable::hairline(palette))
+        .child(body)
+        .into_any_element()
+}
+
+fn remarkable_token_row(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    token: &gfs_vault::TokenEntry,
+    number: usize,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let active = app.vault.active_id.as_deref() == Some(token.id.as_str());
+    let revealed = app.revealed_token.as_deref() == Some(token.id.as_str());
+    let shown = if revealed {
+        token.value.clone()
+    } else {
+        format::mask_token(&token.value)
+    };
+    let id = token.id.clone();
+    let id_edit = token.id.clone();
+    let id_delete = token.id.clone();
+    let id_reveal = token.id.clone();
+    div()
+        .relative()
+        .px(px(4.))
+        .h(px(56.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .border_b_1()
+        .border_color(palette.hairline)
+        .child(
+            div()
+                .w(px(26.))
+                .flex_shrink_0()
+                .child(crate::ui::remarkable::serif_italic(
+                    16.,
+                    palette.ink2,
+                    format!("{number:02}"),
+                )),
+        )
+        .child(
+            div()
+                .w(px(150.))
+                .flex_shrink_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::font(14.))
+                .font_weight(FontWeight::NORMAL)
+                .text_color(palette.ink)
+                .child(token.name.clone()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .font_family(theme::sans())
+                .text_size(theme::font(12.5))
+                .text_color(if revealed { palette.ink2 } else { palette.ink3 })
+                .child(shown),
+        )
+        .when(active, |this| {
+            this.child(
+                div()
+                    .w(px(32.))
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_size(theme::font(12.))
+                            .text_color(palette.ink)
+                            .child("当前"),
+                    )
+                    .child(
+                        div()
+                            .w(px(22.))
+                            .mt(px(-1.))
+                            .h(px(4.))
+                            .child(crate::ui::remarkable::ink_underline(palette)),
+                    ),
+            )
+        })
+        .when(!active, |this| {
+            this.child(
+                widgets::button(
+                    SharedString::from(format!("use-{id}")),
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .child("设为当前")
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx))),
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("reveal-{id_reveal}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    if revealed {
+                        IconName::EyeOff
+                    } else {
+                        IconName::Eye
+                    },
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip(if revealed {
+                    "隐藏 Token"
+                } else {
+                    "显示 Token"
+                }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.toggle_revealed_token(&id_reveal, cx);
+                })),
+                control,
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("edit-{id_edit}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    IconName::Pencil,
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip("编辑"))
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.edit_token(&id_edit, window, cx)),
+                ),
+                control,
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("delete-{id_delete}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    IconName::Trash,
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip("删除"))
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.open_delete_token(&id_delete, cx)),
+                ),
+                control,
+            )
+        })
+        .into_any_element()
+}
+
 fn nomos_page(
     app: &ForkSyncApp,
     palette: &Palette,
@@ -1467,6 +2474,426 @@ fn feishu_token_row(
 
 /// TE 令牌页：白页 + 20px 边距、880px 居中列；`((01))` 输入面板（机身灰输入框、
 /// 灰键取消、橙色保存键）、`((02))` 已保存规格表（当前项机身灰行 + 6pt 橙色 LED）。
+/// Playdate 令牌页：机身上大号中文页名 → 一块反射屏（反白状态条 → 添加 / 编辑令牌的
+/// 屏内输入行与 Ⓐ 保存键 → 抖动分隔 → 已保存令牌系统菜单列表与密文说明）→ 屏下 Ⓐ / Ⓑ 键位提示。
+fn playdate_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let editing = app.editing_token.is_some();
+    let count = app.vault.tokens.len();
+    let (name_empty, name_focused, token_empty, token_focused) = {
+        let name = app.token_name_input.read(cx);
+        let token = app.token_value_input.read(cx);
+        (
+            name.value().trim().is_empty(),
+            name.focus_handle(cx).is_focused(window),
+            token.value().trim().is_empty(),
+            token.focus_handle(cx).is_focused(window),
+        )
+    };
+    let field_label = |text: &'static str| {
+        div()
+            .text_size(theme::font(11.5))
+            .font_weight(FontWeight::SEMIBOLD)
+            .line_height(relative(1.2))
+            .text_color(pd.pixel)
+            .child(text)
+    };
+    let save_label = if editing {
+        "保存修改"
+    } else {
+        "保存令牌"
+    };
+
+    let rows: Vec<AnyElement> = app
+        .vault
+        .tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let active = app.vault.active_id.as_deref() == Some(token.id.as_str());
+            let revealed = app.revealed_token.as_deref() == Some(token.id.as_str());
+            let shown = if revealed {
+                token.value.clone()
+            } else {
+                format::mask_token(&token.value)
+            };
+            let fg = if active { pd.screen } else { pd.pixel };
+            let id = token.id.clone();
+            let id_edit = token.id.clone();
+            let id_delete = token.id.clone();
+            let id_reveal = token.id.clone();
+            let mut row = div()
+                .min_h(px(46.))
+                .rounded(px(4.))
+                .px(px(10.))
+                .py(px(4.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .when(active, |this| this.bg(pd.pixel))
+                .child(
+                    div()
+                        .w(px(20.))
+                        .flex_shrink_0()
+                        .text_size(theme::font(10.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(fg)
+                        .child(format!("{:02}", index + 1)),
+                )
+                .child(
+                    div()
+                        .size(px(24.))
+                        .flex_shrink_0()
+                        .rounded(px(3.))
+                        .border_2()
+                        .border_color(fg)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(Icon::new(IconName::KeyRound).size(px(13.)).text_color(fg)),
+                )
+                .child(
+                    div()
+                        .w(px(130.))
+                        .flex_shrink_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(theme::font(13.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(fg)
+                        .child(token.name.clone()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(fg)
+                        .child(shown),
+                );
+            if active {
+                row = row.child(
+                    div()
+                        .flex_shrink_0()
+                        .text_size(theme::font(11.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(fg)
+                        .child("当前"),
+                );
+            } else {
+                row = row.child(
+                    crate::ui::playdate::screen_button(
+                        SharedString::from(format!("use-{id}")),
+                        pd,
+                        "设为当前",
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx))),
+                );
+            }
+            let button = |id: SharedString, label: &'static str| {
+                if active {
+                    crate::ui::playdate::screen_button_alt(id, pd, label)
+                } else {
+                    crate::ui::playdate::screen_button(id, pd, label)
+                }
+            };
+            row.child(
+                button(
+                    SharedString::from(format!("reveal-{id_reveal}")),
+                    if revealed { "隐藏" } else { "显示" },
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.toggle_revealed_token(&id_reveal, cx);
+                })),
+            )
+            .child(
+                button(SharedString::from(format!("edit-{id_edit}")), "编辑").on_click(
+                    cx.listener(move |this, _, window, cx| this.edit_token(&id_edit, window, cx)),
+                ),
+            )
+            .child(
+                button(SharedString::from(format!("delete-{id_delete}")), "删除").on_click(
+                    cx.listener(move |this, _, _, cx| this.open_delete_token(&id_delete, cx)),
+                ),
+            )
+            .into_any_element()
+        })
+        .collect();
+
+    let list_body: AnyElement = if count == 0 {
+        div()
+            .h(px(168.))
+            .w_full()
+            .child(widgets::empty_state(
+                palette,
+                IconName::KeyRound,
+                "还没有保存任何令牌",
+                "在上方添加一个 Token，开始加载与同步仓库。",
+                None,
+            ))
+            .into_any_element()
+    } else {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .children(rows)
+            .into_any_element()
+    };
+
+    let screen_content = div()
+        .flex()
+        .flex_col()
+        .child(crate::ui::playdate::inverted_bar(
+            pd,
+            if editing {
+                "01 · 编辑令牌"
+            } else {
+                "01 · 添加令牌"
+            },
+            crate::ui::playdate::pixel_text("DPAPI", 2., pd.screen),
+        ))
+        .child(
+            div()
+                .px(px(14.))
+                .pt(px(12.))
+                .pb(px(12.))
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap(px(12.))
+                        .child(
+                            div()
+                                .w(px(220.))
+                                .flex_shrink_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(5.))
+                                .child(field_label("名称"))
+                                .child(
+                                    widgets::input_face(
+                                        "token-name-field",
+                                        palette,
+                                        name_focused,
+                                        !name_empty,
+                                        name_empty.then_some(("名称", px(10.), px(10.))),
+                                        Input::new(&app.token_name_input)
+                                            .appearance(false)
+                                            .cleanable(true)
+                                            .h_full()
+                                            .pl(px(10.))
+                                            .text_size(theme::font(13.))
+                                            .aria_label("名称"),
+                                    )
+                                    .w_full(),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(5.))
+                                .child(field_label("TOKEN"))
+                                .child(
+                                    widgets::input_face(
+                                        "token-value-field",
+                                        palette,
+                                        token_focused,
+                                        !token_empty,
+                                        token_empty.then_some(("token（ghp_…）", px(10.), px(34.))),
+                                        Input::new(&app.token_value_input)
+                                            .appearance(false)
+                                            .mask_toggle()
+                                            .cleanable(true)
+                                            .h_full()
+                                            .pl(px(10.))
+                                            .text_size(theme::font(13.))
+                                            .aria_label("Token"),
+                                    )
+                                    .w_full(),
+                                ),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .text_size(theme::font(11.5))
+                                .line_height(relative(1.45))
+                                .text_color(pd.pixel)
+                                .child(
+                                    "建议使用仅授予 repo、workflow 权限的 fine-grained 或 classic token。",
+                                ),
+                        )
+                        .when(editing, |this| {
+                            this.child(
+                                crate::ui::playdate::screen_button_outline(
+                                    "cancel-token-edit",
+                                    pd,
+                                    "取消",
+                                )
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.cancel_edit_token(window, cx)
+                                })),
+                            )
+                        })
+                        .child(
+                            crate::ui::playdate::screen_button("save-token", pd, save_label)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.save_token(window, cx)
+                                })),
+                        ),
+                ),
+        )
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(
+            div()
+                .px(px(14.))
+                .pt(px(12.))
+                .pb(px(12.))
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            div()
+                                .text_size(theme::font(11.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pd.pixel)
+                                .child("02 · 已保存令牌"),
+                        )
+                        .child(div().flex_1())
+                        .child(crate::ui::playdate::pixel_text(
+                            count.to_string(),
+                            2.,
+                            pd.pixel,
+                        )),
+                )
+                .child(list_body),
+        )
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(
+            div()
+                .px(px(14.))
+                .pt(px(10.))
+                .pb(px(12.))
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .text_size(theme::font(11.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pd.pixel)
+                        .child("03 · 建议"),
+                )
+                .children(
+                    [
+                        "使用仅授予 repo、workflow 权限的 fine-grained 或 classic token",
+                        "仅以 DPAPI 密文保存在本机 %APPDATA%\\github-fork-sync\\tokens.dat",
+                        "所有请求只发送给 api.github.com",
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, text)| {
+                        div()
+                            .min_h(px(28.))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .text_size(theme::font(11.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(pd.pixel)
+                                    .child(format!("{:02}", index + 1)),
+                            )
+                            .child(
+                                div()
+                                    .min_w(px(0.))
+                                    .text_size(theme::font(11.5))
+                                    .line_height(relative(1.4))
+                                    .text_color(pd.pixel)
+                                    .child(text),
+                            )
+                    }),
+                ),
+        );
+
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .px(px(20.))
+        .pt(px(14.))
+        .child(widgets::page_header(
+            palette,
+            "TOKENS",
+            "令牌",
+            Some(count),
+            "Token 使用当前 Windows 用户的 DPAPI 加密保存在本机",
+            div(),
+        ))
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(880.))
+                    .mx_auto()
+                    .pt(px(12.))
+                    .pb(px(24.))
+                    .pr(px(6.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.))
+                    .child(crate::ui::playdate::screen(palette, screen_content))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(18.))
+                            .pt(px(2.))
+                            .child(crate::ui::playdate::ab_hint(palette, 'A', save_label))
+                            .when(editing, |this| {
+                                this.child(crate::ui::playdate::ab_hint(palette, 'B', "取消编辑"))
+                            })
+                            .child(div().flex_1())
+                            .child(crate::ui::playdate::pixel_text("TOKEN", 2., pd.ink)),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
 fn teenage_page(
     app: &ForkSyncApp,
     palette: &Palette,

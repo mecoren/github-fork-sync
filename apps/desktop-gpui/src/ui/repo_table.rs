@@ -319,7 +319,97 @@ impl TableDelegate for RepoDelegate {
             .unwrap_or((false, false));
         let framework = palette.framework.is_some();
         let figma = palette.figma.is_some();
-        let content = if palette.nomos.is_some() {
+        if let Some(pd) = palette.playdate {
+            // Playdate 屏内表头：像素黑 Semibold 列名，激活列带像素箭头。
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(11.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pd.pixel)
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(crate::ui::playdate::pixel_text(
+                            if descending { "↓" } else { "↑" },
+                            2.,
+                            pd.pixel,
+                        ))
+                    }),
+            );
+            return col.into_any_element();
+        }
+        let content = if palette.ikea.is_some() {
+            // IKEA 货架牌表头：11 Bold 粗体墨三列名，激活列转墨并带动作蓝小箭头。
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(3.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(11.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(if active { palette.ink } else { palette.ink3 })
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(11.))
+                            .text_color(palette.ikea.map_or(palette.accent, |skin| skin.blue)),
+                        )
+                    }),
+            );
+            col
+        } else if let Some(rm) = palette.remarkable {
+            // 纸墨表头：12px 句子式小字，未选 Graphite、激活列墨色 + 墨色排序箭头。
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(3.))
+                    .whitespace_nowrap()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::NORMAL)
+                    .text_color(if active { rm.ink } else { rm.graphite })
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(11.))
+                            .text_color(rm.ink),
+                        )
+                    }),
+            );
+            col
+        } else if palette.nomos.is_some() {
             // Nomos 规格表表头：11 Medium 石墨灰列名，激活列转墨并带蓝钢小箭头。
             let mut col = div()
                 .w_full()
@@ -655,6 +745,11 @@ impl TableDelegate for RepoDelegate {
         let teenage = teenage_skin.is_some();
         let nomos_skin = palette.nomos;
         let nomos = nomos_skin.is_some();
+        let ikea_skin = palette.ikea;
+        let ikea = ikea_skin.is_some();
+        let remarkable_skin = palette.remarkable;
+        let playdate_skin = palette.playdate;
+        let playdate = playdate_skin.is_some();
         let feishu = feishu_skin.is_some();
         div()
             .id(SharedString::from(cells.row_id.clone()))
@@ -663,6 +758,10 @@ impl TableDelegate for RepoDelegate {
             .when(nomos, |this| {
                 this.border_b_1()
                     .border_color(nomos_skin.map_or(palette.hairline, |skin| skin.rule_soft))
+            })
+            .when(remarkable_skin.is_some(), |this| {
+                this.border_b_1()
+                    .border_color(remarkable_skin.map_or(palette.hairline, |skin| skin.rule))
             })
             .when(teenage, |this| {
                 this.border_b_1()
@@ -675,15 +774,36 @@ impl TableDelegate for RepoDelegate {
                 this.border_b_1()
                     .border_color(feishu_skin.map_or(palette.hairline, |skin| skin.line_soft))
             })
+            .when(ikea, |this| {
+                this.border_b_1()
+                    .border_color(ikea_skin.map_or(palette.hairline, |skin| skin.line))
+            })
             .text_color(
-                if figma || framework_skin.is_some() || feishu || teenage || nomos {
+                if figma
+                    || framework_skin.is_some()
+                    || feishu
+                    || teenage
+                    || nomos
+                    || ikea
+                    || remarkable_skin.is_some()
+                {
                     palette.ink
                 } else {
                     palette.ink2
                 },
             )
             .when(detail_selected, |this| {
-                if nomos {
+                if playdate {
+                    // Playdate：选中行整条翻成像素黑反白条（银灰字），每屏最多一个反白选中。
+                    this.bg(playdate_skin.map_or(palette.ink, |skin| skin.pixel))
+                        .text_color(playdate_skin.map_or(palette.canvas, |skin| skin.screen))
+                } else if let Some(skin) = remarkable_skin {
+                    // 抽出来放在最上面的一页纸：Sheet 纸色 + 左侧墨线，不铺彩色选中底。
+                    this.bg(skin.sheet).text_color(palette.ink)
+                } else if let Some(skin) = ikea_skin {
+                    // IKEA 货架行：浅灰货架底 + 粗体墨字。
+                    this.bg(skin.shelf).text_color(palette.ink)
+                } else if nomos {
                     // 页面就是表盘：选中行不铺底色，只由左侧短蓝针指出。
                     this.text_color(palette.ink)
                 } else if let Some(skin) = teenage_skin {
@@ -700,7 +820,13 @@ impl TableDelegate for RepoDelegate {
                 }
             })
             .when(!detail_selected && sync_selected, |this| {
-                if nomos {
+                if remarkable_skin.is_some() {
+                    this.bg(palette.hover)
+                } else if playdate {
+                    this
+                } else if ikea {
+                    this.bg(ikea_skin.map_or(palette.hover, |skin| skin.shelf))
+                } else if nomos {
                     this
                 } else if teenage {
                     this.bg(palette.hover)
@@ -712,8 +838,48 @@ impl TableDelegate for RepoDelegate {
                     }
                 }
             })
+            .when(playdate && !detail_selected, |this| {
+                // Playdate：行间 25% 点阵抖动分隔（2pt 高）。
+                this.child(
+                    div()
+                        .absolute()
+                        .left(px(8.))
+                        .right(px(8.))
+                        .bottom_0()
+                        .h(px(2.))
+                        .child(crate::ui::playdate::dither_canvas(
+                            playdate_skin.map_or(palette.ink, |skin| skin.pixel),
+                            crate::ui::playdate::Dither::Quarter,
+                            2.,
+                        )),
+                )
+            })
             .when(detail_selected, |this| {
-                if let Some(skin) = nomos_skin {
+                if let Some(skin) = remarkable_skin {
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(px(0.))
+                            .top(px(14.))
+                            .bottom(px(14.))
+                            .w(px(2.))
+                            .bg(skin.ink),
+                    )
+                } else if playdate {
+                    // Playdate：选中行本身就是反白条（像素黑底 + 银灰字），不再画额外标记。
+                    this
+                } else if let Some(skin) = ikea_skin {
+                    // IKEA：当前行左侧 3pt 动作蓝短针（数据高亮）。
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(px(0.))
+                            .top(px(8.))
+                            .bottom(px(8.))
+                            .w(px(3.))
+                            .bg(skin.blue),
+                    )
+                } else if let Some(skin) = nomos_skin {
                     // Nomos：当前行只由左侧 2pt × 20 的蓝钢短针指出。
                     this.child(
                         div()
@@ -818,6 +984,13 @@ impl TableDelegate for RepoDelegate {
             .get(col_ix)
             .map(|column| column.key.clone())
             .unwrap_or_default();
+        let playdate_row = palette.playdate.map(|pd| {
+            let selected = self
+                .owner
+                .upgrade()
+                .is_some_and(|app| app.read(cx).detail_id == Some(cells.id));
+            (pd, selected)
+        });
         let content = match key.as_str() {
             "select" => {
                 let selected = self
@@ -856,7 +1029,13 @@ impl TableDelegate for RepoDelegate {
                     .map(|status| status.behind)
                     .max()
                     .unwrap_or(0);
-                status_cell(cells, &palette, behind, max_behind)
+                status_cell(
+                    cells,
+                    &palette,
+                    behind,
+                    max_behind,
+                    playdate_row.is_some_and(|(_, selected)| selected),
+                )
             }
             "updated" => div()
                 .size_full()
@@ -868,30 +1047,48 @@ impl TableDelegate for RepoDelegate {
                         || palette.feishu.is_some()
                         || palette.teenage.is_some()
                         || palette.nomos.is_some()
+                        || palette.ikea.is_some()
+                        || palette.remarkable.is_some()
                     {
                         12.5
                     } else {
                         12.
                     },
                 ))
-                .text_color(
-                    if palette.figma.is_some()
-                        || palette.framework.is_some()
-                        || palette.feishu.is_some()
-                        || palette.teenage.is_some()
-                        || palette.nomos.is_some()
-                    {
-                        palette.ink2
-                    } else {
-                        palette.ink3
-                    },
-                )
+                .text_color(if let Some((pd, selected)) = playdate_row {
+                    if selected { pd.screen } else { pd.pixel }
+                } else if palette.figma.is_some()
+                    || palette.framework.is_some()
+                    || palette.feishu.is_some()
+                    || palette.teenage.is_some()
+                    || palette.nomos.is_some()
+                    || palette.ikea.is_some()
+                    || palette.remarkable.is_some()
+                {
+                    palette.ink2
+                } else {
+                    palette.ink3
+                })
                 .child(SharedString::from(cells.updated.clone()))
                 .into_any_element(),
             "description" => {
                 let (text, color) = match &cells.description {
-                    Some(text) => (SharedString::from(text.clone()), palette.ink2),
-                    None => (SharedString::from("—"), palette.ink3),
+                    Some(text) => (
+                        SharedString::from(text.clone()),
+                        if let Some((pd, selected)) = playdate_row {
+                            if selected { pd.screen } else { pd.pixel }
+                        } else {
+                            palette.ink2
+                        },
+                    ),
+                    None => (
+                        SharedString::from("—"),
+                        if let Some((pd, selected)) = playdate_row {
+                            if selected { pd.screen } else { pd.pixel }
+                        } else {
+                            palette.ink3
+                        },
+                    ),
                 };
                 div()
                     .min_w_0()
@@ -903,6 +1100,8 @@ impl TableDelegate for RepoDelegate {
                             || palette.feishu.is_some()
                             || palette.teenage.is_some()
                             || palette.nomos.is_some()
+                            || palette.ikea.is_some()
+                            || palette.remarkable.is_some()
                         {
                             13.
                         } else {
@@ -913,7 +1112,12 @@ impl TableDelegate for RepoDelegate {
                     .child(text)
                     .into_any_element()
             }
-            "homepage" => homepage_cell(cells, &palette, &self.owner),
+            "homepage" => homepage_cell(
+                cells,
+                &palette,
+                &self.owner,
+                playdate_row.is_some_and(|(_, selected)| selected),
+            ),
             _ => div().into_any_element(),
         };
         // 记住右键按下的列：行菜单据此提供“复制当前列”。
@@ -953,6 +1157,72 @@ impl TableDelegate for RepoDelegate {
 fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
     let active = checked || indeterminate;
     let clear = palette.canvas.opacity(0.);
+    if let Some(pd) = palette.playdate {
+        // Playdate 像素勾选框：2pt 像素黑方框（圆角 2）；选中填像素黑 + 像素勾；部分为短横。
+        const CHECK: [&str; 5] = ["....#", "...##", "#.##.", "###..", ".#..."];
+        return div()
+            .w(px(16.))
+            .h(px(16.))
+            .rounded(px(2.))
+            .border_2()
+            .border_color(pd.pixel)
+            .bg(if active { pd.pixel } else { pd.screen })
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(checked, |this| {
+                this.child(crate::ui::playdate::pixel_art(&CHECK, 2., pd.screen))
+            })
+            .when(!checked && indeterminate, |this| {
+                this.child(div().w(px(8.)).h(px(2.)).bg(pd.screen))
+            });
+    }
+    if palette.remarkable.is_some() {
+        // 参考图方框勾选：纸上空心方框（选中加深墨框）+ 一笔墨色对勾，不铺实心色块（暗色也不刺眼）。
+        return div()
+            .w(px(15.))
+            .h(px(15.))
+            .rounded(px(palette.shape.checkbox_radius))
+            .border_1()
+            .border_color(if active { palette.ink } else { palette.hairline_strong })
+            .bg(clear)
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(checked, |this| {
+                this.child(
+                    Icon::new(IconName::Check)
+                        .size(px(11.))
+                        .text_color(palette.ink),
+                )
+            })
+            .when(!checked && indeterminate, |this| {
+                this.child(div().w(px(7.)).h(px(1.5)).bg(palette.ink))
+            });
+    }
+    if let Some(ikea) = palette.ikea {
+        // IKEA：直角小方框（0 圆角）+ 1.5pt 墨线，选中翻成印刷黑与白勾。
+        return div()
+            .w(px(16.))
+            .h(px(16.))
+            .rounded(px(0.))
+            .border(px(1.5))
+            .border_color(ikea.ink)
+            .bg(if active { ikea.ink } else { palette.surface1 })
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(checked, |this| {
+                this.child(
+                    Icon::new(IconName::Check)
+                        .size(px(10.))
+                        .text_color(palette.surface1),
+                )
+            })
+            .when(!checked && indeterminate, |this| {
+                this.child(div().w(px(7.)).h(px(1.5)).bg(palette.surface1))
+            });
+    }
     if let Some(nomos) = palette.nomos {
         // Nomos：1px 直角小方框，选中翻成印刷黑（蓝只留给指针）。
         return div()
@@ -1055,6 +1325,209 @@ fn select_all_checkbox(
 }
 
 fn name_cell(cells: &RowCells, palette: &Palette, selected: bool, number: usize) -> AnyElement {
+    if let Some(pd) = palette.playdate {
+        // Playdate 系统菜单式列表行：像素名次 + 抖动像素小图标 + 仓库名 / owner。
+        const MINI: [&str; 7] = [
+            "#######", "#.....#", "#.##..#", "#.#...#", "#.###.#", "#.....#", "#######",
+        ];
+        let fg = if selected { pd.screen } else { pd.pixel };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(9.))
+            .child(
+                div()
+                    .w(px(22.))
+                    .flex_shrink_0()
+                    .text_size(theme::font(10.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .line_height(relative(1.))
+                    .text_color(fg)
+                    .child(format!("{number:02}")),
+            )
+            .child(
+                div()
+                    .size(px(24.))
+                    .flex_shrink_0()
+                    .rounded(px(3.))
+                    .border_2()
+                    .border_color(fg)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(crate::ui::playdate::pixel_art(&MINI, 2., fg)),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(13.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .line_height(relative(1.2))
+                            .text_color(fg)
+                            .child(SharedString::from(cells.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(11.))
+                            .font_weight(FontWeight::NORMAL)
+                            .line_height(relative(1.2))
+                            .text_color(fg)
+                            .child(SharedString::from(cells.owner.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
+    if let Some(rm) = palette.remarkable {
+        // Page Row 页缩略图行：3:4 小纸页（28×38，墨线小图不画圈）+ 仓库名与类型小图标 + Graphite 两行小字。
+        // 缩略图墨线只按真实状态种类定趋势、按仓库 id 定笔形，不在小图上标数值。
+        let level = match cells.status_kind {
+            StatusKind::Behind => 6,
+            StatusKind::Problem => 9,
+            StatusKind::Ahead => 2,
+            _ => 0,
+        };
+        let icon = if cells.fork {
+            IconName::GitFork
+        } else {
+            IconName::Book
+        };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .child(crate::ui::remarkable::page_thumb(
+                palette,
+                28.,
+                38.,
+                level,
+                if cells.status_kind == StatusKind::Ahead {
+                    3
+                } else {
+                    0
+                },
+                cells.id,
+            ))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .overflow_hidden()
+                            .child(
+                                div()
+                                    .min_w(px(0.))
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(theme::font(14.))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_color(if selected { rm.ink } else { palette.ink })
+                                    .child(SharedString::from(cells.name.clone())),
+                            )
+                            .child(
+                                Icon::new(icon)
+                                    .size(px(12.))
+                                    .flex_shrink_0()
+                                    .text_color(rm.graphite),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(12.))
+                            .line_height(relative(1.3))
+                            .text_color(rm.graphite)
+                            .child(format!(
+                                "{} · {}",
+                                cells.owner,
+                                if cells.fork { "Fork" } else { "源仓" }
+                            )),
+                    ),
+            )
+            .into_any_element();
+    }
+    if let Some(ikea) = palette.ikea {
+        // IKEA 吊牌行：左侧 44px 货架浅灰方底 + 图标，右侧大写粗体品名 + owner 小字。
+        let icon = if cells.fork {
+            IconName::GitFork
+        } else {
+            IconName::Book
+        };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .child(
+                div()
+                    .size(px(44.))
+                    .flex_shrink_0()
+                    .rounded(px(0.))
+                    .bg(ikea.shelf)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(Icon::new(icon).size(px(22.)).text_color(palette.ink)),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(14.))
+                            .font_weight(FontWeight::BOLD)
+                            .line_height(relative(1.2))
+                            .text_color(palette.ink)
+                            .child(SharedString::from(cells.name.to_uppercase())),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(11.5))
+                            .line_height(relative(1.25))
+                            .text_color(palette.ink2)
+                            .child(SharedString::from(cells.owner.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
     if palette.nomos.is_some() {
         // Nomos 编号列表：窄衬线序号 + 线性图标 + 细体仓库名 + 石墨灰 owner。
         let icon = if cells.fork {
@@ -1388,7 +1861,128 @@ fn name_cell(cells: &RowCells, palette: &Palette, selected: bool, number: usize)
         .into_any_element()
 }
 
-fn status_cell(cells: &RowCells, palette: &Palette, behind: u32, max_behind: u32) -> AnyElement {
+fn status_cell(
+    cells: &RowCells,
+    palette: &Palette,
+    behind: u32,
+    max_behind: u32,
+    selected: bool,
+) -> AnyElement {
+    if let Some(pd) = palette.playdate {
+        // Playdate：像素状态符号 + 状态字 + 落后提交数像素字（全屏只有两色）。
+        let fg = if selected { pd.screen } else { pd.pixel };
+        let mark = match cells.status_kind {
+            StatusKind::Behind => "↓",
+            StatusKind::Ahead => "↑",
+            StatusKind::Latest | StatusKind::Synced => "·",
+            StatusKind::Problem => "!",
+            StatusKind::Checking | StatusKind::Unknown => "?",
+        };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap(px(7.))
+            .child(crate::ui::playdate::pixel_text(mark, 2., fg))
+            .child(
+                div()
+                    .whitespace_nowrap()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(fg)
+                    .child(SharedString::from(cells.status_text.clone())),
+            )
+            .when(behind > 0, |this| {
+                this.child(crate::ui::playdate::pixel_text(
+                    format!("×{behind}"),
+                    2.,
+                    fg,
+                ))
+            })
+            .into_any_element();
+    }
+    if palette.remarkable.is_some() {
+        // 单色状态符号 + 灰阶状态文字，不使用彩色胶囊与彩点。
+        let color = match cells.status_kind {
+            StatusKind::Behind | StatusKind::Problem => palette.ink,
+            StatusKind::Latest | StatusKind::Synced | StatusKind::Ahead => palette.ink2,
+            _ => palette.ink3,
+        };
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap(px(6.))
+            .text_size(theme::font(12.5))
+            .font_weight(FontWeight::NORMAL)
+            .text_color(color)
+            .child(widgets::status_symbol(
+                palette,
+                cells.status_kind,
+                behind,
+                12.,
+            ))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(SharedString::from(cells.status_text.clone())),
+            )
+            .into_any_element();
+    }
+    if let Some(ikea) = palette.ikea {
+        // IKEA 状态列：落后 / 异常用「新品」红小字，其余墨色；右侧粗体状态文字。
+        let hot = matches!(cells.status_kind, StatusKind::Behind | StatusKind::Problem);
+        let color = if hot { palette.urgent } else { palette.ink };
+        return div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_end()
+            .justify_center()
+            .gap(px(1.))
+            .when(behind > 0, |this| {
+                this.child(
+                    div()
+                        .text_size(theme::font(10.))
+                        .font_weight(FontWeight::BOLD)
+                        .line_height(relative(1.1))
+                        .text_color(ikea.new)
+                        .child("需同步"),
+                )
+            })
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(5.))
+                    .text_size(theme::font(12.5))
+                    .font_weight(FontWeight::BOLD)
+                    .line_height(relative(1.25))
+                    .text_color(color)
+                    .child(widgets::status_symbol(
+                        palette,
+                        cells.status_kind,
+                        behind,
+                        12.,
+                    ))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(SharedString::from(cells.status_text.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
     if palette.teenage.is_some() {
         // TE 状态列：6pt 编码器色点 + 细字状态 + 最右 24pt 旋钮读数（指针按 log(落后提交数)）。
         let hot = behind > 0 && behind == max_behind;
@@ -1519,7 +2113,59 @@ fn homepage_cell(
     cells: &RowCells,
     palette: &Palette,
     owner: &WeakEntity<ForkSyncApp>,
+    selected: bool,
 ) -> AnyElement {
+    if let Some(pd) = palette.playdate {
+        let fg = if selected { pd.screen } else { pd.pixel };
+        let Some((label, url)) = &cells.homepage else {
+            return div()
+                .text_size(theme::font(12.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(fg)
+                .child("—")
+                .into_any_element();
+        };
+        let open = url.clone();
+        let menu = url.clone();
+        let click_owner = owner.clone();
+        let menu_owner = owner.clone();
+        return div()
+            .id(SharedString::from(
+                cells.homepage_id.clone().unwrap_or_default(),
+            ))
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .text_size(theme::font(12.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(fg)
+            .cursor_pointer()
+            .hover(move |style| style.opacity(0.7))
+            .child(SharedString::from(label.clone()))
+            .on_click(move |event, window, cx| {
+                if !event.standard_click() {
+                    return;
+                }
+                let owner = click_owner.clone();
+                let url = open.clone();
+                window.defer(cx, move |_, cx| {
+                    let _ = owner.update(cx, |app, cx| app.open_url(&url, cx));
+                });
+            })
+            .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                cx.stop_propagation();
+                let owner = menu_owner.clone();
+                let url = menu.clone();
+                let position = event.position;
+                window.defer(cx, move |_, cx| {
+                    let _ = owner.update(cx, |app, cx| {
+                        app.open_link_menu(Some(url.to_string()), position, cx)
+                    });
+                });
+            })
+            .into_any_element();
+    }
     let Some((label, url)) = &cells.homepage else {
         return div()
             .text_size(theme::font(12.))
@@ -1543,7 +2189,12 @@ fn homepage_cell(
         .text_ellipsis()
         .text_size(theme::font(if palette.framework.is_some() {
             11.
-        } else if feishu || palette.teenage.is_some() || palette.nomos.is_some() {
+        } else if feishu
+            || palette.teenage.is_some()
+            || palette.nomos.is_some()
+            || palette.ikea.is_some()
+            || palette.remarkable.is_some()
+        {
             12.5
         } else {
             12.
@@ -1552,6 +2203,7 @@ fn homepage_cell(
             this.font_family(theme::mono())
         })
         .text_color(palette.accent_ink)
+        .when(palette.remarkable.is_some(), |this| this.underline())
         .cursor_pointer()
         .hover(move |style| {
             style.text_color(if palette.framework.is_some() {

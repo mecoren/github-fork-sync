@@ -1,4 +1,5 @@
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -15,6 +16,25 @@ use crate::{
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
     let metrics = app.metrics();
+    if palette.remarkable.is_some() {
+        // 批注页数据：取当前筛选视图（cells 与 view 一一对应）各仓库的真实落后提交数。
+        let data = app.table_data();
+        let series: Vec<(String, u32)> = data
+            .cells
+            .iter()
+            .map(|cell| {
+                let behind = data
+                    .statuses
+                    .get(&cell.id)
+                    .map_or(0, |status| status.behind);
+                (cell.name.to_string(), behind)
+            })
+            .collect();
+        return crate::ui::remarkable::annotated_metrics(&palette, metrics, series);
+    }
+    if palette.ikea.is_some() {
+        return ikea_metrics(app, &palette, metrics);
+    }
     if palette.nomos.is_some() {
         return nomos_metrics(&palette, metrics);
     }
@@ -74,6 +94,168 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "将参与批量同步",
             palette.accent_ink,
         ))
+        .into_any_element()
+}
+
+/// IKEA 黄价签：每屏唯一一块满宽 #FFDB00 价签，1.5pt 墨框、18px 内边距。
+/// 品名取落后最多的仓库（大写粗体），价格是巨号落后数（≥ 描述字号 7 倍），
+/// 符号 / 单位只有数字 0.34 倍并顶端对齐大写高度；左上是类别小字 + 红色「需同步」。
+fn ikea_metrics(app: &ForkSyncApp, palette: &Palette, metrics: Metrics) -> AnyElement {
+    let Some(ikea) = palette.ikea else {
+        return div().into_any_element();
+    };
+    let hero = app
+        .repos
+        .iter()
+        .max_by_key(|row| app.status_of(row.id).map_or(0, |status| status.behind));
+    let behind = hero.map_or(0, |row| {
+        app.status_of(row.id).map_or(0, |status| status.behind)
+    });
+    let name = hero
+        .map(|row| row.name.to_uppercase())
+        .unwrap_or_else(|| "FORK SYNC".into());
+    let desc = match hero {
+        Some(row) => format!(
+            "@{} · {} 个仓库中的落后第一名",
+            row.owner,
+            metrics.repos.max(1)
+        ),
+        None => "还没有加载仓库".to_owned(),
+    };
+    let tag_ink = ikea.on_yellow;
+    let muted_ink = theme::mix(tag_ink, ikea.yellow, 0.16);
+    let icon = if hero.is_some_and(|row| row.fork) {
+        IconName::GitFork
+    } else {
+        IconName::GitBranch
+    };
+    div()
+        .flex_shrink_0()
+        .mt(px(14.))
+        .h(px(palette.shape.metrics_height))
+        .w_full()
+        .flex()
+        .flex_col()
+        .justify_between()
+        .rounded(px(0.))
+        .border_2()
+        .border_color(ikea.ink)
+        .bg(ikea.yellow)
+        .px(px(18.))
+        .py(px(12.))
+        .text_color(tag_ink)
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .justify_between()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(1.))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .text_size(theme::font(12.5))
+                                .font_weight(FontWeight::BOLD)
+                                .line_height(relative(1.25))
+                                .child("今日最大落后")
+                                .when(behind > 0, |this| {
+                                    this.child(div().text_color(ikea.new).child("需同步"))
+                                }),
+                        )
+                        .child(
+                            div()
+                                .min_w(px(0.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .font_family(theme::display())
+                                .text_size(theme::font(27.))
+                                .font_weight(FontWeight::BOLD)
+                                .line_height(relative(1.15))
+                                .child(name),
+                        )
+                        .child(
+                            div()
+                                .min_w(px(0.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .text_size(theme::font(12.5))
+                                .line_height(relative(1.35))
+                                .text_color(muted_ink)
+                                .child(desc),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .pr(px(4.))
+                        .child(Icon::new(icon).size(px(44.)).text_color(tag_ink)),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .justify_between()
+                .gap(px(12.))
+                .child(crate::ui::ikea::price(
+                    palette,
+                    behind.to_string(),
+                    "次",
+                    92.,
+                    tag_ink,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(px(1.))
+                        .pb(px(4.))
+                        .text_size(theme::font(11.5))
+                        .font_weight(FontWeight::BOLD)
+                        .line_height(relative(1.3))
+                        .text_color(tag_ink)
+                        .child(format!("落后上游 · 共 {} 个", metrics.behind))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::NORMAL)
+                                .text_color(muted_ink)
+                                .child(format!("Fork {} 个", metrics.forks)),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(10.))
+                .pt(px(5.))
+                .border_t_1()
+                .border_color(tag_ink)
+                .text_size(theme::font(11.5))
+                .font_weight(FontWeight::BOLD)
+                .line_height(relative(1.25))
+                .child(format!(
+                    "仓库 {} 个 · Fork {} 个 · 已选 {} 个",
+                    metrics.repos, metrics.forks, metrics.selected
+                ))
+                .child(
+                    div()
+                        .font_family(crate::ui::ikea::numeric())
+                        .text_size(theme::font(10.5))
+                        .child(format!("待同步 {}", metrics.selected)),
+                ),
+        )
         .into_any_element()
 }
 

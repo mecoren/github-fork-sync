@@ -34,15 +34,15 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
-| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；Framework 按受 Framework 设计语言启发的「工程纸 + 装配槽位」落地（四槽位图纸带、每屏唯一工业橙、规格表式表格、与皮肤选择器同款的槽位式按钮）；Feishu 按受 飞书 Lark 设计语言启发的「清透青蓝协同文档」落地（晨雾光晕、白纸卡片、文档头与封面压边、仪表盘指标卡、浅底深字标签与 @提及胶囊、视图下划线标签、消息卡片头与三段色条签名、圆角 8 蓝描边/实心按钮）；Teenage Engineering 按受 Teenage Engineering 设计语言启发的「铝壳仪器说明书 + 黑色点阵小屏」落地（型号头与巨型细数字、3pt 点阵柱小屏与四色编码器参数条、24pt 旋钮读数、机身灰条白键与橙色方键、无轨道小写分段 + 橙点、无投影浮层）；各皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
+| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；Framework 按受 Framework 设计语言启发的「工程纸 + 装配槽位」落地（四槽位图纸带、每屏唯一工业橙、规格表式表格、与皮肤选择器同款的槽位式按钮）；Feishu 按受 飞书 Lark 设计语言启发的「清透青蓝协同文档」落地（晨雾光晕、白纸卡片、文档头与封面压边、仪表盘指标卡、浅底深字标签与 @提及胶囊、视图下划线标签、消息卡片头与三段色条签名、圆角 8 蓝描边/实心按钮）；Teenage Engineering 按受 Teenage Engineering 设计语言启发的「铝壳仪器说明书 + 黑色点阵小屏」落地（型号头与巨型细数字、3pt 点阵柱小屏与四色编码器参数条、24pt 旋钮读数、机身灰条白键与橙色方键、无轨道小写分段 + 橙点、无投影浮层）；Nomos 按受 NOMOS Glashütte 设计语言启发的「银白表盘 + 蓝钢指针 + 发丝刻度」落地（无卡片无阴影、日期窗上下红点、204px 增长表盘与 60 格分钟刻度、文字分段 + 蓝钢短针、发丝线编号表格、参数表检查器、薄框登记卡、60 格刻度尺与表背波纹铭文）；reMarkable 按受 reMarkable 设计语言启发的「纸、墨、一支荧光笔」落地（暖灰纸底与 Sheet 纸页、点阵/横线模板只印在纸上、逐段笔压墨线与偏心手写圈、唯一一道荧光笔读数、页缩略图行、横线正文与横线书写页、Folio 布面封面）；各皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
 | Tauri 2.13 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（仅借鉴设计语言，不使用 Figma 商标、Logo 或业务素材） |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
 | Dioxus Native 0.8 alpha + Blitz 0.3 beta | vello-cpu-softbuffer | `gfs-state` | 原生渲染，不用 WebView；默认低内存 CPU 后端 |
 | Slint 1.19.1 | femtovg / 软件渲染 | `gfs-state` | 声明式 UI；按 GPL-3.0 使用；无 OpenGL 时可用 `SLINT_BACKEND=winit-software` 兜底 |
 | CPUI 0.1.4 | CPU 软件渲染 | `gfs-state` | 立即模式，不依赖 GPU / WebView；vendor 补丁公开 `TextInput::bare` |
-| Rune（dev 62eb9134） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering），Apple 皮肤采用受 Apple iOS 26 启发的「空气感玻璃」设计语言，Figma 在 Rune 中按共享色板/圆角/排版通用渲染；自绘标题栏支持 Windows 11 Snap Layouts，DWM Mica 可用 |
-| mirui 0.64.0 | wgpu（WGPU 原生桌面窗口） | `gfs-state` | crates.io 最新版；保留式 ECS + 脏区重绘；内嵌 Geist（拉丁）+ MiSans（中文与符号，7,551 字符）MIRX 字体；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering），Apple 皮肤以空气渐变网格、悬浮玻璃侧栏/胶囊搜索与 26px 圆角近似「空气感玻璃」，Figma 按共享色板/圆角/排版通用渲染；支持字号缩放 100% / 110% / 125%，表格虚拟滚动 |
+| Rune（dev 62eb9134） | 原生 GPU 自绘 | `gfs-state` | pre-release，按 dev 提交锁定；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable），Apple 皮肤采用受 Apple iOS 26 启发的「空气感玻璃」设计语言，Figma 在 Rune 中按共享色板/圆角/排版通用渲染；自绘标题栏支持 Windows 11 Snap Layouts，DWM Mica 可用 |
+| mirui 0.64.0 | wgpu（WGPU 原生桌面窗口） | `gfs-state` | crates.io 最新版；保留式 ECS + 脏区重绘；内嵌 Geist（拉丁）+ MiSans（中文与符号，7,551 字符）MIRX 字体；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable），Apple 皮肤以空气渐变网格、悬浮玻璃侧栏/胶囊搜索与 26px 圆角近似「空气感玻璃」，Figma 按共享色板/圆角/排版通用渲染；支持字号缩放 100% / 110% / 125%，表格虚拟滚动 |
 | Flutter 3.50.2 | Flutter 自绘引擎 | `gfs-ffi`（flutter_rust_bridge） | 一份代码覆盖 Windows / Android / iOS |
 | Compose Multiplatform 1.13.0 + SaltUI 3.1.0 | Compose 运行时（桌面 Skiko） | `gfs-bridge` + `gfs-jni` | Kotlin / JVM 与 Android；视觉基准为 Salt Player |
 | Compose Multiplatform 1.13.0 + Miuix 0.9.5-rc06 | Compose 运行时（Android / 桌面 Skiko 预览） | `gfs-bridge` + `gfs-jni` | 移动端 `apps/mobile-cmp`；Miuix 原生组件与 OS4 玻璃顶栏/胶囊底栏、左右滑动切页、主题与外观设置；后台线程初始化 + 500 行 `LazyColumn` |
@@ -90,7 +90,7 @@ cargo run
 
 参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
-GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering」，偏好写入
+GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / reMarkable / Playdate」，偏好写入
 `%APPDATA%\github-fork-sync\settings.json` 的 `skin` 字段（与 Rune / nsh 共用）。
 Apple 皮肤启用空气网格底、近白内容卡片（受光描边与柔影）、悬浮玻璃侧栏/标题栏搜索与圆钮、
 墨色分段胶囊与主操作；Default / Nothing 保持各自原有不透明视觉。Apple 皮肤只借鉴
@@ -122,6 +122,62 @@ Teenage Engineering 皮肤受 Teenage Engineering 设计语言启发：白铝壳
 分段为小写文字 + 当前项橙点，图标框为机身灰底 + 发丝线；浮层无投影；令牌页与设置页为 20px
 页边距、880px 居中列、规格表与底部四色刻字。只借鉴色彩、字体、圆角与排版语言，不使用
 Teenage Engineering 的商标、Logo 或业务素材。
+Nomos 皮肤受 NOMOS Glashütte 设计语言启发：镀银表盘 `#F2F1EC` 与磨砂镀层 `#FAF9F6` 底、
+印刷黑 `#151515` 与石墨灰 `#6B6A66`、发丝线与 0–2pt 控件圆角，页面没有卡片、阴影、渐变与毛
+玻璃；只有指针是回火蓝 `#2A4B9B`（选中短针、链接、主按钮细框与表盘双针），日历红 `#D23A2A`
+只做 ≤6pt 圆点（日期窗上下两颗 + 表背一颗，每屏 ≤3 处）。标题栏含 20px 表盘标记、宽字距品
+牌铭文、34px 细框胶囊搜索框与日期窗；侧栏 40px 条目 + 2pt 蓝钢短针；仓库页为 34 Light 页名、
+文字分段视图标签 + 16×2 蓝钢短针、204px 增长表盘带（60 格分钟刻度、1/10/100/1000 对数刻度
+印在 10/12/2/4 点位、时针 = 已选 Fork、分针 = 落后上游、6 点副表盘 = 落后占比、12 点位
+`FORK SYNC` 铭文）与三栏读数、44px 发丝线编号表格（单色状态、直角复选框、选中行蓝钢短针）、
+无卡片参数表检查器（状态 / 默认分支 / 语言 / Stars / 最近提交 / 上游仓库 + 链接行 + 蓝钢细框
+同步按钮）；令牌页为薄框登记卡、磨砂胶囊输入框、编号列表与 60 格刻度尺；设置页为 52px 参数
+表行、薄框关于卡 + 蓝钢圆箭头、60 格刻度尺与 130px 表背铭文（20° 波纹带、上弧「仓库同步」、
+下弧正向「FORK SYNC」、圆心版本号一次与红点）。只借鉴色彩、字体、圆角与排版语言，不使用
+NOMOS Glashütte 的商标、Logo 或业务素材。
+IKEA 皮肤受 IKEA 设计语言启发：纸白 `#FFFFFF` 页面、印刷黑 `#111111` 与 1.5pt 墨框、货架浅灰
+`#F5F5F5`、唯一动作蓝 `#0058A3`、每屏一块满宽 `#FFDB00` 黄价签（1.5pt 墨框、18px 内边距、大写粗体品名
+与描述两段式、巨号落后数 ≥ 描述字号 7 倍且单位 0.34 倍顶部对齐大写高度，不使用 baselineOffset）、
+「新品」红 `#CC0008` 只写小字；直角物件与胶囊按钮 / 分类 chip / 输入框并存，无投影、渐变与毛玻璃。
+GPUI 落地：标题栏小吊牌标记 + Verdana Bold 品牌名 + 货架灰胶囊搜索框 + 日期；侧栏 40px 条目 + 3px 蓝针；
+仓库页黄价签带 + 分类 chip 分段 + 56px 吊牌行表格（44px 货架灰图标方底、大写粗体品名、红色「需同步」、
+直角 1.5pt 复选框、选中行货架底 + 蓝针）；详情吊牌（顶部正中穿绳孔、62px 落后数、GH-`<id>` 货号框、
+两格自提框、共用灰线参数表与三枚胶囊按钮）；令牌页说明书式新增面板（大号步骤号、共用墨线格子）+
+购物清单便签（56px 行距浅蓝横线背景、小圆点、右下纯几何小铅笔）；设置页清单式 56px 行（圆点 + 粗体
+标题 + 白底墨框胶囊选择器）与墨框关于卡；页脚纸卷尺条（上半刻度、下半应用名）；暗色为「仓库自提区」
+深灰货架 + 保持亮黄底与固定墨色的价签。只借鉴色彩、字体、圆角与排版语言，不使用 IKEA 的商标、Logo
+或原业务素材。
+reMarkable 皮肤受 reMarkable 设计语言启发（inspired by reMarkable）：暖灰纸面 `#EEEDE8` 与一页纸
+`#F7F6F2`、近黑的墨 `#1C1C1A` 与石墨灰 `#77756F`，唯一彩色是荧光笔黄 `#EED65C`（每屏 ≤1 处，只涂在仓库页
+批注页衬线大读数的下半身：斜切两端、左右出头 ≤3pt、同一多边形内 0.58→0.82 一笔渐深，绝不写字、不做按钮色；
+语义强调、链接、主按钮、状态与危险提示一律回到墨与石墨灰阶）。页面本体直接印在纸底上，点阵（点径 1.2pt、
+间距 16pt）与横线（30pt）模板只出现在纸页上；圆角为纸的直角或 2pt（按钮 4pt），纸的投影只有 `0 1 0`
+Ink 6% 接触线，无渐变、无毛玻璃、无彩色图标；中文大标题用宋体衬线，拉丁与数字大读数、编号与页码用
+Garamond 衬线，正文与标签 Regular 无衬线，全界面不用 Medium 及以上字重、不全大写、不加大字距、不用等宽字
+装饰。标题栏为小纸页墨标 + 纸面搜索框 + 日期小字；侧栏为墨水 Tab（选中项文字下画一道手绘墨线）；仓库页
+为笔记本页眉（一行小字抬头 + 32 Light 大标题）、分类文字 Tab（选中下划一道手绘墨线）、点阵批注页（真实
+落后提交数的逐段笔压墨线折线 1.4–2.0pt + 3.5pt 终点墨点 + 1.1 圈偏心手写椭圆 + 圈左外标注 + 右下页码，
+荧光笔读数为全屏唯一一处）、Page Row 页缩略图表格（3:4 小纸页墨线缩略图不画圈 + 名称与 owner 两行、单色
+状态、方框墨勾复选框、选中行 Sheet 纸色 + 墨竖线）与横线正文检查器（`No. xx / N` 页码、30pt 横线纸参数表
+字坐线上、墨色下划线链接、底部墨色实心同步按钮）；令牌页为横线书写纸（标题坐第一条线、输入行坐在横线上
+且聚焦描重、右下角墨色小圆发送键）与 Garamond Italic 斜体编号列表；设置页为 Folio 布面封面（两向经纬细线
+交织 + 书脊折痕，全 App 唯一一次编织材质）+ 纸标签凭据行 + 52px 参数行与紧跟列表的关于页脚；浮层均为纸底
+薄框与接触影。只借鉴色彩、字体、圆角与排版语言，不使用 reMarkable 的商标、Logo 或业务素材。
+Playdate 皮肤受 Playdate 设计语言启发（inspired by Playdate）：整个 App 是明黄线稿机身
+`#FFC72C`，内容放进一块不发光的 1-bit 反射屏（`#B1AEA7` 为白像素、`#312F28` 为黑像素，屏内只有
+两色、无灰字无透明无渐变，层级靠字号、粗细、反白与抖动）；机身上只用丝印黑 `#1D1C18` 与极小面积
+暗部黄 `#E2A700`（按键侧壁）。屏为 8pt 圆角、2pt 丝印墨描边 + 右下 5pt 50% 棋盘格硬投影；中文只用
+Semibold / Regular，数字、日期、计数、按键字母与箭头用 5×7 像素字（整数倍放大、0 不带斜杠、→/←
+6 列宽）；键帽导航（黄面 + 2pt 描边 + 底部 4pt 厚度，选中的那颗按下去变墨黑黄字）、A/B 键、
+摇柄（转轴圆骑屏右边框、12pt 柄臂、22×40 胶囊握把 + 2pt 横纹 + 4pt 抖动硬投影，只在屏右侧
+26pt 让位区）、弹性像素柱图（过去 50% 抖动 + 2pt 实顶，今天实心并标像素数值）与像素挂锁。
+仓库页为机身页头 + 反白分段 + 单块反射屏（24pt 反白状态条 → 最大落后数像素大字与真实状态分布
+柱图 → 抖动分隔 → 系统菜单式 44px 表格：像素名次与框像素图标、像素状态符与 `×N` 落后像素字、
+选中行整条反白、同步行 25% 点阵、行间 25% 点阵）；检查器为第二块反射屏 + 屏下键帽动作组；
+令牌页 / 设置页为 880px 居中列单块反射屏与屏下 Ⓐ/Ⓑ 提示 / 像素刻字，设置页锁区带像素挂锁与
+全 App 唯一的 4×4 Bayer 抖动壁纸（3px 格，底部密→顶部疏）；暗色为「关机态」：机身变暗为
+`#322A16`，反射屏与像素黑保持不变。只借鉴色彩、字体、圆角与排版语言，不使用 Playdate 的
+商标、Logo 或业务素材。
 
 ### CPUI
 

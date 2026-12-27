@@ -927,12 +927,7 @@ pub fn page_header(
     meta: SharedString,
     actions: impl IntoElement,
 ) -> AnyElement {
-    let code = match eyebrow_text {
-        "REPOSITORIES" => "REPOSITORIES",
-        "TOKENS" => "TOKENS",
-        "SETTINGS" => "SETTINGS",
-        other => other,
-    };
+    let code = eyebrow_text;
     let (_, date) = today();
     let mut meta_row = div()
         .flex()
@@ -1085,7 +1080,7 @@ mod tests {
     }
 
     #[test]
-    fn tracked_inserts_thin_spaces_between_glyphs() {
+    fn tracked_inserts_spaces_between_glyphs() {
         assert_eq!(tracked("FORK").as_ref(), "F O R K");
         assert_eq!(tracked("A B").as_ref(), "A  B");
     }

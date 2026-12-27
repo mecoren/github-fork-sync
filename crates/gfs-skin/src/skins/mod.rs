@@ -8,14 +8,17 @@ pub mod default;
 pub mod feishu;
 pub mod figma;
 pub mod framework;
+pub mod ikea;
 pub mod nomos;
 pub mod nothing;
+pub mod playdate;
+pub mod remarkable;
 pub mod teenage;
 
 use crate::color::ColorScheme;
 use crate::tokens::{DEFAULT_SKIN_ID, MaterialTokens, ResolvedSkin, SkinPref, SkinSpec};
 
-static SKINS: [SkinSpec; 8] = [
+static SKINS: [SkinSpec; 11] = [
     default::SPEC,
     nothing::SPEC,
     apple::SPEC,
@@ -24,6 +27,9 @@ static SKINS: [SkinSpec; 8] = [
     feishu::SPEC,
     teenage::SPEC,
     nomos::SPEC,
+    remarkable::SPEC,
+    playdate::SPEC,
+    ikea::SPEC,
 ];
 
 /// 所有内置皮肤，按显示顺序排列。
@@ -60,6 +66,9 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
         feishu: spec.feishu.map(|feishu| feishu[index]),
         teenage: spec.teenage.map(|teenage| teenage[index]),
         nomos: spec.nomos.map(|nomos| nomos[index]),
+        remarkable: spec.remarkable.map(|remarkable| remarkable[index]),
+        playdate: spec.playdate.map(|playdate| playdate[index]),
+        ikea: spec.ikea.map(|ikea| ikea[index]),
     }
 }
 
@@ -80,12 +89,16 @@ mod tests {
     use crate::color::Rgba;
     use crate::tokens::{
         APPLE_SKIN_ID, FEISHU_SKIN_ID, FIGMA_SKIN_ID, FRAMEWORK_SKIN_ID, FontWeightToken,
-        MetricLayout, NOMOS_SKIN_ID, NOTHING_SKIN_ID, NumberStyle, PageHeaderStyle,
-        TEENAGE_SKIN_ID,
+        IKEA_SKIN_ID, MetricLayout, NOMOS_SKIN_ID, NOTHING_SKIN_ID, NumberStyle, PLAYDATE_SKIN_ID,
+        PageHeaderStyle, REMARKABLE_SKIN_ID, StatusSymbolStyle, TEENAGE_SKIN_ID,
     };
 
     const fn c(hex: u32) -> Rgba {
         Rgba::rgb(hex)
+    }
+
+    const fn ca(hex: u32, a: u8) -> Rgba {
+        Rgba::rgb_with_alpha(hex, a)
     }
 
     #[test]
@@ -101,7 +114,10 @@ mod tests {
                 FRAMEWORK_SKIN_ID,
                 FEISHU_SKIN_ID,
                 TEENAGE_SKIN_ID,
-                NOMOS_SKIN_ID
+                NOMOS_SKIN_ID,
+                REMARKABLE_SKIN_ID,
+                PLAYDATE_SKIN_ID,
+                IKEA_SKIN_ID
             ]
         );
         let mut names: Vec<_> = skins().iter().map(|skin| skin.name).collect();
@@ -127,6 +143,10 @@ mod tests {
         assert_eq!(SkinPref::new("  TEENAGE ").as_str(), TEENAGE_SKIN_ID);
         assert_eq!(SkinPref::new("Nomos").as_str(), NOMOS_SKIN_ID);
         assert_eq!(SkinPref::new("  NOMOS ").as_str(), NOMOS_SKIN_ID);
+        assert_eq!(SkinPref::new("reMarkable").as_str(), REMARKABLE_SKIN_ID);
+        assert_eq!(SkinPref::new("  REMARKABLE ").as_str(), REMARKABLE_SKIN_ID);
+        assert_eq!(SkinPref::new("Playdate").as_str(), PLAYDATE_SKIN_ID);
+        assert_eq!(SkinPref::new("  PLAYDATE ").as_str(), PLAYDATE_SKIN_ID);
         assert!(find("future-skin").is_none());
     }
 
@@ -512,6 +532,202 @@ mod tests {
         assert!(resolve(FRAMEWORK_SKIN_ID, Light).nomos.is_none());
         assert!(resolve(FEISHU_SKIN_ID, Light).nomos.is_none());
         assert!(resolve(TEENAGE_SKIN_ID, Light).nomos.is_none());
+    }
+
+    #[test]
+    fn remarkable_skin_matches_the_paper_ink_highlighter_baseline() {
+        let light = resolve(REMARKABLE_SKIN_ID, Light);
+        assert_eq!(light.name, "reMarkable");
+        assert_eq!(light.palette.canvas, c(0xeeede8));
+        assert_eq!(light.palette.surface1, c(0xf7f6f2));
+        assert_eq!(light.palette.ink, c(0x1c1c1a));
+        assert_eq!(light.palette.ink2, c(0x77756f));
+        assert_eq!(light.palette.accent, c(0x1c1c1a));
+        assert_eq!(light.palette.accent_ink, c(0x1c1c1a));
+        assert_eq!(light.palette.action, c(0x1c1c1a));
+        assert_eq!(light.palette.on_action, c(0xf7f6f2));
+        assert_eq!(light.palette.urgent, c(0x1c1c1a));
+        assert_eq!(light.palette.red, c(0x1c1c1a));
+        assert_ne!(light.palette.canvas, c(0xffffff));
+        assert_ne!(light.palette.ink, c(0x000000));
+        assert_eq!(light.shape.panel_radius, 2.);
+        assert_eq!(light.shape.control_radius, 4.);
+        assert_eq!(light.shape.table_radius, 0.);
+        assert_eq!(light.shape.checkbox_radius, 1.);
+        assert_eq!(light.shape.metrics_height, 196.);
+        assert!(light.shape.flat);
+        assert_eq!(light.motif.metric_layout, MetricLayout::AnnotatedPage);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Notebook);
+        assert_eq!(light.motif.status_symbol, StatusSymbolStyle::Monochrome);
+        assert_eq!(light.motif.number_style, NumberStyle::Text);
+        assert_eq!(light.typography.page_title_size, 32.);
+        assert_eq!(light.typography.page_title_weight, FontWeightToken::Light);
+        assert_eq!(light.typography.detail_title_weight, FontWeightToken::Light);
+        assert_eq!(light.typography.empty_title_weight, FontWeightToken::Light);
+        assert_eq!(light.typography.dialog_title_weight, FontWeightToken::Light);
+        let remarkable = light.remarkable.expect("remarkable tokens");
+        assert_eq!(remarkable.paper, c(0xeeede8));
+        assert_eq!(remarkable.sheet, c(0xf7f6f2));
+        assert_eq!(remarkable.ink, c(0x1c1c1a));
+        assert_eq!(remarkable.graphite, c(0x77756f));
+        assert_eq!(remarkable.highlighter, c(0xeed65c));
+        assert_eq!(remarkable.dot, ca(0x1c1c1a, 41));
+        assert_eq!(remarkable.rule, ca(0x1c1c1a, 23));
+        assert_eq!(remarkable.hairline, ca(0x1c1c1a, 26));
+        assert_eq!(remarkable.contact, ca(0x1c1c1a, 15));
+        assert_eq!(light.components.nav_selected_bg, ca(0x1c1c1a, 0));
+        assert_eq!(light.components.input_focus_border, c(0x1c1c1a));
+        assert!(!light.components.shadow);
+
+        let dark = resolve(REMARKABLE_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x22211f));
+        assert_eq!(dark.palette.surface1, c(0x2b2a27));
+        assert_eq!(dark.palette.ink, c(0xeceae2));
+        assert_eq!(dark.palette.action, c(0xeceae2));
+        assert_eq!(dark.palette.on_action, c(0x22211f));
+        assert_eq!(dark.remarkable.unwrap().highlighter, c(0xeed65c));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Light).remarkable.is_none());
+        assert!(resolve(APPLE_SKIN_ID, Light).remarkable.is_none());
+        assert!(resolve(FIGMA_SKIN_ID, Light).remarkable.is_none());
+        assert!(resolve(FRAMEWORK_SKIN_ID, Light).remarkable.is_none());
+        assert!(resolve(FEISHU_SKIN_ID, Light).remarkable.is_none());
+        assert!(resolve(TEENAGE_SKIN_ID, Light).remarkable.is_none());
+        assert!(resolve(NOMOS_SKIN_ID, Light).remarkable.is_none());
+    }
+
+    #[test]
+    fn playdate_skin_matches_the_yellow_body_and_reflective_screen_baseline() {
+        let light = resolve(PLAYDATE_SKIN_ID, Light);
+        assert_eq!(light.name, "Playdate");
+        assert_eq!(light.palette.canvas, c(0xffc72c));
+        assert_eq!(light.palette.surface1, c(0xb1aea7));
+        assert_eq!(light.palette.ink, c(0x1d1c18));
+        assert_eq!(light.palette.ink2, c(0x1d1c18));
+        assert_eq!(light.palette.ink3, c(0x1d1c18));
+        assert_eq!(light.palette.accent, c(0x312f28));
+        assert_eq!(light.palette.on_accent, c(0xb1aea7));
+        assert_eq!(light.palette.action, c(0x1d1c18));
+        assert_eq!(light.palette.on_action, c(0xffc72c));
+        assert_eq!(light.palette.red, c(0x1d1c18));
+        assert_eq!(light.palette.urgent, c(0x1d1c18));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 8.);
+        assert_eq!(light.shape.segment_pill_radius, 4.);
+        assert_eq!(light.shape.metrics_height, 188.);
+        assert_eq!(light.motif.metric_layout, MetricLayout::PixelBoard);
+        assert_eq!(light.motif.number_style, NumberStyle::Pixel);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Handheld);
+        assert_eq!(light.motif.status_symbol, StatusSymbolStyle::Monochrome);
+        assert_eq!(light.typography.page_title_size, 30.);
+        assert_eq!(
+            light.typography.page_title_weight,
+            FontWeightToken::Semibold
+        );
+        assert_eq!(light.components.choice_pill, c(0x1d1c18));
+        assert_eq!(light.components.choice_pill_text, c(0xffc72c));
+        assert_eq!(light.components.input_bg, c(0xb1aea7));
+        assert_eq!(light.components.input_focus_border, c(0x1d1c18));
+        assert!(!light.components.shadow);
+        let playdate = light.playdate.expect("playdate tokens");
+        assert_eq!(playdate.body, c(0xffc72c));
+        assert_eq!(playdate.screen, c(0xb1aea7));
+        assert_eq!(playdate.ink, c(0x1d1c18));
+        assert_eq!(playdate.shade, c(0xe2a700));
+        assert_eq!(playdate.pixel, c(0x312f28));
+
+        // 暗色是关机态：机身变暗，反射屏与像素黑保持不变。
+        let dark = resolve(PLAYDATE_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x322a16));
+        assert_eq!(dark.palette.surface1, c(0xb1aea7));
+        assert_eq!(dark.palette.ink, c(0xf5e7be));
+        let dark_playdate = dark.playdate.expect("playdate dark tokens");
+        assert_eq!(dark_playdate.body, c(0x322a16));
+        assert_eq!(dark_playdate.screen, c(0xb1aea7));
+        assert_eq!(dark_playdate.pixel, c(0x312f28));
+        assert_eq!(dark_playdate.ink, c(0xf5e7be));
+
+        for other in [
+            DEFAULT_SKIN_ID,
+            NOTHING_SKIN_ID,
+            APPLE_SKIN_ID,
+            FIGMA_SKIN_ID,
+            FRAMEWORK_SKIN_ID,
+            FEISHU_SKIN_ID,
+            TEENAGE_SKIN_ID,
+            NOMOS_SKIN_ID,
+            REMARKABLE_SKIN_ID,
+        ] {
+            assert!(resolve(other, Light).playdate.is_none());
+        }
+    }
+
+    #[test]
+    fn ikea_skin_matches_the_price_tag_baseline() {
+        let light = resolve(IKEA_SKIN_ID, Light);
+        assert_eq!(light.name, "IKEA");
+        assert_eq!(light.palette.canvas, c(0xffffff));
+        assert_eq!(light.palette.surface1, c(0xffffff));
+        assert_eq!(light.palette.surface2, c(0xf5f5f5));
+        assert_eq!(light.palette.hairline, c(0xdfdfdf));
+        assert_eq!(light.palette.hairline_strong, c(0x111111));
+        assert_eq!(light.palette.ink, c(0x111111));
+        assert_eq!(light.palette.ink2, c(0x484848));
+        assert_eq!(light.palette.ink3, c(0x767676));
+        assert_eq!(light.palette.accent, c(0x0058a3));
+        assert_eq!(light.palette.action, c(0x0058a3));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        assert_eq!(light.palette.red, c(0xcc0008));
+        assert_eq!(light.palette.urgent, c(0xcc0008));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 0.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.chip_radius, 999.);
+        assert_eq!(light.shape.row_icon_radius, 0.);
+        assert_eq!(light.shape.menu_radius, 0.);
+        assert_eq!(light.shape.metrics_height, 190.);
+        assert_eq!(light.motif.metric_layout, MetricLayout::PriceTag);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Headline);
+        assert_eq!(light.typography.page_title_size, 34.);
+        assert_eq!(light.typography.page_title_weight, FontWeightToken::Bold);
+        assert_eq!(light.typography.detail_title_weight, FontWeightToken::Bold);
+        assert!(light.typography.detail_eyebrow);
+        let ikea = light.ikea.expect("ikea tokens");
+        assert_eq!(ikea.ink, c(0x111111));
+        assert_eq!(ikea.shelf, c(0xf5f5f5));
+        assert_eq!(ikea.line, c(0xdfdfdf));
+        assert_eq!(ikea.rule, c(0xc9d7e6));
+        assert_eq!(ikea.blue, c(0x0058a3));
+        assert_eq!(ikea.yellow, c(0xffdb00));
+        assert_eq!(ikea.on_yellow, c(0x111111));
+        assert_eq!(ikea.new, c(0xcc0008));
+        assert_eq!(ikea.pencil_wood, c(0xe8c48a));
+        assert_eq!(ikea.pencil_tip, c(0xf2d9a8));
+        assert_eq!(ikea.pencil_lead, c(0x3a3a3a));
+        assert_eq!(light.components.choice_pill, c(0x111111));
+        assert_eq!(light.components.choice_pill_text, c(0xffffff));
+        assert_eq!(light.components.input_bg, c(0xf5f5f5));
+        assert_eq!(light.components.input_focus_border, c(0x0058a3));
+        assert_eq!(light.components.nav_selected_bg, c(0xf5f5f5));
+        assert_eq!(light.components.menu_bg, c(0xffffff));
+        assert!(!light.components.shadow);
+
+        let dark = resolve(IKEA_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x1a1917));
+        assert_eq!(dark.palette.surface1, c(0x242320));
+        assert_eq!(dark.palette.ink, c(0xf2efe6));
+        assert_eq!(dark.palette.action, c(0x0058a3));
+        assert_eq!(dark.palette.on_action, c(0xffffff));
+        let dark_ikea = dark.ikea.expect("ikea dark tokens");
+        assert_eq!(dark_ikea.yellow, c(0xffdb00));
+        assert_eq!(dark_ikea.on_yellow, c(0x111111));
+        assert_eq!(dark_ikea.blue, c(0x4c9ad6));
+        assert_eq!(dark_ikea.new, c(0xff5f55));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Light).ikea.is_none());
+        assert!(resolve(APPLE_SKIN_ID, Light).ikea.is_none());
+        assert!(resolve(NOMOS_SKIN_ID, Light).ikea.is_none());
+        assert!(resolve(TEENAGE_SKIN_ID, Light).ikea.is_none());
     }
 
     #[test]

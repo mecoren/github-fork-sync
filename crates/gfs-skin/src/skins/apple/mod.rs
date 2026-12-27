@@ -20,4 +20,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     teenage: None,
     materials: Some([palette::MATERIALS_LIGHT, palette::MATERIALS_DARK]),
     nomos: None,
+    remarkable: None,
+    playdate: None,
+    ikea: None,
 };

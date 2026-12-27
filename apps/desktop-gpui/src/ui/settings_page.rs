@@ -5,12 +5,12 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::cell::RefCell;
 
-use gfs_settings::ThemePref;
+use gfs_settings::{Page, ThemePref};
 
 use crate::{
     app::ForkSyncApp,
     theme::{self, Palette},
-    ui::widgets,
+    ui::{ikea, widgets},
 };
 
 thread_local! {
@@ -25,6 +25,15 @@ const DOCS_URL: &str =
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.playdate.is_some() {
+        return playdate_page(app, &palette, window, cx);
+    }
+    if palette.remarkable.is_some() {
+        return remarkable_settings_page(app, &palette, window, cx);
+    }
+    if palette.ikea.is_some() {
+        return ikea_page(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
     }
@@ -339,6 +348,131 @@ fn picker_button(
     cx: &mut Context<ForkSyncApp>,
     on_press: impl Fn(&mut ForkSyncApp, Point<Pixels>, &mut Window, &mut Context<ForkSyncApp>) + 'static,
 ) -> AnyElement {
+    if let Some(pd) = palette.playdate {
+        // Playdate 选择器：屏内 2pt 像素黑描边小框 + 像素黑字与下箭头，悬停只降不透明度。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .h(px(32.))
+            .px(px(11.))
+            .rounded(px(4.))
+            .border_2()
+            .border_color(pd.pixel)
+            .bg(pd.screen)
+            .text_size(theme::font(12.5))
+            .font_weight(FontWeight::SEMIBOLD)
+            .line_height(relative(1.))
+            .text_color(pd.pixel)
+            .cursor_pointer()
+            .hover(move |style| style.opacity(0.75))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(pd.pixel),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
+    if let Some(ikea) = palette.ikea {
+        // IKEA 选择器：34px 高白底胶囊 + 1.5pt 墨框，粗体墨字与下箭头，悬停货架浅灰。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .h(px(34.))
+            .px(px(14.))
+            .rounded(px(palette.shape.control_radius))
+            .border(px(1.5))
+            .border_color(ikea.ink)
+            .bg(palette.surface1)
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::BOLD)
+            .line_height(relative(1.))
+            .text_color(palette.ink)
+            .cursor_pointer()
+            .hover(move |style| style.bg(ikea.shelf))
+            .active(move |style| style.bg(palette.press))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(palette.ink),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
+    if let Some(rm) = palette.remarkable {
+        // 纸墨选择器：34px 高、Sheet 纸底、4px 圆角细墨框、墨字与 Graphite 小箭头。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .h(px(34.))
+            .px(px(13.))
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(palette.hairline_strong.opacity(0.5))
+            .bg(rm.sheet)
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::NORMAL)
+            .line_height(relative(1.))
+            .text_color(palette.ink)
+            .cursor_pointer()
+            .hover(move |style| style.bg(palette.hover).border_color(rm.ink))
+            .active(move |style| style.bg(palette.press))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(rm.graphite),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
     if let Some(nomos) = palette.nomos {
         // Nomos 选择器：34px 高发丝细框胶囊，磨砂底 + 墨字，聚焦式蓝钢描边只留给主按钮。
         let button = div()
@@ -574,6 +708,839 @@ fn browser_choice(
 /// Nomos 设置页：24px 页边距、880px 居中列；「外观与偏好」为参数表式发丝线行（文字分段下方
 /// 蓝钢短针、细框胶囊选择器）、「关于」为薄框登记卡 + 蓝钢圆箭头，页脚为 60 格刻度尺与
 /// 带波纹带的表背铭文（上弧中文名、下弧正向拉丁名、圆心版本号与红点）。
+type PdClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
+/// Playdate 屏内分段：选中 = 像素黑反白条（圆角 4）+ 银灰字，未选 = 像素黑字；只落在两色里。
+fn pd_segment_group(
+    palette: &Palette,
+    options: Vec<(SharedString, SharedString, bool, PdClick)>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .flex_shrink_0()
+        .children(options.into_iter().map(|(id, label, selected, handler)| {
+            div()
+                .id(id)
+                .h(px(30.))
+                .px(px(10.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .whitespace_nowrap()
+                .text_size(theme::font(12.5))
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::NORMAL
+                })
+                .text_color(if selected { pd.screen } else { pd.pixel })
+                .when(selected, |this| this.bg(pd.pixel))
+                .when(!selected, |this| {
+                    this.hover(move |style| style.opacity(0.7))
+                })
+                .on_click(move |event, window, cx| handler(event, window, cx))
+                .child(label)
+        }))
+        .into_any_element()
+}
+
+/// Playdate 设置页：机身上大号中文页名 → 一块反射屏：反白状态条 → 锁区（像素挂锁 + 当前凭据 +
+/// Bayer 壁纸地平线）→ 抖动分隔 → 偏好菜单行（皮肤 / 外观 / 字号缩放 / 并发数 / 外部链接）→
+/// 关于行 → 屏下像素刻字。Bayer 壁纸全 App 只在这里出现一次。
+fn playdate_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let version = env!("CARGO_PKG_VERSION");
+    let token_name = app
+        .active_token_name()
+        .unwrap_or_else(|| "未选择 Token".into());
+
+    let theme_options: Vec<_> = [
+        (ThemePref::System, "跟随系统"),
+        (ThemePref::Light, "亮"),
+        (ThemePref::Dark, "暗"),
+    ]
+    .into_iter()
+    .map(|(preference, label)| {
+        let current = app.settings.value.theme;
+        (
+            SharedString::from(format!("theme-seg-{label}")),
+            SharedString::from(label),
+            current == preference,
+            Box::new(cx.listener(move |this: &mut ForkSyncApp, _, window, cx| {
+                this.set_theme(preference, window, cx)
+            })) as PdClick,
+        )
+    })
+    .collect();
+    let scale_options: Vec<_> = [1.0_f32, 1.1, 1.25]
+        .into_iter()
+        .map(|scale| {
+            let current = app.settings.value.font_scale;
+            let label = format!("{}%", (scale * 100.).round() as i32);
+            (
+                SharedString::from(format!("scale-seg-{label}")),
+                SharedString::from(label),
+                (current - scale).abs() < 0.001,
+                Box::new(cx.listener(move |this: &mut ForkSyncApp, _, window, cx| {
+                    this.set_font_scale(scale, window, cx)
+                })) as PdClick,
+            )
+        })
+        .collect();
+    let concurrency_options: Vec<_> = [2_usize, 4, 8]
+        .into_iter()
+        .map(|amount| {
+            let current = app.settings.value.concurrency;
+            (
+                SharedString::from(format!("concurrency-seg-{amount}")),
+                SharedString::from(amount.to_string()),
+                current == amount,
+                Box::new(cx.listener(move |this: &mut ForkSyncApp, _, _, cx| {
+                    this.set_concurrency(amount, cx)
+                })) as PdClick,
+            )
+        })
+        .collect();
+
+    let row = |title: &'static str, hint: &'static str, control: AnyElement| {
+        div()
+            .px(px(14.))
+            .py(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .child(
+                div()
+                    .w(px(230.))
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .text_size(theme::font(13.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .line_height(relative(1.25))
+                            .text_color(pd.pixel)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::font(11.5))
+                            .font_weight(FontWeight::NORMAL)
+                            .line_height(relative(1.3))
+                            .text_color(pd.pixel)
+                            .child(hint),
+                    ),
+            )
+            .child(div().flex_1().flex().justify_end().child(control))
+    };
+
+    let preferences = div()
+        .flex()
+        .flex_col()
+        .child(row(
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ))
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(row(
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            pd_segment_group(palette, theme_options),
+        ))
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(row(
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            pd_segment_group(palette, scale_options),
+        ))
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(row(
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            pd_segment_group(palette, concurrency_options),
+        ))
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(row(
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ));
+
+    let about = div()
+        .px(px(14.))
+        .py(px(12.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .child(
+            div()
+                .size(px(34.))
+                .flex_shrink_0()
+                .rounded(px(4.))
+                .border_2()
+                .border_color(pd.pixel)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    Icon::new(IconName::GitFork)
+                        .size(px(16.))
+                        .text_color(pd.pixel),
+                ),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pd.pixel)
+                        .child(format!("GitHub Fork 同步 {version}")),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(11.5))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(pd.pixel)
+                        .child("Rust + GPUI Kit · Windows 原生单文件应用"),
+                ),
+        )
+        .child(div().flex_1())
+        .child(
+            crate::ui::playdate::screen_button("open-docs", pd, "GitHub API 文档")
+                .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx))),
+        );
+
+    let s = pd.screen;
+    let lock = div()
+        .px(px(14.))
+        .pt(px(12.))
+        .pb(px(10.))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(crate::ui::playdate::padlock(palette, 4.))
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pd.pixel)
+                        .child("本机凭据"),
+                )
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(theme::font(12.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pd.pixel)
+                        .child(token_name.to_owned()),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(11.5))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(pd.pixel)
+                        .child("Windows DPAPI 加密 · 只保存在本机"),
+                ),
+        )
+        .child(
+            crate::ui::playdate::screen_button("pd-go-tokens", pd, "令牌页")
+                .on_click(cx.listener(|this, _, _, cx| this.set_page(Page::Tokens, cx))),
+        );
+
+    let screen_content = div()
+        .flex()
+        .flex_col()
+        .child(crate::ui::playdate::inverted_bar(
+            pd,
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child("设置")
+                .child("·")
+                .child("github fork sync"),
+            crate::ui::playdate::pixel_text(format!("v{version}"), 2., s),
+        ))
+        .child(lock)
+        .child(
+            div().px(px(14.)).pb(px(12.)).child(
+                div()
+                    .rounded(px(4.))
+                    .overflow_hidden()
+                    .child(crate::ui::playdate::bayer(palette, 56.)),
+            ),
+        )
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(preferences)
+        .child(crate::ui::playdate::dither_rule(pd))
+        .child(about);
+
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .px(px(20.))
+        .pt(px(14.))
+        .child(widgets::page_header(
+            palette,
+            "SETTINGS",
+            "设置",
+            None,
+            "外观、字号、并发与关于信息",
+            div(),
+        ))
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(880.))
+                    .mx_auto()
+                    .pt(px(12.))
+                    .pb(px(24.))
+                    .pr(px(6.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.))
+                    .child(crate::ui::playdate::screen(palette, screen_content))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .pt(px(2.))
+                            .child(crate::ui::playdate::pixel_text("FORK SYNC", 2., pd.ink))
+                            .child(crate::ui::playdate::pixel_text("·", 2., pd.ink))
+                            .child(crate::ui::playdate::pixel_text(
+                                format!("v{version}"),
+                                2.,
+                                pd.ink,
+                            )),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+fn ikea_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let rows = vec![
+        ikea_setting_row(
+            palette,
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ),
+        ikea_setting_row(
+            palette,
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            theme_choices(app, palette, window, cx),
+        ),
+        ikea_setting_row(
+            palette,
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+        ),
+        ikea_setting_row(
+            palette,
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+        ),
+        ikea_setting_row(
+            palette,
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ),
+    ];
+    let preferences = div()
+        .relative()
+        .flex()
+        .flex_col()
+        .child(ikea::ruled_lines(palette))
+        .child(
+            div()
+                .relative()
+                .h(px(56.))
+                .px(px(16.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(theme::font(18.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(palette.ink)
+                        .child("清单"),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child(ikea::today()),
+                ),
+        )
+        .children(rows)
+        .child(
+            div().relative().h(px(78.)).w_full().child(
+                div()
+                    .absolute()
+                    .right(px(18.))
+                    .bottom(px(8.))
+                    .child(ikea::pencil(palette, 150., 54.)),
+            ),
+        );
+    let about = ikea::frame(
+        palette,
+        div()
+            .px(px(16.))
+            .py(px(14.))
+            .flex()
+            .items_center()
+            .gap(px(16.))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap(px(3.))
+                    .child(ikea::eyebrow(palette, "关于 · ABOUT"))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .font_family(theme::display())
+                                    .text_size(theme::font(22.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .line_height(relative(1.2))
+                                    .text_color(palette.ink)
+                                    .child("GitHub Fork 同步"),
+                            )
+                            .child(ikea::sku_text(
+                                palette,
+                                format!("v{}", env!("CARGO_PKG_VERSION")),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::font(12.5))
+                            .line_height(relative(1.5))
+                            .text_color(palette.ink2)
+                            .child("Rust + GPUI Kit · Windows 原生单文件应用"),
+                    ),
+            )
+            .child(
+                widgets::button("ikea-open-docs", palette, widgets::Tone::Primary)
+                    .tooltip(widgets::text_tooltip("打开 GitHub API 文档"))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx)))
+                    .child("打开文档"),
+            ),
+    );
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(ikea::MARGIN))
+                .pt(px(14.))
+                .child(widgets::page_header(
+                    palette,
+                    "SETTINGS · 偏好",
+                    "设置",
+                    None,
+                    "外观、字号、并发与关于信息",
+                    div(),
+                )),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(ikea::COLUMN))
+                    .mx_auto()
+                    .px(px(ikea::MARGIN))
+                    .pt(px(4.))
+                    .pb(px(24.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(18.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .child(ikea::eyebrow(palette, "外观与偏好 · PREFERENCES"))
+                            .child(ikea::frame(palette, preferences)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .child(ikea::eyebrow(palette, "关于 · ABOUT"))
+                            .child(about),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// IKEA 设置行：购物清单式 56px 行——小圆点（不是勾选框）+ 粗体标题 + 说明 + 右侧控件；
+/// 横线由背景里的 56px 行距浅蓝横线绘制。
+fn ikea_setting_row(
+    palette: &Palette,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+) -> AnyElement {
+    if palette.ikea.is_none() {
+        return div().into_any_element();
+    }
+    div()
+        .relative()
+        .h(px(56.))
+        .px(px(16.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .child(
+            div()
+                .size(px(6.))
+                .flex_shrink_0()
+                .rounded_full()
+                .bg(palette.ink),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap(px(1.))
+                .child(
+                    div()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .line_height(relative(1.3))
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.35))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_shrink_0().flex().justify_end().child(control))
+        .into_any_element()
+}
+
+/// 设置页（me 蓝图）：Notebook 页眉 → Folio 布面封面（纸标签内含凭据行）→ 52px 参数设置行 → 页脚紧跟列表。
+fn remarkable_settings_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let rows = vec![
+        remarkable_setting_row(
+            palette,
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+        ),
+        remarkable_setting_row(
+            palette,
+            "外观",
+            "跟随系统或固定亮/暗主题",
+            theme_choices(app, palette, window, cx),
+        ),
+        remarkable_setting_row(
+            palette,
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+        ),
+        remarkable_setting_row(
+            palette,
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+        ),
+        remarkable_setting_row(
+            palette,
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+        ),
+    ];
+    let preferences = div()
+        .flex()
+        .flex_col()
+        .border_t_1()
+        .border_color(palette.hairline)
+        .border_b_1()
+        .border_color(palette.hairline)
+        .children(rows);
+    let folio = remarkable_folio_cover(app, palette, cx);
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_shrink_0()
+                .px(px(24.))
+                .pt(px(14.))
+                .child(widgets::page_header(
+                    palette,
+                    "SETTINGS",
+                    "设置",
+                    None,
+                    "外观、字号、并发与关于信息",
+                    div(),
+                )),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(crate::ui::remarkable::COLUMN))
+                    .mx_auto()
+                    .px(px(24.))
+                    .pt(px(6.))
+                    .pb(px(20.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(24.))
+                    .child(folio)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .child(crate::ui::remarkable::note_label(palette, "外观与偏好"))
+                            .child(preferences),
+                    )
+                    .child(
+                        // 关于页脚紧跟设置列表，剩余空白留在底部纸面。
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(12.))
+                            .child(
+                                div()
+                                    .text_size(theme::font(12.))
+                                    .line_height(relative(1.5))
+                                    .text_color(palette.ink2)
+                                    .child(format!(
+                                        "GitHub Fork 同步 v{} · Rust + GPUI Kit · Windows 原生应用",
+                                        env!("CARGO_PKG_VERSION")
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .id("remarkable-open-docs")
+                                    .flex_shrink_0()
+                                    .cursor_pointer()
+                                    .text_size(theme::font(12.5))
+                                    .text_color(palette.ink)
+                                    .underline()
+                                    .hover(move |style| style.text_color(palette.ink2))
+                                    .tooltip(widgets::text_tooltip("打开 GitHub API 文档"))
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx)),
+                                    )
+                                    .child("GitHub API 文档"),
+                            ),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// Folio 封面：一块编织纹理的灰色布面封面 + 左侧书脊折痕（全 App 唯一一次编织材质）；
+/// 上面贴一张纸标签：App 名 Light + Garamond Italic 产品拉丁名 + 横线下的凭据行（只出现一次）。
+fn remarkable_folio_cover(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(rm) = palette.remarkable else {
+        return div().into_any_element();
+    };
+    let token = app.active_token_name();
+    let cred_text = match token {
+        Some(name) => format!("当前凭据：{name}（点击更换）"),
+        None => "尚未选择凭据 · 点击前往令牌页".to_owned(),
+    };
+    let label = crate::ui::remarkable::sheet(
+        palette,
+        div().px(px(18.)).py(px(12.)).flex().flex_col().gap(px(4.)),
+    )
+    .w(px(340.))
+    .child(
+        div()
+            .flex()
+            .items_baseline()
+            .justify_between()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(theme::font(20.))
+                    .font_weight(FontWeight::LIGHT)
+                    .line_height(relative(1.2))
+                    .text_color(rm.ink)
+                    .child("GitHub Fork 同步"),
+            )
+            .child(crate::ui::remarkable::serif_italic(
+                15.,
+                rm.graphite,
+                "Fork Sync",
+            )),
+    )
+    .child(div().my(px(4.)).h(px(1.)).w_full().bg(palette.hairline))
+    .child(
+        div()
+            .id("remarkable-folio-credential")
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.))
+            .hover(move |style| style.bg(palette.hover))
+            .on_click(cx.listener(|this, _, _, cx| this.set_page(Page::Tokens, cx)))
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(theme::font(12.))
+                    .text_color(if token.is_some() { rm.ink } else { rm.graphite })
+                    .child(cred_text),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .font_family(crate::ui::remarkable::serif())
+                    .text_size(theme::font(12.5))
+                    .text_color(rm.graphite)
+                    .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
+            ),
+    );
+
+    div()
+        .relative()
+        .w_full()
+        .h(px(132.))
+        .flex_shrink_0()
+        .rounded(px(palette.shape.panel_radius))
+        .border_1()
+        .border_color(palette.hairline)
+        .bg(rm.folio)
+        .overflow_hidden()
+        .child(crate::ui::remarkable::folio_weave(palette))
+        .child(div().absolute().left(px(38.)).top(px(16.)).child(label))
+        .into_any_element()
+}
+
+/// 纸面设置参数行：52px 高，左标题 Regular + Graphite 说明，右控件，行间 Ink 9% 横线。
+fn remarkable_setting_row(
+    palette: &Palette,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+) -> AnyElement {
+    div()
+        .min_h(px(52.))
+        .py(px(7.))
+        .flex()
+        .items_center()
+        .gap(px(16.))
+        .border_b_1()
+        .border_color(
+            palette
+                .remarkable
+                .map_or(palette.hairline, |skin| skin.rule),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .text_size(theme::font(14.))
+                        .font_weight(FontWeight::NORMAL)
+                        .line_height(relative(1.35))
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .line_height(relative(1.4))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_shrink_0().flex().justify_end().child(control))
+        .into_any_element()
+}
+
 fn nomos_page(
     app: &ForkSyncApp,
     palette: &Palette,

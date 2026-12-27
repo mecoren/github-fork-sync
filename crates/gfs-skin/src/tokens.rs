@@ -14,6 +14,9 @@ pub const FRAMEWORK_SKIN_ID: &str = "framework";
 pub const FEISHU_SKIN_ID: &str = "feishu";
 pub const TEENAGE_SKIN_ID: &str = "teenage";
 pub const NOMOS_SKIN_ID: &str = "nomos";
+pub const IKEA_SKIN_ID: &str = "ikea";
+pub const REMARKABLE_SKIN_ID: &str = "remarkable";
+pub const PLAYDATE_SKIN_ID: &str = "playdate";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -39,6 +42,12 @@ impl SkinPref {
             TEENAGE_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(NOMOS_SKIN_ID) {
             NOMOS_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(IKEA_SKIN_ID) {
+            IKEA_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(REMARKABLE_SKIN_ID) {
+            REMARKABLE_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(PLAYDATE_SKIN_ID) {
+            PLAYDATE_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -135,12 +144,20 @@ pub enum MetricLayout {
     ScreenBoard,
     /// 银白表盘上的增长表盘带（Nomos-inspired）。
     DialBand,
+    /// 点阵纸上的墨线折线与手写批注（reMarkable-inspired）。
+    AnnotatedPage,
+    /// 掌机反射屏：一块灰银 1-bit 屏上的像素柱图与反白状态条（Playdate-inspired）。
+    PixelBoard,
+    /// 满宽黄价签：巨号落后数与上架信息（IKEA-inspired）。
+    PriceTag,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NumberStyle {
     Text,
     DotMatrix,
+    /// 5×7 像素点阵数字（Playdate-inspired）。
+    Pixel,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,6 +174,12 @@ pub enum PageHeaderStyle {
     Model,
     /// 铭文眉题 + 细体页名 + 日期窗（Nomos-inspired）。
     Dial,
+    /// 一行小字抬头 + 下方单独占位的衬线大标题（reMarkable-inspired）。
+    Notebook,
+    /// 机身线稿大标题 + 像素日期 / 计数角标（Playdate-inspired）。
+    Handheld,
+    /// 门店大标题：日期眉题 + 粗体页名（IKEA-inspired）。
+    Headline,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -406,6 +429,78 @@ pub struct NomosTokens {
     pub stripe: Rgba,
 }
 
+/// reMarkable-inspired 皮肤的扩展令牌：暖灰纸、一页纸、墨、石墨灰与唯一一支荧光笔。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RemarkableTokens {
+    /// 底 Paper `#EEEDE8`：墨水屏暖浅灰（暗色为夜读暗纸）。
+    pub paper: Rgba,
+    /// 面 Sheet `#F7F6F2`：一页纸，批注页、横线正文与书写页用纸。
+    pub sheet: Rgba,
+    /// 墨 Ink `#1C1C1A`：主文字、墨线、主按钮。
+    pub ink: Rgba,
+    /// 石墨 Graphite `#77756F`：说明、元信息、未选中。
+    pub graphite: Rgba,
+    /// 荧光笔 Highlighter `#EED65C`：只做字下 40% 涂抹，绝不写字、不做按钮。
+    pub highlighter: Rgba,
+    /// 点阵模板色（墨 16%）。
+    pub dot: Rgba,
+    /// 横线模板色（墨 9%）。
+    pub rule: Rgba,
+    /// 发丝分隔线（墨 10%）。
+    pub hairline: Rgba,
+    /// 纸的接触投影（墨 6%，y 1、r 0）。
+    pub contact: Rgba,
+    /// Folio 布面灰底，全 App 只在设置页封面用一次。
+    pub folio: Rgba,
+    /// Folio 编织经纬细纹色。
+    pub weave: Rgba,
+}
+
+/// Playdate-inspired 皮肤的扩展令牌：明黄线稿机身 + 1-bit 反射屏。
+///
+/// 屏内只允许 `screen` 与 `pixel` 两色；机身上只允许 `ink`（丝印黑）与 `shade`
+/// （极小面积按键侧壁 / 下沉）；暗色为「关机态」：机身变暗、反射屏不变。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlaydateTokens {
+    /// 机身黄 `#FFC72C`（暗色为关机态暗机身）。
+    pub body: Rgba,
+    /// 反射屏灰银 `#B1AEA7`：屏的「白」像素，亮暗一致（反射屏不发光）。
+    pub screen: Rgba,
+    /// 丝印黑 `#1D1C18`：印在机身上的文字与 2pt 线稿描边（暗色为浅丝印）。
+    pub ink: Rgba,
+    /// 机身暗部黄 `#E2A700`：只用于按键侧壁等极小面积，不做大面积底。
+    pub shade: Rgba,
+    /// 像素黑 `#312F28`：屏内的「黑」像素（反白选中、A/B 键、柱图实心），亮暗一致。
+    pub pixel: Rgba,
+}
+
+/// IKEA-inspired 皮肤的扩展令牌：纸面黄价签、黑框吊牌、装配说明书与购物清单。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IkeaTokens {
+    /// 印刷黑 `#111111`：文字、1.5pt 物件框线与价签数字。
+    pub ink: Rgba,
+    /// 货架浅灰 `#F5F5F5`：图标底、输入框底与行选中底。
+    pub shelf: Rgba,
+    /// 物件分隔线 `#DFDFDF`。
+    pub line: Rgba,
+    /// 购物清单横线 `#C9D7E6`。
+    pub rule: Rgba,
+    /// 唯一动作蓝 `#0058A3`：主按钮、链接与「今天」刻度。
+    pub blue: Rgba,
+    /// 黄价签满底 `#FFDB00`：每屏仅一块。
+    pub yellow: Rgba,
+    /// 黄价签上的固定墨色 `#111111`（暗色也不反相）。
+    pub on_yellow: Rgba,
+    /// 「新品」红字 `#CC0008`：只写小字，不做色块。
+    pub new: Rgba,
+    /// 小铅笔木身 `#E8C48A`。
+    pub pencil_wood: Rgba,
+    /// 小铅笔削尖木面 `#F2D9A8`。
+    pub pencil_tip: Rgba,
+    /// 小铅笔石墨尖 `#3A3A3A`。
+    pub pencil_lead: Rgba,
+}
+
 /// 玻璃 / 空气材质令牌；非玻璃皮肤使用不透明回退。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialTokens {
@@ -498,6 +593,12 @@ pub struct SkinSpec {
     pub teenage: Option<[TeenageTokens; 2]>,
     /// 只有 Nomos-inspired 皮肤提供表盘 / 蓝钢 / 日历红令牌。
     pub nomos: Option<[NomosTokens; 2]>,
+    /// 只有 reMarkable-inspired 皮肤提供纸 / 墨 / 荧光笔与模板令牌。
+    pub remarkable: Option<[RemarkableTokens; 2]>,
+    /// 只有 Playdate-inspired 皮肤提供机身 / 反射屏 / 1-bit 像素令牌。
+    pub playdate: Option<[PlaydateTokens; 2]>,
+    /// 只有 IKEA-inspired 皮肤提供价签 / 吊牌 / 清单令牌。
+    pub ikea: Option<[IkeaTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -517,4 +618,7 @@ pub struct ResolvedSkin {
     pub feishu: Option<FeishuTokens>,
     pub teenage: Option<TeenageTokens>,
     pub nomos: Option<NomosTokens>,
+    pub remarkable: Option<RemarkableTokens>,
+    pub playdate: Option<PlaydateTokens>,
+    pub ikea: Option<IkeaTokens>,
 }

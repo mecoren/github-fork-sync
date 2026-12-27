@@ -16,6 +16,9 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.playdate.is_some() {
+        return playdate_page(app, &palette, window, cx);
+    }
     // 详情栏宽度：开关时做 200ms 过渡，拖动时立即跟手。
     let target = if app.settings.value.details_shown {
         crate::app::clamp_details_width(window, app, app.settings.value.details_width)
@@ -52,7 +55,19 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                             .border_l_1()
                             .border_color(palette.nomos.map_or(palette.hairline, |skin| skin.rule))
                     })
-                    .when(palette.nomos.is_none(), |this| this.ml(px(12.)))
+                    .when(palette.ikea.is_some(), |this| this.ml(px(16.)))
+                    .when(palette.remarkable.is_some(), |this| {
+                        this.ml(px(20.))
+                            .pl(px(20.))
+                            .border_l_1()
+                            .border_color(palette.hairline)
+                    })
+                    .when(
+                        palette.nomos.is_none()
+                            && palette.ikea.is_none()
+                            && palette.remarkable.is_none(),
+                        |this| this.ml(px(12.)),
+                    )
                     .flex_shrink_0()
                     .flex()
                     .flex_col()
@@ -83,11 +98,19 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .when(palette.nomos.is_some(), |this| {
             this.px(px(24.)).pt(px(16.)).pb(px(14.))
         })
+        .when(palette.remarkable.is_some(), |this| {
+            this.px(px(24.)).pt(px(14.)).pb(px(12.))
+        })
+        .when(palette.ikea.is_some(), |this| {
+            this.px(px(16.)).pt(px(14.)).pb(px(12.))
+        })
         .when(
             palette.framework.is_none()
                 && palette.feishu.is_none()
                 && palette.teenage.is_none()
-                && palette.nomos.is_none(),
+                && palette.nomos.is_none()
+                && palette.ikea.is_none()
+                && palette.remarkable.is_none(),
             |this| this.p(px(theme::PAGE_PADDING)),
         )
         .child(widgets::page_header(
@@ -389,13 +412,21 @@ fn table_panel(
     } else {
         theme::NAV_RAIL
     };
-    let page_margin = if palette.nomos.is_some() {
+    let page_margin = if palette.nomos.is_some() || palette.remarkable.is_some() {
         24.
+    } else if palette.ikea.is_some() {
+        16.
     } else {
         theme::PAGE_PADDING
     };
     let gap = if pane_width > 0.5 {
-        if palette.nomos.is_some() { 20. } else { 12. }
+        if palette.nomos.is_some() || palette.remarkable.is_some() {
+            20.
+        } else if palette.ikea.is_some() {
+            16.
+        } else {
+            12.
+        }
     } else {
         0.
     };
@@ -403,32 +434,47 @@ fn table_panel(
         f32::from(window.viewport_size().width) - nav - 2. * page_margin - pane_width - gap;
     // Feishu 视图标签栏是文字下划线标签：略放宽阈值，详情栏展开时仍保留文字标签。
     // Nomos 分段是一排文字 + 蓝色短针：始终显示文字与计数。
-    let filter_style = if palette.nomos.is_some() {
-        widgets::SegmentStyle::Full
-    } else if palette.feishu.is_some() {
-        widgets::segment_style(table_width + 160.)
-    } else {
-        widgets::segment_style(table_width)
-    };
+    let filter_style =
+        if palette.nomos.is_some() || palette.ikea.is_some() || palette.remarkable.is_some() {
+            widgets::SegmentStyle::Full
+        } else if palette.feishu.is_some() {
+            widgets::segment_style(table_width + 160.)
+        } else {
+            widgets::segment_style(table_width)
+        };
     let header_height = theme::header_height(&palette);
     let toolbar = div()
         .h(px(theme::toolbar_height(&palette)))
         .flex_shrink_0()
+        .when(palette.remarkable.is_some(), |this| {
+            this.border_b_1().border_color(palette.hairline)
+        })
         .flex()
         .items_center()
-        .gap(px(if palette.nomos.is_some() { 18. } else { 8. }))
-        .px(px(if palette.nomos.is_some() {
-            0.
-        } else if palette.glass_effect
-            || palette.figma.is_some()
-            || palette.framework.is_some()
-            || palette.feishu.is_some()
-            || palette.teenage.is_some()
-        {
-            12.
-        } else {
-            10.
-        }))
+        .gap(px(
+            if palette.nomos.is_some() || palette.remarkable.is_some() {
+                18.
+            } else if palette.ikea.is_some() {
+                12.
+            } else {
+                8.
+            },
+        ))
+        .px(px(
+            if palette.nomos.is_some() || palette.remarkable.is_some() {
+                0.
+            } else if palette.glass_effect
+                || palette.figma.is_some()
+                || palette.framework.is_some()
+                || palette.feishu.is_some()
+                || palette.teenage.is_some()
+                || palette.ikea.is_some()
+            {
+                12.
+            } else {
+                10.
+            },
+        ))
         .child(widgets::segmented(
             "repo-scope",
             &palette,
@@ -453,15 +499,18 @@ fn table_panel(
             })
             .collect(),
         ))
-        .when(palette.nomos.is_some(), |this| {
-            this.child(
-                div()
-                    .h(px(14.))
-                    .w(px(1.))
-                    .flex_shrink_0()
-                    .bg(palette.nomos.map_or(palette.hairline, |skin| skin.rule)),
-            )
-        })
+        .when(
+            palette.nomos.is_some() || palette.remarkable.is_some(),
+            |this| {
+                this.child(
+                    div()
+                        .h(px(14.))
+                        .w(px(1.))
+                        .flex_shrink_0()
+                        .bg(palette.nomos.map_or(palette.hairline, |skin| skin.rule)),
+                )
+            },
+        )
         .child(widgets::segmented(
             "repo-filter",
             &palette,
@@ -586,6 +635,402 @@ fn table_panel(
         )
         .child(toolbar)
         .child(div().flex_1().min_h_0().child(body))
+}
+
+/// Playdate 仓库页：明黄机身页头 + 机身上的分段工具栏 + 一块反射屏
+///（反白状态条 → 最需同步仓库的像素读数与真实状态柱图 → 抖动分隔 → 系统菜单式表），
+/// 屏右侧留 26pt 让位区并骑一根摇柄；详情栏是第二块屏（检查器）。
+fn playdate_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let target = if app.settings.value.details_shown {
+        crate::app::clamp_details_width(window, app, app.settings.value.details_width)
+    } else {
+        0.
+    };
+    let policy = if app.details_drag.is_some() {
+        gpui_kit::base::motion::Transition::new(Duration::ZERO)
+    } else {
+        gpui_kit::base::motion::Transition::new(Duration::from_millis(200))
+    };
+    let pane_width = f32::from(gpui_kit::base::motion::transition(
+        "details-width",
+        px(target),
+        policy,
+        window,
+        cx,
+    ));
+    let metrics = app.metrics();
+
+    // 机身工具栏：两个分段直接印在黄机身上，选中即反白条；右侧是详情栏开关键帽。
+    let toolbar = div()
+        .h(px(44.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(widgets::segmented(
+            "repo-scope",
+            palette,
+            widgets::SegmentStyle::Full,
+            [
+                (true, "Fork", IconName::GitFork),
+                (false, "全部", IconName::List),
+            ]
+            .into_iter()
+            .map(|(only_forks, label, icon)| {
+                widgets::Segment::new(
+                    SharedString::from(if only_forks {
+                        "scope-forks"
+                    } else {
+                        "scope-all"
+                    }),
+                    label,
+                    app.only_forks == only_forks,
+                )
+                .icon(icon)
+                .on_click(cx.listener(move |this, _, _, cx| this.set_only_forks(only_forks, cx)))
+            })
+            .collect(),
+        ))
+        .child(widgets::segmented(
+            "repo-filter",
+            palette,
+            widgets::SegmentStyle::Full,
+            [
+                (StatusFilter::All, "全部", None),
+                (StatusFilter::Behind, "落后", Some(StatusKind::Behind)),
+                (StatusFilter::Ahead, "领先", Some(StatusKind::Ahead)),
+                (StatusFilter::Latest, "最新", Some(StatusKind::Latest)),
+                (StatusFilter::Problem, "异常", Some(StatusKind::Problem)),
+            ]
+            .into_iter()
+            .map(|(filter, label, symbol)| {
+                let segment = widgets::Segment::new(
+                    SharedString::from(format!("chip-{}", filter.label())),
+                    label,
+                    app.filter == filter,
+                )
+                .count(app.counts.get(filter))
+                .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)));
+                match symbol {
+                    Some(kind) => segment.symbol(kind, 0),
+                    None => segment.icon(IconName::List),
+                }
+            })
+            .collect(),
+        ))
+        .child(div().flex_1())
+        .child(widgets::with_icon_probe(
+            widgets::tool_button(
+                "toggle-details",
+                palette,
+                IconName::PanelRight,
+                false,
+                app.settings.value.details_shown,
+            )
+            .tooltip(widgets::text_tooltip("显示或隐藏详情栏"))
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_details(window, cx))),
+            "toggle-details",
+        ));
+
+    // 反白状态条（24pt 高）：左产品名，右真实仓库数。
+    let status_bar = crate::ui::playdate::inverted_bar(
+        pd,
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child("fork sync")
+            .child("·")
+            .child("仓库"),
+        div()
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .child("共")
+            .child(crate::ui::playdate::pixel_text(
+                metrics.repos.to_string(),
+                2.,
+                pd.screen,
+            ))
+            .child("个"),
+    );
+
+    // 屏内数据带：最需同步的第 1 名（真实最大落后数）+ 真实状态分布柱图（落后实心=今天）。
+    let data = app.table_data();
+    let top_repo = data
+        .cells
+        .iter()
+        .filter_map(|cell| {
+            data.statuses
+                .get(&cell.id)
+                .map(|status| (cell, status.behind))
+        })
+        .max_by_key(|(_, behind)| *behind);
+    let top_behind = top_repo.map_or(0, |(_, behind)| behind);
+    let top_name = top_repo
+        .map(|(cell, _)| format!("{}/{}", cell.owner, cell.name))
+        .unwrap_or_else(|| "暂无可排行的仓库".into());
+    let counts = app.counts;
+    let raw = [
+        ("落后", counts.behind, true),
+        ("领先", counts.ahead, false),
+        ("最新", counts.latest, false),
+        ("异常", counts.problem, false),
+    ];
+    let max_index = raw
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, (_, value, _))| *value)
+        .map_or(0, |(index, _)| index);
+    let bars: Vec<crate::ui::playdate::Bar> = raw
+        .iter()
+        .enumerate()
+        .map(|(index, (label, value, solid))| crate::ui::playdate::Bar {
+            label: (*label).into(),
+            value: *value as u32,
+            solid: *solid,
+            show_value: index == 0 || index == max_index,
+        })
+        .collect();
+    let board = div()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(14.))
+                .child(crate::ui::playdate::pixel_text(
+                    top_behind.to_string(),
+                    5.,
+                    pd.pixel,
+                ))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .child(
+                            div()
+                                .min_w(px(0.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .text_size(theme::font(15.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .line_height(relative(1.15))
+                                .text_color(pd.pixel)
+                                .child(top_name),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::font(11.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .line_height(relative(1.3))
+                                .text_color(pd.pixel)
+                                .child("落后提交 · 最需同步的第 1 名"),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(px(3.))
+                        .child(
+                            div()
+                                .text_size(theme::font(11.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pd.pixel)
+                                .child(format!("已选 {} 个待同步", metrics.selected)),
+                        )
+                        .child(crate::ui::playdate::pixel_text(
+                            format!("{}/{}", metrics.behind, metrics.repos),
+                            2.,
+                            pd.pixel,
+                        )),
+                ),
+        )
+        .when(metrics.repos > 0, |this| {
+            this.child(crate::ui::playdate::pixel_bars(palette, &bars, 92.))
+        })
+        .child(crate::ui::playdate::dither_rule(pd));
+
+    let table = if let Some(table) = &app.table {
+        let (vertical, horizontal) = {
+            let state = table.read(cx);
+            (
+                state.vertical_scroll_handle.0.borrow().base_handle.clone(),
+                state.horizontal_scroll_handle.base_handle().clone(),
+            )
+        };
+        let header_height = theme::header_height(palette);
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(scroll_glide::wheel_glide(
+                vertical,
+                horizontal,
+                table.entity_id(),
+            ))
+            .child(
+                DataTable::new(table)
+                    .with_size(px(theme::row_height(palette)))
+                    .header_row_height(px(header_height))
+                    .bordered(false)
+                    .fixed_cols_border(false)
+                    .stripe(false)
+                    .scrollbar_visible(true, true),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(header_height - 2.))
+                    .left_0()
+                    .right_0()
+                    .h(px(2.))
+                    .bg(pd.pixel),
+            )
+            .child(column_edge_overlay(cx))
+            .into_any_element()
+    } else {
+        div().flex_1().into_any_element()
+    };
+
+    let body = if app.vault.active().is_none() && !app.fixture {
+        widgets::empty_state(
+            palette,
+            IconName::KeyRound,
+            "还没有可用的 Token",
+            "先添加一个 GitHub Personal Access Token，再加载仓库。",
+            Some(
+                widgets::button("go-tokens", palette, widgets::Tone::Primary)
+                    .child("添加 Token")
+                    .on_click(cx.listener(|this, _, _, cx| this.set_page(Page::Tokens, cx)))
+                    .into_any_element(),
+            ),
+        )
+    } else if app.loading {
+        widgets::loading_state(
+            palette,
+            "正在加载仓库…",
+            "正在从 api.github.com 读取仓库列表与默认分支最新提交。",
+        )
+    } else {
+        table
+    };
+
+    let screen_body = div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .child(status_bar)
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .pl(px(14.))
+                .pr(px(28.))
+                .pt(px(12.))
+                .pb(px(10.))
+                .child(board)
+                .child(body),
+        );
+
+    let main = div()
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .flex()
+        .flex_col()
+        .mr(px(34.))
+        .child(crate::ui::playdate::backdrop(pd, 8.))
+        .child(
+            crate::ui::playdate::face(pd, 8.)
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .child(screen_body),
+        )
+        .child(
+            div()
+                .absolute()
+                .right(px(-30.))
+                .bottom(px(64.))
+                .child(crate::ui::playdate::crank(palette)),
+        );
+
+    let content = div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .overflow_hidden()
+        .child(main)
+        .when(pane_width > 0.5, |this| {
+            this.child(
+                div()
+                    .w(px(pane_width))
+                    .h_full()
+                    .ml(px(12.))
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(details::render(app, window, cx)),
+                    ),
+            )
+        });
+
+    div()
+        .relative()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .px(px(20.))
+        .pt(px(14.))
+        .pb(px(12.))
+        .child(widgets::page_header(
+            palette,
+            "REPOSITORIES",
+            "仓库",
+            Some(metrics.repos),
+            "批量同步 Fork 到上游默认分支",
+            page_actions(app, palette, cx),
+        ))
+        .child(toolbar)
+        .child(content)
+        .when(app.details_drag.is_some(), |this| {
+            this.child(drag_capture(cx))
+        })
+        .into_any_element()
 }
 
 #[cfg(test)]

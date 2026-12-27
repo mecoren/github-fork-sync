@@ -10,7 +10,7 @@ use crate::{
     app::ForkSyncApp,
     skin::EmptyStateStyle,
     theme::{self, Palette},
-    ui::widgets,
+    ui::{ikea, widgets},
 };
 
 pub fn render(
@@ -19,6 +19,15 @@ pub fn render(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.remarkable.is_some() {
+        return remarkable_details(app, &palette, cx);
+    }
+    if palette.playdate.is_some() {
+        return playdate_details(app, &palette, cx);
+    }
+    if palette.ikea.is_some() {
+        return ikea_details(app, &palette, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_details(app, &palette, cx);
     }
@@ -599,6 +608,465 @@ pub fn render(
 /// Nomos 检查器：没有卡片与封面；24 Light 仓库名 + 编号式眉题、单色状态行、细体描述、
 /// 参数表（左列石墨灰标签 / 右列正文 / 发丝线分行）、链接行与三枚胶囊按钮
 /// （打开 / 检查为发丝细框，同步为蓝钢细框主行动）。
+/// 纸墨详情（横线正文 Ruled Body + 页码抬头）：无卡片，名称做大标题，参数排在 30pt 横线纸上，
+/// 字坐在线上；链接为墨色下划线；底部 Paper 实底按钮条不让正文露出。
+fn remarkable_details(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(rm) = palette.remarkable else {
+        return div().into_any_element();
+    };
+    let Some(row) = app.detail_repo() else {
+        return div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .child(widgets::empty_state(
+                palette,
+                IconName::Inbox,
+                "选择仓库",
+                "单击列表中的仓库查看详细信息、上游状态与操作。",
+                None,
+            ))
+            .into_any_element();
+    };
+    let status = app.status_of(row.id);
+    let status_kind = status
+        .map(|status| status.kind)
+        .unwrap_or(StatusKind::Unknown);
+    let behind = status.map(|status| status.behind).unwrap_or(0);
+    let status_text = status
+        .map(|status| status.text.to_string())
+        .unwrap_or_else(|| "未检查".into());
+    let detail = status.and_then(|status| status.detail.clone());
+    let id = row.id;
+    let busy_check =
+        app.checking && status.is_some_and(|status| status.kind == StatusKind::Checking);
+    let busy_sync = app.syncing && app.sync_selected.contains(&id);
+    let actions_disabled = app.checking || app.syncing;
+    let html_url = row.html_url.to_string();
+    let menu_url = html_url.clone();
+    let upstream_url = row
+        .parent_full_name
+        .as_ref()
+        .map(|name| format!("https://github.com/{name}"));
+    let language = row
+        .language
+        .as_ref()
+        .map(|language| language.to_string())
+        .unwrap_or_else(|| "—".into());
+    let updated = row
+        .latest_commit_at
+        .map_or_else(|| "—".to_owned(), format::absolute_time);
+    let data = app.table_data();
+    let position = data
+        .cells
+        .iter()
+        .position(|cell| cell.id == id)
+        .map_or(1, |index| index + 1);
+    let total_visible = data.cells.len().max(1);
+    let folio_no = format!("No. {position:02} / {total_visible}");
+
+    let header = div()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(5.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(crate::ui::remarkable::note_label(palette, "仓库笔记"))
+                .child(
+                    div()
+                        .font_family(crate::ui::remarkable::serif())
+                        .text_size(theme::font(14.))
+                        .line_height(relative(1.2))
+                        .text_color(rm.graphite)
+                        .child(folio_no),
+                ),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex()
+                .items_center()
+                .gap(px(9.))
+                .child(
+                    Icon::new(if row.fork {
+                        IconName::GitFork
+                    } else {
+                        IconName::Book
+                    })
+                    .size(px(18.))
+                    .flex_shrink_0()
+                    .text_color(rm.graphite),
+                )
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .font_family(crate::ui::remarkable::serif())
+                        .text_size(theme::font(25.))
+                        .font_weight(FontWeight::LIGHT)
+                        .line_height(relative(1.2))
+                        .text_color(rm.ink)
+                        .child(row.name.to_string()),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_size(theme::font(12.5))
+                .text_color(rm.graphite)
+                .child(format!("@{}", row.owner))
+                .when(row.fork, |this| {
+                    this.child(div().text_color(palette.ink3).child("·"))
+                        .child(div().text_color(rm.graphite).child("Fork"))
+                })
+                .when(row.archived, |this| {
+                    this.child(div().text_color(palette.ink3).child("·"))
+                        .child(div().text_color(rm.graphite).child("已归档"))
+                }),
+        )
+        .child(
+            div()
+                .text_size(theme::font(13.))
+                .line_height(relative(1.6))
+                .text_color(rm.graphite)
+                .child(if row.description.is_empty() {
+                    "暂无描述".to_owned()
+                } else {
+                    row.description.to_string()
+                }),
+        )
+        .child(
+            div()
+                .pt(px(2.))
+                .flex()
+                .items_center()
+                .gap(px(7.))
+                .text_size(theme::font(13.))
+                .text_color(rm.ink)
+                .child(widgets::status_symbol(palette, status_kind, behind, 12.))
+                .child(status_text.clone()),
+        );
+
+    // 横线正文：行容器严格 30px 高、文字底部对齐，横线画在每行底部上方 1px 处，让基线落在纸上。
+    let field_row = |label: &'static str, value: AnyElement| {
+        div()
+            .h(px(crate::ui::remarkable::RULE_GAP))
+            .px(px(14.))
+            .flex()
+            .items_end()
+            .pb(px(4.))
+            .child(
+                div()
+                    .w(px(74.))
+                    .flex_shrink_0()
+                    .pb(px(1.))
+                    .text_size(theme::font(11.5))
+                    .line_height(relative(1.3))
+                    .text_color(rm.graphite)
+                    .child(label),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .flex_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(theme::font(13.))
+                    .line_height(relative(1.3))
+                    .text_color(rm.ink)
+                    .child(value),
+            )
+    };
+    let serif_val = |text: String| {
+        div()
+            .font_family(crate::ui::remarkable::serif())
+            .text_size(theme::font(14.))
+            .text_color(rm.ink)
+            .child(text)
+            .into_any_element()
+    };
+    let fields = div()
+        .flex()
+        .flex_col()
+        .child(field_row(
+            "状态",
+            div().child(status_text.clone()).into_any_element(),
+        ))
+        .child(field_row(
+            "默认分支",
+            div()
+                .child(row.default_branch.to_string())
+                .into_any_element(),
+        ))
+        .child(field_row("语言", div().child(language).into_any_element()))
+        .child(field_row("Stars", serif_val(row.stars.to_string())))
+        .child(field_row(
+            "最近提交",
+            div()
+                .text_size(theme::font(12.))
+                .child(updated)
+                .into_any_element(),
+        ))
+        .child(field_row(
+            "上游仓库",
+            div()
+                .text_size(theme::font(12.))
+                .child(
+                    row.parent_full_name
+                        .as_ref()
+                        .map(|name| name.to_string())
+                        .unwrap_or_else(|| "—".into()),
+                )
+                .into_any_element(),
+        ));
+    let ruled_page = crate::ui::remarkable::paper_sheet(
+        palette,
+        crate::ui::remarkable::Template::Ruled {
+            gap: crate::ui::remarkable::RULE_GAP,
+            start_y: crate::ui::remarkable::RULE_GAP - 1.,
+        },
+        div().pt(px(2.)).pb(px(2.)).child(fields),
+    );
+
+    let links = div()
+        .flex()
+        .flex_col()
+        .border_t_1()
+        .border_color(palette.hairline)
+        .child(remarkable_link_row(
+            palette,
+            "上游仓库",
+            row.parent_full_name
+                .as_ref()
+                .map(|name| name.to_string())
+                .unwrap_or_else(|| "—".into()),
+            upstream_url,
+            format!("details-upstream-url-{id}"),
+            cx,
+        ))
+        .child(remarkable_link_row(
+            palette,
+            "本项目",
+            row.full_name.to_string(),
+            Some(html_url.clone()),
+            format!("details-repo-url-{id}"),
+            cx,
+        ))
+        .when_some(row.homepage.clone(), |this, homepage| {
+            let url = homepage.to_string();
+            let label = format::homepage_label(&homepage).unwrap_or_else(|| homepage.to_string());
+            this.child(remarkable_link_row(
+                palette,
+                "主页",
+                label,
+                Some(url),
+                format!("details-homepage-{id}"),
+                cx,
+            ))
+        });
+
+    div()
+        .relative()
+        .size_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .pt(px(2.))
+        .child(header)
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scrollbar()
+                .pt(px(11.))
+                .pb(px(12.))
+                .flex()
+                .flex_col()
+                .gap(px(14.))
+                .when_some(detail, |this, detail| {
+                    this.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .child(crate::ui::remarkable::note_label(palette, "状态批注"))
+                            .child(
+                                div()
+                                    .pl(px(10.))
+                                    .border_l_2()
+                                    .border_color(palette.hairline_strong)
+                                    .text_size(theme::font(12.5))
+                                    .line_height(relative(1.55))
+                                    .text_color(rm.graphite)
+                                    .child(detail.to_string()),
+                            ),
+                    )
+                })
+                .child(ruled_page)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .child(crate::ui::remarkable::note_label(palette, "链接"))
+                        .child(links),
+                ),
+        )
+        .child(
+            div()
+                .flex_shrink_0()
+                .pt(px(12.))
+                .border_t_1()
+                .border_color(palette.hairline)
+                .bg(palette.canvas)
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(
+                    div().flex_1().min_w(px(0.)).child(widgets::with_icon_probe(
+                        widgets::icon_text_button(
+                            "details-open",
+                            "details-open",
+                            IconName::SquareArrowOutUpRight,
+                            "打开",
+                            palette,
+                            widgets::Tone::Secondary,
+                            false,
+                        )
+                        .w_full()
+                        .tooltip(widgets::text_tooltip(
+                            "在浏览器中打开仓库，右键可选择浏览器",
+                        ))
+                        .on_click(cx.listener(move |this, _, _, cx| this.open_url(&html_url, cx)))
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                            }),
+                        ),
+                        "details-open",
+                    )),
+                )
+                .child(
+                    div().flex_1().min_w(px(0.)).child(widgets::with_icon_probe(
+                        widgets::icon_text_button(
+                            "details-check",
+                            "details-check",
+                            IconName::ListCheck,
+                            "检查",
+                            palette,
+                            widgets::Tone::Secondary,
+                            busy_check,
+                        )
+                        .disabled(actions_disabled)
+                        .w_full()
+                        .tooltip(widgets::text_tooltip("检查此仓库的上游状态"))
+                        .on_click(cx.listener(move |this, _, _, cx| this.check_single(id, cx))),
+                        "details-check",
+                    )),
+                )
+                .child(
+                    div().flex_1().min_w(px(0.)).child(widgets::with_icon_probe(
+                        widgets::icon_text_button(
+                            "details-sync",
+                            "details-sync",
+                            IconName::GitFork,
+                            "同步",
+                            palette,
+                            widgets::Tone::Primary,
+                            busy_sync,
+                        )
+                        .disabled(actions_disabled)
+                        .w_full()
+                        .tooltip(widgets::text_tooltip("同步此 Fork 的默认分支"))
+                        .on_click(cx.listener(move |this, _, _, cx| this.sync_single(id, cx))),
+                        "details-sync",
+                    )),
+                ),
+        )
+        .child(details_splitter(app, palette, cx))
+        .into_any_element()
+}
+
+/// 纸墨链接行：30pt 行高、发丝横线、左 Graphite 标签、右墨色下划线链接（点击打开、右键选浏览器）。
+fn remarkable_link_row(
+    palette: &Palette,
+    label: &'static str,
+    text: String,
+    url: Option<String>,
+    element_id: String,
+    cx: &mut Context<ForkSyncApp>,
+) -> Div {
+    let value = div()
+        .id(SharedString::from(element_id))
+        .min_w(px(0.))
+        .flex_1()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .text_size(theme::font(12.5))
+        .line_height(relative(1.4));
+    let value = match url {
+        Some(url) => {
+            let open = url.clone();
+            let menu = url.clone();
+            value
+                .text_color(palette.ink)
+                .underline()
+                .cursor_pointer()
+                .hover(move |style| style.text_color(palette.ink2))
+                .tooltip(widgets::text_tooltip(url))
+                .on_click(cx.listener(move |this, _, _, cx| this.open_url(&open, cx)))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_link_menu(Some(menu.clone()), event.position, cx);
+                    }),
+                )
+                .child(text)
+        }
+        None => value.text_color(palette.ink3).child(text),
+    };
+    div()
+        .min_h(px(34.))
+        .py(px(7.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .border_b_1()
+        .border_color(
+            palette
+                .remarkable
+                .map_or(palette.hairline, |skin| skin.rule),
+        )
+        .child(
+            div()
+                .w(px(74.))
+                .flex_shrink_0()
+                .text_size(theme::font(11.5))
+                .line_height(relative(1.35))
+                .text_color(palette.ink2)
+                .child(label),
+        )
+        .child(value)
+}
+
 fn nomos_details(
     app: &ForkSyncApp,
     palette: &Palette,
@@ -910,6 +1378,528 @@ fn nomos_details(
         )
         .child(details_splitter(app, palette, cx))
         .into_any_element()
+}
+
+/// IKEA 详情吊牌：1.5pt 墨框竖卡、顶部正中穿绳孔；图标 + 大写品名 + 描述 + 巨号落后数 +
+/// 货号框；底部两格自提信息框（默认分支 | 最近提交）；下方为共用分隔线的参数 / 链接表与三枚胶囊按钮。
+fn ikea_details(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    let Some(ikea) = palette.ikea else {
+        return div().into_any_element();
+    };
+    let Some(row) = app.detail_repo() else {
+        return div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .child(widgets::empty_state(
+                palette,
+                IconName::Inbox,
+                "选择仓库",
+                "单击列表中的仓库查看详细信息、上游状态与操作。",
+                None,
+            ))
+            .into_any_element();
+    };
+    let status = app.status_of(row.id);
+    let status_kind = status
+        .map(|status| status.kind)
+        .unwrap_or(StatusKind::Unknown);
+    let behind = status.map(|status| status.behind).unwrap_or(0);
+    let status_text = status
+        .map(|status| status.text.to_string())
+        .unwrap_or_else(|| "未检查".into());
+    let detail = status.and_then(|status| status.detail.clone());
+    let id = row.id;
+    let busy_check =
+        app.checking && status.is_some_and(|status| status.kind == StatusKind::Checking);
+    let busy_sync = app.syncing && app.sync_selected.contains(&id);
+    let actions_disabled = app.checking || app.syncing;
+    let html_url = row.html_url.to_string();
+    let menu_url = html_url.clone();
+    let upstream_url = row
+        .parent_full_name
+        .as_ref()
+        .map(|name| format!("https://github.com/{name}"));
+    let language = row
+        .language
+        .as_ref()
+        .map(|language| language.to_string())
+        .unwrap_or_else(|| "—".into());
+    let updated = row
+        .latest_commit_at
+        .map_or_else(|| "—".to_owned(), format::absolute_time);
+    let tag_ink = if palette.dark { palette.ink } else { ikea.ink };
+    let icon = if row.fork {
+        IconName::GitFork
+    } else {
+        IconName::Book
+    };
+
+    let mut fields = div().flex().flex_col();
+    for (label, value) in [
+        ("状态", status_text.clone()),
+        ("默认分支", row.default_branch.to_string()),
+        ("语言", language),
+        ("Stars", row.stars.to_string()),
+        (
+            "上游仓库",
+            row.parent_full_name
+                .as_ref()
+                .map(|name| name.to_string())
+                .unwrap_or_else(|| "—".into()),
+        ),
+    ] {
+        fields = fields.child(ikea_info_row(palette, label, value));
+    }
+    let links = div()
+        .flex()
+        .flex_col()
+        .child(ikea_link_row(
+            palette,
+            "上游仓库",
+            row.parent_full_name
+                .as_ref()
+                .map(|name| name.to_string())
+                .unwrap_or_else(|| "—".into()),
+            upstream_url,
+            format!("details-upstream-url-{id}"),
+            cx,
+        ))
+        .child(ikea_link_row(
+            palette,
+            "本项目",
+            row.full_name.to_string(),
+            Some(html_url.clone()),
+            format!("details-repo-url-{id}"),
+            cx,
+        ))
+        .when_some(row.homepage.clone(), |this, homepage| {
+            let url = homepage.to_string();
+            let label = format::homepage_label(&homepage).unwrap_or_else(|| homepage.to_string());
+            this.child(ikea_link_row(
+                palette,
+                "主页",
+                label,
+                Some(url),
+                format!("details-homepage-{id}"),
+                cx,
+            ))
+        });
+
+    let card = ikea::frame(
+        palette,
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex()
+                    .justify_center()
+                    .pt(px(6.))
+                    .child(ikea::tag_hole(palette)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .px(px(16.))
+                    .pb(px(12.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_start()
+                            .gap(px(12.))
+                            .child(
+                                div()
+                                    .size(px(52.))
+                                    .flex_shrink_0()
+                                    .rounded(px(0.))
+                                    .bg(ikea.shelf)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(Icon::new(icon).size(px(28.)).text_color(palette.ink)),
+                            )
+                            .child(
+                                div()
+                                    .min_w(px(0.))
+                                    .flex_1()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.))
+                                    .child(
+                                        div()
+                                            .min_w(px(0.))
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .font_family(theme::display())
+                                            .text_size(theme::font(24.))
+                                            .font_weight(FontWeight::BOLD)
+                                            .line_height(relative(1.1))
+                                            .text_color(palette.ink)
+                                            .child(row.name.to_uppercase()),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(theme::font(12.))
+                                            .line_height(relative(1.4))
+                                            .text_color(palette.ink2)
+                                            .child(format!("@{} · {}", row.owner, row.full_name)),
+                                    )
+                                    .when(row.archived, |this| {
+                                        this.child(
+                                            div()
+                                                .text_size(theme::font(11.))
+                                                .font_weight(FontWeight::BOLD)
+                                                .text_color(ikea.new)
+                                                .child("已归档"),
+                                        )
+                                    }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::font(13.))
+                            .line_height(relative(1.55))
+                            .text_color(if row.description.is_empty() {
+                                palette.ink3
+                            } else {
+                                palette.ink2
+                            })
+                            .child(if row.description.is_empty() {
+                                "暂无描述".to_owned()
+                            } else {
+                                row.description.to_string()
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_end()
+                            .justify_between()
+                            .gap(px(10.))
+                            .pt(px(2.))
+                            .child(
+                                div()
+                                    .min_w(px(0.))
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.))
+                                    .child(
+                                        div()
+                                            .text_size(theme::font(11.5))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(palette.ink2)
+                                            .child("落后上游"),
+                                    )
+                                    .child(ikea::price(
+                                        palette,
+                                        behind.to_string(),
+                                        "次",
+                                        62.,
+                                        tag_ink,
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .items_end()
+                                    .gap(px(3.))
+                                    .child(ikea::sku_text(palette, format!("GH-{id}")))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(5.))
+                                            .text_size(theme::font(11.5))
+                                            .text_color(palette.ink2)
+                                            .child(widgets::status_symbol(
+                                                palette,
+                                                status_kind,
+                                                behind,
+                                                11.,
+                                            ))
+                                            .child(status_text.clone()),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .border_t_1()
+                            .border_color(ikea.ink)
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .px(px(8.))
+                                    .py(px(7.))
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(1.))
+                                    .child(
+                                        div()
+                                            .text_size(theme::font(10.5))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(palette.ink3)
+                                            .child("默认分支"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(theme::font(12.5))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(palette.ink)
+                                            .child(row.default_branch.to_string()),
+                                    ),
+                            )
+                            .child(div().w(px(1.)).bg(ikea.ink))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .px(px(8.))
+                                    .py(px(7.))
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(1.))
+                                    .child(
+                                        div()
+                                            .text_size(theme::font(10.5))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(palette.ink3)
+                                            .child("最近提交"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(theme::font(12.))
+                                            .line_height(relative(1.3))
+                                            .text_color(palette.ink)
+                                            .child(updated),
+                                    ),
+                            ),
+                    )
+                    .when_some(detail, |this, detail| {
+                        this.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.))
+                                .child(widgets::section_label(palette, "说明 · NOTE"))
+                                .child(
+                                    div()
+                                        .text_size(theme::font(12.5))
+                                        .line_height(relative(1.55))
+                                        .text_color(palette.ink2)
+                                        .child(detail.to_string()),
+                                ),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(widgets::section_label(palette, "参数 · SPEC"))
+                            .child(fields),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(widgets::section_label(palette, "链接 · LINKS"))
+                            .child(links),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .border_t_1()
+                    .border_color(ikea.ink)
+                    .px(px(12.))
+                    .py(px(10.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div().flex_1().min_w(px(0.)).child(widgets::with_icon_probe(
+                            widgets::icon_text_button(
+                                "details-open",
+                                "details-open",
+                                IconName::SquareArrowOutUpRight,
+                                "打开",
+                                palette,
+                                widgets::Tone::Secondary,
+                                false,
+                            )
+                            .w_full()
+                            .tooltip(widgets::text_tooltip(
+                                "在浏览器中打开仓库，右键可选择浏览器",
+                            ))
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.open_url(&html_url, cx)),
+                            )
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                                }),
+                            ),
+                            "details-open",
+                        )),
+                    )
+                    .child(
+                        div().flex_1().min_w(px(0.)).child(widgets::with_icon_probe(
+                            widgets::icon_text_button(
+                                "details-check",
+                                "details-check",
+                                IconName::ListCheck,
+                                "检查",
+                                palette,
+                                widgets::Tone::Secondary,
+                                busy_check,
+                            )
+                            .disabled(actions_disabled)
+                            .w_full()
+                            .tooltip(widgets::text_tooltip("检查此仓库的上游状态"))
+                            .on_click(cx.listener(move |this, _, _, cx| this.check_single(id, cx))),
+                            "details-check",
+                        )),
+                    )
+                    .child(
+                        div().flex_1().min_w(px(0.)).child(widgets::with_icon_probe(
+                            widgets::icon_text_button(
+                                "details-sync",
+                                "details-sync",
+                                IconName::GitFork,
+                                "同步",
+                                palette,
+                                widgets::Tone::Primary,
+                                busy_sync,
+                            )
+                            .disabled(actions_disabled)
+                            .w_full()
+                            .tooltip(widgets::text_tooltip("同步此 Fork 的默认分支"))
+                            .on_click(cx.listener(move |this, _, _, cx| this.sync_single(id, cx))),
+                            "details-sync",
+                        )),
+                    ),
+            ),
+    );
+    div()
+        .relative()
+        .size_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .child(card.flex_1().min_h_0().flex().flex_col())
+        .child(details_splitter(app, palette, cx))
+        .into_any_element()
+}
+
+/// IKEA 参数行：共用 1px 墨线分隔，左列 84px 粗体小标签，右列正文。
+fn ikea_info_row(palette: &Palette, label: &'static str, value: String) -> Div {
+    let ikea = palette.ikea.expect("ikea palette");
+    div()
+        .min_h(px(36.))
+        .py(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .border_b_1()
+        .border_color(ikea.line)
+        .child(
+            div()
+                .w(px(76.))
+                .flex_shrink_0()
+                .text_size(theme::font(11.5))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.ink3)
+                .child(label),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex_1()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(theme::font(12.5))
+                .line_height(relative(1.35))
+                .text_color(palette.ink)
+                .child(value),
+        )
+}
+
+/// IKEA 链接行：蓝字链接（点击打开、右键选浏览器）。
+fn ikea_link_row(
+    palette: &Palette,
+    label: &'static str,
+    text: String,
+    url: Option<String>,
+    element_id: String,
+    cx: &mut Context<ForkSyncApp>,
+) -> Div {
+    let ikea = palette.ikea.expect("ikea palette");
+    let value = div()
+        .id(SharedString::from(element_id))
+        .min_w(px(0.))
+        .flex_1()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .text_size(theme::font(12.5))
+        .line_height(relative(1.4));
+    let value = match url {
+        Some(url) => {
+            let open = url.clone();
+            let menu = url.clone();
+            value
+                .text_color(ikea.blue)
+                .font_weight(FontWeight::BOLD)
+                .cursor_pointer()
+                .hover(move |style| style.text_color(palette.ink))
+                .tooltip(widgets::text_tooltip(url))
+                .on_click(cx.listener(move |this, _, _, cx| this.open_url(&open, cx)))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_link_menu(Some(menu.clone()), event.position, cx);
+                    }),
+                )
+                .child(text)
+        }
+        None => value.text_color(palette.ink3).child(text),
+    };
+    div()
+        .min_h(px(36.))
+        .py(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .border_b_1()
+        .border_color(ikea.line)
+        .child(
+            div()
+                .w(px(76.))
+                .flex_shrink_0()
+                .text_size(theme::font(11.5))
+                .font_weight(FontWeight::BOLD)
+                .text_color(palette.ink3)
+                .child(label),
+        )
+        .child(value)
 }
 
 /// Nomos 链接行：40px 参数表行，左 84px 石墨灰标签，右 12.5 蓝钢链接（点击打开、右键选浏览器）。
@@ -1371,6 +2361,539 @@ fn framework_details(
         )
         .child(details_splitter(app, palette, cx))
         .into_any_element()
+}
+
+/// Playdate 检查器：右侧一块反射屏（反白状态条 → 像素名次图标 + 仓库名 → 大号落后像素读数与
+/// 真实领先 / 落后柱图 → 抖动的「这是什么 / 为什么 / 参数 / 链接」），屏下方是机身键帽动作组。
+fn playdate_details(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    let Some(row) = app.detail_repo() else {
+        return div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(crate::ui::playdate::backdrop(pd, 8.))
+            .child(
+                crate::ui::playdate::face(pd, 8.)
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .child(div().flex_1().min_h_0().child(widgets::empty_state(
+                        palette,
+                        IconName::Inbox,
+                        "选择仓库",
+                        "单击列表中的仓库查看详细信息、上游状态与操作。",
+                        None,
+                    ))),
+            )
+            .into_any_element();
+    };
+    let status = app.status_of(row.id);
+    let status_kind = status
+        .map(|status| status.kind)
+        .unwrap_or(StatusKind::Unknown);
+    let behind = status.map(|status| status.behind).unwrap_or(0);
+    let ahead = status.map(|status| status.ahead).unwrap_or(0);
+    let status_text = status
+        .map(|status| status.text.to_string())
+        .unwrap_or_else(|| "未检查".into());
+    let detail = status.and_then(|status| status.detail.clone());
+    let id = row.id;
+    let busy_check =
+        app.checking && status.is_some_and(|status| status.kind == StatusKind::Checking);
+    let busy_sync = app.syncing && app.sync_selected.contains(&id);
+    let actions_disabled = app.checking || app.syncing;
+    let html_url = row.html_url.to_string();
+    let menu_url = html_url.clone();
+    let upstream_url = row
+        .parent_full_name
+        .as_ref()
+        .map(|name| format!("https://github.com/{name}"));
+    let language = row
+        .language
+        .as_ref()
+        .map(|language| language.to_string())
+        .unwrap_or_else(|| "—".into());
+    let updated = row
+        .latest_commit_at
+        .map_or_else(|| "—".to_owned(), format::absolute_time);
+    let mark = match status_kind {
+        StatusKind::Behind => "↓",
+        StatusKind::Ahead => "↑",
+        StatusKind::Latest | StatusKind::Synced => "·",
+        StatusKind::Problem => "!",
+        StatusKind::Checking | StatusKind::Unknown => "?",
+    };
+    let spec_row = |label: &'static str, value: String| {
+        div()
+            .min_h(px(30.))
+            .py(px(4.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(10.))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_size(theme::font(11.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pd.pixel)
+                    .child(label),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(theme::font(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pd.pixel)
+                    .child(value),
+            )
+    };
+
+    let status_bar = crate::ui::playdate::inverted_bar(
+        pd,
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child("仓库详情")
+            .child("·")
+            .child("github"),
+        div()
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .child(if row.private { "private" } else { "public" })
+            .when(row.archived, |this| this.child("· archived")),
+    );
+
+    let mut chart_bars = Vec::new();
+    if behind > 0 || ahead > 0 {
+        chart_bars.push(crate::ui::playdate::Bar {
+            label: "落后".into(),
+            value: behind,
+            solid: true,
+            show_value: true,
+        });
+        chart_bars.push(crate::ui::playdate::Bar {
+            label: "领先".into(),
+            value: ahead,
+            solid: false,
+            show_value: true,
+        });
+    }
+
+    let mut content = div()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scrollbar()
+        .px(px(14.))
+        .pt(px(12.))
+        .pb(px(12.))
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .text_color(pd.pixel)
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .gap(px(10.))
+                .child(
+                    div()
+                        .size(px(38.))
+                        .flex_shrink_0()
+                        .rounded(px(4.))
+                        .border_2()
+                        .border_color(pd.pixel)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(crate::ui::playdate::pixel_art(
+                            &[
+                                "#########",
+                                "#.......#",
+                                "#.##....#",
+                                "#.#.....#",
+                                "#.###...#",
+                                "#.......#",
+                                "#########",
+                            ],
+                            3.,
+                            pd.pixel,
+                        )),
+                )
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(px(3.))
+                        .child(
+                            div()
+                                .text_size(theme::font(11.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pd.pixel)
+                                .child(format!(
+                                    "{} · {}",
+                                    row.owner,
+                                    if row.fork { "FORK" } else { "SOURCE" }
+                                )),
+                        )
+                        .child(
+                            div()
+                                .min_w(px(0.))
+                                .text_size(theme::font(20.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .line_height(relative(1.15))
+                                .text_color(pd.pixel)
+                                .child(row.full_name.to_string()),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(crate::ui::playdate::pixel_text(mark, 2., pd.pixel))
+                                .child(
+                                    div()
+                                        .min_w(px(0.))
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
+                                        .text_ellipsis()
+                                        .text_size(theme::font(12.))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(pd.pixel)
+                                        .child(status_text),
+                                ),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(12.))
+                .child(crate::ui::playdate::pixel_text(
+                    behind.to_string(),
+                    5.,
+                    pd.pixel,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .pb(px(4.))
+                        .child(
+                            div()
+                                .text_size(theme::font(12.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pd.pixel)
+                                .child("落后上游的提交数"),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::font(11.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pd.pixel)
+                                .child(format!("★ {}", row.stars)),
+                        ),
+                ),
+        );
+    if !chart_bars.is_empty() {
+        content = content.child(crate::ui::playdate::pixel_bars(palette, &chart_bars, 78.));
+    }
+    content = content.child(crate::ui::playdate::dither_rule(pd));
+    content = content.child(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pd.pixel)
+                    .child("这是什么"),
+            )
+            .child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::NORMAL)
+                    .line_height(relative(1.5))
+                    .text_color(pd.pixel)
+                    .child(if row.description.is_empty() {
+                        "暂无描述".to_owned()
+                    } else {
+                        row.description.to_string()
+                    }),
+            ),
+    );
+    if let Some(detail) = detail {
+        content = content.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pd.pixel)
+                        .child("为什么"),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::NORMAL)
+                        .line_height(relative(1.5))
+                        .text_color(pd.pixel)
+                        .child(detail.to_string()),
+                ),
+        );
+    }
+    content = content.child(
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pd.pixel)
+                    .child("参数"),
+            )
+            .child(
+                div()
+                    .mt(px(4.))
+                    .flex()
+                    .flex_col()
+                    .child(spec_row("默认分支", row.default_branch.to_string()))
+                    .child(div().h(px(2.)).child(crate::ui::playdate::dither_canvas(
+                        pd.pixel,
+                        crate::ui::playdate::Dither::Quarter,
+                        2.,
+                    )))
+                    .child(spec_row("语言", language))
+                    .child(div().h(px(2.)).child(crate::ui::playdate::dither_canvas(
+                        pd.pixel,
+                        crate::ui::playdate::Dither::Quarter,
+                        2.,
+                    )))
+                    .child(spec_row("Stars", row.stars.to_string()))
+                    .child(div().h(px(2.)).child(crate::ui::playdate::dither_canvas(
+                        pd.pixel,
+                        crate::ui::playdate::Dither::Quarter,
+                        2.,
+                    )))
+                    .child(spec_row("最近提交", updated))
+                    .when_some(row.parent_full_name.clone(), |this, parent| {
+                        this.child(div().h(px(2.)).child(crate::ui::playdate::dither_canvas(
+                            pd.pixel,
+                            crate::ui::playdate::Dither::Quarter,
+                            2.,
+                        )))
+                        .child(spec_row("上游仓库", parent.to_string()))
+                    }),
+            ),
+    );
+    content = content.child(
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pd.pixel)
+                    .child("链接"),
+            )
+            .child(playdate_link_row(
+                SharedString::from(format!("details-upstream-url-{id}")),
+                pd,
+                "upstream",
+                upstream_url.clone().unwrap_or_else(|| "—".into()),
+                upstream_url,
+                cx,
+            ))
+            .child(playdate_link_row(
+                SharedString::from(format!("details-repo-url-{id}")),
+                pd,
+                "this repo",
+                html_url.clone(),
+                Some(html_url.clone()),
+                cx,
+            ))
+            .when_some(row.homepage.clone(), |this, homepage| {
+                let url = homepage.to_string();
+                let label =
+                    format::homepage_label(&homepage).unwrap_or_else(|| homepage.to_string());
+                this.child(playdate_link_row(
+                    SharedString::from(format!("details-homepage-{id}")),
+                    pd,
+                    "homepage",
+                    label,
+                    Some(url),
+                    cx,
+                ))
+            }),
+    );
+
+    let actions = div()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .pt(px(10.))
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "details-open",
+                "details-open",
+                IconName::SquareArrowOutUpRight,
+                "打开",
+                palette,
+                widgets::Tone::Secondary,
+                false,
+            )
+            .tooltip(widgets::text_tooltip(
+                "在浏览器中打开仓库，右键可选择浏览器",
+            ))
+            .on_click(cx.listener(move |this, _, _, cx| this.open_url(&html_url, cx)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                }),
+            ),
+            "details-open",
+        ))
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "details-check",
+                "details-check",
+                IconName::ListCheck,
+                "检查",
+                palette,
+                widgets::Tone::Secondary,
+                busy_check,
+            )
+            .disabled(actions_disabled)
+            .tooltip(widgets::text_tooltip("检查此仓库的上游状态"))
+            .on_click(cx.listener(move |this, _, _, cx| this.check_single(id, cx))),
+            "details-check",
+        ))
+        .child(widgets::with_icon_probe(
+            widgets::icon_text_button(
+                "details-sync",
+                "details-sync",
+                IconName::GitFork,
+                "同步",
+                palette,
+                widgets::Tone::Primary,
+                busy_sync,
+            )
+            .disabled(actions_disabled)
+            .tooltip(widgets::text_tooltip("同步此 Fork 的默认分支"))
+            .on_click(cx.listener(move |this, _, _, cx| this.sync_single(id, cx))),
+            "details-sync",
+        ));
+
+    div()
+        .relative()
+        .size_full()
+        .flex()
+        .flex_col()
+        .child(crate::ui::playdate::backdrop(pd, 8.))
+        .child(
+            crate::ui::playdate::face(pd, 8.)
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .child(status_bar)
+                .child(content),
+        )
+        .child(actions)
+        .into_any_element()
+}
+
+fn playdate_link_row(
+    id: SharedString,
+    pd: crate::theme::PlaydateSkin,
+    label: &'static str,
+    value: String,
+    url: Option<String>,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let mut row = div()
+        .id(id)
+        .min_h(px(30.))
+        .py(px(4.))
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(10.))
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_size(theme::font(11.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(pd.pixel)
+                .child(label),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(pd.pixel)
+                        .child(value),
+                )
+                .when(url.is_some(), |this| {
+                    this.child(crate::ui::playdate::pixel_text("→", 2., pd.pixel))
+                }),
+        );
+    if let Some(url) = url {
+        let click_url = url.clone();
+        let menu_url = url.clone();
+        row = row
+            .cursor_pointer()
+            .hover(move |style| style.opacity(0.7))
+            .on_click(cx.listener(move |this, _, _, cx| this.open_url(&click_url, cx)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                }),
+            );
+    }
+    row.into_any_element()
 }
 
 fn teenage_heading(palette: &Palette, number: usize, label: &'static str) -> Div {

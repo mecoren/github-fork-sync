@@ -13,6 +13,131 @@ pub use gfs_session::{Toast, ToastKind};
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> Option<AnyElement> {
     let toast = app.toast.as_ref()?;
     let palette = Palette::current(cx);
+    if let Some(pd) = palette.playdate {
+        // Playdate Toast：黄机身线稿小卡 + 2pt 丝印墨描边 + 抖动硬投影；语义落在一颗按键字母上。
+        let mark = match toast.kind {
+            ToastKind::Info => 'I',
+            ToastKind::Success => 'A',
+            ToastKind::Error => '!',
+        };
+        return Some(
+            div()
+                .absolute()
+                .right(px(20.))
+                .bottom(px(40.))
+                .w(px(360.))
+                .child(crate::ui::playdate::sheet(
+                    &palette,
+                    div()
+                        .px(px(14.))
+                        .py(px(12.))
+                        .flex()
+                        .items_start()
+                        .gap(px(10.))
+                        .child(crate::ui::playdate::ab_key(pd, mark, 24.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .text_size(theme::font(12.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .line_height(relative(1.45))
+                                .text_color(pd.ink)
+                                .child(toast.text.clone()),
+                        ),
+                ))
+                .into_any_element(),
+        );
+    }
+    if let Some(rm) = palette.remarkable {
+        // 纸墨 Toast：Sheet 薄框 + 纸接触影；状态只用灰阶墨形（空心环 / 实心点 / 方框墨点）。
+        let mark = match toast.kind {
+            ToastKind::Info => div()
+                .size(px(7.))
+                .rounded_full()
+                .border_1()
+                .border_color(rm.graphite)
+                .into_any_element(),
+            ToastKind::Success => div()
+                .size(px(6.))
+                .rounded_full()
+                .bg(rm.ink)
+                .into_any_element(),
+            ToastKind::Error => div()
+                .size(px(9.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .border_1()
+                .border_color(rm.ink)
+                .child(div().size(px(3.)).rounded_full().bg(rm.ink))
+                .into_any_element(),
+        };
+        return Some(
+            div()
+                .absolute()
+                .right(px(24.))
+                .bottom(px(44.))
+                .w(px(360.))
+                .rounded(px(palette.shape.toast_radius))
+                .border_1()
+                .border_color(palette.hairline)
+                .bg(rm.sheet)
+                .shadow(rm.paper_shadow())
+                .px(px(14.))
+                .py(px(12.))
+                .flex()
+                .items_start()
+                .gap(px(10.))
+                .child(div().pt(px(4.)).flex().items_center().child(mark))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(theme::font(12.5))
+                        .line_height(relative(1.6))
+                        .text_color(rm.ink)
+                        .child(toast.text.clone()),
+                )
+                .into_any_element(),
+        );
+    }
+    if let Some(ikea) = palette.ikea {
+        // IKEA Toast：白纸直角牌 + 1.5pt 墨框、无投影；语义落在一颗 6pt 圆点（错误「新品」红）。
+        let color = match toast.kind {
+            ToastKind::Info => palette.ink3,
+            ToastKind::Success => ikea.blue,
+            ToastKind::Error => ikea.new,
+        };
+        return Some(
+            div()
+                .absolute()
+                .right(px(16.))
+                .bottom(px(46.))
+                .w(px(360.))
+                .rounded(px(0.))
+                .border_2()
+                .border_color(ikea.ink)
+                .bg(palette.surface1)
+                .px(px(14.))
+                .py(px(11.))
+                .flex()
+                .items_start()
+                .gap(px(9.))
+                .child(div().pt(px(5.)).child(crate::ui::widgets::dot(color, 6.)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(theme::font(12.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .line_height(relative(1.5))
+                        .text_color(palette.ink)
+                        .child(toast.text.clone()),
+                )
+                .into_any_element(),
+        );
+    }
     if let Some(nomos) = palette.nomos {
         // Nomos Toast：磨砂镀层面 + 发丝细框、2px 直角、无投影；状态只落在一颗 5pt 圆点
         // （错误用日历红，其余为墨 / 石墨灰），不写红字。

@@ -48,6 +48,9 @@ pub fn control_height(palette: &Palette) -> f32 {
         || palette.feishu.is_some()
         || palette.teenage.is_some()
         || palette.nomos.is_some()
+        || palette.remarkable.is_some()
+        || palette.ikea.is_some()
+        || palette.playdate.is_some()
     {
         34.
     } else {
@@ -68,6 +71,29 @@ fn rim_shadow(color: Hsla) -> BoxShadow {
 
 impl Tone {
     fn foreground(self, palette: &Palette) -> Hsla {
+        if palette.remarkable.is_some() {
+            // 纸墨：主按钮墨底纸字，次/选中/危险墨字，幽灵石墨灰；荧光黄绝不写字。
+            return match self {
+                Tone::Primary => palette.on_action,
+                Tone::Secondary | Tone::Select | Tone::Danger => palette.ink,
+                Tone::Ghost => palette.ink2,
+            };
+        }
+        if palette.playdate.is_some() {
+            // 掌机键帽：主键 / 选中键按下去 = 墨黑底黄字；次键与幽灵键为丝印黑。
+            return match self {
+                Tone::Primary | Tone::Select | Tone::Danger => palette.on_action,
+                Tone::Secondary | Tone::Ghost => palette.ink,
+            };
+        }
+        if palette.ikea.is_some() {
+            // IKEA：主按钮蓝底白字，次按钮墨字，幽灵次级墨色，危险红底白字。
+            return match self {
+                Tone::Primary | Tone::Select | Tone::Danger => palette.on_action,
+                Tone::Secondary => palette.ink,
+                Tone::Ghost => palette.ink2,
+            };
+        }
         if let Some(nomos) = palette.nomos {
             // Nomos：蓝钢只给主行动 / 选中态的文字与描边；危险操作不写红字。
             return match self {
@@ -124,6 +150,15 @@ pub fn button_radius(palette: &Palette, tone: Tone) -> f32 {
 /// 三档字段按钮（`board` 填充、字段圆角 5、无描边，与设置页皮肤选择器同款），
 /// Framework 皮肤为槽位式按钮（圆角 6、sheet + line 描边，主按钮 ink 填充）。
 pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    if palette.remarkable.is_some() {
+        return remarkable_button(id, palette, tone);
+    }
+    if palette.playdate.is_some() {
+        return playdate_button(id, palette, tone);
+    }
+    if palette.ikea.is_some() {
+        return ikea_button(id, palette, tone);
+    }
     if palette.nomos.is_some() {
         return nomos_button(id, palette, tone);
     }
@@ -274,8 +309,127 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
     })
 }
 
+/// IKEA 按钮：完整胶囊（圆角 999）；主行动 = 动作蓝底白字粗体，
+/// 次按钮 = 白底 + 1.5pt 墨色描边 + 墨字粗体，幽灵 = 纯文字，危险 = 「新品」红底白字；禁用态 40%。
+fn ikea_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let palette = *palette;
+    let ikea = palette.ikea.unwrap_or(crate::theme::IkeaSkin {
+        ink: palette.ink,
+        shelf: palette.surface2,
+        line: palette.hairline,
+        rule: palette.hairline,
+        blue: palette.action,
+        yellow: palette.action,
+        on_yellow: palette.on_action,
+        new: palette.urgent,
+        pencil_wood: palette.ink3,
+        pencil_tip: palette.ink3,
+        pencil_lead: palette.ink,
+    });
+    let clear = palette.canvas.opacity(0.);
+    let (bg, border, fg) = match tone {
+        Tone::Primary | Tone::Select => (palette.action, palette.action, palette.on_action),
+        Tone::Secondary => (palette.surface1, ikea.ink, palette.ink),
+        Tone::Ghost => (clear, clear, palette.ink2),
+        Tone::Danger => (palette.urgent, palette.urgent, palette.on_action),
+    };
+    let face = Button::new(id)
+        .relative()
+        .h(px(control_height(&palette)))
+        .px(px(if matches!(tone, Tone::Ghost) {
+            10.
+        } else {
+            18.
+        }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border(px(if matches!(tone, Tone::Secondary) {
+            1.5
+        } else {
+            1.
+        }))
+        .border_color(border)
+        .bg(bg)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(match tone {
+            Tone::Ghost => FontWeight::NORMAL,
+            _ => FontWeight::BOLD,
+        })
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .whitespace_nowrap();
+    face.hover(move |style| match tone {
+        Tone::Primary | Tone::Select => style.bg(palette.action_hover),
+        Tone::Secondary => style.bg(ikea.shelf).border_color(ikea.ink),
+        Tone::Ghost => style.bg(ikea.shelf).text_color(palette.ink),
+        Tone::Danger => style.bg(theme::mix(palette.urgent, palette.ink, 0.12)),
+    })
+    .active(move |style| match tone {
+        Tone::Primary | Tone::Select => style.bg(palette.action_active),
+        Tone::Secondary => style.bg(palette.press),
+        Tone::Ghost => style.bg(palette.press),
+        Tone::Danger => style.bg(theme::mix(palette.urgent, palette.ink, 0.22)),
+    })
+}
+
 /// Nomos 按钮：完整胶囊（圆角 999）；主行动 / 选中 = 蓝钢细框 + 蓝钢文字（蓝是线不是面），
 /// 次级 = 发丝细框 + 墨字，幽灵 = 纯文字，危险 = 墨色细框（红永远是点，不写红字）；禁用态 40%。
+/// reMarkable-inspired 按钮：4px 纸切圆角、34px 高、常规字重；
+/// 主按钮墨色实心纸色字，次按钮纸底细框，选中纸色加深 + 墨框，危险只用墨框不写红字，禁用 40%。
+fn remarkable_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let skin = palette
+        .remarkable
+        .expect("remarkable_button called without remarkable palette");
+    let palette = *palette;
+    let clear = palette.canvas.opacity(0.);
+    let (bg, border, fg) = match tone {
+        Tone::Primary => (palette.action, palette.action, palette.on_action),
+        Tone::Secondary => (
+            skin.sheet,
+            palette.hairline_strong.opacity(0.55),
+            palette.ink,
+        ),
+        Tone::Select => (skin.paper, palette.ink, palette.ink),
+        Tone::Ghost => (clear, clear, palette.ink2),
+        Tone::Danger => (clear, palette.ink, palette.ink),
+    };
+    Button::new(id)
+        .relative()
+        .h(px(control_height(&palette)))
+        .px(px(if matches!(tone, Tone::Ghost) {
+            10.
+        } else {
+            14.
+        }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(FontWeight::NORMAL)
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .whitespace_nowrap()
+        .hover(move |style| match tone {
+            Tone::Primary => style
+                .bg(palette.action_hover)
+                .border_color(palette.action_hover),
+            Tone::Secondary => style.bg(palette.control_hover).border_color(palette.ink),
+            Tone::Select => style.bg(palette.control_hover),
+            Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
+            Tone::Danger => style.bg(palette.hover).border_color(palette.ink),
+        })
+        .active(move |style| match tone {
+            Tone::Primary => style.bg(palette.action_active),
+            _ => style.bg(palette.press),
+        })
+}
+
 fn nomos_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
     let Some(nomos) = palette.nomos else {
         unreachable!("nomos_button called without nomos palette");
@@ -317,6 +471,60 @@ fn nomos_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Butt
         Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
     })
     .active(move |style| style.bg(palette.press))
+}
+
+/// Playdate 键帽按钮：圆角 8、2pt 丝印墨描边；次键为黄面键帽 + 4pt 墨黑厚度（BoxShadow 硬沿），
+/// 主键 / 选中 / 危险键为「按下去」的整颗墨黑 + 黄字（无厚度）；幽灵键纯文字；禁用态 40%。
+fn playdate_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let Some(pd) = palette.playdate else {
+        return Button::new(id).h(px(control_height(palette)));
+    };
+    let height = control_height(palette);
+    let clear = palette.canvas.opacity(0.);
+    let pressed = matches!(tone, Tone::Primary | Tone::Select | Tone::Danger);
+    let face = Button::new(id)
+        .relative()
+        .h(px(height))
+        .px(px(if tone == Tone::Ghost { 10. } else { 13. }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border_2()
+        .border_color(if pressed || tone != Tone::Ghost {
+            pd.ink
+        } else {
+            clear
+        })
+        .bg(match tone {
+            Tone::Ghost => clear,
+            _ if pressed => pd.ink,
+            _ => pd.body,
+        })
+        .text_color(tone.foreground(palette))
+        .text_size(theme::font(13.))
+        .font_weight(if pressed {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::MEDIUM
+        })
+        .whitespace_nowrap()
+        .when(!pressed && tone != Tone::Ghost, |this| {
+            this.shadow(vec![
+                BoxShadow::new(px(0.), px(4.), pd.ink).blur_radius(px(0.)),
+            ])
+        })
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)));
+    face.hover(move |style| match tone {
+        Tone::Ghost => style.bg(pd.shade).text_color(pd.ink),
+        Tone::Primary | Tone::Select | Tone::Danger => style.bg(pd.pixel),
+        Tone::Secondary => style.bg(pd.shade),
+    })
+    .active(move |style| match tone {
+        Tone::Ghost => style.bg(pd.shade),
+        Tone::Primary | Tone::Select | Tone::Danger => style.bg(pd.ink),
+        Tone::Secondary => style.bg(pd.shade).shadow(vec![]),
+    })
 }
 
 /// 带图标与文字的按钮：图标在前、文字在后，图标可播放悬浮动效。
@@ -384,7 +592,17 @@ pub fn tool_button(
         .w(px(side))
         .px(px(0.))
         .when(toggled, |this| {
-            if palette.teenage.is_some() {
+            if palette.remarkable.is_some() {
+                // 纸墨：当前工具为纸底细墨框 + 墨色图标，不铺彩色块。
+                this.bg(palette.surface1)
+                    .border_color(palette.hairline_strong)
+                    .text_color(palette.ink)
+            } else if palette.playdate.is_some() {
+                // Playdate：当前工具 = 按下去的键帽（墨黑底 + 黄图标）。
+                this.bg(palette.ink)
+                    .border_color(palette.ink)
+                    .text_color(palette.canvas)
+            } else if palette.teenage.is_some() {
                 // TE：当前工具键翻成墨色键，仅用黑白表达开关。
                 this.bg(palette.ink)
                     .border_color(palette.ink)
@@ -1524,6 +1742,21 @@ pub fn dot(color: Hsla, size: f32) -> Div {
 /// 列表行左侧图标块：28px、7px 圆角、surface-2 底 + hairline 描边（Linear 列表行图标）。
 /// Figma 皮肤为中性 board 方块、圆角 = 边长 × 0.25、无描边。
 pub fn row_icon(palette: &Palette, icon: IconName, size: f32, icon_color: Hsla) -> AnyElement {
+    if palette.remarkable.is_some() {
+        // 墨水屏灰阶线性图标：无底框、无彩色块，直接印在纸上。
+        return div()
+            .size(px(size))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                Icon::new(icon)
+                    .size(px((size * 0.56).round().max(13.)))
+                    .text_color(icon_color),
+            )
+            .into_any_element();
+    }
     if palette.teenage.is_some() {
         // TE 产品图标框：机身灰底 + 0.5pt 发丝线 + 8pt 圆角，白图标不会再消失在白页上。
         return div()
@@ -1829,7 +2062,48 @@ pub fn chip(
     icon: Option<IconName>,
     text: impl Into<SharedString>,
 ) -> AnyElement {
+    if palette.remarkable.is_some() {
+        // 纸墨小标签：不做胶囊底，只排石墨灰小字（可选 11px 灰阶图标）。
+        return div()
+            .h(px(22.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .flex_shrink_0()
+            .text_size(theme::font(12.))
+            .line_height(relative(1.2))
+            .text_color(palette.ink2)
+            .whitespace_nowrap()
+            .when_some(icon, |this, icon| {
+                this.child(Icon::new(icon).size(px(11.)).text_color(palette.ink3))
+            })
+            .child(text.into())
+            .into_any_element();
+    }
     let glass = palette.glass_effect;
+    if palette.ikea.is_some() {
+        // IKEA 标签：胶囊细框（1px line）+ 白纸底，12 号墨二文字。
+        return div()
+            .h(px(26.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .flex_shrink_0()
+            .rounded(px(palette.shape.chip_radius))
+            .border_1()
+            .border_color(palette.ikea.map_or(palette.hairline, |skin| skin.line))
+            .bg(palette.surface1)
+            .text_size(theme::font(12.))
+            .line_height(relative(1.))
+            .text_color(palette.ink2)
+            .whitespace_nowrap()
+            .when_some(icon, |this, icon| {
+                this.child(Icon::new(icon).size(px(12.)).text_color(palette.ink2))
+            })
+            .child(text.into())
+            .into_any_element();
+    }
     if palette.nomos.is_some() {
         // Nomos：没有标签胶囊，只把信息印成石墨灰小字（可选 11px 线性图标）。
         return div()
@@ -1952,6 +2226,24 @@ pub fn chip(
 
 /// 分区标签：默认 13 ink-3；Apple 为 12.5 medium 钛色说明文字；Figma 为 11 ink-3 框名。
 pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
+    if palette.remarkable.is_some() {
+        // 句子式中文小标题：13 Regular 石墨灰，不全大写、不宽字距。
+        return div()
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::NORMAL)
+            .line_height(relative(1.3))
+            .text_color(palette.ink2)
+            .child(text.into());
+    }
+    if palette.ikea.is_some() {
+        // IKEA 小标题：12 号粗体墨色，像货架分类牌。
+        return div()
+            .text_size(theme::font(12.))
+            .font_weight(FontWeight::BOLD)
+            .line_height(relative(1.3))
+            .text_color(palette.ink)
+            .child(text.into());
+    }
     if palette.nomos.is_some() {
         // 表背铭文式眉题：10.5 Medium、细字距、石墨灰。
         let text: SharedString = text.into();
@@ -2012,7 +2304,43 @@ pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
 /// 键帽提示：单行 mono 10.5，白 5% 底 + hairline 描边；Apple 为 tile 小胶囊；
 /// Figma 为白底发丝线小方键。
 pub fn kbd(palette: &Palette, label: impl Into<SharedString>) -> Div {
+    if palette.remarkable.is_some() {
+        // 规范禁等宽字装饰：键帽提示用无衬线小字 + 纸面细框。
+        return div()
+            .h(px(18.))
+            .px(px(5.))
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(palette.shape.chip_radius))
+            .border_1()
+            .border_color(palette.hairline)
+            .font_family(theme::sans())
+            .text_size(theme::font(10.))
+            .line_height(relative(1.))
+            .text_color(palette.ink2)
+            .child(label.into());
+    }
     let glass = palette.glass_effect;
+    if palette.ikea.is_some() {
+        // IKEA 键帽：1.5pt 墨框直角小牌 + Verdana Bold 小字。
+        return div()
+            .h(px(18.))
+            .px(px(5.))
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(0.))
+            .border_1()
+            .border_color(palette.ikea.map_or(palette.ink, |skin| skin.ink))
+            .bg(palette.surface1)
+            .font_family(crate::ui::ikea::numeric())
+            .text_size(theme::font(10.))
+            .font_weight(FontWeight::BOLD)
+            .line_height(relative(1.))
+            .text_color(palette.ink)
+            .child(label.into());
+    }
     if let Some(nomos) = palette.nomos {
         return div()
             .h(px(18.))
@@ -2284,6 +2612,15 @@ pub fn page_header(
 ) -> AnyElement {
     let title: SharedString = title.into();
     let meta: SharedString = meta.into();
+    if palette.playdate.is_some() {
+        return crate::ui::playdate::page_header(palette, eyebrow, title, count, meta, actions);
+    }
+    if palette.ikea.is_some() {
+        return crate::ui::ikea::page_header(palette, eyebrow, title, count, meta, actions);
+    }
+    if palette.remarkable.is_some() {
+        return crate::ui::remarkable::page_header(palette, eyebrow, title, count, meta, actions);
+    }
     if palette.nomos.is_some() {
         return crate::ui::nomos::page_header(palette, eyebrow, title, count, meta, actions);
     }
@@ -2737,6 +3074,15 @@ pub fn loading_state(
     title: impl Into<SharedString>,
     hint: impl Into<SharedString>,
 ) -> AnyElement {
+    if palette.playdate.is_some() {
+        return crate::ui::playdate::state(palette, None, title.into(), hint.into(), None, true);
+    }
+    if palette.ikea.is_some() {
+        return crate::ui::ikea::state(palette, None, title.into(), hint.into(), None, true);
+    }
+    if palette.remarkable.is_some() {
+        return crate::ui::remarkable::state(palette, None, title.into(), hint.into(), None, true);
+    }
     if palette.nomos.is_some() {
         return crate::ui::nomos::state(palette, None, title.into(), hint.into(), None, true);
     }
@@ -2780,6 +3126,36 @@ pub fn empty_state(
     hint: impl Into<SharedString>,
     action: Option<AnyElement>,
 ) -> AnyElement {
+    if palette.playdate.is_some() {
+        return crate::ui::playdate::state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
+    if palette.ikea.is_some() {
+        return crate::ui::ikea::state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
+    if palette.remarkable.is_some() {
+        return crate::ui::remarkable::state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
     if palette.nomos.is_some() {
         return crate::ui::nomos::state(
             palette,
@@ -3183,6 +3559,212 @@ type SegmentClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 /// 分段控件的一个选项。
 /// Nomos 分段选择：一排文字、无轨道底；选中项文字转墨 Medium，下方一根 16×2 蓝钢短针
 /// 随选项滑动；计数降为 10.5 细体石墨灰。
+/// IKEA 分段：一排分类 chip（胶囊）。选中项黑底白字粗体，未选中白底 + 1px 灰线框；
+/// 与参考图分类 chip 一致，不画滑动胶囊，计数跟在标签后（选中用反白小字）。
+fn ikea_segmented(_control: SharedString, palette: &Palette, segments: Vec<Segment>) -> AnyElement {
+    let palette = *palette;
+    let pill_bg = palette.components.choice_pill;
+    let pill_fg = palette.components.choice_pill_text;
+    let mut track = div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .h(px(34.))
+        .flex_shrink_0();
+    for segment in segments {
+        let Segment {
+            id,
+            label,
+            icon,
+            symbol: _,
+            count,
+            selected,
+            on_click,
+        } = segment;
+        let mut chip = div()
+            .id(id)
+            .h(px(30.))
+            .px(px(14.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(5.))
+            .rounded(px(999.))
+            .border_1()
+            .border_color(if selected {
+                pill_bg
+            } else {
+                palette.ikea.map_or(palette.hairline, |skin| skin.line)
+            })
+            .bg(if selected { pill_bg } else { palette.surface1 })
+            .text_size(theme::font(13.))
+            .font_weight(if selected {
+                FontWeight::BOLD
+            } else {
+                FontWeight::NORMAL
+            })
+            .text_color(if selected { pill_fg } else { palette.ink2 })
+            .whitespace_nowrap()
+            .cursor_pointer()
+            .hover(move |style| {
+                if selected {
+                    style
+                } else {
+                    style.bg(palette.hover).text_color(palette.ink)
+                }
+            })
+            .when_some(icon.filter(|_| selected), |this, icon| {
+                this.child(Icon::new(icon).size(px(13.)).text_color(pill_fg))
+            })
+            .child(label)
+            .when_some(count, |this, count| {
+                this.child(
+                    div()
+                        .font_family(crate::ui::ikea::numeric())
+                        .text_size(theme::font(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(if selected {
+                            pill_fg.opacity(0.78)
+                        } else {
+                            palette.ink3
+                        })
+                        .child(count.to_string()),
+                )
+            });
+        if let Some(handler) = on_click {
+            chip = chip.on_click(handler);
+        }
+        track = track.child(chip);
+    }
+    track.into_any_element()
+}
+
+/// 分类文字 Tab：一排文字、无轨道无胶囊；选中墨色 Regular + 文字下方一道逐段笔压的手绘墨线，
+/// 墨线随选项 250ms 滑动；未选 Graphite，计数为 Garamond 衬线小数字。
+fn remarkable_segmented(
+    control: SharedString,
+    palette: &Palette,
+    _style: SegmentStyle,
+    segments: Vec<Segment>,
+) -> AnyElement {
+    let Some(skin) = palette.remarkable else {
+        return div().into_any_element();
+    };
+    let selected = segments
+        .iter()
+        .position(|segment| segment.selected)
+        .unwrap_or(0);
+    let track_key = SharedString::from(format!("seg:{control}"));
+    let item_key = |index: usize| SharedString::from(format!("seg:{control}:{index}"));
+    let geometry = SEGMENT_ANCHORS.with(|anchors| {
+        let anchors = anchors.borrow();
+        let track = anchors.get(&track_key)?;
+        let item = anchors.get(&item_key(selected))?;
+        Some(Pill {
+            left: f32::from(item.left() - track.left()),
+            width: f32::from(item.size.width),
+        })
+    });
+    let (from, to, generation) = SEGMENT_SLIDES.with(|slides| {
+        let mut slides = slides.borrow_mut();
+        let slide = slides.entry(control.clone()).or_insert(Slide {
+            selected,
+            generation: 0,
+            from: None,
+            to: geometry,
+        });
+        update_slide(slide, selected, geometry)
+    });
+    let mut track = div()
+        .id(SharedString::from(format!("segmented:{control}")))
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(18.))
+        .h(px(34.))
+        .flex_shrink_0()
+        .on_prepaint(remember_segment_anchor(track_key.clone()));
+    if let Some(to) = to {
+        let width = (to.width - 4.).max(14.);
+        let left = to.left + (to.width - width) / 2.;
+        let underline = div()
+            .absolute()
+            .left(px(left))
+            .bottom(px(2.))
+            .w(px(width))
+            .h(px(5.))
+            .child(crate::ui::remarkable::ink_underline(palette));
+        let underline = match (from, generation > 0) {
+            (Some(from), true) if !icon_motion::still() && from != to => {
+                let from_w = (from.width - 4.).max(14.);
+                let from_left = from.left + (from.width - from_w) / 2.;
+                underline
+                    .with_animation(
+                        ElementId::NamedInteger(
+                            SharedString::from(format!("seg-slide:{control}")),
+                            generation,
+                        ),
+                        Animation::new(Duration::from_millis(250)),
+                        move |el, delta| {
+                            let t = theme::ease_move(delta);
+                            el.left(px(from_left + (left - from_left) * t))
+                                .w(px(from_w + (width - from_w) * t))
+                        },
+                    )
+                    .into_any_element()
+            }
+            _ => underline.into_any_element(),
+        };
+        track = track.child(underline);
+    }
+    for (index, segment) in segments.into_iter().enumerate() {
+        let Segment {
+            id,
+            label,
+            count,
+            on_click,
+            ..
+        } = segment;
+        let chosen = index == selected;
+        let option = div()
+            .id(id)
+            .relative()
+            .h(px(34.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(5.))
+            .cursor_pointer()
+            .whitespace_nowrap()
+            .text_size(theme::font(13.5))
+            .font_weight(FontWeight::NORMAL)
+            .text_color(if chosen { skin.ink } else { skin.graphite })
+            .when(!chosen, |this| {
+                this.hover(move |style| style.text_color(palette.ink))
+            })
+            .on_click(move |event, window, cx| {
+                if let Some(handler) = &on_click {
+                    handler(event, window, cx);
+                }
+            })
+            .on_prepaint(remember_segment_anchor(item_key(index)))
+            .child(label)
+            .when_some(count, |this, count| {
+                this.child(
+                    div()
+                        .font_family(crate::ui::remarkable::serif())
+                        .text_size(theme::font(12.))
+                        .text_color(if chosen { skin.graphite } else { palette.ink3 })
+                        .child(count.to_string()),
+                )
+            });
+        track = track.child(option);
+    }
+    track.into_any_element()
+}
+
 fn nomos_segmented(
     control: SharedString,
     palette: &Palette,
@@ -3433,6 +4015,82 @@ pub fn segment_style(table_width: f32) -> SegmentStyle {
     SegmentStyle::for_width(table_width, scale)
 }
 
+/// Playdate 分段：机身上的反白选中条（圆角 4、墨黑底 + 黄字 + Semibold），未选丝印黑文字；
+/// 无轨道；任何宽度都保留文字标签。
+fn playdate_segmented(
+    _control: SharedString,
+    palette: &Palette,
+    style: SegmentStyle,
+    segments: Vec<Segment>,
+) -> AnyElement {
+    let Some(pd) = palette.playdate else {
+        return div().into_any_element();
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .flex_shrink_0()
+        .children(segments.into_iter().map(|segment| {
+            let Segment {
+                id,
+                label,
+                icon,
+                symbol: _,
+                count,
+                selected,
+                on_click,
+            } = segment;
+            let fg = if selected { palette.canvas } else { pd.ink };
+            let mut option = div()
+                .id(id)
+                .h(px(28.))
+                .px(px(9.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(5.))
+                .rounded(px(palette.shape.segment_pill_radius))
+                .cursor_pointer()
+                .whitespace_nowrap()
+                .text_size(theme::font(12.5))
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::NORMAL
+                })
+                .text_color(fg)
+                .when(selected, |this| this.bg(pd.ink))
+                .when(!selected, |this| {
+                    this.hover(move |style| style.bg(pd.shade))
+                })
+                .on_click(move |event, window, cx| {
+                    if let Some(handler) = &on_click {
+                        handler(event, window, cx);
+                    }
+                });
+            if let Some(icon) = icon {
+                option = option.child(Icon::new(icon).size(px(13.)).text_color(fg));
+            }
+            // 掌机分段始终保留文字标签（参考图：键帽式分段 + 中文）。
+            option = option.child(label);
+            if let Some(count) = count
+                && style.shows_count()
+            {
+                option = option.child(
+                    div()
+                        .text_size(theme::font(11.))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(fg)
+                        .child(count.to_string()),
+                );
+            }
+            option
+        }))
+        .into_any_element()
+}
+
 /// 分段控件：默认皮肤 surface-1 轨道 + 可滑动 surface-2 胶囊；Apple 皮肤为
 /// 玻璃胶囊轨道 + 墨色玻璃选中胶囊（白字 semibold）+ 钛色未选项。
 pub fn segmented(
@@ -3441,8 +4099,17 @@ pub fn segmented(
     style: SegmentStyle,
     segments: Vec<Segment>,
 ) -> AnyElement {
+    if palette.playdate.is_some() {
+        return playdate_segmented(control.into(), palette, style, segments);
+    }
     if palette.teenage.is_some() {
         return teenage_segmented(control.into(), palette, style, segments);
+    }
+    if palette.ikea.is_some() {
+        return ikea_segmented(control.into(), palette, segments);
+    }
+    if palette.remarkable.is_some() {
+        return remarkable_segmented(control.into(), palette, style, segments);
     }
     if palette.nomos.is_some() {
         return nomos_segmented(control.into(), palette, style, segments);
@@ -3766,8 +4433,123 @@ pub fn input_face(
     input: impl IntoElement,
 ) -> Stateful<Div> {
     let palette = *palette;
+    if let Some(rm) = palette.remarkable {
+        // 纸面输入框：34px 高、Sheet 底、2px 圆角细墨框，聚焦转纯墨框、无焦点光晕。
+        let border = if focused { rm.ink } else { palette.hairline };
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(border)
+            .bg(rm.sheet)
+            .text_color(rm.ink)
+            .when(!focused, |this| {
+                this.hover(move |style| style.border_color(palette.hairline_strong))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(34.)).child(face);
+    }
     let flat = palette.shape.flat;
     let glass = palette.glass_effect;
+    if let Some(pd) = palette.playdate {
+        // Playdate 输入框：一块嵌入式小屏——银灰底 + 2pt 丝印墨描边 + 8pt 圆角，字用像素黑。
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_2()
+            .border_color(if focused { pd.pixel } else { pd.ink })
+            .bg(pd.screen)
+            .text_color(pd.pixel)
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(pd.pixel)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(34.)).child(face);
+    }
+    if let Some(ikea) = palette.ikea {
+        // IKEA 输入框：34px 高、货架浅灰胶囊；聚焦换成白纸底 + 动作蓝描边，无光晕。
+        let border = if focused {
+            palette.components.input_focus_border
+        } else {
+            palette.components.input_bg
+        };
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(border)
+            .bg(if focused {
+                palette.surface1
+            } else {
+                palette.components.input_bg
+            })
+            .text_color(palette.ink)
+            .when(!focused, |this| {
+                this.hover(move |style| style.border_color(ikea.line))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(34.)).child(face);
+    }
     if let Some(nomos) = palette.nomos {
         // Nomos 输入框：34px 高、磨砂镀层面、完整胶囊（细框发丝线）；聚焦换成蓝钢细框，无光晕。
         let border = if focused {
