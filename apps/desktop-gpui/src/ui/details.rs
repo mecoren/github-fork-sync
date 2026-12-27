@@ -13,12 +13,11 @@ use crate::{
     ui::{ikea, widgets},
 };
 
-pub fn render(
-    app: &ForkSyncApp,
-    _window: &mut Window,
-    cx: &mut Context<ForkSyncApp>,
-) -> AnyElement {
+pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::details(app, &palette, cx);
+    }
     if palette.remarkable.is_some() {
         return remarkable_details(app, &palette, cx);
     }
@@ -27,6 +26,9 @@ pub fn render(
     }
     if palette.ikea.is_some() {
         return ikea_details(app, &palette, cx);
+    }
+    if palette.monzo.is_some() {
+        return monzo_details(app, &palette, window, cx);
     }
     if palette.nomos.is_some() {
         return nomos_details(app, &palette, cx);
@@ -1376,6 +1378,557 @@ fn nomos_details(
                     )),
                 ),
         )
+        .child(details_splitter(app, palette, cx))
+        .into_any_element()
+}
+
+/// Monzo 详情（DESIGN.md §5 detail + §8.4 合并三块，拒绝卡片汤）：
+/// ① 画布上直接排的身份区（圆头像、名称、超大 MoneyText、状态胶囊，不另套白卡）；
+/// ② 「同屏对比」趋势白卡（14 圆头柱，当前选中为珊瑚柱并标数值）；
+/// ③ 一张合并账本白卡（为什么落后 / 这是什么 / 来源 / 更新四段，发丝线分隔，slate 13 组标题）。
+/// 底部是 canvas 渐隐托底上的珊瑚胶囊主按钮 + 白胶囊「打开」「检查」，保留详情拖拽把手。
+fn monzo_details(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    _window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    use crate::ui::monzo;
+
+    let Some(monzo) = palette.monzo else {
+        return div().into_any_element();
+    };
+    let top_bar = div()
+        .flex_shrink_0()
+        .px(px(16.))
+        .pt(px(4.))
+        .pb(px(6.))
+        .flex()
+        .items_center()
+        .justify_between()
+        .font_family(monzo::sans())
+        .child(
+            div()
+                .text_size(theme::font(12.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.ink2)
+                .child("仓库账本 · 详情"),
+        )
+        .child(
+            div()
+                .id("monzo-details-close")
+                .size(px(28.))
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .text_color(palette.ink2)
+                .hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+                .tooltip(widgets::text_tooltip("收起详情栏"))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.toggle_details(window, cx);
+                }))
+                .child(Icon::new(IconName::PanelRight).size(px(15.))),
+        );
+
+    let Some(row) = app.detail_repo() else {
+        return div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .child(top_bar)
+            .child(div().flex_1().min_h_0().child(widgets::empty_state(
+                palette,
+                IconName::Inbox,
+                "选择仓库",
+                "单击列表中的仓库，在账本里查看状态与同步操作。",
+                None,
+            )))
+            .child(details_splitter(app, palette, cx))
+            .into_any_element();
+    };
+
+    let status = app.status_of(row.id);
+    let status_kind = status
+        .map(|status| status.kind)
+        .unwrap_or(StatusKind::Unknown);
+    let behind = status.map(|status| status.behind).unwrap_or(0);
+    let ahead = status.map(|status| status.ahead).unwrap_or(0);
+    let status_text = status
+        .map(|status| status.text.to_string())
+        .unwrap_or_else(|| "未检查".into());
+    let detail_note = status
+        .and_then(|status| status.detail.as_ref())
+        .map(|text| text.to_string());
+    let id = row.id;
+    let busy_check =
+        app.checking && status.is_some_and(|status| status.kind == StatusKind::Checking);
+    let busy_sync = app.syncing && app.sync_selected.contains(&id);
+    let actions_disabled = app.checking || app.syncing;
+    let html_url = row.html_url.to_string();
+    let menu_url = html_url.clone();
+    let upstream_url = row
+        .parent_full_name
+        .as_ref()
+        .map(|name| format!("https://github.com/{name}"));
+    let language = row
+        .language
+        .as_ref()
+        .map(|language| language.to_string())
+        .unwrap_or_else(|| "—".into());
+    let updated = row
+        .latest_commit_at
+        .map_or_else(|| "—".to_owned(), format::absolute_time);
+    let description = if row.description.trim().is_empty() {
+        "暂无仓库描述。".to_owned()
+    } else {
+        row.description.to_string()
+    };
+    let branch = row.default_branch.to_string();
+    let parent_name = row.parent_full_name.as_ref().map(|name| name.to_string());
+    let parent_branch = row
+        .parent_default_branch
+        .as_ref()
+        .map(|branch| branch.to_string())
+        .unwrap_or_else(|| "—".into());
+    let visibility = if row.archived {
+        "已归档"
+    } else if row.private {
+        "私有"
+    } else {
+        "公开"
+    };
+
+    // 趋势柱数据：优先取当前列表里真实 `behind > 0` 的 13 个其他仓库（不足再补其它仓库），
+    // 末柱为当前选中仓库（共 14 根），不伪造历史、也不让对比柱全塌成零值小点。
+    let table_data = app.table_data();
+    let behind_of = |cell_id: u64| {
+        table_data
+            .statuses
+            .get(&cell_id)
+            .map_or(0, |status| status.behind)
+    };
+    let mut others: Vec<u32> = table_data
+        .cells
+        .iter()
+        .filter(|cell| cell.id != id && behind_of(cell.id) > 0)
+        .take(13)
+        .map(|cell| behind_of(cell.id))
+        .collect();
+    if others.len() < 13 {
+        for cell in table_data.cells.iter().filter(|cell| cell.id != id) {
+            if others.len() >= 13 {
+                break;
+            }
+            others.push(behind_of(cell.id));
+        }
+    }
+    others.resize(13, 0);
+    others.push(behind);
+
+    // ① 身份区（画布直排，无白卡）。
+    let identity = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .text_center()
+        .pt(px(0.))
+        .pb(px(2.))
+        .child(monzo::avatar(
+            palette,
+            &row.name,
+            if row.fork {
+                IconName::GitFork
+            } else {
+                IconName::Book
+            },
+            60.,
+        ))
+        .child(
+            div()
+                .mt(px(7.))
+                .max_w(px(300.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .font_family(monzo::display())
+                .text_size(theme::font(22.))
+                .font_weight(FontWeight::BOLD)
+                .line_height(relative(1.2))
+                .text_color(palette.ink)
+                .child(row.name.to_string()),
+        )
+        .child(
+            div()
+                .mt(px(1.))
+                .font_family(monzo::sans())
+                .text_size(theme::font(12.5))
+                .text_color(palette.ink2)
+                .child(format!("@{}", row.owner)),
+        )
+        .child(div().mt(px(4.)).flex().justify_center().child(monzo::money(
+            behind.to_string(),
+            "次落后",
+            40.,
+            palette.ink,
+        )))
+        .child(
+            div()
+                .mt(px(8.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .h(px(26.))
+                        .px(px(11.))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .rounded(px(999.))
+                        .bg(monzo.glass_pill)
+                        .font_family(monzo::sans())
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.components.nav_selected_fg)
+                        .child(widgets::dot(palette.status(status_kind), 6.))
+                        .child(status_text.clone()),
+                )
+                .child(
+                    div()
+                        .h(px(26.))
+                        .px(px(11.))
+                        .flex()
+                        .items_center()
+                        .rounded(px(999.))
+                        .bg(palette.surface1)
+                        .font_family(monzo::sans())
+                        .text_size(theme::font(12.))
+                        .text_color(palette.ink2)
+                        .child(branch.clone()),
+                ),
+        );
+
+    // ② 趋势白卡。
+    let trend_card = palette
+        .card(div().w_full().p(px(14.)).flex().flex_col().gap(px(8.)))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .font_family(monzo::sans())
+                .child(
+                    div()
+                        .text_size(theme::font(13.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.ink2)
+                        .child("同屏对比 · 落后提交"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(5.))
+                        .text_size(theme::font(11.5))
+                        .text_color(palette.ink2)
+                        .child(widgets::dot(monzo.coral, 6.))
+                        .child("当前选中"),
+                ),
+        )
+        .child(monzo::trend_bars(palette, &others, 78.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .font_family(monzo::sans())
+                .text_size(theme::font(11.))
+                .text_color(palette.ink3)
+                .child("同屏 13 个仓库（优先落后）")
+                .child("当前选中仓库"),
+        );
+
+    // ③ 一张合并账本白卡：四段发丝线分隔，组标题 slate 13。
+    let kv_row = |label: &str, value: SharedString| {
+        div()
+            .w_full()
+            .py(px(4.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(12.))
+            .font_family(monzo::sans())
+            .text_size(theme::font(13.))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_color(palette.ink2)
+                    .child(label.to_owned()),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.ink)
+                    .child(value),
+            )
+    };
+    let section = |title: &str, body: AnyElement, divider: bool| {
+        div()
+            .w_full()
+            .py(px(13.))
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .font_family(monzo::sans())
+            .when(divider, |this| {
+                this.border_b_1().border_color(palette.hairline)
+            })
+            .child(
+                div()
+                    .text_size(theme::font(13.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.ink2)
+                    .child(title.to_owned()),
+            )
+            .child(body)
+    };
+    let why_body = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(5.))
+        .child(
+            div()
+                .font_family(monzo::sans())
+                .text_size(theme::font(13.5))
+                .line_height(relative(1.55))
+                .text_color(palette.ink)
+                .child(if behind > 0 {
+                    format!("默认分支落后上游 {behind} 个提交，本地领先 {ahead} 个提交。")
+                } else {
+                    format!("{status_text} · 本地领先 {ahead} 个提交。")
+                }),
+        )
+        .when_some(detail_note, |this, note| {
+            this.child(
+                div()
+                    .font_family(monzo::sans())
+                    .text_size(theme::font(12.5))
+                    .line_height(relative(1.5))
+                    .text_color(palette.ink2)
+                    .child(note),
+            )
+        });
+    let what_body = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(5.))
+        .child(
+            div()
+                .font_family(monzo::sans())
+                .text_size(theme::font(13.5))
+                .line_height(relative(1.55))
+                .text_color(palette.ink)
+                .child(description),
+        )
+        .child(
+            div()
+                .font_family(monzo::sans())
+                .text_size(theme::font(12.5))
+                .text_color(palette.ink2)
+                .child(format!(
+                    "语言 {} · Stars {} · {}",
+                    language, row.stars, visibility
+                )),
+        );
+    let source_body = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .child(kv_row("默认分支", branch.into()))
+        .when_some(parent_name.clone(), |this, name| {
+            this.child(kv_row("上游仓库", name.into()))
+        })
+        .child(kv_row("上游分支", parent_branch.into()))
+        .when_some(upstream_url.clone(), |this, url| {
+            let url_for_click = url.clone();
+            this.child(
+                div()
+                    .id("monzo-source-link")
+                    .py(px(4.))
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(4.))
+                    .font_family(monzo::sans())
+                    .text_size(theme::font(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.ink)
+                    .cursor_pointer()
+                    .hover(move |style| style.text_color(monzo.coral_ink))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_url(&url_for_click, cx);
+                    }))
+                    .child("打开上游仓库")
+                    .child(
+                        Icon::new(IconName::SquareArrowOutUpRight)
+                            .size(px(12.))
+                            .text_color(palette.ink2),
+                    ),
+            )
+        });
+    let meta_body = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .child(kv_row("最近提交", updated.into()))
+        .child(kv_row("仓库编号", format!("GH-{}", row.id).into()))
+        .child(kv_row("可见性", visibility.to_owned().into()));
+
+    let ledger_card = palette
+        .card(div().w_full().px(px(16.)).py(px(2.)).flex().flex_col())
+        .child(section("为什么落后", why_body.into_any_element(), true))
+        .child(section("这是什么", what_body.into_any_element(), true))
+        .child(section("来源", source_body.into_any_element(), true))
+        .child(section("更新与属性", meta_body.into_any_element(), false));
+
+    let scroll_body = div().flex_1().min_h_0().overflow_y_scrollbar().child(
+        div()
+            .w_full()
+            .px(px(16.))
+            .pb(px(8.))
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(identity)
+            .child(trend_card)
+            .child(ledger_card),
+    );
+
+    let sync_label = if busy_sync {
+        "同步中…"
+    } else {
+        "同步此仓库"
+    };
+    let coral_button = div()
+        .id("details-sync")
+        .w_full()
+        .h(px(40.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(7.))
+        .rounded(px(999.))
+        .bg(monzo.coral)
+        .font_family(monzo::sans())
+        .text_size(theme::font(13.5))
+        .font_weight(FontWeight::SEMIBOLD)
+        .whitespace_nowrap()
+        .text_color(monzo.on_coral)
+        .when(actions_disabled, |this| this.opacity(0.4))
+        .when(!actions_disabled, |this| {
+            this.cursor_pointer()
+                .hover(move |style| style.bg(theme::mix(monzo.coral, monzo.navy, 0.08)))
+                .active(move |style| style.bg(theme::mix(monzo.coral, monzo.navy, 0.16)))
+                .on_click(cx.listener(move |this, _, _, cx| this.sync_single(id, cx)))
+        })
+        .when(busy_sync, |this| {
+            this.child(widgets::loading_spinner(
+                "details-sync-busy",
+                14.,
+                monzo.on_coral,
+            ))
+        })
+        .when(!busy_sync, |this| {
+            this.child(
+                Icon::new(IconName::GitFork)
+                    .size(px(15.))
+                    .text_color(monzo.on_coral),
+            )
+        })
+        .child(sync_label);
+
+    let footer = monzo::bottom_fade(
+        palette,
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .font_family(monzo::sans())
+            .child(
+                div()
+                    .w(px(78.))
+                    .flex_shrink_0()
+                    .child(widgets::with_icon_probe(
+                        widgets::icon_text_button(
+                            "details-open",
+                            "details-open",
+                            IconName::SquareArrowOutUpRight,
+                            "打开",
+                            palette,
+                            widgets::Tone::Secondary,
+                            false,
+                        )
+                        .w_full()
+                        .tooltip(widgets::text_tooltip(
+                            "在浏览器中打开仓库，右键可选择浏览器",
+                        ))
+                        .on_click(cx.listener(move |this, _, _, cx| this.open_url(&html_url, cx)))
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.open_link_menu(Some(menu_url.clone()), event.position, cx);
+                            }),
+                        ),
+                        "details-open",
+                    )),
+            )
+            .child(
+                div()
+                    .w(px(78.))
+                    .flex_shrink_0()
+                    .child(widgets::with_icon_probe(
+                        widgets::icon_text_button(
+                            "details-check",
+                            "details-check",
+                            IconName::ListCheck,
+                            "检查",
+                            palette,
+                            widgets::Tone::Secondary,
+                            busy_check,
+                        )
+                        .disabled(actions_disabled)
+                        .w_full()
+                        .tooltip(widgets::text_tooltip("检查此仓库的上游状态"))
+                        .on_click(cx.listener(move |this, _, _, cx| this.check_single(id, cx))),
+                        "details-check",
+                    )),
+            )
+            .child(div().flex_1().min_w_0().child(coral_button)),
+    );
+
+    div()
+        .relative()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .font_family(monzo::sans())
+        .child(top_bar)
+        .child(scroll_body)
+        .child(footer)
         .child(details_splitter(app, palette, cx))
         .into_any_element()
 }

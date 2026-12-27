@@ -12,6 +12,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     id: REMARKABLE_SKIN_ID,
     name: "reMarkable",
     order: 80,
+    amie: None,
     shape: tokens::SHAPE,
     motif: tokens::MOTIF,
     typography: tokens::TYPOGRAPHY,
@@ -26,4 +27,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     remarkable: Some([palette::REMARKABLE_LIGHT, palette::REMARKABLE_DARK]),
     playdate: None,
     ikea: None,
+    monzo: None,
 };

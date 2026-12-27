@@ -14,6 +14,9 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::tokens_page(app, &palette, window, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_page(app, &palette, window, cx);
     }
@@ -22,6 +25,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     }
     if palette.ikea.is_some() {
         return ikea_page(app, &palette, window, cx);
+    }
+    if palette.monzo.is_some() {
+        return monzo_page(app, &palette, window, cx);
     }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
@@ -1084,6 +1090,514 @@ fn ikea_token_row(
         .into_any_element()
 }
 
+/// Monzo 令牌页（§5 ask + §7.7 / §8.2 / §8.3 / §9）：
+/// 顶部两行大标题（末行珊瑚色）+ slate 副标；上方两枚定高 136 淡彩罐 + 下方定高 96 通栏罐；
+/// 中段白色 LedgerGroup 令牌账本（正圆头像 + 非等宽掩码 + 海军蓝 8%「当前」胶囊）；
+/// 底部钉在状态栏上方的输入胶囊组 + 珊瑚圆形发送键，背后是 canvas 渐隐托底。
+fn monzo_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    use crate::ui::monzo;
+
+    let monzo = palette.monzo.expect("monzo palette");
+    let count = app.vault.tokens.len();
+    let active_name = app
+        .active_token_name()
+        .map(|name| name.to_owned())
+        .unwrap_or_else(|| "尚未选择".to_owned());
+
+    let header = div()
+        .w_full()
+        .max_w(px(monzo::COLUMN))
+        .mx_auto()
+        .flex()
+        .items_end()
+        .justify_between()
+        .pb(px(14.))
+        .font_family(monzo::sans())
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(theme::font(12.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.ink2)
+                        .child(format!("{} · 凭据账本", monzo::today())),
+                )
+                .child(
+                    div()
+                        .mt(px(4.))
+                        .flex()
+                        .flex_col()
+                        .font_family(monzo::display())
+                        .text_size(theme::font(30.))
+                        .font_weight(FontWeight::BOLD)
+                        .line_height(relative(1.15))
+                        .child(div().text_color(palette.ink).child("Token 与凭据"))
+                        .child(
+                            div()
+                                .text_color(monzo.coral_ink)
+                                .child(format!("{count} 个已保管")),
+                        ),
+                )
+                .child(
+                    div()
+                        .mt(px(6.))
+                        .text_size(theme::font(13.))
+                        .text_color(palette.ink2)
+                        .child("DPAPI 加密保存在本机，同一时间只有一枚 Token 生效。"),
+                ),
+        )
+        .child(
+            div()
+                .mb(px(4.))
+                .h(px(28.))
+                .px(px(12.))
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .rounded(px(999.))
+                .bg(monzo.glass_pill)
+                .text_size(theme::font(12.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.components.nav_selected_fg)
+                .child(
+                    Icon::new(IconName::ShieldCheck)
+                        .size(px(14.))
+                        .text_color(palette.components.nav_selected_fg),
+                )
+                .child("本机加密"),
+        );
+
+    // 三枚 Pots 建议卡：上两方块 136、下通栏 96，点击聚焦对应输入框（真实可用）。
+    let pot_current = div()
+        .id("monzo-pot-current")
+        .flex_1()
+        .min_w_0()
+        .cursor_pointer()
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.token_name_input
+                .update(cx, |state, cx| state.focus(window, cx));
+        }))
+        .child(monzo::pot(
+            palette,
+            monzo.pot_peach,
+            IconName::KeyRound,
+            "当前凭据",
+            format!("生效中：{active_name}"),
+            136.,
+            false,
+        ));
+    let pot_count = div().flex_1().min_w_0().child(monzo::pot(
+        palette,
+        monzo.pot_mint,
+        IconName::ShieldCheck,
+        format!("{count} 枚已保存"),
+        "点击可查看或切换生效凭据",
+        136.,
+        false,
+    ));
+    let pot_new = div()
+        .id("monzo-pot-new")
+        .w_full()
+        .cursor_pointer()
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.token_value_input
+                .update(cx, |state, cx| state.focus(window, cx));
+        }))
+        .child(monzo::pot(
+            palette,
+            monzo.pot_lilac,
+            IconName::Plus,
+            "新增一枚 Token",
+            "在下方填入名称与 Token 值，点右侧珊瑚圆键保存",
+            96.,
+            true,
+        ));
+
+    let token_rows = app
+        .vault
+        .tokens
+        .iter()
+        .map(|token| monzo_token_row(app, palette, token, cx))
+        .collect::<Vec<_>>();
+    let group_header = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .px(px(4.))
+        .pb(px(8.))
+        .font_family(monzo::sans())
+        .text_size(theme::font(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(palette.ink2)
+        .child(format!("已保存 · {count} 枚 Token"))
+        .child(format!("当前：{active_name}"));
+    let token_card = palette
+        .card(div().w_full().px(px(8.)).py(px(6.)).flex().flex_col())
+        .when(count == 0, |this| {
+            this.child(div().h(px(176.)).w_full().child(widgets::empty_state(
+                palette,
+                IconName::KeyRound,
+                "还没有保存任何 Token",
+                "在下方输入名称与 Token，点击右侧珊瑚圆键保存。",
+                None,
+            )))
+        })
+        .children(token_rows);
+    let ledger_group = div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .child(group_header)
+        .child(token_card)
+        .child(
+            div()
+                .mt(px(10.))
+                .px(px(4.))
+                .font_family(monzo::sans())
+                .text_size(theme::font(12.))
+                .line_height(relative(1.5))
+                .text_color(palette.ink3)
+                .child("密文保存在本机 tokens.dat，请求只发送给 api.github.com。"),
+        );
+
+    let scroll_area = div()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scrollbar()
+        .px(px(monzo::MARGIN))
+        .child(
+            div()
+                .w_full()
+                .max_w(px(monzo::COLUMN))
+                .mx_auto()
+                .flex()
+                .flex_col()
+                .gap(px(16.))
+                .pb(px(4.))
+                .child(
+                    div()
+                        .flex()
+                        .w_full()
+                        .gap(px(14.))
+                        .child(pot_current)
+                        .child(pot_count),
+                )
+                .child(pot_new)
+                .child(ledger_group),
+        );
+
+    // 底部主行动：输入胶囊 + 珊瑚圆形发送键（§7.8 渐隐托底、§8.3 钉在底部）。
+    let editing = app.editing_token.is_some();
+    let (name_empty, name_focused, token_empty, token_focused) = {
+        let name = app.token_name_input.read(cx);
+        let token = app.token_value_input.read(cx);
+        (
+            name.value().trim().is_empty(),
+            name.focus_handle(cx).is_focused(window),
+            token.value().trim().is_empty(),
+            token.focus_handle(cx).is_focused(window),
+        )
+    };
+    let composer = div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .when(editing, |this| {
+            this.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .font_family(monzo::sans())
+                    .child(
+                        div()
+                            .text_size(theme::font(12.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(palette.ink2)
+                            .child("正在编辑 Token（保存后覆盖原值）"),
+                    )
+                    .child(
+                        widgets::button("cancel-token-edit", palette, widgets::Tone::Secondary)
+                            .child("取消编辑")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.cancel_edit_token(window, cx);
+                            })),
+                    ),
+            )
+        })
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(
+                    div().w(px(196.)).flex_shrink_0().child(widgets::input_face(
+                        "token-name-field",
+                        palette,
+                        name_focused,
+                        !name_empty,
+                        name_empty.then_some(("名称", px(16.), px(12.))),
+                        Input::new(&app.token_name_input)
+                            .appearance(false)
+                            .cleanable(true)
+                            .h_full()
+                            .pl(px(8.))
+                            .text_size(theme::font(13.))
+                            .aria_label("名称"),
+                    )),
+                )
+                .child(
+                    div().flex_1().min_w_0().child(widgets::input_face(
+                        "token-value-field",
+                        palette,
+                        token_focused,
+                        !token_empty,
+                        token_empty.then_some(("Token（ghp_…）", px(16.), px(66.))),
+                        Input::new(&app.token_value_input)
+                            .appearance(false)
+                            .mask_toggle()
+                            .cleanable(true)
+                            .h_full()
+                            .pl(px(8.))
+                            .text_size(theme::font(13.))
+                            .aria_label("Token"),
+                    )),
+                )
+                .child(
+                    div()
+                        .id("save-token")
+                        .size(px(44.))
+                        .flex_shrink_0()
+                        .rounded_full()
+                        .bg(monzo.coral)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .text_color(monzo.on_coral)
+                        .hover(move |style| style.bg(theme::mix(monzo.coral, monzo.navy, 0.08)))
+                        .active(move |style| style.bg(theme::mix(monzo.coral, monzo.navy, 0.16)))
+                        .tooltip(widgets::text_tooltip(if editing {
+                            "保存修改"
+                        } else {
+                            "保存 Token"
+                        }))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.save_token(window, cx);
+                        }))
+                        .child(
+                            Icon::new(if editing {
+                                IconName::Check
+                            } else {
+                                IconName::ArrowRight
+                            })
+                            .size(px(19.))
+                            .text_color(monzo.on_coral),
+                        ),
+                ),
+        );
+
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .font_family(monzo::sans())
+        .child(
+            div()
+                .px(px(monzo::MARGIN))
+                .pt(px(10.))
+                .flex_shrink_0()
+                .child(header),
+        )
+        .child(scroll_area)
+        .child(monzo::bottom_fade(
+            palette,
+            div()
+                .w_full()
+                .max_w(px(monzo::COLUMN))
+                .mx_auto()
+                .child(composer),
+        ))
+        .into_any_element()
+}
+
+/// Monzo LedgerRow 令牌行：40 正圆图标头像（带 1pt hair 圈）+ 名称与掩码（非等宽）+
+/// 右侧海军蓝 8%「当前」胶囊或「使用」胶囊 + 显示 / 编辑 / 删除图标按钮。
+fn monzo_token_row(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    token: &gfs_vault::TokenEntry,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    use crate::ui::monzo;
+
+    let monzo = palette.monzo.expect("monzo palette");
+    let active = app.vault.active_id.as_deref() == Some(token.id.as_str());
+    let revealed = app.revealed_token.as_deref() == Some(token.id.as_str());
+    let shown = if revealed {
+        token.value.clone()
+    } else {
+        format::mask_token(&token.value)
+    };
+    let id = token.id.clone();
+    let id_edit = token.id.clone();
+    let id_delete = token.id.clone();
+    let id_reveal = token.id.clone();
+
+    div()
+        .relative()
+        .h(px(68.))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .px(px(10.))
+        .font_family(monzo::sans())
+        .child(monzo::avatar(palette, &token.name, IconName::KeyRound, 40.))
+        .child(
+            div()
+                .relative()
+                .h_full()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .justify_center()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .min_w_0()
+                        .child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .text_size(theme::font(15.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(palette.ink)
+                                .child(token.name.clone()),
+                        )
+                        .when(active, |this| {
+                            this.child(
+                                div()
+                                    .h(px(20.))
+                                    .px(px(8.))
+                                    .flex_shrink_0()
+                                    .flex()
+                                    .items_center()
+                                    .rounded(px(999.))
+                                    .bg(monzo.glass_pill)
+                                    .text_size(theme::font(11.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(palette.components.nav_selected_fg)
+                                    .child("当前"),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .font_family(monzo::sans())
+                        .text_size(theme::font(13.))
+                        .text_color(palette.ink2)
+                        .child(shown),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .h(px(1.))
+                        .bg(palette.hairline),
+                ),
+        )
+        .when(!active, |this| {
+            this.child(
+                widgets::button(
+                    SharedString::from(format!("use-{id}")),
+                    palette,
+                    widgets::Tone::Select,
+                )
+                .child("使用")
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx))),
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("reveal-{id_reveal}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    if revealed {
+                        IconName::EyeOff
+                    } else {
+                        IconName::Eye
+                    },
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip(if revealed {
+                    "隐藏 Token"
+                } else {
+                    "显示 Token"
+                }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.toggle_revealed_token(&id_reveal, cx);
+                })),
+                control,
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("edit-{id_edit}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    IconName::Pencil,
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip("编辑"))
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.edit_token(&id_edit, window, cx)),
+                ),
+                control,
+            )
+        })
+        .child({
+            let control = SharedString::from(format!("delete-{id_delete}"));
+            widgets::with_icon_probe(
+                widgets::icon_button(
+                    control.clone(),
+                    IconName::Trash,
+                    palette,
+                    widgets::Tone::Ghost,
+                )
+                .tooltip(widgets::text_tooltip("删除"))
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.open_delete_token(&id_delete, cx)),
+                ),
+                control,
+            )
+        })
+        .into_any_element()
+}
+
 fn remarkable_tokens_page(
     app: &ForkSyncApp,
     palette: &Palette,
@@ -1297,7 +1811,11 @@ fn remarkable_writing_page(
                         .font_weight(FontWeight::NORMAL)
                         .line_height(relative(1.2))
                         .text_color(palette.ink)
-                        .child(if editing { "编辑 Token" } else { "新增 Token" }),
+                        .child(if editing {
+                            "编辑 Token"
+                        } else {
+                            "新增 Token"
+                        }),
                 )
                 .child(
                     div()

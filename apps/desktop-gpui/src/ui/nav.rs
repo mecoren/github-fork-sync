@@ -24,11 +24,17 @@ pub fn render(
     cx: &mut Context<ForkSyncApp>,
 ) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::nav(app, &palette, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_nav(app, &palette, cx);
     }
     if palette.ikea.is_some() {
         return ikea_nav(app, &palette, cx);
+    }
+    if palette.monzo.is_some() {
+        return monzo_nav(app, &palette, cx);
     }
     if palette.remarkable.is_some() {
         return remarkable_nav(app, &palette, cx);
@@ -2014,6 +2020,305 @@ fn ikea_token_menu(
     )
 }
 
+/// Monzo 桌面侧栏（Liquid Glass 导航的桌面适配）：画布色无硬框、选中项海军蓝 8% 淡胶囊、
+/// 未选 slate；底部 Token 入口是浮起的白色胶囊（带柔影）。
+fn monzo_nav(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
+    let Some(monzo) = palette.monzo else {
+        return div().into_any_element();
+    };
+    let width = if app.nav_expanded {
+        theme::NAV_WIDTH
+    } else {
+        theme::NAV_RAIL
+    };
+    let expanded = app.nav_expanded;
+    let toggle = div()
+        .id("nav-toggle")
+        .size(px(28.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .cursor_pointer()
+        .text_color(palette.ink2)
+        .hover(move |style| style.bg(palette.surface1).text_color(palette.ink))
+        .tooltip(widgets::text_tooltip(if expanded {
+            "收起导航"
+        } else {
+            "展开导航"
+        }))
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_nav(window, cx)))
+        .child(Icon::new(IconName::Menu).size(px(15.)))
+        .child(icon_motion::icon_probe("nav-toggle"));
+    let header = if expanded {
+        div()
+            .h(px(40.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .pl(px(10.))
+            .pr(px(2.))
+            .child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.ink2)
+                    .child("账本导航"),
+            )
+            .child(toggle)
+            .into_any_element()
+    } else {
+        div()
+            .h(px(40.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(toggle)
+            .into_any_element()
+    };
+    let footer_h = if expanded { 44. } else { 38. };
+    let token_name = app.active_token_name().unwrap_or("添加 Token");
+    let has_token = app.active_token_name().is_some();
+    let footer = div().w_full().flex().justify_center().child(
+        div()
+            .id("nav-token-footer")
+            .h(px(footer_h))
+            .when(expanded, |this| this.w_full())
+            .when(!expanded, |this| this.w(px(38.)))
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(8.))
+            .cursor_pointer()
+            .rounded(px(999.))
+            .bg(palette.surface1)
+            .shadow(monzo.float_shadow())
+            .when(expanded, |this| this.px(px(12.)))
+            .when(!expanded, |this| this.justify_center().px(px(0.)))
+            .hover(move |style| style.bg(palette.hover))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if this.vault.tokens.is_empty() {
+                    this.set_page(Page::Tokens, cx);
+                } else {
+                    this.toggle_token_menu(cx);
+                }
+            }))
+            .child(
+                div()
+                    .size(px(7.))
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .bg(if has_token { palette.ok } else { palette.ink3 }),
+            )
+            .when(expanded, |this| {
+                this.child(
+                    div()
+                        .min_w_0()
+                        .flex_1()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(theme::font(12.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.ink)
+                        .child(token_name.to_owned()),
+                )
+                .child(
+                    Icon::new(IconName::ChevronDown)
+                        .size(px(12.))
+                        .text_color(palette.ink3),
+                )
+            }),
+    );
+    div()
+        .w(px(width))
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(5.))
+        .px(px(if expanded { 10. } else { 5. }))
+        .pt(px(8.))
+        .pb(px(12.))
+        .bg(palette.canvas)
+        .child(header)
+        .children(
+            PAGES
+                .iter()
+                .map(|&page| monzo_nav_item(app, palette, page, cx)),
+        )
+        .child(div().flex_1())
+        .child(footer)
+        .into_any_element()
+}
+
+fn monzo_nav_item(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    page: Page,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(monzo) = palette.monzo else {
+        return div().into_any_element();
+    };
+    let selected = app.page == page;
+    let expanded = app.nav_expanded;
+    let control = SharedString::from(format!("nav-{}", page_label(page)));
+    let foreground = if selected {
+        palette.components.nav_selected_fg
+    } else {
+        palette.ink2
+    };
+    div()
+        .id(control.clone())
+        .h(px(if expanded { 44. } else { 38. }))
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(11.))
+        .cursor_pointer()
+        .rounded(px(999.))
+        .text_color(foreground)
+        .when(selected, |this| this.bg(monzo.glass_pill))
+        .when(expanded, |this| this.pl(px(15.)).pr(px(12.)))
+        .when(!expanded, |this| this.justify_center().px(px(0.)))
+        .when(!selected, |this| {
+            this.hover(move |style| style.bg(palette.surface1).text_color(palette.ink))
+        })
+        .on_click(cx.listener(move |this, _, _, cx| this.set_page(page, cx)))
+        .child(div().flex_shrink_0().child(icon_motion::moving_icon(
+            &control,
+            page_icon(page),
+            Some(foreground),
+            Some(px(17.)),
+        )))
+        .when(expanded, |this| {
+            this.child(
+                div()
+                    .whitespace_nowrap()
+                    .text_size(theme::font(13.5))
+                    .font_weight(if selected {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
+                    .child(page_label(page)),
+            )
+        })
+        .child(icon_motion::icon_probe(&control))
+        .into_any_element()
+}
+
+/// Monzo Token 下拉：浮起白圆角卡无硬框；当前项垫海军蓝 8% 淡胶囊（GlassTabBar 选中口径）。
+fn monzo_token_menu(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> Option<AnyElement> {
+    const ROW: f32 = 36.;
+    const INSET: f32 = 6.;
+    const GAP: f32 = 8.;
+    let monzo = palette.monzo?;
+    let viewport = window.viewport_size();
+    let footer_h = if app.nav_expanded { 44. } else { 38. };
+    let height = app.vault.tokens.len() as f32 * ROW + INSET * 2.;
+    let top = f32::from(viewport.height) - 12. - footer_h - GAP - height;
+    let active_id = app.vault.active().map(|token| token.id.clone());
+    let rows = app
+        .vault
+        .tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let id = token.id.clone();
+            let selected = active_id.as_deref() == Some(token.id.as_str());
+            div()
+                .id(("token-menu-row", index))
+                .h(px(ROW))
+                .px(px(12.))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(8.))
+                .rounded(px(999.))
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                })
+                .text_color(if selected {
+                    palette.components.nav_selected_fg
+                } else {
+                    palette.ink2
+                })
+                .when(selected, |this| this.bg(monzo.glass_pill))
+                .hover(move |style| style.bg(palette.hover).text_color(palette.ink))
+                .on_click(cx.listener(move |this, _, _, cx| this.activate_token(&id, cx)))
+                .child(
+                    div()
+                        .min_w_0()
+                        .flex_1()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(token.name.clone()),
+                )
+                .when(selected, |this| {
+                    this.child(
+                        Icon::new(IconName::Check)
+                            .size(px(13.))
+                            .text_color(palette.components.nav_selected_fg),
+                    )
+                })
+        })
+        .collect::<Vec<_>>();
+    let list = div()
+        .id("token-menu")
+        .absolute()
+        .left(px(10.))
+        .top(px(top))
+        .w(px(if app.nav_expanded {
+            theme::NAV_WIDTH - 20.
+        } else {
+            220.
+        }))
+        .p(px(INSET))
+        .rounded(px(palette.shape.panel_radius))
+        .bg(palette.surface1)
+        .shadow(monzo.float_shadow())
+        .text_size(theme::font(13.))
+        .text_color(palette.ink)
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(rows);
+    let layer = div()
+        .id("token-menu-layer")
+        .absolute()
+        .left_0()
+        .top_0()
+        .w(viewport.width)
+        .h(viewport.height)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.close_token_menu(cx);
+            }),
+        )
+        .child(list);
+    Some(
+        deferred(anchored().position(point(px(0.), px(0.))).child(layer))
+            .with_priority(gpui_kit::base::POPUP_PRIORITY + 200)
+            .into_any_element(),
+    )
+}
+
 /// Feishu 皮肤侧栏：透出根视图的晨雾光晕 + 右缘发丝线；顶部「工作区」；导航项 38px 高、
 /// 10px 圆角，选中为白纸卡片 + 主蓝图标 / 文字；底部 Token 入口为白纸卡片 + 彩色图标块。
 fn feishu_nav(app: &ForkSyncApp, palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
@@ -3604,11 +3909,17 @@ pub fn render_token_menu(
     const INSET: f32 = 4.;
     const GAP: f32 = 6.;
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::token_menu(app, &palette, window, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_token_menu(app, &palette, window, cx);
     }
     if palette.ikea.is_some() {
         return ikea_token_menu(app, &palette, window, cx);
+    }
+    if palette.monzo.is_some() {
+        return monzo_token_menu(app, &palette, window, cx);
     }
     if palette.remarkable.is_some() {
         return remarkable_token_menu(app, &palette, window, cx);

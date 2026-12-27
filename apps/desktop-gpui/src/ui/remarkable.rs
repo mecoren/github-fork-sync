@@ -549,17 +549,26 @@ fn point_to_segment_distance(px_: f32, py_: f32, ax: f32, ay: f32, bx: f32, by: 
     ((px_ - cx).powi(2) + (py_ - cy).powi(2)).sqrt()
 }
 
-/// 线段是否与轴对齐矩形相交（Liang-Barsky 参数区间判交，拒绝表示不相交而非无穷远）。
-fn segment_intersects_rect(
-    ax: f32,
-    ay: f32,
-    bx: f32,
-    by: f32,
+#[derive(Clone, Copy, Debug)]
+struct LabelRect {
     x0: f32,
     y0: f32,
     x1: f32,
     y1: f32,
-) -> bool {
+}
+
+#[derive(Clone)]
+struct LabelStyle {
+    size: f32,
+    family: SharedString,
+    color: Hsla,
+}
+
+/// 线段是否与轴对齐矩形相交（Liang-Barsky 参数区间判交，拒绝表示不相交而非无穷远）。
+fn segment_intersects_rect(a: (f32, f32), b: (f32, f32), rect: LabelRect) -> bool {
+    let (ax, ay) = a;
+    let (bx, by) = b;
+    let (x0, y0, x1, y1) = (rect.x0, rect.y0, rect.x1, rect.y1);
     let dx = bx - ax;
     let dy = by - ay;
     let (mut t0, mut t1) = (0f32, 1f32);
@@ -591,19 +600,13 @@ fn segment_intersects_rect(
 }
 
 /// 线段与轴对齐矩形的精确最短距离（相交为 0，不相交为最近角点到线段与端点到矩形距离的较小值）。
-fn segment_rect_distance(
-    ax: f32,
-    ay: f32,
-    bx: f32,
-    by: f32,
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
-) -> f32 {
-    if segment_intersects_rect(ax, ay, bx, by, x0, y0, x1, y1) {
+fn segment_rect_distance(a: (f32, f32), b: (f32, f32), rect: LabelRect) -> f32 {
+    if segment_intersects_rect(a, b, rect) {
         return 0.;
     }
+    let (ax, ay) = a;
+    let (bx, by) = b;
+    let (x0, y0, x1, y1) = (rect.x0, rect.y0, rect.x1, rect.y1);
     let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
     let mut best = f32::MAX;
     for (cx, cy) in corners {
@@ -617,15 +620,14 @@ fn segment_rect_distance(
     best
 }
 
-/// 圈左外标注位置：在圈左缘外 10pt 的整列竖向区间里按 2pt 网格搜索最大最小净距位置
-/// （同净距时优先靠近圈心高度），严格保证在圈左外且不压圈，并尽量远离所有墨线段。
+/// 圈左外标注位置：在圈左缘外 10pt 的整列竖向区间里按 2pt 网格搜索最大最小净距位置。
 fn pick_label_pos(
     local_pts: &[(f32, f32)],
-    label_w: f32,
-    label_h: f32,
+    label_size: (f32, f32),
     spec_local: &CircleSpec,
     axis_y: f32,
 ) -> (f32, f32) {
+    let (label_w, label_h) = label_size;
     let right = spec_local.center_x - spec_local.rx - 10.;
     let x = (right - label_w).max(0.);
     let ideal_y = spec_local.center_y - label_h * 0.5;
@@ -635,22 +637,16 @@ fn pick_label_pos(
     let steps = ((max_y - 2.) / 2.).ceil() as usize;
     for step in 0..=steps {
         let y = (2. + step as f32 * 2.).min(max_y);
+        let rect = LabelRect {
+            x0: x,
+            y0: y,
+            x1: x + label_w,
+            y1: y + label_h,
+        };
         let mut min_clear = f32::MAX;
         for pair in local_pts.windows(2) {
-            let (ax, ay) = pair[0];
-            let (bx, by) = pair[1];
-            min_clear = min_clear.min(segment_rect_distance(
-                ax,
-                ay,
-                bx,
-                by,
-                x,
-                y,
-                x + label_w,
-                y + label_h,
-            ));
+            min_clear = min_clear.min(segment_rect_distance(pair[0], pair[1], rect));
         }
-        // 净距达到 30pt 后不再追求更远，转而贴近圈心高度，避免标注漂得太远失去指向性。
         let score = (min_clear.min(30.), -((y - ideal_y).abs()));
         if score.0 > best_score.0 + 1e-4
             || ((score.0 - best_score.0).abs() <= 1e-4 && score.1 > best_score.1)
@@ -666,16 +662,13 @@ fn paint_canvas_label(
     window: &mut Window,
     cx: &mut App,
     text: &str,
-    x: f32,
-    y: f32,
-    font_size: f32,
-    family: SharedString,
-    color: Hsla,
-) -> f32 {
+    pos: (f32, f32),
+    style: &LabelStyle,
+) {
     if text.is_empty() {
-        return 0.;
+        return;
     }
-    let mut font = gpui_kit::font(family);
+    let mut font = gpui_kit::font(style.family.clone());
     font.weight = FontWeight::NORMAL;
     font.fallbacks = Some(FontFallbacks::from_fonts(vec![
         "Microsoft YaHei UI".to_owned(),
@@ -684,27 +677,25 @@ fn paint_canvas_label(
     let run = TextRun {
         len: text.len(),
         font,
-        color,
+        color: style.color,
         background_color: None,
         underline: None,
         strikethrough: None,
     };
     let line = window.text_system().shape_line(
         SharedString::from(text.to_owned()),
-        px(font_size),
+        px(style.size),
         &[run],
         None,
     );
-    let width = f32::from(line.width);
     let _ = line.paint(
-        point(px(x), px(y)),
-        px(font_size * 1.3),
+        point(px(pos.0), px(pos.1)),
+        px(style.size * 1.3),
         TextAlign::Left,
         None,
         window,
         cx,
     );
-    width
 }
 
 /// 批注页指标带（仓库页唯一一块批注纸）：点阵纸 = 页内读数 + Marked Figure（全屏唯一荧光笔）
@@ -719,11 +710,7 @@ pub fn annotated_metrics(
     let behind = metrics.behind;
     let forks = metrics.forks;
     let selected = metrics.selected;
-    let pct = if repos > 0 {
-        (behind * 100 + repos / 2) / repos
-    } else {
-        0
-    };
+    let pct = (behind * 100 + repos / 2).checked_div(repos).unwrap_or(0);
     // 横轴取当前视图前 12 个仓库的真实落后提交数；无仓库时用两点零基线撑起纸面墨线。
     let sample: Vec<(String, u32)> = series.into_iter().take(12).collect();
     let mut values: Vec<u32> = sample.iter().map(|(_, v)| *v).collect();
@@ -745,7 +732,7 @@ pub fn annotated_metrics(
     } else {
         format!("末笔落后 {last_v} 次")
     };
-    let page_count = (repos.max(1) + 49) / 50;
+    let page_count = repos.max(1).div_ceil(50);
     let axis_ink = skin.ink;
     let axis_soft = skin.hairline;
     let graphite = skin.graphite;
@@ -811,55 +798,46 @@ pub fn annotated_metrics(
                     &[measure_run],
                     None,
                 );
+                let note_style = LabelStyle {
+                    size: label_size,
+                    family: theme::sans(),
+                    color: graphite,
+                };
+                let num_style = LabelStyle {
+                    size: numeral_size,
+                    family: serif(),
+                    color: graphite,
+                };
                 let (lx, ly) = pick_label_pos(
                     &local,
-                    f32::from(measured.width),
-                    label_size * 1.3,
+                    (f32::from(measured.width), label_size * 1.3),
                     &spec,
                     base_y,
                 );
-                paint_canvas_label(
-                    window,
-                    cx,
-                    &annotation,
-                    left + lx,
-                    top + ly,
-                    label_size,
-                    theme::sans(),
-                    graphite,
-                );
+                paint_canvas_label(window, cx, &annotation, (left + lx, top + ly), &note_style);
                 // 左侧 Y 轴最高值与 0、底轴序号范围，用衬线小数字印出。
                 if max_v > 0 {
                     paint_canvas_label(
                         window,
                         cx,
                         &max_v.to_string(),
-                        left + 2.,
-                        top + PLOT_TOP - 6.,
-                        numeral_size,
-                        serif(),
-                        graphite,
+                        (left + 2., top + PLOT_TOP - 6.),
+                        &num_style,
                     );
                 }
                 paint_canvas_label(
                     window,
                     cx,
                     "0",
-                    left + 2.,
-                    top + height - PLOT_BOTTOM_PAD - 4.,
-                    numeral_size,
-                    serif(),
-                    graphite,
+                    (left + 2., top + height - PLOT_BOTTOM_PAD - 4.),
+                    &num_style,
                 );
                 paint_canvas_label(
                     window,
                     cx,
                     &format!("01 – {:02}", values.len()),
-                    left + PLOT_LEFT,
-                    top + base_y + 2.,
-                    numeral_size,
-                    serif(),
-                    graphite,
+                    (left + PLOT_LEFT, top + base_y + 2.),
+                    &num_style,
                 );
             },
         )
@@ -1405,7 +1383,7 @@ pub fn serif_italic(size: f32, color: Hsla, text: impl Into<SharedString>) -> Di
 mod tests {
     // 显式导入测试项：不用 `use super::*`，避免 gpui_kit 同名宏遮蔽内置 #[test]。
     use super::{
-        PLOT_BOTTOM_PAD, PLOT_H, PLOT_TOP, circle_geometry, highlight_band_for_baseline,
+        LabelRect, PLOT_BOTTOM_PAD, PLOT_H, PLOT_TOP, circle_geometry, highlight_band_for_baseline,
         highlighter_geometry, highlighter_strips, ink_pressures, page_thumb_points, pick_label_pos,
         plot_points, segment_rect_distance,
     };
@@ -1545,22 +1523,19 @@ mod tests {
             let spec = circle_geometry(dx, dy);
             let label_w = 96.;
             let label_h = 15.;
-            let (lx, ly) = pick_label_pos(&local, label_w, label_h, &spec, PLOT_H - 14.);
+            let (lx, ly) = pick_label_pos(&local, (label_w, label_h), &spec, PLOT_H - 14.);
             // 标注整体在圈左缘之外（≥8pt）。
             assert!(lx + label_w <= spec.center_x - spec.rx - 8. + 1e-3);
             // 标注不越出上下轴框。
             assert!(ly >= 1.9 && ly + label_h <= PLOT_H - 14. - 3.);
             for pair in local.windows(2) {
-                let d = segment_rect_distance(
-                    pair[0].0,
-                    pair[0].1,
-                    pair[1].0,
-                    pair[1].1,
-                    lx,
-                    ly,
-                    lx + label_w,
-                    ly + label_h,
-                );
+                let rect = LabelRect {
+                    x0: lx,
+                    y0: ly,
+                    x1: lx + label_w,
+                    y1: ly + label_h,
+                };
+                let d = segment_rect_distance(pair[0], pair[1], rect);
                 assert!(d >= 8., "label too close to ink line: {d}");
             }
         }

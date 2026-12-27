@@ -25,6 +25,9 @@ const DOCS_URL: &str =
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::settings_page(app, &palette, window, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_page(app, &palette, window, cx);
     }
@@ -33,6 +36,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     }
     if palette.ikea.is_some() {
         return ikea_page(app, &palette, window, cx);
+    }
+    if palette.monzo.is_some() {
+        return monzo_page(app, &palette, window, cx);
     }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
@@ -123,6 +129,384 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                         .child(settings_group(&palette, vec![about_row(&palette, cx)])),
                 ),
         )
+        .into_any_element()
+}
+
+/// Monzo 设置页（§5 me + §7.6 + §9）：
+/// 一张珊瑚会员卡（本页唯一整面珊瑚）→ 三个 56pt 白色圆键 RoundActions（真实导航 / 切明暗）→
+/// StreakCard 连续活跃天数卡（7×4 点阵，今天一颗珊瑚点）→ 设置账本组（复用全部业务选择器）→ 关于卡。
+fn monzo_page(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    use crate::ui::monzo;
+
+    let monzo = palette.monzo.expect("monzo palette");
+    let tokens_len = app.vault.tokens.len();
+    let active_name = app
+        .active_token_name()
+        .map(|name| name.to_owned())
+        .unwrap_or_else(|| "本机未选择凭据".to_owned());
+    let metrics = app.metrics();
+    let mut past: Vec<u32> = app
+        .repos
+        .iter()
+        .map(|row| app.status_of(row.id).map_or(0, |status| status.behind))
+        .collect();
+    past.sort_unstable_by(|a, b| b.cmp(a));
+    past.truncate(13);
+
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    let active_days =
+        monzo::activity_window(app.repos.iter().filter_map(|row| row.latest_commit_at), now);
+    let streak = monzo::consecutive_streak(&active_days);
+    let dots = monzo::streak_dots(&active_days);
+
+    let membership_card = monzo::coral_card(
+        palette,
+        monzo::CoralCardData {
+            eyebrow: "本机账本卡 · FORK LEDGER".into(),
+            value: tokens_len as u32,
+            unit: "枚 Token".into(),
+            name: active_name.into(),
+            serial: format!("{} → {}", metrics.repos, metrics.forks).into(),
+            past,
+        },
+        monzo::CARD_HEIGHT * monzo::CORAL_RATIO,
+        monzo::CARD_HEIGHT,
+    );
+
+    let next_theme = if palette.dark {
+        ThemePref::Light
+    } else {
+        ThemePref::Dark
+    };
+    let actions_row = div()
+        .w_full()
+        .flex()
+        .items_start()
+        .justify_center()
+        .gap(px(34.))
+        .pt(px(6.))
+        .child(monzo_round_action(
+            palette,
+            "monzo-action-repos",
+            IconName::GitFork,
+            "仓库",
+            cx,
+            |this, _, cx| this.set_page(Page::Repos, cx),
+        ))
+        .child(monzo_round_action(
+            palette,
+            "monzo-action-tokens",
+            IconName::KeyRound,
+            "令牌",
+            cx,
+            |this, _, cx| this.set_page(Page::Tokens, cx),
+        ))
+        .child(monzo_round_action(
+            palette,
+            "monzo-action-theme",
+            if palette.dark {
+                IconName::Sun
+            } else {
+                IconName::Moon
+            },
+            if palette.dark { "亮色" } else { "暗色" },
+            cx,
+            move |this, window, cx| this.set_theme(next_theme, window, cx),
+        ));
+
+    let right_col = div()
+        .flex_1()
+        .min_w_0()
+        .h(px(monzo::CARD_HEIGHT))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .child(actions_row)
+        .child(monzo::streak_card(palette, streak, dots))
+        .child(
+            div()
+                .w_full()
+                .px(px(4.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .font_family(monzo::sans())
+                .text_size(theme::font(12.))
+                .text_color(palette.ink2)
+                .child("点阵按近 28 天提交日期统计，珊瑚点为今天。")
+                .child(monzo::today()),
+        );
+
+    let hero = div()
+        .w_full()
+        .flex()
+        .items_center()
+        .gap(px(24.))
+        .child(membership_card)
+        .child(right_col);
+
+    let rows = vec![
+        monzo_setting_row(
+            palette,
+            "皮肤",
+            "切换整套色彩、圆角与图形语言",
+            skin_choices(app, palette, window, cx),
+            true,
+        ),
+        monzo_setting_row(
+            palette,
+            "外观",
+            "跟随系统或固定亮 / 暗主题",
+            theme_choices(app, palette, window, cx),
+            true,
+        ),
+        monzo_setting_row(
+            palette,
+            "字号缩放",
+            "调整整个界面的字号与布局比例",
+            scale_choices(app, palette, window, cx),
+            true,
+        ),
+        monzo_setting_row(
+            palette,
+            "并发数",
+            "检查与同步时同时请求的仓库数量",
+            concurrency_choices(app, palette, cx),
+            true,
+        ),
+        monzo_setting_row(
+            palette,
+            "外部链接",
+            "仓库地址、主页与文档用哪个浏览器打开",
+            browser_choice(app, palette, cx),
+            false,
+        ),
+    ];
+    let preferences_card = palette
+        .card(div().w_full().px(px(16.)).py(px(6.)).flex().flex_col())
+        .children(rows);
+    let preferences = div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .px(px(4.))
+                .pb(px(8.))
+                .font_family(monzo::sans())
+                .text_size(theme::font(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.ink2)
+                .child("偏好设置 · 外观与同步"),
+        )
+        .child(preferences_card);
+
+    let about_card = palette
+        .card(
+            div()
+                .w_full()
+                .px(px(18.))
+                .py(px(16.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(16.)),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .font_family(monzo::sans())
+                .child(
+                    div()
+                        .text_size(theme::font(13.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.ink2)
+                        .child("关于"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .child(
+                            div()
+                                .font_family(monzo::display())
+                                .text_size(theme::font(20.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(palette.ink)
+                                .child("GitHub Fork 同步"),
+                        )
+                        .child(
+                            div()
+                                .h(px(22.))
+                                .px(px(9.))
+                                .flex()
+                                .items_center()
+                                .rounded(px(999.))
+                                .bg(monzo.glass_pill)
+                                .font_family(monzo::sans())
+                                .text_size(theme::font(11.5))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(palette.components.nav_selected_fg)
+                                .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.5))
+                        .text_color(palette.ink2)
+                        .child("Rust + GPUI Kit · Windows 原生桌面应用"),
+                ),
+        )
+        .child(
+            widgets::button("monzo-open-docs", palette, widgets::Tone::Primary)
+                .tooltip(widgets::text_tooltip("打开 GitHub API 文档"))
+                .on_click(cx.listener(|this, _, _, cx| this.open_url(DOCS_URL, cx)))
+                .child("打开文档"),
+        );
+
+    div()
+        .size_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .px(px(monzo::MARGIN))
+        .pt(px(10.))
+        .font_family(monzo::sans())
+        .child(
+            widgets::page_header(
+                palette,
+                "SETTINGS · 偏好",
+                "设置",
+                None,
+                "凭据、外观与本机偏好",
+                div(),
+            )
+            .into_any_element(),
+        )
+        .child(
+            div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                div()
+                    .w_full()
+                    .max_w(px(monzo::COLUMN))
+                    .mx_auto()
+                    .pb(px(20.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(18.))
+                    .child(hero)
+                    .child(preferences)
+                    .child(about_card)
+                    .child(
+                        div()
+                            .pt(px(2.))
+                            .pb(px(6.))
+                            .text_center()
+                            .text_size(theme::font(11.5))
+                            .text_color(palette.ink3)
+                            .child("仅借鉴 Monzo 设计语言的色彩、字体、圆角与排版；不使用其商标、Logo 或业务素材。"),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+fn monzo_round_action(
+    palette: &Palette,
+    id: &'static str,
+    icon: IconName,
+    label: &'static str,
+    cx: &mut Context<ForkSyncApp>,
+    on_click: impl Fn(&mut ForkSyncApp, &mut Window, &mut Context<ForkSyncApp>) + 'static,
+) -> AnyElement {
+    let monzo = palette.monzo.expect("monzo palette");
+    div()
+        .id(id)
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(8.))
+        .cursor_pointer()
+        .font_family(crate::ui::monzo::sans())
+        .child(
+            div()
+                .size(px(56.))
+                .rounded_full()
+                .bg(monzo.on_coral)
+                .flex()
+                .items_center()
+                .justify_center()
+                .hover(move |style| style.bg(theme::mix(monzo.on_coral, monzo.navy, 0.06)))
+                .child(Icon::new(icon).size(px(22.)).text_color(monzo.navy)),
+        )
+        .child(
+            div()
+                .text_size(theme::font(12.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.ink)
+                .child(label),
+        )
+        .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
+        .into_any_element()
+}
+
+fn monzo_setting_row(
+    palette: &Palette,
+    title: &'static str,
+    hint: &'static str,
+    control: AnyElement,
+    divider: bool,
+) -> AnyElement {
+    div()
+        .relative()
+        .w_full()
+        .px(px(4.))
+        .py(px(11.))
+        .min_h(px(62.))
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.))
+        .font_family(crate::ui::monzo::sans())
+        .child(
+            div()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(
+                    div()
+                        .text_size(theme::font(15.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.ink)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(theme::font(12.5))
+                        .text_color(palette.ink2)
+                        .child(hint),
+                ),
+        )
+        .child(div().flex_shrink_0().child(control))
+        .when(divider, |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(px(1.))
+                    .bg(palette.hairline),
+            )
+        })
         .into_any_element()
 }
 
@@ -237,7 +621,7 @@ fn about_row(palette: &Palette, cx: &mut Context<ForkSyncApp>) -> AnyElement {
         .into_any_element()
 }
 
-fn skin_choices(
+pub(crate) fn skin_choices(
     app: &ForkSyncApp,
     palette: &Palette,
     _window: &mut Window,
@@ -259,7 +643,7 @@ fn skin_choices(
     )
 }
 
-fn theme_choices(
+pub(crate) fn theme_choices(
     app: &ForkSyncApp,
     palette: &Palette,
     _window: &mut Window,
@@ -290,7 +674,7 @@ fn theme_choices(
     )
 }
 
-fn scale_choices(
+pub(crate) fn scale_choices(
     app: &ForkSyncApp,
     palette: &Palette,
     _window: &mut Window,
@@ -314,7 +698,7 @@ fn scale_choices(
     widgets::segmented("font-scale", palette, widgets::SegmentStyle::Full, segments)
 }
 
-fn concurrency_choices(
+pub(crate) fn concurrency_choices(
     app: &ForkSyncApp,
     palette: &Palette,
     cx: &mut Context<ForkSyncApp>,
@@ -348,6 +732,52 @@ fn picker_button(
     cx: &mut Context<ForkSyncApp>,
     on_press: impl Fn(&mut ForkSyncApp, Point<Pixels>, &mut Window, &mut Context<ForkSyncApp>) + 'static,
 ) -> AnyElement {
+    if let Some(_skin) = palette.amie {
+        // Amie 选择器：34px 高白底发丝线胶囊，墨字与灰色下箭头，悬停浅纸灰。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(7.))
+            .h(px(34.))
+            .px(px(14.))
+            .rounded(px(999.))
+            .border_1()
+            .border_color(palette.hairline)
+            .bg(palette.surface1)
+            .text_size(theme::font(12.5))
+            .font_weight(FontWeight::MEDIUM)
+            .line_height(relative(1.))
+            .text_color(palette.ink)
+            .cursor_pointer()
+            .hover(move |style| {
+                style
+                    .bg(palette.hover)
+                    .border_color(palette.hairline_strong)
+            })
+            .active(move |style| style.bg(palette.press))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(palette.ink2),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
     if let Some(pd) = palette.playdate {
         // Playdate 选择器：屏内 2pt 像素黑描边小框 + 像素黑字与下箭头，悬停只降不透明度。
         let button = div()
@@ -414,6 +844,46 @@ fn picker_button(
                 Icon::new(IconName::ChevronDown)
                     .size(px(12.))
                     .text_color(palette.ink),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
+    if palette.monzo.is_some() {
+        // Monzo 选择器：34px 胶囊、软灰底无硬框、深海军蓝 Medium 字与下箭头。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(7.))
+            .h(px(34.))
+            .px(px(14.))
+            .rounded(px(palette.shape.control_radius))
+            .bg(palette.surface2)
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .line_height(relative(1.))
+            .text_color(palette.ink)
+            .cursor_pointer()
+            .hover(move |style| style.bg(palette.press))
+            .active(move |style| style.bg(palette.hairline))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(palette.ink2),
             )
             .on_mouse_down(
                 MouseButton::Left,
@@ -673,7 +1143,7 @@ fn picker_button(
 }
 
 /// 默认浏览器：次级按钮显示当前选择，点击后在按钮位置弹出浏览器列表。
-fn browser_choice(
+pub(crate) fn browser_choice(
     app: &ForkSyncApp,
     palette: &Palette,
     cx: &mut Context<ForkSyncApp>,

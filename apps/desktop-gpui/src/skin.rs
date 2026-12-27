@@ -4,10 +4,10 @@
 //! 与 GPUI 类型映射，页面继续通过 `crate::skin::*` 使用同一组语义类型。
 
 pub use gfs_skin::{
-    ColorScheme, EmptyStateStyle, FeishuTokens, FigmaTokens, FontWeightToken, FrameworkTokens,
-    IkeaTokens, InvertedSurfaceStyle, MetricLayout, MotifTokens, NomosTokens, NumberStyle,
-    PageHeaderStyle, PlaydateTokens, RemarkableTokens, ResolvedSkin, Rgba, ShapeTokens, SkinPref,
-    StatusSymbolStyle, TeenageTokens, TypographyTokens,
+    AmieTokens, ColorScheme, EmptyStateStyle, FeishuTokens, FigmaTokens, FontWeightToken,
+    FrameworkTokens, IkeaTokens, InvertedSurfaceStyle, MetricLayout, MonzoTokens, MotifTokens,
+    NomosTokens, NumberStyle, PageHeaderStyle, PlaydateTokens, RemarkableTokens, ResolvedSkin,
+    Rgba, ShapeTokens, SkinPref, StatusSymbolStyle, TeenageTokens, TypographyTokens,
 };
 
 use gpui_kit::*;

@@ -11,6 +11,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     id: IKEA_SKIN_ID,
     name: "IKEA",
     order: 80,
+    amie: None,
     shape: tokens::SHAPE,
     motif: tokens::MOTIF,
     typography: tokens::TYPOGRAPHY,
@@ -25,4 +26,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     remarkable: None,
     playdate: None,
     ikea: Some([palette::IKEA_LIGHT, palette::IKEA_DARK]),
+    monzo: None,
 };

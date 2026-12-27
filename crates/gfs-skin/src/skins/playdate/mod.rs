@@ -12,6 +12,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     id: PLAYDATE_SKIN_ID,
     name: "Playdate",
     order: 90,
+    amie: None,
     shape: tokens::SHAPE,
     motif: tokens::MOTIF,
     typography: tokens::TYPOGRAPHY,
@@ -26,4 +27,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     remarkable: None,
     playdate: Some([palette::PLAYDATE_LIGHT, palette::PLAYDATE_DARK]),
     ikea: None,
+    monzo: None,
 };

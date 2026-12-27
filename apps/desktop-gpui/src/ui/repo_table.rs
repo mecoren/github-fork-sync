@@ -28,7 +28,7 @@ pub struct RepoDelegate {
     layout: TableLayout,
     name_width: f32,
     /// 最近一次右键按下所在的列，供行菜单的“复制当前列”使用。
-    context_column: Option<SharedString>,
+    pub(crate) context_column: Option<SharedString>,
 }
 
 impl RepoDelegate {
@@ -285,6 +285,10 @@ impl TableDelegate for RepoDelegate {
     ) -> impl IntoElement {
         let palette = Palette::current(cx);
         if col_ix == 0 {
+            if palette.amie.is_some() {
+                // 左槽留给 01… 序号；全选圆形勾选框放到上方「全天栏」卡。
+                return div().size_full().into_any_element();
+            }
             let owner = self.owner.clone();
             let (all, some) = self
                 .owner
@@ -347,7 +351,44 @@ impl TableDelegate for RepoDelegate {
             );
             return col.into_any_element();
         }
-        let content = if palette.ikea.is_some() {
+        let content = if palette.amie.is_some() {
+            crate::ui::amie_pages::repo_th_label(
+                &palette,
+                key.as_str(),
+                label.clone(),
+                right,
+                active,
+                descending,
+            )
+        } else if palette.monzo.is_some() {
+            // Monzo 账本表头：12.5 slate Semibold，激活列转深海军蓝并带小箭头，无硬框。
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .whitespace_nowrap()
+                    .font_family(crate::ui::monzo::sans())
+                    .text_size(theme::font(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(if active { palette.ink } else { palette.ink2 })
+                    .child(label)
+                    .when(active, |this| {
+                        this.child(div().text_color(palette.ink).child(if descending {
+                            "↓"
+                        } else {
+                            "↑"
+                        }))
+                    }),
+            );
+            col
+        } else if palette.ikea.is_some() {
             // IKEA 货架牌表头：11 Bold 粗体墨三列名，激活列转墨并带动作蓝小箭头。
             let mut col = div()
                 .w_full()
@@ -737,6 +778,21 @@ impl TableDelegate for RepoDelegate {
                 (app.detail_id == Some(id), app.is_sync_selected(id))
             })
             .unwrap_or((false, false));
+        if palette.amie.is_some() {
+            let has_detail = self
+                .owner
+                .upgrade()
+                .is_some_and(|owner| owner.read(cx).detail_id.is_some());
+            return crate::ui::amie_pages::repo_row(
+                &self.owner,
+                &palette,
+                row_ix,
+                cells,
+                detail_selected,
+                has_detail,
+                cx,
+            );
+        }
         let figma_skin = palette.figma;
         let figma = figma_skin.is_some();
         let framework_skin = palette.framework;
@@ -747,6 +803,8 @@ impl TableDelegate for RepoDelegate {
         let nomos = nomos_skin.is_some();
         let ikea_skin = palette.ikea;
         let ikea = ikea_skin.is_some();
+        let monzo_skin = palette.monzo;
+        let monzo = monzo_skin.is_some();
         let remarkable_skin = palette.remarkable;
         let playdate_skin = palette.playdate;
         let playdate = playdate_skin.is_some();
@@ -785,6 +843,7 @@ impl TableDelegate for RepoDelegate {
                     || teenage
                     || nomos
                     || ikea
+                    || monzo
                     || remarkable_skin.is_some()
                 {
                     palette.ink
@@ -797,6 +856,9 @@ impl TableDelegate for RepoDelegate {
                     // Playdate：选中行整条翻成像素黑反白条（银灰字），每屏最多一个反白选中。
                     this.bg(playdate_skin.map_or(palette.ink, |skin| skin.pixel))
                         .text_color(playdate_skin.map_or(palette.canvas, |skin| skin.screen))
+                } else if let Some(skin) = monzo_skin {
+                    // Monzo：选中行垫海军蓝 8% 淡胶囊色（与 Liquid Glass 选中项一致）。
+                    this.bg(skin.glass_pill).text_color(palette.ink)
                 } else if let Some(skin) = remarkable_skin {
                     // 抽出来放在最上面的一页纸：Sheet 纸色 + 左侧墨线，不铺彩色选中底。
                     this.bg(skin.sheet).text_color(palette.ink)
@@ -822,7 +884,7 @@ impl TableDelegate for RepoDelegate {
             .when(!detail_selected && sync_selected, |this| {
                 if remarkable_skin.is_some() {
                     this.bg(palette.hover)
-                } else if playdate {
+                } else if playdate || monzo {
                     this
                 } else if ikea {
                     this.bg(ikea_skin.map_or(palette.hover, |skin| skin.shelf))
@@ -924,6 +986,9 @@ impl TableDelegate for RepoDelegate {
                             .w(px(2.))
                             .bg(skin.orange),
                     )
+                } else if monzo {
+                    // Monzo 选中行只用淡胶囊底，不画左侧硬竖条。
+                    this
                 } else {
                     let (top, width, radius) = if figma { (7., 3., 2.) } else { (10., 2., 1.) };
                     this.child(
@@ -937,6 +1002,20 @@ impl TableDelegate for RepoDelegate {
                             .bg(palette.accent),
                     )
                 }
+            })
+            .when(monzo, |this| {
+                // 一条连续的 LedgerGroup 发丝线：起点在头像右缘外 6px（SELECT_WIDTH + CELL_PADDING
+                // + pl 6 + 头像 44 + 余 6），贯穿所有内容列到行右缘，不穿头像与勾选圈。
+                let line_left = SELECT_WIDTH + CELL_PADDING + 56.;
+                this.child(
+                    div()
+                        .absolute()
+                        .left(px(line_left))
+                        .right_0()
+                        .bottom_0()
+                        .h(px(1.))
+                        .bg(palette.hairline),
+                )
             })
             .on_mouse_down(
                 MouseButton::Right,
@@ -984,6 +1063,16 @@ impl TableDelegate for RepoDelegate {
             .get(col_ix)
             .map(|column| column.key.clone())
             .unwrap_or_default();
+        if palette.amie.is_some() {
+            return crate::ui::amie_pages::repo_cell(
+                &palette,
+                row_ix,
+                key.as_str(),
+                cells,
+                &self.owner,
+                cx,
+            );
+        }
         let playdate_row = palette.playdate.map(|pd| {
             let selected = self
                 .owner
@@ -1020,6 +1109,11 @@ impl TableDelegate for RepoDelegate {
                     .statuses
                     .get(&cells.id)
                     .map_or(0, |status| status.behind);
+                let ahead = self
+                    .data
+                    .statuses
+                    .get(&cells.id)
+                    .map_or(0, |status| status.ahead);
                 // 旋钮读数按全榜最大落后数归一，离群行（最大落后数）指针亮橙。
                 let max_behind = self
                     .data
@@ -1033,6 +1127,7 @@ impl TableDelegate for RepoDelegate {
                     cells,
                     &palette,
                     behind,
+                    ahead,
                     max_behind,
                     playdate_row.is_some_and(|(_, selected)| selected),
                 )
@@ -1042,6 +1137,7 @@ impl TableDelegate for RepoDelegate {
                 .flex()
                 .items_center()
                 .justify_end()
+                .font_family(crate::ui::monzo::sans())
                 .text_size(theme::font(
                     if palette.framework.is_some()
                         || palette.feishu.is_some()
@@ -1049,6 +1145,7 @@ impl TableDelegate for RepoDelegate {
                         || palette.nomos.is_some()
                         || palette.ikea.is_some()
                         || palette.remarkable.is_some()
+                        || palette.monzo.is_some()
                     {
                         12.5
                     } else {
@@ -1064,6 +1161,7 @@ impl TableDelegate for RepoDelegate {
                     || palette.nomos.is_some()
                     || palette.ikea.is_some()
                     || palette.remarkable.is_some()
+                    || palette.monzo.is_some()
                 {
                     palette.ink2
                 } else {
@@ -1095,6 +1193,7 @@ impl TableDelegate for RepoDelegate {
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_ellipsis()
+                    .font_family(crate::ui::monzo::sans())
                     .text_size(theme::font(
                         if palette.framework.is_some()
                             || palette.feishu.is_some()
@@ -1102,6 +1201,7 @@ impl TableDelegate for RepoDelegate {
                             || palette.nomos.is_some()
                             || palette.ikea.is_some()
                             || palette.remarkable.is_some()
+                            || palette.monzo.is_some()
                         {
                             13.
                         } else {
@@ -1154,9 +1254,42 @@ impl TableDelegate for RepoDelegate {
     }
 }
 
-fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
+pub(crate) fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
     let active = checked || indeterminate;
     let clear = palette.canvas.opacity(0.);
+    if palette.amie.is_some() {
+        // 圆形勾选框（Amie 物理愉悦：白底圆环 / 墨底白勾，不用小方框）。
+        return div()
+            .w(px(17.))
+            .h(px(17.))
+            .rounded_full()
+            .border(px(1.5))
+            .border_color(if active {
+                palette.action
+            } else {
+                palette
+                    .amie
+                    .map_or(palette.hairline_strong, |s| s.edge_line)
+            })
+            .bg(if active {
+                palette.action
+            } else {
+                palette.surface1
+            })
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(checked, |this| {
+                this.child(
+                    Icon::new(IconName::Check)
+                        .size(px(11.))
+                        .text_color(palette.on_action),
+                )
+            })
+            .when(!checked && indeterminate, |this| {
+                this.child(div().w(px(8.)).h(px(1.5)).bg(palette.on_action))
+            });
+    }
     if let Some(pd) = palette.playdate {
         // Playdate 像素勾选框：2pt 像素黑方框（圆角 2）；选中填像素黑 + 像素勾；部分为短横。
         const CHECK: [&str; 5] = ["....#", "...##", "#.##.", "###..", ".#..."];
@@ -1184,7 +1317,11 @@ fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
             .h(px(15.))
             .rounded(px(palette.shape.checkbox_radius))
             .border_1()
-            .border_color(if active { palette.ink } else { palette.hairline_strong })
+            .border_color(if active {
+                palette.ink
+            } else {
+                palette.hairline_strong
+            })
             .bg(clear)
             .flex()
             .items_center()
@@ -1198,6 +1335,33 @@ fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
             })
             .when(!checked && indeterminate, |this| {
                 this.child(div().w(px(7.)).h(px(1.5)).bg(palette.ink))
+            });
+    }
+    if let Some(monzo) = palette.monzo {
+        // Monzo 正圆勾选：未选白底软灰圈，选中深海军蓝实心白勾（无硬黑框）。
+        return div()
+            .w(px(20.))
+            .h(px(20.))
+            .rounded_full()
+            .border(px(1.5))
+            .border_color(if active {
+                monzo.navy
+            } else {
+                palette.hairline_strong
+            })
+            .bg(if active { monzo.navy } else { palette.surface1 })
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(checked, |this| {
+                this.child(
+                    Icon::new(IconName::Check)
+                        .size(px(12.))
+                        .text_color(monzo.on_coral),
+                )
+            })
+            .when(!checked && indeterminate, |this| {
+                this.child(div().w(px(8.)).h(px(2.)).rounded_full().bg(monzo.on_coral))
             });
     }
     if let Some(ikea) = palette.ikea {
@@ -1301,7 +1465,7 @@ fn row_checkbox(
         .into_any_element()
 }
 
-fn select_all_checkbox(
+pub(crate) fn select_all_checkbox(
     palette: &Palette,
     all: bool,
     some: bool,
@@ -1325,6 +1489,62 @@ fn select_all_checkbox(
 }
 
 fn name_cell(cells: &RowCells, palette: &Palette, selected: bool, number: usize) -> AnyElement {
+    if palette.monzo.is_some() {
+        // Monzo LedgerRow：44 正圆头像（带发丝圈）+ Semibold 名称 + 13 slate owner；
+        // 行分隔线放在文字列内部，自然从文字处开始，绝不贯穿头像或勾选圈。
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .pl(px(6.))
+            .pr(px(12.))
+            .font_family(crate::ui::monzo::sans())
+            .child(crate::ui::monzo::avatar(
+                palette,
+                &cells.name,
+                if cells.fork {
+                    IconName::GitFork
+                } else {
+                    IconName::Book
+                },
+                44.,
+            ))
+            .child(
+                div()
+                    .relative()
+                    .h_full()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(3.))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(16.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .line_height(relative(1.2))
+                            .text_color(palette.ink)
+                            .child(SharedString::from(cells.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(13.))
+                            .text_color(palette.ink2)
+                            .child(SharedString::from(cells.owner.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
     if let Some(pd) = palette.playdate {
         // Playdate 系统菜单式列表行：像素名次 + 抖动像素小图标 + 仓库名 / owner。
         const MINI: [&str; 7] = [
@@ -1865,9 +2085,56 @@ fn status_cell(
     cells: &RowCells,
     palette: &Palette,
     behind: u32,
+    ahead: u32,
     max_behind: u32,
     selected: bool,
 ) -> AnyElement {
+    if let Some(monzo) = palette.monzo {
+        // Monzo 右侧金额栏：大号整数 + 0.5 倍单位顶部对齐的 MoneyText + 小字「3 → 31」（tabular、非等宽）。
+        let ratio_text = format!("{ahead} → {behind}");
+        let mut col = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_end()
+            .justify_center()
+            .gap(px(2.))
+            .font_family(crate::ui::monzo::sans())
+            .pr(px(8.));
+        if behind > 0 || cells.status_kind == StatusKind::Behind {
+            col = col.child(crate::ui::monzo::money(
+                behind.to_string(),
+                "次",
+                22.,
+                palette.ink,
+            ));
+        } else {
+            let color = match cells.status_kind {
+                StatusKind::Latest | StatusKind::Synced => palette.ok,
+                StatusKind::Problem => monzo.coral_ink,
+                _ => palette.ink2,
+            };
+            col = col.child(
+                div()
+                    .text_size(theme::font(13.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(color)
+                    .whitespace_nowrap()
+                    .child(SharedString::from(cells.status_text.clone())),
+            );
+        }
+        col = col.child(
+            div()
+                .font_family(crate::ui::monzo::sans())
+                .text_size(theme::font(11.5))
+                .font_weight(FontWeight::MEDIUM)
+                .line_height(relative(1.1))
+                .text_color(palette.ink2)
+                .whitespace_nowrap()
+                .child(ratio_text),
+        );
+        return col.into_any_element();
+    }
     if let Some(pd) = palette.playdate {
         // Playdate：像素状态符号 + 状态字 + 落后提交数像素字（全屏只有两色）。
         let fg = if selected { pd.screen } else { pd.pixel };

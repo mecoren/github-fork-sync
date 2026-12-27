@@ -14,8 +14,9 @@ use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 
 use crate::skin::{
-    self, FeishuTokens, FigmaTokens, FrameworkTokens, IkeaTokens, MotifTokens, NomosTokens,
-    PlaydateTokens, RemarkableTokens, ShapeTokens, TeenageTokens, TypographyTokens,
+    self, AmieTokens, FeishuTokens, FigmaTokens, FrameworkTokens, IkeaTokens, MonzoTokens,
+    MotifTokens, NomosTokens, PlaydateTokens, RemarkableTokens, ShapeTokens, TeenageTokens,
+    TypographyTokens,
 };
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
@@ -26,6 +27,14 @@ pub use gfs_state::layout::{
 /// 表格行高（图标 28 + 上下各 6）；Figma 皮肤按桌面端 Figma 规范收紧到 30px。
 pub const ROW_HEIGHT: f32 = 40.;
 pub fn row_height(palette: &Palette) -> f32 {
+    if palette.amie.is_some() {
+        // 68px 事件块净高 58px（<72 两行档），上下纸白间隙容纳现在线与圆点。
+        return 72.;
+    }
+    if palette.monzo.is_some() {
+        // Monzo LedgerRow：行高 ≥64pt（44 圆头像 + 上下留白）。
+        return 64.;
+    }
     if palette.ikea.is_some() {
         56.
     } else if palette.remarkable.is_some() {
@@ -49,7 +58,10 @@ pub const TOOLBAR_HEIGHT: f32 = 44.;
 
 /// 表头高度：Apple 玻璃皮肤更宽松（44px），Figma 皮肤对齐 Tauri 的 52px，其余保持 36px。
 pub fn header_height(palette: &Palette) -> f32 {
-    if palette.ikea.is_some() || palette.remarkable.is_some() {
+    if palette.amie.is_some() {
+        return 36.;
+    }
+    if palette.monzo.is_some() || palette.ikea.is_some() || palette.remarkable.is_some() {
         40.
     } else if palette.glass_effect {
         44.
@@ -64,7 +76,10 @@ pub fn header_height(palette: &Palette) -> f32 {
 
 /// 工具栏高度：Apple 玻璃皮肤 54px、Figma 皮肤 48px，其余皮肤保持 44px。
 pub fn toolbar_height(palette: &Palette) -> f32 {
-    if palette.ikea.is_some() {
+    if palette.amie.is_some() {
+        return 44.;
+    }
+    if palette.monzo.is_some() || palette.ikea.is_some() {
         48.
     } else if palette.remarkable.is_some() {
         44.
@@ -229,6 +244,144 @@ fn ikea_skin(tokens: IkeaTokens) -> IkeaSkin {
         pencil_wood: color(tokens.pencil_wood),
         pencil_tip: color(tokens.pencil_tip),
         pencil_lead: color(tokens.pencil_lead),
+    }
+}
+
+/// Monzo 皮肤的扩展色板：热珊瑚实物卡、芯片与地平线、淡彩罐与玻璃胶囊。
+#[derive(Clone, Copy, Debug)]
+pub struct MonzoSkin {
+    pub navy: Hsla,
+    pub coral: Hsla,
+    pub on_coral: Hsla,
+    pub coral_ink: Hsla,
+    pub coral_shadow: Hsla,
+    pub card_rim: Hsla,
+    pub card_sheen: Hsla,
+    pub card_eyebrow: Hsla,
+    pub chip_fill: Hsla,
+    pub chip_line: Hsla,
+    pub horizon: Hsla,
+    pub bar_track: Hsla,
+    pub segment_track: Hsla,
+    pub glass_pill: Hsla,
+    pub pot_peach: Hsla,
+    pub pot_mint: Hsla,
+    pub pot_lilac: Hsla,
+    pub pot_ink: Hsla,
+    pub pot_muted: Hsla,
+    pub pot_cover: Hsla,
+    pub dot_done: Hsla,
+    pub avatar_bg: [Hsla; 6],
+    pub float_shadow: Hsla,
+}
+
+impl MonzoSkin {
+    /// 规范允许的唯一卡片投影：coral 25%、blur 24、下移 12。
+    pub fn card_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(12.), self.coral_shadow).blur_radius(px(24.))]
+    }
+
+    /// 浮层 / Liquid Glass 胶囊的柔和浮起阴影（白卡不使用）。
+    pub fn float_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(12.), self.float_shadow).blur_radius(px(32.))]
+    }
+}
+
+fn monzo_skin(tokens: MonzoTokens) -> MonzoSkin {
+    let color = skin::color;
+    MonzoSkin {
+        navy: color(skin::Rgba::rgb(0x091723)),
+        coral: color(tokens.coral),
+        on_coral: color(tokens.on_coral),
+        coral_ink: color(tokens.coral_ink),
+        coral_shadow: color(tokens.coral_shadow),
+        card_rim: color(tokens.card_rim),
+        card_sheen: color(tokens.card_sheen),
+        card_eyebrow: color(tokens.card_eyebrow),
+        chip_fill: color(tokens.chip_fill),
+        chip_line: color(tokens.chip_line),
+        horizon: color(tokens.horizon),
+        bar_track: color(tokens.bar_track),
+        segment_track: color(tokens.segment_track),
+        glass_pill: color(tokens.glass_pill),
+        pot_peach: color(tokens.pot_peach),
+        pot_mint: color(tokens.pot_mint),
+        pot_lilac: color(tokens.pot_lilac),
+        pot_ink: color(tokens.pot_ink),
+        pot_muted: color(tokens.pot_muted),
+        pot_cover: color(tokens.pot_cover),
+        dot_done: color(tokens.dot_done),
+        avatar_bg: tokens.avatar_bg.map(color),
+        float_shadow: color(tokens.float_shadow),
+    }
+}
+
+/// Amie 皮肤的扩展色板：暖白纸、墨灰、珊瑚与六组事件粉彩（Hsla 化）。
+#[derive(Clone, Copy, Debug)]
+pub struct AmieSkin {
+    pub paper: Hsla,
+    pub card: Hsla,
+    pub ink: Hsla,
+    pub muted: Hsla,
+    pub faint: Hsla,
+    pub hairline: Hsla,
+    pub edge_line: Hsla,
+    pub coral: Hsla,
+    pub coral_ink: Hsla,
+    pub icon_bg: Hsla,
+    pub card_shadow_color: Hsla,
+    pub card_shadow_soft: Hsla,
+    pub lift_shadow_color: Hsla,
+    pub fill: [Hsla; 6],
+    pub ink_on_fill: [Hsla; 6],
+    pub edge: [Hsla; 6],
+}
+
+impl AmieSkin {
+    /// 按榜单顺序循环的粉彩三件套：(fill, ink_on_fill, edge)。
+    pub fn pastel(&self, index: usize) -> (Hsla, Hsla, Hsla) {
+        let slot = index % 6;
+        (self.fill[slot], self.ink_on_fill[slot], self.edge[slot])
+    }
+
+    /// 浮起物的双层柔影：`black 6% y4 r16` + `black 4% y1 r2`。
+    pub fn card_shadow(&self) -> Vec<BoxShadow> {
+        vec![
+            BoxShadow::new(px(0.), px(4.), self.card_shadow_color).blur_radius(px(16.)),
+            BoxShadow::new(px(0.), px(1.), self.card_shadow_soft).blur_radius(px(2.)),
+        ]
+    }
+
+    /// 「拎起的块」浮起阴影：`black 12% y12 r22`。
+    pub fn lift_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(12.), self.lift_shadow_color).blur_radius(px(22.))]
+    }
+
+    /// 键帽底部 1.5pt 深一档阴影边（无模糊）。
+    pub fn key_edge_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(1.5), self.edge_line).blur_radius(px(0.))]
+    }
+}
+
+fn amie_skin(tokens: AmieTokens) -> AmieSkin {
+    let color = skin::color;
+    AmieSkin {
+        paper: color(tokens.paper),
+        card: color(tokens.card),
+        ink: color(tokens.ink),
+        muted: color(tokens.muted),
+        faint: color(tokens.faint),
+        hairline: color(tokens.hairline),
+        edge_line: color(tokens.edge_line),
+        coral: color(tokens.coral),
+        coral_ink: color(tokens.coral_ink),
+        icon_bg: color(tokens.icon_bg),
+        card_shadow_color: color(tokens.card_shadow),
+        card_shadow_soft: color(tokens.card_shadow_soft),
+        lift_shadow_color: color(tokens.lift_shadow),
+        fill: tokens.fill.map(color),
+        ink_on_fill: tokens.ink_on_fill.map(color),
+        edge: tokens.edge.map(color),
     }
 }
 
@@ -624,6 +777,7 @@ pub struct Palette {
     pub surface: Hsla,
     pub components: Components,
     /// Figma 皮肤扩展色板；其他皮肤为 `None`。
+    pub amie: Option<AmieSkin>,
     pub figma: Option<FigmaSkin>,
     /// Framework 皮肤扩展色板；其他皮肤为 `None`。
     pub framework: Option<FrameworkSkin>,
@@ -639,6 +793,8 @@ pub struct Palette {
     pub playdate: Option<PlaydateSkin>,
     /// IKEA 皮肤扩展色板；其他皮肤为 `None`。
     pub ikea: Option<IkeaSkin>,
+    /// Monzo 皮肤扩展色板；其他皮肤为 `None`。
+    pub monzo: Option<MonzoSkin>,
     pub dark: bool,
 }
 
@@ -674,6 +830,7 @@ impl Palette {
         let canvas = color(p.canvas);
         let layer = color(m.layer);
         let is_remarkable = resolved.remarkable.is_some();
+        let is_amie = resolved.amie.is_some();
         Self {
             ink: color(p.ink),
             ink2: color(p.ink2),
@@ -734,7 +891,7 @@ impl Palette {
             shadow: color(m.shadow),
             shadow_strong: color(m.shadow_strong),
             glass_effect: m.glass_effect,
-            surface: if is_remarkable {
+            surface: if is_amie || is_remarkable {
                 canvas
             } else if m.glass_effect {
                 blend_over(canvas, layer)
@@ -760,6 +917,7 @@ impl Palette {
                 menu_hover: color(cp.menu_hover),
                 shadow: cp.shadow,
             },
+            amie: resolved.amie.map(amie_skin),
             figma: resolved.figma.map(figma_skin),
             framework: resolved.framework.map(framework_skin),
             feishu: resolved.feishu.map(feishu_skin),
@@ -770,6 +928,7 @@ impl Palette {
                 .map(|tokens| remarkable_skin(tokens, dark)),
             playdate: resolved.playdate.map(playdate_skin),
             ikea: resolved.ikea.map(ikea_skin),
+            monzo: resolved.monzo.map(monzo_skin),
             dark,
         }
     }
@@ -792,6 +951,14 @@ impl Palette {
     /// 内容卡片：Apple 使用近白半透明层 + 受光描边 + 极轻投影；Figma 为白底 + 1px 发丝线；
     /// 其他皮肤保持不透明面板。
     pub fn card(&self, div: Div) -> Div {
+        if self.amie.is_some() {
+            // 暖白日历纸：时间网格直接印在纸底上，不套外层白卡（浮起卡由 paper_card 画）。
+            return div;
+        }
+        if self.monzo.is_some() {
+            // 白色圆角账本卡：22pt 圆角、无硬描边、无阴影，靠 #EEF1F5 底色差分层。
+            return div.rounded(px(self.shape.panel_radius)).bg(self.surface1);
+        }
         if self.ikea.is_some() {
             // 纸面物件：直角白纸 + 1.5pt 墨线框（以 2px 近似），无投影、无渐变。
             return div
@@ -998,6 +1165,8 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         || p.remarkable.is_some()
         || p.playdate.is_some()
         || p.ikea.is_some()
+        || p.amie.is_some()
+        || p.monzo.is_some()
     {
         clear
     } else if p.shape.flat {
@@ -1008,22 +1177,34 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
     // 屏内只有两色：掌机的行悬停 / 选中由控件的像素抖动自绘，不铺第三色。
     theme.colors.table_hover = if p.playdate.is_some() {
         p.surface1
+    } else if p.amie.is_some() {
+        clear
     } else {
         p.hover
     };
     theme.colors.table_active = if p.playdate.is_some() {
         p.surface1
+    } else if p.amie.is_some() {
+        clear
     } else {
         p.surface2
     };
     theme.colors.table_active_border = clear;
+    if p.amie.is_some() {
+        // Amie 自绘圆角粉彩选中/拎起框，不让表格画直角 focus 描边。
+        theme.colors.ring = clear;
+    }
     theme.colors.table_even = clear;
     theme.list.active_highlight = true;
     theme.colors.danger = p.urgent;
     theme.colors.danger_hover = p.urgent;
     theme.colors.danger_active = p.urgent.opacity(0.9);
     theme.colors.danger_foreground = p.on_urgent;
-    theme.colors.title_bar = if p.shape.flat { p.canvas } else { clear };
+    theme.colors.title_bar = if p.shape.flat || p.amie.is_some() {
+        p.canvas
+    } else {
+        clear
+    };
     theme.colors.title_bar_border = if p.shape.flat { p.hairline } else { clear };
     theme.colors.overlay = p.scrim;
     theme.colors.button = p.control;
@@ -1191,6 +1372,55 @@ mod tests {
         );
         assert_eq!(light.ink, parse(json["light"]["ink"].as_str().unwrap()));
         assert!(dark.skin == gfs_skin::DEFAULT_SKIN_ID);
+    }
+
+    #[test]
+    fn monzo_palette_resolves_hot_coral_and_navy_ledger() {
+        let light = Palette::resolve(SkinPref::new("monzo"), false);
+        assert_eq!(light.skin, "monzo");
+        assert_eq!(light.canvas, parse("#EEF1F5"));
+        assert_eq!(light.surface1, parse("#FFFFFF"));
+        assert_eq!(light.ink, parse("#091723"));
+        assert_eq!(light.ink2, parse("#6B7585"));
+        assert_eq!(light.shape.panel_radius, 22.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(super::row_height(&light), 64.);
+        assert_eq!(super::header_height(&light), 40.);
+        assert_eq!(super::toolbar_height(&light), 48.);
+        assert_eq!(light.action, parse("#091723"));
+        assert_eq!(light.on_action, parse("#FFFFFF"));
+        assert_eq!(
+            light.components.nav_selected_bg,
+            crate::skin::color(gfs_skin::Rgba::rgb_with_alpha(0x091723, 20))
+        );
+        assert_eq!(light.components.choice_pill, parse("#091723"));
+        assert_eq!(light.components.input_bg, parse("#FFFFFF"));
+        let monzo = light.monzo.expect("monzo skin tokens");
+        assert_eq!(monzo.coral, parse("#FF4F40"));
+        assert_eq!(monzo.on_coral, parse("#FFFFFF"));
+        assert_eq!(monzo.navy, parse("#091723"));
+        assert_eq!(monzo.pot_peach, parse("#FFD9C7"));
+        assert_eq!(monzo.pot_mint, parse("#CDEEE9"));
+        assert_eq!(monzo.pot_lilac, parse("#E4DDFB"));
+        assert_eq!(monzo.card_shadow().len(), 1);
+        assert_eq!(monzo.float_shadow().len(), 1);
+        assert!(!crate::ui::monzo::sans().to_lowercase().contains("mono"));
+        assert!(!crate::ui::monzo::display().to_lowercase().contains("mono"));
+
+        let dark = Palette::resolve(SkinPref::new("monzo"), true);
+        assert_eq!(dark.canvas, parse("#0B1823"));
+        assert_eq!(dark.surface1, parse("#132433"));
+        assert_eq!(dark.ink, parse("#F3F6FA"));
+        assert_eq!(
+            dark.monzo.expect("dark monzo tokens").coral,
+            parse("#FF4F40")
+        );
+        assert!(Palette::resolve(SkinPref::default(), false).monzo.is_none());
+        assert!(
+            Palette::resolve(SkinPref::new("ikea"), false)
+                .monzo
+                .is_none()
+        );
     }
 
     #[test]
@@ -1688,6 +1918,51 @@ mod tests {
         assert!(
             Palette::resolve(SkinPref::new("default"), false)
                 .playdate
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn amie_skin_maps_warm_paper_and_pastel_tokens() {
+        let light = Palette::resolve(SkinPref::new("amie"), false);
+        assert_eq!(light.skin, "amie");
+        assert_eq!(light.canvas, parse("#FBFAF7"));
+        assert_eq!(light.surface1, parse("#FFFFFF"));
+        assert_eq!(light.ink, parse("#1E1D1B"));
+        assert_eq!(light.ink2, parse("#8F8C86"));
+        assert_eq!(light.accent, parse("#FF5F57"));
+        assert_eq!(light.action, parse("#1E1D1B"));
+        assert_eq!(light.on_action, parse("#FFFFFF"));
+        assert_eq!(super::row_height(&light), 72.);
+        assert_eq!(super::header_height(&light), 36.);
+        assert_eq!(super::toolbar_height(&light), 44.);
+        assert_eq!(crate::ui::widgets::control_height(&light), 34.);
+        assert_eq!(light.surface, light.canvas);
+
+        let amie = light.amie.expect("amie tokens");
+        assert_eq!(amie.paper, parse("#FBFAF7"));
+        assert_eq!(amie.card, parse("#FFFFFF"));
+        assert_eq!(amie.coral, parse("#FF5F57"));
+        assert_eq!(amie.muted, parse("#8F8C86"));
+        let (fill, ink, edge) = amie.pastel(4);
+        assert_eq!(fill, parse("#DFEDFF"));
+        assert_eq!(ink, parse("#1E63C4"));
+        assert_eq!(edge, parse("#4C9BFF"));
+        assert_eq!(amie.pastel(6), amie.pastel(0));
+        assert_eq!(amie.pastel(5).0, parse("#ECE6FF"));
+        assert_eq!(amie.card_shadow().len(), 2);
+        assert_eq!(amie.lift_shadow().len(), 1);
+
+        let dark = Palette::resolve(SkinPref::new("amie"), true);
+        assert_eq!(dark.canvas, parse("#1B1A18"));
+        assert_eq!(dark.action, parse("#F4F2EC"));
+        let dark_amie = dark.amie.expect("dark amie tokens");
+        assert_eq!(dark_amie.pastel(4).0, parse("#1B2C44"));
+        assert_eq!(dark_amie.pastel(4).2, parse("#4C9BFF"));
+
+        assert!(
+            Palette::resolve(SkinPref::new("default"), false)
+                .amie
                 .is_none()
         );
     }

@@ -13,6 +13,9 @@ pub use gfs_session::{Toast, ToastKind};
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> Option<AnyElement> {
     let toast = app.toast.as_ref()?;
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return Some(crate::ui::amie_pages::toast(toast, &palette));
+    }
     if let Some(pd) = palette.playdate {
         // Playdate Toast：黄机身线稿小卡 + 2pt 丝印墨描边 + 抖动硬投影；语义落在一颗按键字母上。
         let mark = match toast.kind {
@@ -133,6 +136,43 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> Option<AnyEle
                         .font_weight(FontWeight::MEDIUM)
                         .line_height(relative(1.5))
                         .text_color(palette.ink)
+                        .child(toast.text.clone()),
+                )
+                .into_any_element(),
+        );
+    }
+    if let Some(monzo) = palette.monzo {
+        // Monzo Toast：浮起的深海军蓝反白胶囊（暗色反相为浅胶囊）+ 柔影 + 一颗状态圆点。
+        let fg = palette.components.toast_fg;
+        let color = match toast.kind {
+            ToastKind::Info => fg,
+            ToastKind::Success => palette.ok,
+            ToastKind::Error => monzo.coral,
+        };
+        return Some(
+            div()
+                .absolute()
+                .right(px(20.))
+                .bottom(px(44.))
+                .w(px(360.))
+                .rounded(px(999.))
+                .bg(palette.components.toast_bg)
+                .shadow(monzo.float_shadow())
+                .px(px(18.))
+                .py(px(12.))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .font_family(crate::ui::monzo::sans())
+                .child(crate::ui::widgets::dot(color, 7.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(theme::font(12.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .line_height(relative(1.4))
+                        .text_color(fg)
                         .child(toast.text.clone()),
                 )
                 .into_any_element(),

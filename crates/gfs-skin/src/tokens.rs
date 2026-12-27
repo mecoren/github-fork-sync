@@ -10,6 +10,7 @@ pub const DEFAULT_SKIN_ID: &str = "default";
 pub const NOTHING_SKIN_ID: &str = "nothing";
 pub const APPLE_SKIN_ID: &str = "apple";
 pub const FIGMA_SKIN_ID: &str = "figma";
+pub const AMIE_SKIN_ID: &str = "amie";
 pub const FRAMEWORK_SKIN_ID: &str = "framework";
 pub const FEISHU_SKIN_ID: &str = "feishu";
 pub const TEENAGE_SKIN_ID: &str = "teenage";
@@ -17,6 +18,7 @@ pub const NOMOS_SKIN_ID: &str = "nomos";
 pub const IKEA_SKIN_ID: &str = "ikea";
 pub const REMARKABLE_SKIN_ID: &str = "remarkable";
 pub const PLAYDATE_SKIN_ID: &str = "playdate";
+pub const MONZO_SKIN_ID: &str = "monzo";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -32,6 +34,8 @@ impl SkinPref {
             NOTHING_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(APPLE_SKIN_ID) {
             APPLE_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(AMIE_SKIN_ID) {
+            AMIE_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(FIGMA_SKIN_ID) {
             FIGMA_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(FRAMEWORK_SKIN_ID) {
@@ -48,6 +52,8 @@ impl SkinPref {
             REMARKABLE_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(PLAYDATE_SKIN_ID) {
             PLAYDATE_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(MONZO_SKIN_ID) {
+            MONZO_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -138,6 +144,8 @@ pub enum EmptyStateStyle {
 pub enum MetricLayout {
     InlinePanel,
     WidgetTiles,
+    /// 周条 + 全天摘要横带（Amie-inspired）。
+    AgendaBand,
     CanvasBand,
     SlotStrip,
     DocCards,
@@ -150,6 +158,8 @@ pub enum MetricLayout {
     PixelBoard,
     /// 满宽黄价签：巨号落后数与上架信息（IKEA-inspired）。
     PriceTag,
+    /// 珊瑚实物卡 + 定高淡彩罐与账本汇总带（Monzo-inspired）。
+    CoralLedger,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -170,6 +180,8 @@ pub enum InvertedSurfaceStyle {
 pub enum PageHeaderStyle {
     Plain,
     Labeled,
+    /// 字距眉标 + 30 Bold 页名 + 15 Regular 副标题（Amie-inspired）。
+    Agenda,
     Document,
     Model,
     /// 铭文眉题 + 细体页名 + 日期窗（Nomos-inspired）。
@@ -180,6 +192,8 @@ pub enum PageHeaderStyle {
     Handheld,
     /// 门店大标题：日期眉题 + 粗体页名（IKEA-inspired）。
     Headline,
+    /// 日期眉题 + 温暖粗体大标题 + 账本式组头（Monzo-inspired）。
+    Ledger,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -569,6 +583,98 @@ impl MaterialTokens {
     }
 }
 
+/// Amie-inspired 皮肤的扩展令牌：暖白纸、墨灰骨架、珊瑚点缀与六组事件粉彩三件套。
+///
+/// 规则：块内文字永远用同色深墨（`ink`）或同色 65%–70% 墨；粉彩只长在事件块 / 贴纸 / 色环头像上，
+/// 不铺到 chrome（标题栏、导航、工具栏、背景）上；`coral` 只给今天圆点、现在线与极小点缀。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AmieTokens {
+    /// 纸 bg `#FBFAF7`（暗色为暖夜纸 `#1B1A18`）。
+    pub paper: Rgba,
+    /// 浮起卡 / 键帽面 `#FFFFFF`（暗色 `#252422`）。
+    pub card: Rgba,
+    /// 墨 `#1E1D1B`（暗色暖白 `#F4F2EC`）。
+    pub ink: Rgba,
+    /// 灰 muted `#8F8C86`。
+    pub muted: Rgba,
+    /// 更淡 faint `#C4C1BA`：周末日期、未选与分隔。
+    pub faint: Rgba,
+    /// 1px 发丝线 `#EDEBE6`。
+    pub hairline: Rgba,
+    /// 键帽底部 1.5pt 深一档阴影边 / 强分隔线。
+    pub edge_line: Rgba,
+    /// 珊瑚 `#FF5F57`：只给今天圆点、「现在」线与极小点缀。
+    pub coral: Rgba,
+    /// 需要珊瑚小字时的可读色（亮色 `#D9433B`、暗色 `#FF7B74`）。
+    pub coral_ink: Rgba,
+    /// 28pt 灰底圆角图标底 `#F3F1EC`（暗色 `#32302B`）。
+    pub icon_bg: Rgba,
+    /// 浮起卡第一层柔影 `black 6%`（配 y4 / r16）。
+    pub card_shadow: Rgba,
+    /// 浮起卡第二层柔影 `black 4%`（配 y1 / r2）。
+    pub card_shadow_soft: Rgba,
+    /// 拎起的块阴影 `black 12%`（配 y12 / r22）。
+    pub lift_shadow: Rgba,
+    /// 事件粉彩浅底，按榜单顺序循环：樱、橘、柠、薄荷、天、丁香。
+    pub fill: [Rgba; 6],
+    /// 事件粉彩同色深墨（亮色深墨 / 暗色同色系亮墨）：名称与倍数专用。
+    pub ink_on_fill: [Rgba; 6],
+    /// 事件粉彩饱和竖边：3pt 左竖条、拎起 1pt 40% 描边、色环弧段。
+    pub edge: [Rgba; 6],
+}
+
+/// Monzo-inspired 皮肤的扩展令牌：热珊瑚实物卡、卡面芯片、账本柱图、玻璃胶囊与淡彩罐。
+///
+/// 规则：整块珊瑚只出现在 CoralCard（及详情主按钮 / 发送圆键等小面积主行动），珊瑚上只放白字；
+/// 白卡无硬框无投影，靠 `#EEF1F5` 底色差分层；文字用深海军蓝不用纯黑，不用等宽字体。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MonzoTokens {
+    /// 热珊瑚 `#FF4F40`：实物卡与点状强调的固定色，亮暗一致。
+    pub coral: Rgba,
+    /// 珊瑚上的文字色 `#FFFFFF`（珊瑚上只放白字）。
+    pub on_coral: Rgba,
+    /// 浅底上可读珊瑚小字（亮 `#D93829` / 暗 `#FF8A7E`）。
+    pub coral_ink: Rgba,
+    /// 珊瑚卡唯一柔影：coral 25%（配 y12 / blur 24）。
+    pub coral_shadow: Rgba,
+    /// 珊瑚卡 1pt 内描边：白 18%。
+    pub card_rim: Rgba,
+    /// 珊瑚卡左上哑光斜向高光起点：白 10%。
+    pub card_sheen: Rgba,
+    /// 珊瑚卡 eyebrow 小字：白 75%。
+    pub card_eyebrow: Rgba,
+    /// 卡芯片底：白 22%。
+    pub chip_fill: Rgba,
+    /// 卡芯片内 0.75pt 分格细线：白 40%。
+    pub chip_line: Rgba,
+    /// 卡内图表地平线：白 30%。
+    pub horizon: Rgba,
+    /// 趋势柱非当前柱：海军蓝 16%（暗色为浅蓝白 15%）。
+    pub bar_track: Rgba,
+    /// 分段轨道底：淡蓝灰 `#E7ECF3`（暗色 `#0E1D2A`）。
+    pub segment_track: Rgba,
+    /// Liquid Glass 选中淡胶囊：海军蓝 8%（暗色白 9%）。
+    pub glass_pill: Rgba,
+    /// 淡彩罐 · 桃 `#FFD9C7`（暗色深陶土）。
+    pub pot_peach: Rgba,
+    /// 淡彩罐 · 薄荷 `#CDEEE9`（暗色深薄荷）。
+    pub pot_mint: Rgba,
+    /// 淡彩罐 · 淡紫 `#E4DDFB`（暗色深紫）。
+    pub pot_lilac: Rgba,
+    /// 罐卡标题与图标墨色：海军蓝 `#091723`（暗色浅墨）。
+    pub pot_ink: Rgba,
+    /// 罐卡副标色。
+    pub pot_muted: Rgba,
+    /// 罐卡右上角 52pt 封面图标色：海军蓝 6%（暗色白 6%）。
+    pub pot_cover: Rgba,
+    /// Streak 点阵已过的日子：海军蓝 `#091723`（暗色浅蓝白）。
+    pub dot_done: Rgba,
+    /// 圆头像六色淡彩底：桃杏 / 柔粉 / 黄绿 / 薄荷 / 雾蓝 / 卡其。
+    pub avatar_bg: [Rgba; 6],
+    /// 浮层与玻璃胶囊柔影色。
+    pub float_shadow: Rgba,
+}
+
 /// 皮肤包规格：每套皮肤提供两套明暗色板与同一组视觉令牌。
 #[derive(Clone, Copy, Debug)]
 pub struct SkinSpec {
@@ -583,6 +689,8 @@ pub struct SkinSpec {
     pub components: [ComponentColors; 2],
     /// 只有带空气/玻璃材质的皮肤（如 Apple）显式提供；其余由色板回退。
     pub materials: Option<[MaterialTokens; 2]>,
+    /// 只有 Amie-inspired 皮肤提供暖白纸 / 珊瑚 / 六组事件粉彩令牌。
+    pub amie: Option<[AmieTokens; 2]>,
     /// 只有 Figma-inspired 皮肤提供点阵画布与五原件令牌。
     pub figma: Option<[FigmaTokens; 2]>,
     /// 只有 Framework-inspired 皮肤提供墨线 / 橙色警示令牌。
@@ -599,6 +707,8 @@ pub struct SkinSpec {
     pub playdate: Option<[PlaydateTokens; 2]>,
     /// 只有 IKEA-inspired 皮肤提供价签 / 吊牌 / 清单令牌。
     pub ikea: Option<[IkeaTokens; 2]>,
+    /// 只有 Monzo-inspired 皮肤提供热珊瑚卡 / 账本 / 淡彩罐令牌。
+    pub monzo: Option<[MonzoTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -613,6 +723,7 @@ pub struct ResolvedSkin {
     pub motif: MotifTokens,
     pub typography: TypographyTokens,
     pub materials: MaterialTokens,
+    pub amie: Option<AmieTokens>,
     pub figma: Option<FigmaTokens>,
     pub framework: Option<FrameworkTokens>,
     pub feishu: Option<FeishuTokens>,
@@ -621,4 +732,5 @@ pub struct ResolvedSkin {
     pub remarkable: Option<RemarkableTokens>,
     pub playdate: Option<PlaydateTokens>,
     pub ikea: Option<IkeaTokens>,
+    pub monzo: Option<MonzoTokens>,
 }

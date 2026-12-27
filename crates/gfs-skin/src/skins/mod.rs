@@ -3,12 +3,14 @@
 //! 每套皮肤位于 `skins/<id>/` 目录，提供 `SPEC`；新增皮肤只需新增目录、在
 //! 本文件声明模块并把 `SPEC` 加入 `SKINS`。
 
+pub mod amie;
 pub mod apple;
 pub mod default;
 pub mod feishu;
 pub mod figma;
 pub mod framework;
 pub mod ikea;
+pub mod monzo;
 pub mod nomos;
 pub mod nothing;
 pub mod playdate;
@@ -18,7 +20,7 @@ pub mod teenage;
 use crate::color::ColorScheme;
 use crate::tokens::{DEFAULT_SKIN_ID, MaterialTokens, ResolvedSkin, SkinPref, SkinSpec};
 
-static SKINS: [SkinSpec; 11] = [
+static SKINS: &[SkinSpec] = &[
     default::SPEC,
     nothing::SPEC,
     apple::SPEC,
@@ -30,11 +32,13 @@ static SKINS: [SkinSpec; 11] = [
     remarkable::SPEC,
     playdate::SPEC,
     ikea::SPEC,
+    amie::SPEC,
+    monzo::SPEC,
 ];
 
 /// 所有内置皮肤，按显示顺序排列。
 pub fn skins() -> &'static [SkinSpec] {
-    &SKINS
+    SKINS
 }
 
 /// 按 ID 查找内置皮肤；未知 ID 返回 `None`。
@@ -61,6 +65,7 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
             .materials
             .map(|materials| materials[index])
             .unwrap_or_else(|| MaterialTokens::from_palette(&palette, spec.shape.flat)),
+        amie: spec.amie.map(|amie| amie[index]),
         figma: spec.figma.map(|figma| figma[index]),
         framework: spec.framework.map(|framework| framework[index]),
         feishu: spec.feishu.map(|feishu| feishu[index]),
@@ -69,6 +74,7 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
         remarkable: spec.remarkable.map(|remarkable| remarkable[index]),
         playdate: spec.playdate.map(|playdate| playdate[index]),
         ikea: spec.ikea.map(|ikea| ikea[index]),
+        monzo: spec.monzo.map(|monzo| monzo[index]),
     }
 }
 
@@ -88,9 +94,9 @@ mod tests {
     use crate::color::ColorScheme::{Dark, Light};
     use crate::color::Rgba;
     use crate::tokens::{
-        APPLE_SKIN_ID, FEISHU_SKIN_ID, FIGMA_SKIN_ID, FRAMEWORK_SKIN_ID, FontWeightToken,
-        IKEA_SKIN_ID, MetricLayout, NOMOS_SKIN_ID, NOTHING_SKIN_ID, NumberStyle, PLAYDATE_SKIN_ID,
-        PageHeaderStyle, REMARKABLE_SKIN_ID, StatusSymbolStyle, TEENAGE_SKIN_ID,
+        AMIE_SKIN_ID, APPLE_SKIN_ID, FEISHU_SKIN_ID, FIGMA_SKIN_ID, FRAMEWORK_SKIN_ID,
+        FontWeightToken, IKEA_SKIN_ID, MetricLayout, NOMOS_SKIN_ID, NOTHING_SKIN_ID, NumberStyle,
+        PLAYDATE_SKIN_ID, PageHeaderStyle, REMARKABLE_SKIN_ID, StatusSymbolStyle, TEENAGE_SKIN_ID,
     };
 
     const fn c(hex: u32) -> Rgba {
@@ -117,7 +123,9 @@ mod tests {
                 NOMOS_SKIN_ID,
                 REMARKABLE_SKIN_ID,
                 PLAYDATE_SKIN_ID,
-                IKEA_SKIN_ID
+                IKEA_SKIN_ID,
+                AMIE_SKIN_ID,
+                "monzo"
             ]
         );
         let mut names: Vec<_> = skins().iter().map(|skin| skin.name).collect();
@@ -147,6 +155,8 @@ mod tests {
         assert_eq!(SkinPref::new("  REMARKABLE ").as_str(), REMARKABLE_SKIN_ID);
         assert_eq!(SkinPref::new("Playdate").as_str(), PLAYDATE_SKIN_ID);
         assert_eq!(SkinPref::new("  PLAYDATE ").as_str(), PLAYDATE_SKIN_ID);
+        assert_eq!(SkinPref::new("Amie").as_str(), AMIE_SKIN_ID);
+        assert_eq!(SkinPref::new("  AMIE ").as_str(), AMIE_SKIN_ID);
         assert!(find("future-skin").is_none());
     }
 
@@ -728,6 +738,202 @@ mod tests {
         assert!(resolve(APPLE_SKIN_ID, Light).ikea.is_none());
         assert!(resolve(NOMOS_SKIN_ID, Light).ikea.is_none());
         assert!(resolve(TEENAGE_SKIN_ID, Light).ikea.is_none());
+    }
+
+    #[test]
+    fn monzo_skin_pref_normalizes_case_and_whitespace() {
+        assert_eq!(SkinPref::new("Monzo").as_str(), "monzo");
+        assert_eq!(SkinPref::new("  MONZO ").as_str(), "monzo");
+        assert_eq!(SkinPref::new("monzo").as_str(), "monzo");
+        let json = serde_json::to_string(&SkinPref::new("MONZO")).unwrap();
+        assert_eq!(json, "\"monzo\"");
+        let parsed: SkinPref = serde_json::from_str("\" Monzo \"").unwrap();
+        assert_eq!(parsed.as_str(), "monzo");
+    }
+
+    #[test]
+    fn monzo_skin_is_registered_with_ledger_palette() {
+        let spec = find("monzo").expect("monzo registered");
+        assert_eq!(spec.order, 110);
+        let light = resolve("monzo", Light);
+        assert_eq!(light.id, "monzo");
+        assert_eq!(light.name, "Monzo");
+        assert_eq!(light.palette.canvas, c(0xeef1f5));
+        assert_eq!(light.palette.surface1, c(0xffffff));
+        assert_eq!(light.palette.surface2, c(0xf4f6fa));
+        assert_eq!(light.palette.ink, c(0x091723));
+        assert_eq!(light.palette.ink2, c(0x6b7585));
+        assert_eq!(light.palette.hairline, c(0xe3e7ee));
+        assert_eq!(light.palette.accent, c(0xff4f40));
+        assert_eq!(light.palette.action, c(0x091723));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        assert_ne!(light.palette.ink, c(0x000000));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 22.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.row_icon_radius, 999.);
+        assert_eq!(light.shape.checkbox_radius, 999.);
+        assert_eq!(light.shape.metrics_height, 248.);
+        assert_eq!(light.motif.metric_layout, MetricLayout::CoralLedger);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Ledger);
+        assert_eq!(light.motif.number_style, NumberStyle::Text);
+        assert_eq!(light.motif.status_symbol, StatusSymbolStyle::Semantic);
+        assert_eq!(light.typography.page_title_size, 32.);
+        assert_eq!(light.typography.page_title_weight, FontWeightToken::Bold);
+        assert!(light.typography.detail_eyebrow);
+        assert_eq!(light.components.nav_selected_bg, ca(0x091723, 20));
+        assert_eq!(light.components.choice_pill, c(0x091723));
+        assert_eq!(light.components.input_focus_border, c(0x091723));
+        let monzo = light.monzo.expect("monzo tokens");
+        assert_eq!(monzo.coral, c(0xff4f40));
+        assert_eq!(monzo.on_coral, c(0xffffff));
+        assert_eq!(monzo.coral_ink, c(0xd93829));
+        assert_eq!(monzo.coral_shadow, ca(0xff4f40, 64));
+        assert_eq!(monzo.card_rim, ca(0xffffff, 46));
+        assert_eq!(monzo.chip_fill, ca(0xffffff, 56));
+        assert_eq!(monzo.horizon, ca(0xffffff, 77));
+        assert_eq!(monzo.bar_track, ca(0x091723, 41));
+        assert_eq!(monzo.glass_pill, ca(0x091723, 20));
+        assert_eq!(monzo.pot_peach, c(0xffd9c7));
+        assert_eq!(monzo.pot_mint, c(0xcdeee9));
+        assert_eq!(monzo.pot_lilac, c(0xe4ddfb));
+
+        let dark = resolve("monzo", Dark);
+        assert_eq!(dark.palette.canvas, c(0x0b1823));
+        assert_eq!(dark.palette.surface1, c(0x132433));
+        assert_eq!(dark.palette.ink, c(0xf3f6fa));
+        assert_eq!(dark.palette.action, c(0xf3f6fa));
+        assert_eq!(dark.palette.on_action, c(0x091723));
+        let dark_monzo = dark.monzo.expect("dark monzo tokens");
+        assert_eq!(dark_monzo.coral, c(0xff4f40));
+        assert_eq!(dark_monzo.on_coral, c(0xffffff));
+        assert_eq!(dark_monzo.pot_peach, c(0x3b2b24));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Light).monzo.is_none());
+        for other in skins() {
+            if other.id != "monzo" {
+                assert!(
+                    resolve(other.id, Light).monzo.is_none(),
+                    "{} must not carry monzo tokens",
+                    other.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn amie_skin_matches_the_warm_calendar_baseline() {
+        let light = resolve(AMIE_SKIN_ID, Light);
+        assert_eq!(light.id, "amie");
+        assert_eq!(light.name, "Amie");
+        assert_eq!(light.palette.canvas, c(0xfbfaf7));
+        assert_eq!(light.palette.surface1, c(0xffffff));
+        assert_eq!(light.palette.surface2, c(0xf2f0eb));
+        assert_eq!(light.palette.hairline, c(0xedebe6));
+        assert_eq!(light.palette.ink, c(0x1e1d1b));
+        assert_eq!(light.palette.ink2, c(0x8f8c86));
+        assert_eq!(light.palette.ink3, c(0xc4c1ba));
+        assert_eq!(light.palette.accent, c(0xff5f57));
+        assert_eq!(light.palette.action, c(0x1e1d1b));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        assert_eq!(light.palette.ok, c(0x1d7a47));
+        assert_eq!(light.palette.warn, c(0xb85b12));
+        assert_eq!(light.palette.urgent, c(0xc7354b));
+
+        assert!(!light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 16.);
+        assert_eq!(light.shape.control_radius, 999.);
+        assert_eq!(light.shape.segment_pill_radius, 999.);
+        assert_eq!(light.shape.chip_radius, 999.);
+        assert_eq!(light.shape.row_icon_radius, 10.);
+        assert_eq!(light.shape.menu_radius, 16.);
+        assert_eq!(light.shape.menu_item_radius, 10.);
+        assert_eq!(light.shape.checkbox_radius, 999.);
+        assert_eq!(light.shape.metrics_height, 68.);
+
+        assert_eq!(light.motif.metric_layout, MetricLayout::AgendaBand);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Agenda);
+        assert_eq!(light.motif.number_style, NumberStyle::Text);
+        assert_eq!(light.typography.page_title_size, 30.);
+        assert_eq!(light.typography.page_title_weight, FontWeightToken::Bold);
+        assert_eq!(
+            light.typography.detail_title_weight,
+            FontWeightToken::Semibold
+        );
+        assert_eq!(light.typography.empty_title_size, 17.);
+
+        let amie = light.amie.expect("amie tokens");
+        assert_eq!(amie.paper, c(0xfbfaf7));
+        assert_eq!(amie.card, c(0xffffff));
+        assert_eq!(amie.muted, c(0x8f8c86));
+        assert_eq!(amie.faint, c(0xc4c1ba));
+        assert_eq!(amie.coral, c(0xff5f57));
+        assert_eq!(
+            amie.fill,
+            [
+                c(0xffe4e4),
+                c(0xffebd9),
+                c(0xfff4c2),
+                c(0xddf4e5),
+                c(0xdfedff),
+                c(0xece6ff)
+            ]
+        );
+        assert_eq!(
+            amie.ink_on_fill,
+            [
+                c(0xc7354b),
+                c(0xb85b12),
+                c(0x8a6a00),
+                c(0x1d7a47),
+                c(0x1e63c4),
+                c(0x5d3fc4)
+            ]
+        );
+        assert_eq!(
+            amie.edge,
+            [
+                c(0xff7a8a),
+                c(0xff9f45),
+                c(0xf5c518),
+                c(0x3cc47c),
+                c(0x4c9bff),
+                c(0x9b7bff)
+            ]
+        );
+        // 规范示例：第 5 位（index 4）为天蓝。
+        assert_eq!(amie.fill[4], c(0xdfedff));
+        assert!(light.components.shadow);
+        assert_eq!(light.components.input_bg, c(0xffffff));
+        assert_eq!(light.components.input_border, c(0xedebe6));
+        assert_eq!(light.components.nav_selected_bg, c(0x1e1d1b));
+
+        let dark = resolve(AMIE_SKIN_ID, Dark);
+        assert_eq!(dark.palette.canvas, c(0x1b1a18));
+        assert_eq!(dark.palette.surface1, c(0x252422));
+        assert_eq!(dark.palette.ink, c(0xf4f2ec));
+        assert_eq!(dark.palette.action, c(0xf4f2ec));
+        assert_eq!(dark.palette.on_action, c(0x1b1a18));
+        assert_eq!(dark.palette.accent, c(0xff5f57));
+        let dark_amie = dark.amie.expect("dark amie tokens");
+        assert_eq!(dark_amie.coral, c(0xff5f57));
+        assert_eq!(dark_amie.edge[4], c(0x4c9bff));
+
+        for other in [
+            DEFAULT_SKIN_ID,
+            NOTHING_SKIN_ID,
+            APPLE_SKIN_ID,
+            FIGMA_SKIN_ID,
+            FRAMEWORK_SKIN_ID,
+            FEISHU_SKIN_ID,
+            TEENAGE_SKIN_ID,
+            NOMOS_SKIN_ID,
+            REMARKABLE_SKIN_ID,
+            PLAYDATE_SKIN_ID,
+            IKEA_SKIN_ID,
+        ] {
+            assert!(resolve(other, Light).amie.is_none());
+        }
     }
 
     #[test]

@@ -9,6 +9,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     id: APPLE_SKIN_ID,
     name: "Apple",
     order: 20,
+    amie: None,
     shape: tokens::SHAPE,
     motif: tokens::MOTIF,
     typography: tokens::TYPOGRAPHY,
@@ -23,4 +24,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     remarkable: None,
     playdate: None,
     ikea: None,
+    monzo: None,
 };

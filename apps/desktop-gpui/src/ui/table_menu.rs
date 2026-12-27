@@ -214,7 +214,10 @@ fn surface(
     let teenage = palette.teenage.is_some();
     let nomos = palette.nomos;
     let ikea = palette.ikea;
-    let surface = if let Some(rm) = palette.remarkable {
+    let monzo = palette.monzo;
+    let surface = if palette.amie.is_some() {
+        palette.components.menu_bg
+    } else if let Some(rm) = palette.remarkable {
         rm.sheet
     } else if glass
         || figma
@@ -223,6 +226,7 @@ fn surface(
         || teenage
         || nomos.is_some()
         || ikea.is_some()
+        || monzo.is_some()
         || palette.playdate.is_some()
     {
         if let Some(skin) = nomos {
@@ -235,7 +239,11 @@ fn surface(
     } else {
         palette.surface1
     };
-    let border_color = if palette.remarkable.is_some() {
+    let border_color = if palette.amie.is_some() {
+        palette.hairline
+    } else if palette.monzo.is_some() {
+        palette.canvas.opacity(0.)
+    } else if palette.remarkable.is_some() {
         palette.hairline
     } else if glass {
         palette.glass_rim_bottom
@@ -265,8 +273,12 @@ fn surface(
         .when(palette.playdate.is_some(), |this| this.border_2())
         .rounded(px(palette.shape.menu_radius))
         .bg(surface)
+        .when_some(monzo, |this, skin| this.shadow(skin.float_shadow()))
         .when(palette.remarkable.is_some(), |this| {
             this.shadow(palette.remarkable.expect("remarkable menu").paper_shadow())
+        })
+        .when(palette.amie.is_some(), |this| {
+            this.shadow(crate::ui::amie::card_shadow(palette))
         })
         .when_some(feishu, |this, skin| this.shadow(skin.float_shadow()))
         .when(figma, |this| {
@@ -276,7 +288,11 @@ fn surface(
             this.shadow(palette.framework.expect("framework menu").contact_shadow())
         })
         .when(
-            !palette.shape.flat && !figma && !framework && feishu.is_none(),
+            !palette.shape.flat
+                && !figma
+                && !framework
+                && feishu.is_none()
+                && palette.amie.is_none(),
             |this| this.shadow_lg(),
         )
         .text_size(theme::font(13.))
@@ -332,7 +348,10 @@ fn row(
     let nomos_checked = nomos.is_some() && item.checked;
     let remarkable_checked = palette.remarkable.is_some() && item.checked;
     let ikea = palette.ikea;
-    let color = if item.disabled {
+    let monzo = palette.monzo;
+    let color = if palette.amie.is_some() {
+        palette.ink
+    } else if item.disabled {
         palette.ink3
     } else if figma
         || framework
@@ -340,6 +359,7 @@ fn row(
         || teenage
         || nomos.is_some()
         || ikea.is_some()
+        || monzo.is_some()
         || palette.remarkable.is_some()
         || palette.playdate.is_some()
     {
@@ -358,12 +378,14 @@ fn row(
         Kind::Skin => "skin-menu-row",
         Kind::Table => "table-menu-row",
     };
-    let hover_bg = if palette.glass_effect
+    let hover_bg = if palette.amie.is_some()
+        || palette.glass_effect
         || figma
         || framework
         || feishu
         || teenage
         || ikea.is_some()
+        || monzo.is_some()
         || palette.remarkable.is_some()
         || palette.playdate.is_some()
     {
@@ -414,6 +436,8 @@ fn row(
                 .when_some(glyph, |d, glyph| {
                     let glyph_color = if feishu && item.checked {
                         palette.accent_ink
+                    } else if monzo.is_some() && item.checked {
+                        palette.components.nav_selected_fg
                     } else if ikea.is_some() && item.checked {
                         ikea.map_or(palette.accent_ink, |skin| skin.blue)
                     } else {

@@ -29,6 +29,9 @@ fn close_edge_hovered() -> bool {
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::titlebar(app, &palette, window, cx);
+    }
     if palette.glass_effect {
         return glass_titlebar(app, &palette, window, cx);
     }
@@ -37,6 +40,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     }
     if palette.ikea.is_some() {
         return ikea_titlebar(app, &palette, window, cx);
+    }
+    if palette.monzo.is_some() {
+        return monzo_titlebar(app, &palette, window, cx);
     }
     if palette.remarkable.is_some() {
         return remarkable_titlebar(app, &palette, window, cx);
@@ -644,6 +650,191 @@ fn ikea_search_box(
                 .child(widgets::kbd(palette, "Ctrl F")),
         )
     })
+}
+
+/// Monzo 标题栏：画布色无硬下边线，深海军蓝圆标 + 白胶囊搜索与 Token 胶囊，复用系统窗口按钮。
+fn monzo_titlebar(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &mut Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> AnyElement {
+    let Some(monzo) = palette.monzo else {
+        return div().into_any_element();
+    };
+    let token = app.active_token_name().unwrap_or("未选择 Token");
+    let has_token = app.active_token_name().is_some();
+    let center = if app.page == Page::Repos {
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+            .child(monzo_search_box(app, palette, window, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+    } else {
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+    };
+    div()
+        .id("title-bar")
+        .h(px(theme::TITLEBAR_HEIGHT))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .bg(palette.canvas)
+        .font_family(crate::ui::monzo::sans())
+        .child(
+            div()
+                .h_full()
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .gap(px(9.))
+                .pl(px(16.))
+                .pr(px(8.))
+                .window_control_area(WindowControlArea::Drag)
+                .child(
+                    div()
+                        .size(px(26.))
+                        .rounded_full()
+                        .bg(monzo.glass_pill)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            Icon::new(IconName::GitFork)
+                                .size(px(14.))
+                                .text_color(palette.ink),
+                        ),
+                )
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.ink)
+                        .child("Fork 同步"),
+                ),
+        )
+        .child(center)
+        .child(
+            div()
+                .h_full()
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .pr(px(6.))
+                .child(
+                    div()
+                        .id("monzo-titlebar-token")
+                        .max_w(px(168.))
+                        .h(px(28.))
+                        .px(px(11.))
+                        .flex()
+                        .items_center()
+                        .gap(px(7.))
+                        .overflow_hidden()
+                        .rounded(px(999.))
+                        .bg(palette.surface1)
+                        .whitespace_nowrap()
+                        .cursor_pointer()
+                        .text_size(theme::font(12.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(if has_token { palette.ink } else { palette.ink3 })
+                        .hover(move |style| style.bg(palette.surface2))
+                        .tooltip(widgets::text_tooltip("查看与管理 Token"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.set_page(Page::Tokens, cx);
+                        }))
+                        .child(
+                            div()
+                                .size(px(6.))
+                                .flex_shrink_0()
+                                .rounded_full()
+                                .bg(if has_token { palette.ok } else { palette.ink3 }),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .child(token.to_owned()),
+                        ),
+                )
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(11.5))
+                        .text_color(palette.ink2)
+                        .child(crate::ui::monzo::today()),
+                ),
+        )
+        .child(caption_cluster(palette, window, cx))
+        .into_any_element()
+}
+
+/// Monzo 标题栏搜索框：白色 34px 胶囊，聚焦深海军蓝细环，无硬框。
+fn monzo_search_box(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> impl IntoElement {
+    let width = (window.viewport_size().width * 0.3).clamp(px(200.), px(420.));
+    let placeholder = "搜索仓库…";
+    let filled = !app.query.trim().is_empty();
+    let (empty, focused) = {
+        let state = app.search_input.read(cx);
+        (
+            state.value().is_empty(),
+            state.focus_handle(cx).is_focused(window),
+        )
+    };
+    widgets::input_face(
+        "toolbar-search",
+        palette,
+        focused,
+        filled,
+        empty.then_some((placeholder, px(36.), px(14.))),
+        Input::new(&app.search_input)
+            .cleanable(true)
+            .appearance(false)
+            .h_full()
+            .pl(px(10.))
+            .gap(px(8.))
+            .text_size(theme::font(13.))
+            .aria_label(placeholder)
+            .prefix(
+                Icon::new(IconName::Search)
+                    .size(px(14.))
+                    .text_color(if filled { palette.ink } else { palette.ink3 }),
+            ),
+    )
+    .w(width)
 }
 
 /// Nomos 标题栏搜索框：34px 高细框胶囊（磨砂镀层面），聚焦换成蓝钢细框。
@@ -1742,7 +1933,14 @@ fn glass_caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<Fo
 
 /// 窗口按钮圆角：Arke 参考为 8；直角或 0–2pt 控件圆角的皮肤用自身令牌。
 fn caption_radius(palette: &Palette) -> f32 {
-    if palette.nomos.is_some() || palette.ikea.is_some() || palette.remarkable.is_some() {
+    if palette.amie.is_some() {
+        return 999.;
+    }
+    if palette.nomos.is_some()
+        || palette.ikea.is_some()
+        || palette.remarkable.is_some()
+        || palette.monzo.is_some()
+    {
         palette.shape.menu_item_radius
     } else {
         8.
@@ -1759,8 +1957,10 @@ fn caption_button_face(
     close: bool,
 ) -> Stateful<Div> {
     let palette = *palette;
-    let ink_close =
-        palette.nomos.is_some() || palette.ikea.is_some() || palette.remarkable.is_some();
+    let ink_close = palette.nomos.is_some()
+        || palette.ikea.is_some()
+        || palette.remarkable.is_some()
+        || palette.monzo.is_some();
     let red_close = close && !ink_close;
     let hover_bg = if red_close {
         palette.urgent
@@ -1874,12 +2074,18 @@ fn caption_edge_hit(
 /// 右上角按钮组（参考 Arke 标题栏窗口按钮）：主题切换与三个窗口按钮排成一行，
 /// 每个 32×32 圆角方钮、间距 2、距右/上/下各 8；未最大化时四周 8px 留白仍是拖拽区，
 /// 最大化时各窗口按钮的命中区向上（关闭按钮同时向右）延伸到屏幕边，甩向角落即可关闭窗口。
-fn caption_cluster(palette: &Palette, window: &Window, cx: &mut Context<ForkSyncApp>) -> Div {
+pub(crate) fn caption_cluster(
+    palette: &Palette,
+    window: &Window,
+    cx: &mut Context<ForkSyncApp>,
+) -> Div {
     let figma = palette.figma.is_some() || palette.framework.is_some() || palette.ikea.is_some();
     let icon_color = if figma { palette.ink } else { palette.ink2 };
     let radius = caption_radius(palette);
-    let ink_close =
-        palette.nomos.is_some() || palette.ikea.is_some() || palette.remarkable.is_some();
+    let ink_close = palette.nomos.is_some()
+        || palette.ikea.is_some()
+        || palette.remarkable.is_some()
+        || palette.monzo.is_some();
     let toggle = caption_button_face("theme-toggle", palette, icon_color, radius, false)
         .relative()
         .cursor_pointer()

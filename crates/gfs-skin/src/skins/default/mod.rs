@@ -9,6 +9,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     id: DEFAULT_SKIN_ID,
     name: "默认",
     order: 0,
+    amie: None,
     shape: tokens::SHAPE,
     motif: tokens::MOTIF,
     typography: tokens::TYPOGRAPHY,
@@ -23,4 +24,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     remarkable: None,
     playdate: None,
     ikea: None,
+    monzo: None,
 };

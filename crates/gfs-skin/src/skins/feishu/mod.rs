@@ -11,6 +11,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     id: FEISHU_SKIN_ID,
     name: "Feishu",
     order: 50,
+    amie: None,
     shape: tokens::SHAPE,
     motif: tokens::MOTIF,
     typography: tokens::TYPOGRAPHY,
@@ -25,4 +26,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     remarkable: None,
     playdate: None,
     ikea: None,
+    monzo: None,
 };

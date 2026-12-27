@@ -1,9 +1,12 @@
+pub mod amie;
+pub mod amie_pages;
 pub mod details;
 pub mod dialogs;
 pub mod dot_matrix;
 pub mod icon_motion;
 pub mod ikea;
 pub mod metrics;
+pub mod monzo;
 pub mod nav;
 pub mod nomos;
 pub mod playdate;

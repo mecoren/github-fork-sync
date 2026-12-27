@@ -16,6 +16,9 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::repo_page(app, &palette, window, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_page(app, &palette, window, cx);
     }
@@ -56,6 +59,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                             .border_color(palette.nomos.map_or(palette.hairline, |skin| skin.rule))
                     })
                     .when(palette.ikea.is_some(), |this| this.ml(px(16.)))
+                    .when(palette.monzo.is_some(), |this| this.ml(px(20.)))
                     .when(palette.remarkable.is_some(), |this| {
                         this.ml(px(20.))
                             .pl(px(20.))
@@ -65,7 +69,8 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                     .when(
                         palette.nomos.is_none()
                             && palette.ikea.is_none()
-                            && palette.remarkable.is_none(),
+                            && palette.remarkable.is_none()
+                            && palette.monzo.is_none(),
                         |this| this.ml(px(12.)),
                     )
                     .flex_shrink_0()
@@ -104,13 +109,19 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
         .when(palette.ikea.is_some(), |this| {
             this.px(px(16.)).pt(px(14.)).pb(px(12.))
         })
+        .when(palette.monzo.is_some(), |this| {
+            this.px(px(crate::ui::monzo::MARGIN))
+                .pt(px(12.))
+                .pb(px(14.))
+        })
         .when(
             palette.framework.is_none()
                 && palette.feishu.is_none()
                 && palette.teenage.is_none()
                 && palette.nomos.is_none()
                 && palette.ikea.is_none()
-                && palette.remarkable.is_none(),
+                && palette.remarkable.is_none()
+                && palette.monzo.is_none(),
             |this| this.p(px(theme::PAGE_PADDING)),
         )
         .child(widgets::page_header(
@@ -414,13 +425,17 @@ fn table_panel(
     };
     let page_margin = if palette.nomos.is_some() || palette.remarkable.is_some() {
         24.
-    } else if palette.ikea.is_some() {
-        16.
+    } else if palette.ikea.is_some() || palette.monzo.is_some() {
+        if palette.monzo.is_some() {
+            crate::ui::monzo::MARGIN
+        } else {
+            16.
+        }
     } else {
         theme::PAGE_PADDING
     };
     let gap = if pane_width > 0.5 {
-        if palette.nomos.is_some() || palette.remarkable.is_some() {
+        if palette.nomos.is_some() || palette.remarkable.is_some() || palette.monzo.is_some() {
             20.
         } else if palette.ikea.is_some() {
             16.
@@ -434,14 +449,17 @@ fn table_panel(
         f32::from(window.viewport_size().width) - nav - 2. * page_margin - pane_width - gap;
     // Feishu 视图标签栏是文字下划线标签：略放宽阈值，详情栏展开时仍保留文字标签。
     // Nomos 分段是一排文字 + 蓝色短针：始终显示文字与计数。
-    let filter_style =
-        if palette.nomos.is_some() || palette.ikea.is_some() || palette.remarkable.is_some() {
-            widgets::SegmentStyle::Full
-        } else if palette.feishu.is_some() {
-            widgets::segment_style(table_width + 160.)
-        } else {
-            widgets::segment_style(table_width)
-        };
+    let filter_style = if palette.nomos.is_some()
+        || palette.ikea.is_some()
+        || palette.remarkable.is_some()
+        || palette.monzo.is_some()
+    {
+        widgets::SegmentStyle::Full
+    } else if palette.feishu.is_some() {
+        widgets::segment_style(table_width + 160.)
+    } else {
+        widgets::segment_style(table_width)
+    };
     let header_height = theme::header_height(&palette);
     let toolbar = div()
         .h(px(theme::toolbar_height(&palette)))
@@ -451,30 +469,30 @@ fn table_panel(
         })
         .flex()
         .items_center()
-        .gap(px(
-            if palette.nomos.is_some() || palette.remarkable.is_some() {
-                18.
-            } else if palette.ikea.is_some() {
-                12.
-            } else {
-                8.
-            },
-        ))
-        .px(px(
-            if palette.nomos.is_some() || palette.remarkable.is_some() {
-                0.
-            } else if palette.glass_effect
-                || palette.figma.is_some()
-                || palette.framework.is_some()
-                || palette.feishu.is_some()
-                || palette.teenage.is_some()
-                || palette.ikea.is_some()
-            {
-                12.
-            } else {
-                10.
-            },
-        ))
+        .gap(px(if palette.monzo.is_some() {
+            10.
+        } else if palette.nomos.is_some() || palette.remarkable.is_some() {
+            18.
+        } else if palette.ikea.is_some() {
+            12.
+        } else {
+            8.
+        }))
+        .px(px(if palette.monzo.is_some() {
+            16.
+        } else if palette.nomos.is_some() || palette.remarkable.is_some() {
+            0.
+        } else if palette.glass_effect
+            || palette.figma.is_some()
+            || palette.framework.is_some()
+            || palette.feishu.is_some()
+            || palette.teenage.is_some()
+            || palette.ikea.is_some()
+        {
+            12.
+        } else {
+            10.
+        }))
         .child(widgets::segmented(
             "repo-scope",
             &palette,
@@ -583,17 +601,19 @@ fn table_panel(
                     .stripe(false)
                     .scrollbar_visible(true, true),
             )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(header_height - 1.))
-                    .left_0()
-                    .right_0()
-                    .h(px(1.))
-                    .bg(palette
-                        .feishu
-                        .map_or(palette.hairline, |skin| skin.line_soft)),
-            )
+            .when(palette.monzo.is_none(), |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top(px(header_height - 1.))
+                        .left_0()
+                        .right_0()
+                        .h(px(1.))
+                        .bg(palette
+                            .feishu
+                            .map_or(palette.hairline, |skin| skin.line_soft)),
+                )
+            })
             .child(column_edge_overlay(cx))
             .into_any_element()
     } else {
@@ -634,6 +654,36 @@ fn table_panel(
                 .overflow_hidden(),
         )
         .child(toolbar)
+        .when(palette.monzo.is_some(), |this| {
+            // LedgerGroup 组头：左「今天 · 事实」，右「合计落后」，13 Semibold slate，无感叹号。
+            let data = app.table_data();
+            let visible = data.cells.len();
+            let total: u32 = data
+                .cells
+                .iter()
+                .filter_map(|cell| data.statuses.get(&cell.id))
+                .map(|status| status.behind)
+                .fold(0u32, u32::saturating_add);
+            this.child(
+                div()
+                    .px(px(16.))
+                    .pt(px(2.))
+                    .pb(px(8.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .font_family(crate::ui::monzo::sans())
+                    .text_size(theme::font(13.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.ink2)
+                    .child(format!(
+                        "今天 · 列表 {visible} 个仓库 · {} 个在落后",
+                        app.metrics().behind
+                    ))
+                    .child(format!("合计落后 {total} 次")),
+            )
+        })
         .child(div().flex_1().min_h_0().child(body))
 }
 

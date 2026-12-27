@@ -15,6 +15,9 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::week_band(app, &palette, cx);
+    }
     let metrics = app.metrics();
     if palette.remarkable.is_some() {
         // 批注页数据：取当前筛选视图（cells 与 view 一一对应）各仓库的真实落后提交数。
@@ -34,6 +37,9 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     }
     if palette.ikea.is_some() {
         return ikea_metrics(app, &palette, metrics);
+    }
+    if palette.monzo.is_some() {
+        return monzo_metrics(app, &palette, cx, metrics);
     }
     if palette.nomos.is_some() {
         return nomos_metrics(&palette, metrics);
@@ -94,6 +100,175 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "将参与批量同步",
             palette.accent_ink,
         ))
+        .into_any_element()
+}
+
+/// Monzo 指标带：左侧严格 1.586:1 的 CoralCard（全页唯一一块整面珊瑚，点击展开榜首仓库详情），
+/// 右侧上方三枚定高 136 淡彩罐 Pots + 下方定高 96 汇总白卡（136 + 16 + 96 = 248，绝不拉成横幅）。
+fn monzo_metrics(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+    metrics: Metrics,
+) -> AnyElement {
+    let Some(monzo) = palette.monzo else {
+        return div().into_any_element();
+    };
+    let hero = app
+        .repos
+        .iter()
+        .max_by_key(|row| app.status_of(row.id).map_or(0, |status| status.behind));
+    let hero_id = hero.map(|row| row.id);
+    let behind = hero.map_or(0, |row| {
+        app.status_of(row.id).map_or(0, |status| status.behind)
+    });
+    let name = hero
+        .map(|row| row.full_name.to_string())
+        .unwrap_or_else(|| "还没有加载仓库".to_owned());
+    let mut past: Vec<u32> = app
+        .repos
+        .iter()
+        .map(|row| app.status_of(row.id).map_or(0, |status| status.behind))
+        .collect();
+    past.sort_unstable_by(|a, b| b.cmp(a));
+    past.truncate(13);
+    let total_commits_behind: u32 = app
+        .repos
+        .iter()
+        .map(|row| app.status_of(row.id).map_or(0, |status| status.behind))
+        .fold(0u32, u32::saturating_add);
+    let card_w = crate::ui::monzo::CARD_HEIGHT * crate::ui::monzo::CORAL_RATIO;
+    let card = crate::ui::monzo::coral_card(
+        palette,
+        crate::ui::monzo::CoralCardData {
+            eyebrow: "今天落后最多 · LEDGER".into(),
+            value: behind,
+            unit: "次落后".into(),
+            name: name.into(),
+            serial: format!("{} → {}", metrics.forks, metrics.repos).into(),
+            past,
+        },
+        card_w,
+        crate::ui::monzo::CARD_HEIGHT,
+    );
+    let card_slot = div()
+        .id("monzo-coral-card")
+        .flex_shrink_0()
+        .tooltip(widgets::text_tooltip("查看该仓库的账本详情"))
+        .when_some(hero_id, |this, id| {
+            this.cursor_pointer()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.show_detail(id, window, cx);
+                }))
+        })
+        .child(card);
+
+    let pots = div()
+        .w_full()
+        .h(px(136.))
+        .flex()
+        .items_stretch()
+        .gap(px(14.))
+        .child(div().flex_1().min_w_0().child(crate::ui::monzo::pot(
+            palette,
+            monzo.pot_peach,
+            IconName::ListCheck,
+            format!("{} 个已选", metrics.selected),
+            "勾选仓库将参与批量同步",
+            136.,
+            false,
+        )))
+        .child(div().flex_1().min_w_0().child(crate::ui::monzo::pot(
+            palette,
+            monzo.pot_mint,
+            IconName::GitFork,
+            format!("{} 个 Fork", metrics.forks),
+            "可检查与同步的上游副本",
+            136.,
+            false,
+        )))
+        .child(div().flex_1().min_w_0().child(crate::ui::monzo::pot(
+            palette,
+            monzo.pot_lilac,
+            IconName::Book,
+            format!("{} 个仓库", metrics.repos),
+            format!("{} 个正落后上游", metrics.behind),
+            136.,
+            false,
+        )));
+
+    let summary = palette
+        .card(
+            div()
+                .w_full()
+                .h(px(96.))
+                .px(px(18.))
+                .flex()
+                .items_center()
+                .justify_between(),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .font_family(crate::ui::monzo::sans())
+                        .text_size(theme::font(12.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.ink2)
+                        .child("账本合计 · 全部仓库落后提交"),
+                )
+                .child(crate::ui::monzo::money(
+                    total_commits_behind.to_string(),
+                    "次",
+                    30.,
+                    palette.ink,
+                )),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(3.))
+                .child(crate::ui::monzo::money(
+                    metrics.selected.to_string(),
+                    "个已选",
+                    24.,
+                    palette.ink,
+                ))
+                .child(
+                    div()
+                        .font_family(crate::ui::monzo::sans())
+                        .text_size(theme::font(11.5))
+                        .text_color(palette.ink2)
+                        .child("点击珊瑚卡查看榜首详情"),
+                ),
+        );
+
+    div()
+        .flex_shrink_0()
+        .mt(px(2.))
+        .mb(px(14.))
+        .h(px(palette.shape.metrics_height))
+        .w_full()
+        .flex()
+        .items_center()
+        .gap(px(16.))
+        .child(card_slot)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .h(px(palette.shape.metrics_height))
+                .flex()
+                .flex_col()
+                .justify_between()
+                .child(pots)
+                .child(summary),
+        )
         .into_any_element()
 }
 

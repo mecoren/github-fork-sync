@@ -132,4 +132,41 @@ apps/desktop-gpui/src/ui/*
 
 ## 5. 验证记录
 
-（待实现与截图核对完成后填写实际结果。）
+验证日期：2026-12-27。
+
+- `gfs-skin` 测试：`cargo test -p gfs-skin --lib -j 2 --offline` 安静窗口全量 **21 passed, 0 failed**
+  （含 `remarkable_skin_matches_the_paper_ink_highlighter_baseline`、注册表顺序与大小写归一化断言）。
+- GPUI 单元测试：安静窗口 `cargo test -p github-fork-sync-gpui --lib -j 2 --offline` **43 passed, 0 failed**
+  （含 `remarkable_skin_maps_paper_ink_and_highlighter_tokens`、
+  `remarkable_buttons_use_paper_and_ink_without_highlighter_text` 与 7 项笔压 / 荧光笔出头与切片零重叠 /
+  手写圈偏心 / 页缩略图无圈 / 折线边界 / 圈左外标注净距 ≥8pt 测试）。
+  另用工具链原生 `rustc --test` 直接从 `remarkable.rs` 抽取纯几何函数独立编译运行，7/7 通过。
+- `clippy`：我们的全部代码在 `cargo clippy -p gfs-skin -p github-fork-sync-gpui --all-targets` 下
+  **0 错误、0 警告**；包内剩余 clippy warning 均落在并行 Playdate / Amie 分支的行上，无一属于本皮肤。
+- 格式：我们改动的 21 个 `.rs` 文件用工具链 `rustfmt --check --edition 2024` 检查全部通过。
+- 下游兼容：`cargo check -p github-fork-sync-rune -p github-fork-sync-mirui -p multi-nsh -j 2 --offline`
+  **exit=0 通过**，证明 `SkinSpec` / `ResolvedSkin` 新字段与 `MetricLayout` / `PageHeaderStyle` 新变体
+  对 Rune / mirui / nsh 无破坏。
+- 构建与生产代码检查：`cargo build -p github-fork-sync-gpui -j 2 --offline` 成功；
+  最终源码快照 `cargo check -p github-fork-sync-gpui --lib -j 2 --offline` **exit=0**。
+- fixture 截图（`/.screenshots/`，隔离 `GFS_CONFIG_DIR`、1180×760 客户区，逐张人工目视核对）：
+  - `gpui-remarkable-repos-light.png` / `gpui-remarkable-repos-dark.png`：宋体衬线页名 `仓库`、点阵批注纸
+    （`119` 下半身荧光笔左右精确出头 3pt、逐段笔压墨线、偏心手写圈与净距标注 `末笔落后 5 次`、页码 `1 / 10`）、
+    分类文字 Tab 手绘墨线下划线、Page Row 3:4 页缩略图（不画圈）、空心方框墨勾、单色状态、
+    `No. 01 / 416` 与横线正文 5 行坐线上、墨色实心同步按钮；暗色荧光笔 0.33→0.46 alpha 下浅墨字清晰；
+    每屏荧光笔严格 1 处且只在批注页；
+  - `gpui-remarkable-tokens-light.png` / `gpui-remarkable-tokens-dark.png`：横线书写纸标题坐第一条线、
+    无外框输入行坐线、右下角墨色（暗色反相）小圆发送键、Garamond Italic `01` 编号与「当前」小墨线、
+    无重复底线、页脚紧跟列表（0 处荧光笔）；
+  - `gpui-remarkable-settings-light.png` / `gpui-remarkable-settings-dark.png`：Folio 经纬编织封面与书脊折痕、
+    纸标签 Garamond Italic `Fork Sync` 与唯一凭据行、皮肤选择器显示并选中 `reMarkable`（从隔离
+    `settings.json` 的 `"skin": "remarkable"` 正常加载，验证持久化读取）、52px 参数行与墨线下划线、
+    紧跟列表的关于页脚与墨色下划线链接（0 处荧光笔）；
+  - `gpui-remarkable-empty-repos-light.png`：无 Token 场景，批注页画真实零基线与手写圈、标注 `平稳，无落后`
+    不压线，纸页空态与墨色 `添加 Token` 主按钮。
+- 并行工作区与提交说明：本轮工作区同时有多个 IDE 代理并行新增其他皮肤（IKEA / Playdate / Amie / Monzo 等），
+  其中 IKEA 代理在 `12a6de7` 提交中主动同步提交了本皮肤 09:46 前的代码与 PRD；本代理自身未执行任何
+  `git add` / `git commit` / `git push`。并行代理在共享文件上的中途写入与共享缓存 `build.gc` 曾导致部分
+  全量检查在中间时刻报他人文件的临时错误，已通过 `CARGO_BUILD_GC_ENABLED=false`、精确锚点合并与安静窗口
+  复测隔离验证。另外，为解除链接出 exe 的阻塞，给 Playdate 分支 `settings_page.rs` 的 `.child(token_name)`
+  加过一处行为等价的 `.to_owned()`（修复其 `&str` 借用触发 E0521）。

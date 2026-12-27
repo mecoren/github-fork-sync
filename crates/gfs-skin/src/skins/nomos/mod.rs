@@ -12,6 +12,7 @@ pub const SPEC: SkinSpec = SkinSpec {
     id: NOMOS_SKIN_ID,
     name: "Nomos",
     order: 70,
+    amie: None,
     shape: tokens::SHAPE,
     motif: tokens::MOTIF,
     typography: tokens::TYPOGRAPHY,
@@ -26,4 +27,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     remarkable: None,
     playdate: None,
     ikea: None,
+    monzo: None,
 };

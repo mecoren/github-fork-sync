@@ -9,6 +9,9 @@ use crate::{
 
 pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     let palette = Palette::current(cx);
+    if palette.amie.is_some() {
+        return crate::ui::amie_pages::statusbar(app, &palette, cx);
+    }
     let status = app.statusbar();
     let progress_text = status.progress_text.clone().unwrap_or_default();
     let progress_share = status.progress_share;
@@ -252,6 +255,65 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
                         status.selected, status.concurrency
                     )),
             )
+            .into_any_element();
+    }
+    if let Some(monzo) = palette.monzo {
+        // Monzo 页脚：画布色无硬框账本摘要 + 珊瑚细胶囊进度条（小面积点状强调）。
+        return div()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(20.))
+            .pt(px(4.))
+            .pb(px(8.))
+            .bg(palette.canvas)
+            .font_family(crate::ui::monzo::sans())
+            .text_size(theme::font(11.5))
+            .text_color(palette.ink2)
+            .child(widgets::dot(
+                if status.token.is_some() {
+                    palette.ok
+                } else {
+                    palette.ink3
+                },
+                6.,
+            ))
+            .child(status.token.unwrap_or_else(|| "未选择 Token".into()))
+            .child(div().text_color(palette.ink3).child("·"))
+            .child(format!(
+                "{} 个仓库 / {} 个 Fork",
+                status.repos, status.forks
+            ))
+            .child(div().flex_1())
+            .when_some(app.progress, |this, _| {
+                this.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(progress_text.clone())
+                        .child(
+                            div()
+                                .w(px(120.))
+                                .h(px(4.))
+                                .rounded(px(999.))
+                                .bg(palette.hairline)
+                                .overflow_hidden()
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(relative(progress_share))
+                                        .rounded(px(999.))
+                                        .bg(monzo.coral),
+                                ),
+                        ),
+                )
+            })
+            .child(format!(
+                "已选 {} · {} 并发",
+                status.selected, status.concurrency
+            ))
             .into_any_element();
     }
     if let Some(nomos) = palette.nomos {
