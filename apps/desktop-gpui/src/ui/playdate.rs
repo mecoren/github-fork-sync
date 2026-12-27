@@ -760,7 +760,7 @@ pub fn crank(palette: &Palette) -> AnyElement {
                         let mut cx = 0usize;
                         let mut x = 0.;
                         while x < 22. {
-                            if (cx + cy) % 2 == 0 {
+                            if (cx + cy).is_multiple_of(2) {
                                 window.paint_quad(fill(
                                     Bounds::new(at(sx + x, sy + y), size(px(cell), px(cell))),
                                     ink,
@@ -796,23 +796,18 @@ pub fn crank(palette: &Palette) -> AnyElement {
                     dot(window, pivot.0, pivot.1, 3., ink);
                     // 握把：外层墨色胶囊 22×40 r11，内层黄 18×36 r9，中间 2pt 横纹。
                     // 竖向胶囊 = 上下两个圆 + 中间矩形，比圆角路径更稳，像素边也更干净。
-                    let quad = |window: &mut Window, x: f32, y: f32, w: f32, h: f32, color: Hsla| {
-                        window.paint_quad(fill(
-                            Bounds::new(at(x, y), size(px(w), px(h))),
-                            color,
-                        ));
-                    };
-                    let capsule = |window: &mut Window,
-                                   x: f32,
-                                   y: f32,
-                                   w: f32,
-                                   h: f32,
-                                   color: Hsla| {
-                        let r = w / 2.;
-                        dot(window, x + r, y + r, r, color);
-                        dot(window, x + r, y + h - r, r, color);
-                        quad(window, x, y + r, w, h - w, color);
-                    };
+                    let quad =
+                        |window: &mut Window, x: f32, y: f32, w: f32, h: f32, color: Hsla| {
+                            window
+                                .paint_quad(fill(Bounds::new(at(x, y), size(px(w), px(h))), color));
+                        };
+                    let capsule =
+                        |window: &mut Window, x: f32, y: f32, w: f32, h: f32, color: Hsla| {
+                            let r = w / 2.;
+                            dot(window, x + r, y + r, r, color);
+                            dot(window, x + r, y + h - r, r, color);
+                            quad(window, x, y + r, w, h - w, color);
+                        };
                     capsule(window, handle_x, handle_y, 22., 40., ink);
                     capsule(window, handle_x + 2., handle_y + 2., 18., 36., body);
                     quad(window, handle_x + 2., handle_y + 19., 18., 2., ink);

@@ -3418,7 +3418,6 @@ fn playdate_token_footer(
     let name = app.active_token_name().unwrap_or("未选择 Token");
     let expanded = app.nav_expanded;
     let empty = app.vault.tokens.is_empty();
-    let has_token = app.active_token_name().is_some();
     let mut screen = div()
         .id("nav-token-footer")
         .h(px(if expanded { 46. } else { 36. }))
@@ -3482,7 +3481,7 @@ fn playdate_token_footer(
         screen.child(
             Icon::new(IconName::KeyRound)
                 .size(px(15.))
-                .text_color(if has_token { pd.pixel } else { pd.pixel }),
+                .text_color(pd.pixel),
         )
     };
     screen.into_any_element()

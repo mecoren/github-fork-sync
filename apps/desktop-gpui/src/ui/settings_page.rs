@@ -764,9 +764,7 @@ fn playdate_page(
         return div().into_any_element();
     };
     let version = env!("CARGO_PKG_VERSION");
-    let token_name = app
-        .active_token_name()
-        .unwrap_or_else(|| "未选择 Token".into());
+    let token_name = app.active_token_name().unwrap_or("未选择 Token");
 
     let theme_options: Vec<_> = [
         (ThemePref::System, "跟随系统"),

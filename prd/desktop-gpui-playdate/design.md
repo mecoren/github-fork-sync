@@ -109,6 +109,35 @@ apps/desktop-gpui/src/ui/*
 其余端按 `==` 比较自然回退通用渲染；`SkinSpec.playdate` 在其他皮肤 SPEC 中全为 `None`。
 `theme.rs` 的 `table_hover` / `table_active` 对 Playdate 回到屏面同色，避免黄色悬停漏进屏内。
 
-## 6. 验证记录
+## 6. 验证记录（2026-12-27）
 
-（待实现与截图核对完成后填写实际结果。）
+- `cargo fmt --all -- --check`：通过。
+- `cargo clippy -p gfs-skin -p github-fork-sync-gpui --all-targets`：通过，本轮代码 0 warning。
+- `cargo test -p gfs-skin -p github-fork-sync-gpui`：通过（gfs-skin 18 passed、GPUI 43 passed，
+  含 `playdate_skin_matches_the_yellow_body_and_reflective_screen_baseline`、
+  `pixel_font_covers_numbers_and_six_column_arrows`、
+  `padlock_keyhole_is_three_wide_hole_then_one_wide_slot` 与
+  `playdate_skin_maps_yellow_body_and_reflective_screen_tokens`）。
+- `cargo build -p github-fork-sync-gpui`：成功。
+- fixture 截图核对（`/.screenshots/`，隔离配置 `GFS_CONFIG_DIR=.tmp/playdate-one-<name>`，
+  `skin: "playdate"`，`--fixture`，1180×760）：
+  - `gpui-playdate-repos-light.png` / `gpui-playdate-repos-dark.png`：明黄机身页头与像素日期、
+    键帽导航（选中按下去墨黑黄字）、反白分段、单块反射屏（24pt 反白状态条、最大落后数 12 像素
+    大字、真实状态分布柱图：落后实心 + 其余 50% 抖动与 2pt 实顶、抖动分隔、系统菜单式 44px
+    表格：像素名次与框像素图标、像素状态符与 `×N`、像素勾选框、行间 25% 点阵）、屏右侧摇柄
+    （转轴骑边框、柄臂、胶囊握把 + 横纹 + 抖动硬投影）与检查器反射屏（反白状态条、大号落后
+    像素数、真实落后 / 领先柱图、说明 / 参数 / 链接、屏下键帽动作组）；暗色关机态机身变暗、
+    反射屏与像素黑不变；
+  - `gpui-playdate-tokens-light.png` / `gpui-playdate-tokens-dark.png`：880px 居中列单块反射屏
+    （反白状态条、屏内小框输入框、`保存令牌` 反白小键、抖动分隔、当前令牌整条反白行与
+    显示 / 编辑 / 删除小键、`03 · 建议` 三条编号菜单）、屏下 Ⓐ 保存令牌提示与像素 TOKEN 刻字，
+    Toast 为黄机身线稿小卡 + 按键字母 + 抖动硬投影；
+  - `gpui-playdate-settings-light.png` / `gpui-playdate-settings-dark.png`：单块反射屏（反白
+    状态条 + 像素版本号、像素挂锁 + 本机凭据、全 App 唯一的 4×4 Bayer 壁纸渐深地平线
+    56px、屏幕内反白分段与线框选择器（皮肤选择器当前显示 Playdate）、关于行）、屏下像素刻字；
+  - `gpui-playdate-empty-repos-light.png`：无 Token 空态（屏内像素钥匙图形 + 屏内说明 + 主键帽
+    动作、右侧检查器空态）。
+- 未单独做截图验证：鼠标点击切换皮肤 / 菜单 / 对话框 / 确认框（本机 GPUI 窗口输入注入受限），
+  由单元测试与各分支代码路径核对。
+- 残留说明：令牌页在桌面 760 高度下内容较短，屏按内容取高后下方仍有较大黄机身留白；已按
+  ask 页补 `03 · 建议` 三条像素编号菜单缓解，属桌面端移动规范适配差异。
