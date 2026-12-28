@@ -15,8 +15,8 @@ use gpui_kit::*;
 
 use crate::skin::{
     self, AmieTokens, FeishuTokens, FigmaTokens, FrameworkTokens, IkeaTokens, MonzoTokens,
-    MotifTokens, NomosTokens, PlaydateTokens, RemarkableTokens, ShapeTokens, TeenageTokens,
-    TypographyTokens,
+    MotifTokens, NomosTokens, PlaydateTokens, ProcreateTokens, RemarkableTokens, ShapeTokens,
+    TeenageTokens, TypographyTokens,
 };
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
@@ -34,6 +34,10 @@ pub fn row_height(palette: &Palette) -> f32 {
     if palette.monzo.is_some() {
         // Monzo LedgerRow：行高 ≥64pt（44 圆头像 + 上下留白）。
         return 64.;
+    }
+    if palette.procreate.is_some() {
+        // 图库画笔行：34px 深色缩略图 + 15pt 名称 / 12pt 元信息，行高 56。
+        return 56.;
     }
     if palette.ikea.is_some() {
         56.
@@ -61,6 +65,9 @@ pub fn header_height(palette: &Palette) -> f32 {
     if palette.amie.is_some() {
         return 36.;
     }
+    if palette.procreate.is_some() {
+        return 36.;
+    }
     if palette.monzo.is_some() || palette.ikea.is_some() || palette.remarkable.is_some() {
         40.
     } else if palette.glass_effect {
@@ -77,6 +84,9 @@ pub fn header_height(palette: &Palette) -> f32 {
 /// 工具栏高度：Apple 玻璃皮肤 54px、Figma 皮肤 48px，其余皮肤保持 44px。
 pub fn toolbar_height(palette: &Palette) -> f32 {
     if palette.amie.is_some() {
+        return 44.;
+    }
+    if palette.procreate.is_some() {
         return 44.;
     }
     if palette.monzo.is_some() || palette.ikea.is_some() {
@@ -312,6 +322,64 @@ fn monzo_skin(tokens: MonzoTokens) -> MonzoSkin {
         pot_cover: color(tokens.pot_cover),
         dot_done: color(tokens.dot_done),
         avatar_bg: tokens.avatar_bg.map(color),
+        float_shadow: color(tokens.float_shadow),
+    }
+}
+
+/// Procreate 皮肤的扩展色板：两层黑、炭灰工具层、浮出面板与唯一选中蓝。
+#[derive(Clone, Copy, Debug)]
+pub struct ProcreateSkin {
+    pub void: Hsla,
+    pub bg: Hsla,
+    pub chrome: Hsla,
+    pub panel: Hsla,
+    pub ink: Hsla,
+    pub ink2: Hsla,
+    pub ink3: Hsla,
+    pub hair: Hsla,
+    pub blue: Hsla,
+    pub on_blue: Hsla,
+    pub grid: Hsla,
+    pub canvas_line: Hsla,
+    pub canvas_ink2: Hsla,
+    pub row_selected: Hsla,
+    pub row_hover: Hsla,
+    pub scale_track: Hsla,
+    pub stroke: Hsla,
+    pub dock: Hsla,
+    pub knob_core: Hsla,
+    pub float_shadow: Hsla,
+}
+
+impl ProcreateSkin {
+    /// 浮出面板 / 对话框 / Toast 的轻柔影（画布与列表本身不加）。
+    pub fn float_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(12.), self.float_shadow).blur_radius(px(32.))]
+    }
+}
+
+fn procreate_skin(tokens: ProcreateTokens) -> ProcreateSkin {
+    let color = skin::color;
+    ProcreateSkin {
+        void: color(tokens.void),
+        bg: color(tokens.bg),
+        chrome: color(tokens.chrome),
+        panel: color(tokens.panel),
+        ink: color(tokens.ink),
+        ink2: color(tokens.ink2),
+        ink3: color(tokens.ink3),
+        hair: color(tokens.hair),
+        blue: color(tokens.blue),
+        on_blue: color(tokens.on_blue),
+        grid: color(tokens.grid),
+        canvas_line: color(tokens.canvas_line),
+        canvas_ink2: color(tokens.canvas_ink2),
+        row_selected: color(tokens.row_selected),
+        row_hover: color(tokens.row_hover),
+        scale_track: color(tokens.scale_track),
+        stroke: color(tokens.stroke),
+        dock: color(tokens.dock),
+        knob_core: color(tokens.knob_core),
         float_shadow: color(tokens.float_shadow),
     }
 }
@@ -795,6 +863,8 @@ pub struct Palette {
     pub ikea: Option<IkeaSkin>,
     /// Monzo 皮肤扩展色板；其他皮肤为 `None`。
     pub monzo: Option<MonzoSkin>,
+    /// Procreate 皮肤扩展色板；其他皮肤为 `None`。
+    pub procreate: Option<ProcreateSkin>,
     pub dark: bool,
 }
 
@@ -929,6 +999,7 @@ impl Palette {
             playdate: resolved.playdate.map(playdate_skin),
             ikea: resolved.ikea.map(ikea_skin),
             monzo: resolved.monzo.map(monzo_skin),
+            procreate: resolved.procreate.map(procreate_skin),
             dark,
         }
     }
@@ -958,6 +1029,14 @@ impl Palette {
         if self.monzo.is_some() {
             // 白色圆角账本卡：22pt 圆角、无硬描边、无阴影，靠 #EEF1F5 底色差分层。
             return div.rounded(px(self.shape.panel_radius)).bg(self.surface1);
+        }
+        if let Some(procreate) = self.procreate {
+            // 浮出面板 13pt 圆角 + 炭灰 / 白色面 + 发丝线，无投影（只有浮层带柔影）。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_1()
+                .border_color(procreate.hair)
+                .bg(procreate.panel);
         }
         if self.ikea.is_some() {
             // 纸面物件：直角白纸 + 1.5pt 墨线框（以 2px 近似），无投影、无渐变。
@@ -1167,6 +1246,7 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         || p.ikea.is_some()
         || p.amie.is_some()
         || p.monzo.is_some()
+        || p.procreate.is_some()
     {
         clear
     } else if p.shape.flat {
@@ -1190,8 +1270,8 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         p.surface2
     };
     theme.colors.table_active_border = clear;
-    if p.amie.is_some() {
-        // Amie 自绘圆角粉彩选中/拎起框，不让表格画直角 focus 描边。
+    if p.amie.is_some() || p.procreate.is_some() {
+        // Amie / Procreate 自绘选中框，不让表格画直角 focus 描边。
         theme.colors.ring = clear;
     }
     theme.colors.table_even = clear;
@@ -1419,6 +1499,56 @@ mod tests {
         assert!(
             Palette::resolve(SkinPref::new("ikea"), false)
                 .monzo
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn procreate_palette_resolves_two_blacks_and_selection_blue() {
+        let dark = Palette::resolve(SkinPref::new("procreate"), true);
+        assert_eq!(dark.skin, "procreate");
+        assert_eq!(dark.canvas, parse("#0E0E10"));
+        assert_eq!(dark.surface1, parse("#1C1C1E"));
+        assert_eq!(dark.surface2, parse("#2A2A2D"));
+        assert_eq!(dark.ink, parse("#F2F2F2"));
+        assert_eq!(dark.ink2, parse("#9A9A9F"));
+        assert_eq!(dark.ink3, parse("#5A5A5F"));
+        assert_eq!(dark.accent, parse("#2F7BF5"));
+        assert_eq!(dark.action, parse("#2F7BF5"));
+        assert_eq!(dark.on_action, parse("#FFFFFF"));
+        assert_eq!(dark.shape.panel_radius, 13.);
+        assert_eq!(dark.shape.control_radius, 8.);
+        assert_eq!(dark.shape.metrics_height, 252.);
+        assert_eq!(super::row_height(&dark), 56.);
+        assert_eq!(super::header_height(&dark), 36.);
+        assert_eq!(super::toolbar_height(&dark), 44.);
+        assert_eq!(dark.components.nav_selected_bg, parse("#2F7BF5"));
+        assert_eq!(dark.components.nav_selected_fg, parse("#FFFFFF"));
+        let p = dark.procreate.expect("procreate tokens");
+        assert_eq!(p.void, parse("#050506"));
+        assert_eq!(p.bg, parse("#0E0E10"));
+        assert_eq!(p.chrome, parse("#1C1C1E"));
+        assert_eq!(p.panel, parse("#2A2A2D"));
+        assert_eq!(p.blue, parse("#2F7BF5"));
+        assert_eq!(p.stroke, parse("#F2F2F2"));
+        assert_eq!(p.row_selected, parse("#2F7BF5"));
+        assert_eq!(p.float_shadow().len(), 1);
+        assert!(!crate::ui::procreate::sans().to_lowercase().contains("mono"));
+        assert!(
+            !crate::ui::procreate::display()
+                .to_lowercase()
+                .contains("mono")
+        );
+
+        let light = Palette::resolve(SkinPref::new("procreate"), false);
+        assert_eq!(light.canvas, parse("#E8E8EC"));
+        assert_eq!(light.surface2, parse("#FFFFFF"));
+        let light_p = light.procreate.expect("light procreate tokens");
+        assert_eq!(light_p.void, parse("#050506"));
+        assert_eq!(light_p.blue, parse("#2F7BF5"));
+        assert!(
+            Palette::resolve(SkinPref::default(), true)
+                .procreate
                 .is_none()
         );
     }

@@ -19,6 +19,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.amie.is_some() {
         return crate::ui::amie_pages::repo_page(app, &palette, window, cx);
     }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_pages::repo_page(app, &palette, window, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_page(app, &palette, window, cx);
     }

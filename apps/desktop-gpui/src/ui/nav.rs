@@ -27,6 +27,9 @@ pub fn render(
     if palette.amie.is_some() {
         return crate::ui::amie_pages::nav(app, &palette, cx);
     }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_shell::nav(app, &palette, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_nav(app, &palette, cx);
     }
@@ -3911,6 +3914,9 @@ pub fn render_token_menu(
     let palette = Palette::current(cx);
     if palette.amie.is_some() {
         return crate::ui::amie_pages::token_menu(app, &palette, window, cx);
+    }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_shell::token_menu(app, &palette, window, cx);
     }
     if palette.playdate.is_some() {
         return playdate_token_menu(app, &palette, window, cx);

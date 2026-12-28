@@ -28,4 +28,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     playdate: Some([palette::PLAYDATE_LIGHT, palette::PLAYDATE_DARK]),
     ikea: None,
     monzo: None,
+    procreate: None,
 };

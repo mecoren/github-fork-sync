@@ -227,6 +227,106 @@ pub fn render(
                 .into_any_element(),
         );
     }
+    if let Some(p) = palette.procreate {
+        // Procreate 对话框：浮出面板灰 + 13 圆角 + 发丝线 + 柔影、顶部居中小标题；
+        // 危险只用一颗小圆点，确认走蓝 / 红 8pt 圆角按钮，禁用 40%。
+        return Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(palette.scrim)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .w(px(420.))
+                        .flex()
+                        .flex_col()
+                        .rounded(px(palette.shape.panel_radius))
+                        .border_1()
+                        .border_color(p.hair)
+                        .bg(p.panel)
+                        .shadow(p.float_shadow())
+                        .font_family(crate::ui::procreate::sans())
+                        .child(
+                            div()
+                                .relative()
+                                .h(px(46.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .gap(px(7.))
+                                .border_b_1()
+                                .border_color(p.hair)
+                                .when(danger, |this| {
+                                    this.child(
+                                        div()
+                                            .size(px(7.))
+                                            .flex_shrink_0()
+                                            .rounded_full()
+                                            .bg(palette.urgent),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .text_size(theme::font(
+                                            palette.typography.dialog_title_size,
+                                        ))
+                                        .font_weight(
+                                            palette.weight(palette.typography.dialog_title_weight),
+                                        )
+                                        .line_height(relative(1.2))
+                                        .text_color(p.ink)
+                                        .child(title.to_owned()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .px(px(24.))
+                                .pt(px(18.))
+                                .text_size(theme::font(13.))
+                                .line_height(relative(1.6))
+                                .text_color(p.ink2)
+                                .child(body),
+                        )
+                        .child(
+                            div()
+                                .px(px(18.))
+                                .py(px(16.))
+                                .flex()
+                                .justify_end()
+                                .gap(px(8.))
+                                .child(
+                                    widgets::button(
+                                        "dialog-cancel",
+                                        &palette,
+                                        widgets::Tone::Secondary,
+                                    )
+                                    .child("取消")
+                                    .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
+                                )
+                                .child(
+                                    widgets::button(
+                                        "dialog-confirm",
+                                        &palette,
+                                        if danger {
+                                            widgets::Tone::Danger
+                                        } else {
+                                            widgets::Tone::Primary
+                                        },
+                                    )
+                                    .child(confirm_label)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.confirm_dialog(cx)),
+                                    ),
+                                ),
+                        ),
+                )
+                .into_any_element(),
+        );
+    }
     if let Some(monzo) = palette.monzo {
         // Monzo 对话框：白 22 圆角无硬框 + 柔影；危险只做一颗珊瑚圆点提示，胶囊按钮禁用 40%。
         return Some(

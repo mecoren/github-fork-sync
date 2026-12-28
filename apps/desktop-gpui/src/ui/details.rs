@@ -30,6 +30,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.monzo.is_some() {
         return monzo_details(app, &palette, window, cx);
     }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_pages::details_page(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_details(app, &palette, cx);
     }

@@ -40,6 +40,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.monzo.is_some() {
         return monzo_page(app, &palette, window, cx);
     }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_pages::settings_page(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
     }
@@ -844,6 +847,49 @@ fn picker_button(
                 Icon::new(IconName::ChevronDown)
                     .size(px(12.))
                     .text_color(palette.ink),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
+    if let Some(p) = palette.procreate {
+        // Procreate 选择器：34px 高、浮出面板灰底 + 发丝线 + 8pt 圆角，悬停浅灰，下箭头次级灰。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(7.))
+            .h(px(34.))
+            .px(px(12.))
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(p.hair)
+            .bg(p.chrome)
+            .font_family(crate::ui::procreate::sans())
+            .text_size(theme::font(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .line_height(relative(1.))
+            .text_color(p.ink)
+            .cursor_pointer()
+            .hover(move |style| style.bg(p.row_hover).border_color(p.ink3))
+            .active(move |style| style.bg(p.panel))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(p.ink2),
             )
             .on_mouse_down(
                 MouseButton::Left,

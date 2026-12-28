@@ -6,8 +6,8 @@
 pub use gfs_skin::{
     AmieTokens, ColorScheme, EmptyStateStyle, FeishuTokens, FigmaTokens, FontWeightToken,
     FrameworkTokens, IkeaTokens, InvertedSurfaceStyle, MetricLayout, MonzoTokens, MotifTokens,
-    NomosTokens, NumberStyle, PageHeaderStyle, PlaydateTokens, RemarkableTokens, ResolvedSkin,
-    Rgba, ShapeTokens, SkinPref, StatusSymbolStyle, TeenageTokens, TypographyTokens,
+    NomosTokens, NumberStyle, PageHeaderStyle, PlaydateTokens, ProcreateTokens, RemarkableTokens,
+    ResolvedSkin, Rgba, ShapeTokens, SkinPref, StatusSymbolStyle, TeenageTokens, TypographyTokens,
 };
 
 use gpui_kit::*;

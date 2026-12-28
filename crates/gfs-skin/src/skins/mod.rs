@@ -14,6 +14,7 @@ pub mod monzo;
 pub mod nomos;
 pub mod nothing;
 pub mod playdate;
+pub mod procreate;
 pub mod remarkable;
 pub mod teenage;
 
@@ -34,6 +35,7 @@ static SKINS: &[SkinSpec] = &[
     ikea::SPEC,
     amie::SPEC,
     monzo::SPEC,
+    procreate::SPEC,
 ];
 
 /// 所有内置皮肤，按显示顺序排列。
@@ -75,6 +77,7 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
         playdate: spec.playdate.map(|playdate| playdate[index]),
         ikea: spec.ikea.map(|ikea| ikea[index]),
         monzo: spec.monzo.map(|monzo| monzo[index]),
+        procreate: spec.procreate.map(|procreate| procreate[index]),
     }
 }
 
@@ -125,7 +128,8 @@ mod tests {
                 PLAYDATE_SKIN_ID,
                 IKEA_SKIN_ID,
                 AMIE_SKIN_ID,
-                "monzo"
+                "monzo",
+                "procreate"
             ]
         );
         let mut names: Vec<_> = skins().iter().map(|skin| skin.name).collect();
@@ -157,6 +161,8 @@ mod tests {
         assert_eq!(SkinPref::new("  PLAYDATE ").as_str(), PLAYDATE_SKIN_ID);
         assert_eq!(SkinPref::new("Amie").as_str(), AMIE_SKIN_ID);
         assert_eq!(SkinPref::new("  AMIE ").as_str(), AMIE_SKIN_ID);
+        assert_eq!(SkinPref::new("Procreate").as_str(), "procreate");
+        assert_eq!(SkinPref::new("  PROCREATE ").as_str(), "procreate");
         assert!(find("future-skin").is_none());
     }
 
@@ -933,6 +939,76 @@ mod tests {
             IKEA_SKIN_ID,
         ] {
             assert!(resolve(other, Light).amie.is_none());
+        }
+    }
+
+    #[test]
+    fn procreate_skin_matches_the_canvas_stroke_baseline() {
+        let spec = find("procreate").expect("procreate registered");
+        assert_eq!(spec.order, 120);
+        assert_eq!(spec.name, "Procreate");
+
+        let dark = resolve("procreate", Dark);
+        assert_eq!(dark.palette.canvas, c(0x0e0e10));
+        assert_eq!(dark.palette.surface1, c(0x1c1c1e));
+        assert_eq!(dark.palette.surface2, c(0x2a2a2d));
+        assert_eq!(dark.palette.hairline, ca(0xffffff, 20));
+        assert_eq!(dark.palette.ink, c(0xf2f2f2));
+        assert_eq!(dark.palette.ink2, c(0x9a9a9f));
+        assert_eq!(dark.palette.ink3, c(0x5a5a5f));
+        assert_eq!(dark.palette.accent, c(0x2f7bf5));
+        assert_eq!(dark.palette.action, c(0x2f7bf5));
+        assert_eq!(dark.palette.on_action, c(0xffffff));
+        assert_ne!(dark.palette.ink, c(0x000000));
+        assert!(dark.shape.flat);
+        assert_eq!(dark.shape.panel_radius, 13.);
+        assert_eq!(dark.shape.control_radius, 8.);
+        assert_eq!(dark.shape.menu_radius, 13.);
+        assert_eq!(dark.shape.checkbox_radius, 4.);
+        assert_eq!(dark.shape.metrics_height, 252.);
+        assert_eq!(dark.motif.metric_layout, MetricLayout::BrushBoard);
+        assert_eq!(dark.motif.page_header, PageHeaderStyle::Gallery);
+        assert_eq!(dark.typography.page_title_size, 22.);
+        assert_eq!(dark.typography.page_title_weight, FontWeightToken::Semibold);
+        assert_eq!(dark.typography.detail_title_size, 28.);
+        assert_eq!(dark.typography.detail_title_weight, FontWeightToken::Bold);
+        assert_eq!(dark.typography.dialog_title_size, 15.);
+        assert!(!dark.typography.detail_eyebrow);
+
+        let procreate = dark.procreate.expect("procreate tokens");
+        assert_eq!(procreate.void, c(0x050506));
+        assert_eq!(procreate.bg, c(0x0e0e10));
+        assert_eq!(procreate.chrome, c(0x1c1c1e));
+        assert_eq!(procreate.panel, c(0x2a2a2d));
+        assert_eq!(procreate.ink, c(0xf2f2f2));
+        assert_eq!(procreate.ink2, c(0x9a9a9f));
+        assert_eq!(procreate.ink3, c(0x5a5a5f));
+        assert_eq!(procreate.hair, ca(0xffffff, 20));
+        assert_eq!(procreate.blue, c(0x2f7bf5));
+        assert_eq!(procreate.on_blue, c(0xffffff));
+        assert_eq!(procreate.row_selected, c(0x2f7bf5));
+        assert_eq!(procreate.grid, ca(0xffffff, 20));
+        // 画布永远比工具层与面板更黑。
+        assert!(procreate.void.r < procreate.bg.r && procreate.bg.r < procreate.chrome.r);
+
+        let light = resolve("procreate", Light);
+        assert_eq!(light.palette.canvas, c(0xe8e8ec));
+        assert_eq!(light.palette.surface2, c(0xffffff));
+        let light_p = light.procreate.expect("light procreate tokens");
+        // 亮色工作台里画布仍是最深的黑，蓝与白色笔触不变。
+        assert_eq!(light_p.void, c(0x050506));
+        assert_eq!(light_p.blue, c(0x2f7bf5));
+        assert_eq!(light_p.stroke, c(0xf2f2f2));
+        assert!(light_p.void.r < light_p.bg.r);
+
+        for other in skins() {
+            if other.id != "procreate" {
+                assert!(
+                    resolve(other.id, Dark).procreate.is_none(),
+                    "{} must not carry procreate tokens",
+                    other.id
+                );
+            }
         }
     }
 

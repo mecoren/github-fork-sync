@@ -55,6 +55,7 @@ pub fn control_height(palette: &Palette) -> f32 {
         || palette.ikea.is_some()
         || palette.playdate.is_some()
         || palette.monzo.is_some()
+        || palette.procreate.is_some()
     {
         34.
     } else {
@@ -113,6 +114,15 @@ impl Tone {
                 Tone::Primary => palette.on_action,
                 Tone::Select => palette.components.nav_selected_fg,
                 Tone::Secondary | Tone::Danger => palette.ink,
+                Tone::Ghost => palette.ink2,
+            };
+        }
+        if palette.procreate.is_some() {
+            // Procreate：主按钮 / 选中 = 选中蓝底白字；次按钮墨字；幽灵 slate；危险白字。
+            return match self {
+                Tone::Primary | Tone::Select => palette.on_action,
+                Tone::Danger => palette.on_urgent,
+                Tone::Secondary => palette.ink,
                 Tone::Ghost => palette.ink2,
             };
         }
@@ -186,6 +196,9 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
     }
     if palette.monzo.is_some() {
         return monzo_button(id, palette, tone);
+    }
+    if palette.procreate.is_some() {
+        return procreate_button(id, palette, tone);
     }
     if palette.nomos.is_some() {
         return nomos_button(id, palette, tone);
@@ -555,6 +568,53 @@ fn monzo_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Butt
     })
 }
 
+/// Procreate 按钮：8pt 圆角、34px 高、禁用态 40%。主按钮 / 选中 = 选中蓝底白字，
+/// 次级 = 炭灰面 + 发丝线，幽灵纯文字，危险 = urgent 红底白字。
+fn procreate_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let Some(p) = palette.procreate else {
+        unreachable!("procreate_button called without procreate palette");
+    };
+    let palette = *palette;
+    let clear = p.void.opacity(0.);
+    let (bg, border, fg) = match tone {
+        Tone::Primary | Tone::Select => (p.blue, p.blue, p.on_blue),
+        Tone::Secondary => (p.chrome, p.hair, p.ink),
+        Tone::Ghost => (clear, clear, p.ink2),
+        Tone::Danger => (palette.urgent, palette.urgent, palette.on_urgent),
+    };
+    let face = Button::new(id)
+        .relative()
+        .h(px(control_height(&palette)))
+        .px(px(if matches!(tone, Tone::Ghost) {
+            10.
+        } else {
+            14.
+        }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(FontWeight::MEDIUM)
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .whitespace_nowrap();
+    face.hover(move |style| match tone {
+        Tone::Primary | Tone::Select => style.bg(theme::mix(p.blue, p.ink, 0.08)),
+        Tone::Secondary => style.bg(p.row_hover).border_color(p.ink3),
+        Tone::Ghost => style.bg(p.row_hover).text_color(p.ink),
+        Tone::Danger => style.bg(theme::mix(palette.urgent, p.ink, 0.1)),
+    })
+    .active(move |style| match tone {
+        Tone::Primary | Tone::Select => style.bg(theme::mix(p.blue, p.void, 0.14)),
+        Tone::Secondary | Tone::Ghost => style.bg(p.row_hover),
+        Tone::Danger => style.bg(theme::mix(palette.urgent, p.ink, 0.2)),
+    })
+}
+
 /// Playdate 键帽按钮：圆角 8、2pt 丝印墨描边；次键为黄面键帽 + 4pt 墨黑厚度（BoxShadow 硬沿），
 /// 主键 / 选中 / 危险键为「按下去」的整颗墨黑 + 黄字（无厚度）；幽灵键纯文字；禁用态 40%。
 fn playdate_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
@@ -688,6 +748,11 @@ pub fn tool_button(
                 this.bg(palette.ink)
                     .border_color(palette.ink)
                     .text_color(palette.canvas)
+            } else if palette.procreate.is_some() {
+                // Procreate：当前工具 = 炭灰面板底 + 纸白图标，不额外铺蓝。
+                this.bg(palette.surface2)
+                    .border_color(palette.hairline)
+                    .text_color(palette.ink)
             } else if palette.teenage.is_some() {
                 // TE：当前工具键翻成墨色键，仅用黑白表达开关。
                 this.bg(palette.ink)
@@ -2778,6 +2843,9 @@ pub fn page_header(
     if palette.monzo.is_some() {
         return crate::ui::monzo::page_header(palette, eyebrow, title, count, meta, actions);
     }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate::page_header(palette, eyebrow, title, count, meta, actions);
+    }
     if palette.remarkable.is_some() {
         return crate::ui::remarkable::page_header(palette, eyebrow, title, count, meta, actions);
     }
@@ -3324,6 +3392,16 @@ pub fn empty_state(
     }
     if palette.monzo.is_some() {
         return crate::ui::monzo::state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate::state(
             palette,
             Some(icon),
             title.into(),
@@ -3914,6 +3992,105 @@ fn monzo_segmented(
     track.into_any_element()
 }
 
+/// Procreate 分段（选中即蓝）：无轨道无胶囊；选中项蓝字 Medium + 下方 2pt 蓝色短线，
+/// 未选项次级灰字；计数降为 11.5 细字，图标只跟着文字走。
+fn procreate_segmented(
+    _control: SharedString,
+    palette: &Palette,
+    style: SegmentStyle,
+    segments: Vec<Segment>,
+) -> AnyElement {
+    let Some(p) = palette.procreate else {
+        return div().into_any_element();
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(18.))
+        .h(px(36.))
+        .flex_shrink_0()
+        .font_family(crate::ui::procreate::sans())
+        .children(segments.into_iter().map(|segment| {
+            let Segment {
+                id,
+                label,
+                icon,
+                symbol,
+                count,
+                selected,
+                on_click,
+            } = segment;
+            let fg = if selected { p.blue } else { p.ink2 };
+            let mut option = div()
+                .id(id)
+                .relative()
+                .h(px(36.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(5.))
+                .cursor_pointer()
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .font_weight(if selected {
+                    FontWeight::MEDIUM
+                } else {
+                    FontWeight::NORMAL
+                })
+                .text_color(fg)
+                .when(!selected, |this| {
+                    this.hover(move |style| style.text_color(p.ink))
+                })
+                .on_click(move |event, window, cx| {
+                    if let Some(handler) = &on_click {
+                        handler(event, window, cx);
+                    }
+                });
+            if style.shows_label() {
+                if let Some(icon) = icon {
+                    option = option.child(Icon::new(icon).size(px(13.)).text_color(fg));
+                }
+                if let Some((kind, behind)) = symbol {
+                    option = option.child(status_symbol(palette, kind, behind, 12.));
+                }
+                option = option.child(label);
+                if let Some(count) = count
+                    && style.shows_count()
+                {
+                    option = option.child(
+                        div()
+                            .text_size(theme::font(11.5))
+                            .text_color(if selected {
+                                p.blue.opacity(0.8)
+                            } else {
+                                p.ink3
+                            })
+                            .child(count.to_string()),
+                    );
+                }
+            } else if let Some(icon) = icon {
+                option = option.child(Icon::new(icon).size(px(15.)).text_color(fg));
+            } else {
+                option = option.child(label);
+            }
+            if selected {
+                option = option.child(
+                    div()
+                        .absolute()
+                        .left(px(0.))
+                        .right(px(0.))
+                        .bottom(px(3.))
+                        .h(px(2.))
+                        .rounded(px(1.))
+                        .bg(p.blue),
+                );
+            }
+            option
+        }))
+        .into_any_element()
+}
+
 /// 分类文字 Tab：一排文字、无轨道无胶囊；选中墨色 Regular + 文字下方一道逐段笔压的手绘墨线，
 /// 墨线随选项 250ms 滑动；未选 Graphite，计数为 Garamond 衬线小数字。
 fn remarkable_segmented(
@@ -4469,6 +4646,9 @@ pub fn segmented(
     if palette.monzo.is_some() {
         return monzo_segmented(control.into(), palette, segments);
     }
+    if palette.procreate.is_some() {
+        return procreate_segmented(control.into(), palette, style, segments);
+    }
     if palette.remarkable.is_some() {
         return remarkable_segmented(control.into(), palette, style, segments);
     }
@@ -4795,6 +4975,44 @@ pub fn input_face(
 ) -> Stateful<Div> {
     if palette.amie.is_some() {
         return crate::ui::amie::input_face(id, palette, focused, placeholder, input);
+    }
+    if let Some(p) = palette.procreate {
+        // Procreate 输入框：34px 高、8pt 圆角、最深黑画布底 + 发丝线，聚焦换选中蓝细边。
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(if focused { p.blue } else { p.canvas_line })
+            .bg(p.void)
+            .font_family(crate::ui::procreate::sans())
+            .text_color(p.stroke)
+            .when(!focused, |this| {
+                this.hover(move |style| style.border_color(p.ink3))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .font_family(crate::ui::procreate::sans())
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(p.canvas_ink2)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(34.)).child(face);
     }
     let palette = *palette;
     if let Some(rm) = palette.remarkable {

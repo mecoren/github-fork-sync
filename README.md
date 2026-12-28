@@ -34,7 +34,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
-| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；Framework 按受 Framework 设计语言启发的「工程纸 + 装配槽位」落地（四槽位图纸带、每屏唯一工业橙、规格表式表格、与皮肤选择器同款的槽位式按钮）；Feishu 按受 飞书 Lark 设计语言启发的「清透青蓝协同文档」落地（晨雾光晕、白纸卡片、文档头与封面压边、仪表盘指标卡、浅底深字标签与 @提及胶囊、视图下划线标签、消息卡片头与三段色条签名、圆角 8 蓝描边/实心按钮）；Teenage Engineering 按受 Teenage Engineering 设计语言启发的「铝壳仪器说明书 + 黑色点阵小屏」落地（型号头与巨型细数字、3pt 点阵柱小屏与四色编码器参数条、24pt 旋钮读数、机身灰条白键与橙色方键、无轨道小写分段 + 橙点、无投影浮层）；Nomos 按受 NOMOS Glashütte 设计语言启发的「银白表盘 + 蓝钢指针 + 发丝刻度」落地（无卡片无阴影、日期窗上下红点、204px 增长表盘与 60 格分钟刻度、文字分段 + 蓝钢短针、发丝线编号表格、参数表检查器、薄框登记卡、60 格刻度尺与表背波纹铭文）；reMarkable 按受 reMarkable 设计语言启发的「纸、墨、一支荧光笔」落地（暖灰纸底与 Sheet 纸页、点阵/横线模板只印在纸上、逐段笔压墨线与偏心手写圈、唯一一道荧光笔读数、页缩略图行、横线正文与横线书写页、Folio 布面封面）；各皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
+| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie / Monzo / Procreate），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；Framework 按受 Framework 设计语言启发的「工程纸 + 装配槽位」落地（四槽位图纸带、每屏唯一工业橙、规格表式表格、与皮肤选择器同款的槽位式按钮）；Feishu 按受 飞书 Lark 设计语言启发的「清透青蓝协同文档」落地（晨雾光晕、白纸卡片、文档头与封面压边、仪表盘指标卡、浅底深字标签与 @提及胶囊、视图下划线标签、消息卡片头与三段色条签名、圆角 8 蓝描边/实心按钮）；Teenage Engineering 按受 Teenage Engineering 设计语言启发的「铝壳仪器说明书 + 黑色点阵小屏」落地（型号头与巨型细数字、3pt 点阵柱小屏与四色编码器参数条、24pt 旋钮读数、机身灰条白键与橙色方键、无轨道小写分段 + 橙点、无投影浮层）；Nomos 按受 NOMOS Glashütte 设计语言启发的「银白表盘 + 蓝钢指针 + 发丝刻度」落地（无卡片无阴影、日期窗上下红点、204px 增长表盘与 60 格分钟刻度、文字分段 + 蓝钢短针、发丝线编号表格、参数表检查器、薄框登记卡、60 格刻度尺与表背波纹铭文）；reMarkable 按受 reMarkable 设计语言启发的「纸、墨、一支荧光笔」落地（暖灰纸底与 Sheet 纸页、点阵/横线模板只印在纸上、逐段笔压墨线与偏心手写圈、唯一一道荧光笔读数、页缩略图行、横线正文与横线书写页、Folio 布面封面）；Procreate 按受 Procreate 设计语言启发的「炭灰工具层 + 更深黑画布 + 压感笔触」落地（`#050506` 画布 / `#0E0E10` 底 / `#1C1C1E` 工具层 / `#2A2A2D` 面板、唯一选中蓝 `#2F7BF5`、√ 尺度 Catmull-Rom 圆形笔印颗粒笔触、绘图板 + 侧栏刻度 + 3 行笔刷库、4 行图层面板、变换框文字层输入、24pt 参考线空画布）；各皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
 | Tauri 2.13 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（仅借鉴设计语言，不使用 Figma 商标、Logo 或业务素材） |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
@@ -90,7 +90,7 @@ cargo run
 
 参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
-GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie / Monzo」，偏好写入
+GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie / Monzo / Procreate」，偏好写入
 `%APPDATA%\github-fork-sync\settings.json` 的 `skin` 字段（与 Rune / nsh 共用）。
 Apple 皮肤启用空气网格底、近白内容卡片（受光描边与柔影）、悬浮玻璃侧栏/标题栏搜索与圆钮、
 墨色分段胶囊与主操作；Default / Nothing 保持各自原有不透明视觉。Apple 皮肤只借鉴
@@ -207,6 +207,18 @@ RoundActions、由真实提交日期算出连续活跃天数的 7×4 `StreakCard
 海军蓝 8% 淡胶囊（Liquid Glass 桌面适配），分段内层 32px / 14 Medium，按钮全胶囊禁用 40%。暗色为参考图「深海军蓝夜航」映射
 （底 `#0B1823`、卡 `#132433`），珊瑚卡与珊瑚色保持 `#FF4F40` 不变。只借鉴色彩、字体、圆角与排版语言，不使用 Monzo 的商标、Logo
 或业务素材。
+Procreate 皮肤受 Procreate 设计语言启发（inspired by Procreate）：界面是一圈压低的炭灰工具，正中一块更深黑画布。
+暗色两层黑为画布 `#050506`、页面底 `#0E0E10`、工具层 `#1C1C1E`、浮出面板 `#2A2A2D`，发丝线白 8%，主文字 `#F2F2F2`、
+次级 `#9A9A9F`、未选中 `#5A5A5F`，唯一选中蓝 `#2F7BF5` 同时用于选中行、当前颜色圆点与选中笔触；亮色把底 / 工具层 / 面板
+抬成 `#E8E8EC` / `#F2F2F4` / `#FFFFFF`，画布恒为 `#050506`（绝不出现白纸画布）。每个仓库是一支笔：以真实落后提交数为笔压，
+√ 尺度 + Catmull-Rom 曲线盖一串圆形笔印（间距 = 直径 × 0.12，起笔 8% 淡出、收笔 6% 收尖到 20%，透明度 0.10–0.42、
+直径 ±12%、法线 ±18% 抖动，固定种子），笔压下限 25%。GPUI 落地：绘图板（左 40pt 同高侧栏刻度 + 170px 黑画布 ×N 蓝笔触 +
+下方名称与 why，右侧 3 行按落后降序的笔刷库，当前行整行蓝底）、56px 图库行（34px 8 圆角深色图标块 + 名称 / owner +
+20 Semibold 落后数 + 4 圆角复选框，选中行整行蓝底）；详情为侧栏刻度 + 192px 黑画布 → 28 Bold 名称 + ×N → 4 行图层行
+（44×34 黑缩略图，首行蓝底）→ 四段检查器 → 底部动作组；令牌页是黑画布上套 1pt 蓝框与四角白芯圆钮的标题文字层 +
+画布底文字层输入（未就绪发送键为 `ink3` 灰）+「已保存的令牌」图层面板；设置页是铺 24pt 绘图参考线的空画布（唯一蓝色实心按钮）+
+居中小标题浮出面板式偏好设置与紧贴页脚；全界面使用系统字（不用等宽字体）、13pt 浮出面板、6pt 画布圆角与 8pt 控件圆角。
+只借鉴色彩、字体、圆角与排版语言，不使用 Procreate 的商标、Logo 或业务素材。
 
 ### CPUI
 

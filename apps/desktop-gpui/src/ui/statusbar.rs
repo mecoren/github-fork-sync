@@ -12,6 +12,9 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     if palette.amie.is_some() {
         return crate::ui::amie_pages::statusbar(app, &palette, cx);
     }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_shell::statusbar(app, &palette, cx);
+    }
     let status = app.statusbar();
     let progress_text = status.progress_text.clone().unwrap_or_default();
     let progress_share = status.progress_share;

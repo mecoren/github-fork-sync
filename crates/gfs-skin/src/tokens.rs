@@ -19,6 +19,7 @@ pub const IKEA_SKIN_ID: &str = "ikea";
 pub const REMARKABLE_SKIN_ID: &str = "remarkable";
 pub const PLAYDATE_SKIN_ID: &str = "playdate";
 pub const MONZO_SKIN_ID: &str = "monzo";
+pub const PROCREATE_SKIN_ID: &str = "procreate";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -54,6 +55,8 @@ impl SkinPref {
             PLAYDATE_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(MONZO_SKIN_ID) {
             MONZO_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(PROCREATE_SKIN_ID) {
+            PROCREATE_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -160,6 +163,8 @@ pub enum MetricLayout {
     PriceTag,
     /// 珊瑚实物卡 + 定高淡彩罐与账本汇总带（Monzo-inspired）。
     CoralLedger,
+    /// 绘图板 + 压感笔触 + 侧栏刻度（Procreate-inspired）。
+    BrushBoard,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,6 +199,8 @@ pub enum PageHeaderStyle {
     Headline,
     /// 日期眉题 + 温暖粗体大标题 + 账本式组头（Monzo-inspired）。
     Ledger,
+    /// 图库小眉标 + 22 Semibold 页名 + 日期（Procreate-inspired）。
+    Gallery,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -675,6 +682,54 @@ pub struct MonzoTokens {
     pub float_shadow: Rgba,
 }
 
+/// Procreate-inspired 皮肤的扩展令牌：两层黑、炭灰工具层、浮出面板与唯一选中蓝。
+///
+/// 规则：画布永远比周围更黑（`void` 比 `bg` / `chrome` / `panel` 都深）；蓝只出现在
+/// 「当前选中的那一个东西」及其同源颜色圆点 / 选中笔触上；不使用彩虹色或发光。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProcreateTokens {
+    /// 画布最深黑 `#050506`，亮暗两套保持一致。
+    pub void: Rgba,
+    /// 页面 / 桌面底 `#0E0E10`（亮色为浅灰工作台 `#E8E8EC`）。
+    pub bg: Rgba,
+    /// 工具层炭灰 `#1C1C1E`（亮色 `#F2F2F4`）。
+    pub chrome: Rgba,
+    /// 浮出面板 `#2A2A2D`（亮色 `#FFFFFF`）。
+    pub panel: Rgba,
+    /// 主文字 `#F2F2F2`。
+    pub ink: Rgba,
+    /// 次级文字 `#9A9A9F`。
+    pub ink2: Rgba,
+    /// 未选中图标 / 轨道 `#5A5A5F`。
+    pub ink3: Rgba,
+    /// 分隔线 / 画布外缘发丝线（白 8%）。
+    pub hair: Rgba,
+    /// 选中 / 当前颜色 / 主按钮蓝 `#2F7BF5`。
+    pub blue: Rgba,
+    /// 蓝底与选中行上的文字：纯白。
+    pub on_blue: Rgba,
+    /// 空画布绘图参考线（白 8%，画布恒黑所以两套一致）。
+    pub grid: Rgba,
+    /// 画布 6pt 圆角描边（白 8%）。
+    pub canvas_line: Rgba,
+    /// 画布内次级文字（白 45%）。
+    pub canvas_ink2: Rgba,
+    /// 选中笔刷行 / 图层行整行蓝底。
+    pub row_selected: Rgba,
+    /// 列表行悬停（白 6% / 亮色墨 6%）。
+    pub row_hover: Rgba,
+    /// 侧栏刻度轨道。
+    pub scale_track: Rgba,
+    /// 未选中笔触预览白 `#F2F2F2`。
+    pub stroke: Rgba,
+    /// 底部悬浮工具组底（炭灰 / 亮色浅灰）。
+    pub dock: Rgba,
+    /// 变换框角钮与当前颜色圆点白芯。
+    pub knob_core: Rgba,
+    /// 浮层柔影色。
+    pub float_shadow: Rgba,
+}
+
 /// 皮肤包规格：每套皮肤提供两套明暗色板与同一组视觉令牌。
 #[derive(Clone, Copy, Debug)]
 pub struct SkinSpec {
@@ -709,6 +764,8 @@ pub struct SkinSpec {
     pub ikea: Option<[IkeaTokens; 2]>,
     /// 只有 Monzo-inspired 皮肤提供热珊瑚卡 / 账本 / 淡彩罐令牌。
     pub monzo: Option<[MonzoTokens; 2]>,
+    /// 只有 Procreate-inspired 皮肤提供两层黑 / 浮出面板 / 选中蓝令牌。
+    pub procreate: Option<[ProcreateTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -733,4 +790,5 @@ pub struct ResolvedSkin {
     pub playdate: Option<PlaydateTokens>,
     pub ikea: Option<IkeaTokens>,
     pub monzo: Option<MonzoTokens>,
+    pub procreate: Option<ProcreateTokens>,
 }

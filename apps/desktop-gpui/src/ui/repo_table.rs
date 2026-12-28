@@ -360,6 +360,15 @@ impl TableDelegate for RepoDelegate {
                 active,
                 descending,
             )
+        } else if palette.procreate.is_some() {
+            crate::ui::procreate_pages::repo_th_label(
+                &palette,
+                key.as_str(),
+                label.clone(),
+                right,
+                active,
+                descending,
+            )
         } else if palette.monzo.is_some() {
             // Monzo 账本表头：12.5 slate Semibold，激活列转深海军蓝并带小箭头，无硬框。
             let mut col = div()
@@ -793,6 +802,17 @@ impl TableDelegate for RepoDelegate {
                 cx,
             );
         }
+        if palette.procreate.is_some() {
+            return crate::ui::procreate_pages::repo_row(
+                &self.owner,
+                &palette,
+                row_ix,
+                cells,
+                detail_selected,
+                sync_selected,
+                cx,
+            );
+        }
         let figma_skin = palette.figma;
         let figma = figma_skin.is_some();
         let framework_skin = palette.framework;
@@ -1073,6 +1093,16 @@ impl TableDelegate for RepoDelegate {
                 cx,
             );
         }
+        if palette.procreate.is_some() {
+            return crate::ui::procreate_pages::repo_cell(
+                &palette,
+                row_ix,
+                key.as_str(),
+                cells,
+                &self.owner,
+                cx,
+            );
+        }
         let playdate_row = palette.playdate.map(|pd| {
             let selected = self
                 .owner
@@ -1257,6 +1287,9 @@ impl TableDelegate for RepoDelegate {
 pub(crate) fn checkbox_face(palette: &Palette, checked: bool, indeterminate: bool) -> Div {
     let active = checked || indeterminate;
     let clear = palette.canvas.opacity(0.);
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_pages::checkbox_face(palette, checked, indeterminate);
+    }
     if palette.amie.is_some() {
         // 圆形勾选框（Amie 物理愉悦：白底圆环 / 墨底白勾，不用小方框）。
         return div()

@@ -215,7 +215,9 @@ fn surface(
     let nomos = palette.nomos;
     let ikea = palette.ikea;
     let monzo = palette.monzo;
-    let surface = if palette.amie.is_some() {
+    let surface = if let Some(p) = palette.procreate {
+        p.panel
+    } else if palette.amie.is_some() {
         palette.components.menu_bg
     } else if let Some(rm) = palette.remarkable {
         rm.sheet
@@ -239,7 +241,9 @@ fn surface(
     } else {
         palette.surface1
     };
-    let border_color = if palette.amie.is_some() {
+    let border_color = if let Some(p) = palette.procreate {
+        p.hair
+    } else if palette.amie.is_some() {
         palette.hairline
     } else if palette.monzo.is_some() {
         palette.canvas.opacity(0.)
@@ -273,6 +277,9 @@ fn surface(
         .when(palette.playdate.is_some(), |this| this.border_2())
         .rounded(px(palette.shape.menu_radius))
         .bg(surface)
+        .when_some(palette.procreate, |this, skin| {
+            this.shadow(skin.float_shadow())
+        })
         .when_some(monzo, |this, skin| this.shadow(skin.float_shadow()))
         .when(palette.remarkable.is_some(), |this| {
             this.shadow(palette.remarkable.expect("remarkable menu").paper_shadow())
@@ -292,9 +299,13 @@ fn surface(
                 && !figma
                 && !framework
                 && feishu.is_none()
-                && palette.amie.is_none(),
+                && palette.amie.is_none()
+                && palette.procreate.is_none(),
             |this| this.shadow_lg(),
         )
+        .when(palette.procreate.is_some(), |this| {
+            this.font_family(crate::ui::procreate::sans())
+        })
         .text_size(theme::font(13.))
         .line_height(relative(1.4))
         .whitespace_nowrap()
@@ -349,6 +360,7 @@ fn row(
     let remarkable_checked = palette.remarkable.is_some() && item.checked;
     let ikea = palette.ikea;
     let monzo = palette.monzo;
+    let procreate = palette.procreate;
     let color = if palette.amie.is_some() {
         palette.ink
     } else if item.disabled {
@@ -366,6 +378,11 @@ fn row(
         palette.ink
     } else {
         palette.ink2
+    };
+    let color = if procreate.is_some() && item.checked {
+        palette.components.nav_selected_fg
+    } else {
+        color
     };
     let glyph = if item.checked && !nomos_checked && !remarkable_checked {
         Some(IconName::Check)
@@ -388,6 +405,7 @@ fn row(
         || monzo.is_some()
         || palette.remarkable.is_some()
         || palette.playdate.is_some()
+        || procreate.is_some()
     {
         palette.components.menu_hover
     } else if palette.shape.flat {
@@ -405,12 +423,25 @@ fn row(
         .gap(px(GAP))
         .rounded(px(palette.shape.menu_item_radius))
         .text_color(color)
-        .when(palette.glass_effect, |this| {
-            this.font_weight(FontWeight::MEDIUM)
+        .when(procreate.is_some() && item.checked, |this| {
+            this.bg(palette.components.nav_selected_bg)
+        })
+        .when(palette.glass_effect || procreate.is_some(), |this| {
+            this.font_weight(
+                if palette.glass_effect || (procreate.is_some() && item.checked) {
+                    FontWeight::MEDIUM
+                } else {
+                    FontWeight::NORMAL
+                },
+            )
         })
         .when(!item.disabled, |d| {
-            d.cursor_pointer()
-                .hover(move |style| style.bg(hover_bg).text_color(palette.ink))
+            let d = d.cursor_pointer();
+            if procreate.is_some() && item.checked {
+                d
+            } else {
+                d.hover(move |style| style.bg(hover_bg).text_color(palette.ink))
+            }
         })
         .child(
             div()
@@ -436,7 +467,7 @@ fn row(
                 .when_some(glyph, |d, glyph| {
                     let glyph_color = if feishu && item.checked {
                         palette.accent_ink
-                    } else if monzo.is_some() && item.checked {
+                    } else if (monzo.is_some() || procreate.is_some()) && item.checked {
                         palette.components.nav_selected_fg
                     } else if ikea.is_some() && item.checked {
                         ikea.map_or(palette.accent_ink, |skin| skin.blue)

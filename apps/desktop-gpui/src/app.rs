@@ -1106,6 +1106,9 @@ impl Render for ForkSyncApp {
             .when(palette.monzo.is_some(), |this| {
                 this.line_height(gpui_kit::relative(1.45))
             })
+            .when(palette.procreate.is_some(), |this| {
+                this.line_height(gpui_kit::relative(1.35))
+            })
             .text_color(palette.ink)
             // 始终铺画布底色，不由 Mica 透出桌面底色；Apple 在其上叠加空气网格光晕。
             .bg(palette.canvas)

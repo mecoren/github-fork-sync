@@ -32,6 +32,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.amie.is_some() {
         return crate::ui::amie_pages::titlebar(app, &palette, window, cx);
     }
+    if palette.procreate.is_some() {
+        return crate::ui::procreate_shell::titlebar(app, &palette, window, cx);
+    }
     if palette.glass_effect {
         return glass_titlebar(app, &palette, window, cx);
     }

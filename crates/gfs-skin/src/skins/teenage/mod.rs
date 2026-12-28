@@ -27,4 +27,5 @@ pub const SPEC: SkinSpec = SkinSpec {
     playdate: None,
     ikea: None,
     monzo: None,
+    procreate: None,
 };

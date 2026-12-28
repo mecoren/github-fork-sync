@@ -16,6 +16,9 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> Option<AnyEle
     if palette.amie.is_some() {
         return Some(crate::ui::amie_pages::toast(toast, &palette));
     }
+    if palette.procreate.is_some() {
+        return Some(crate::ui::procreate_shell::toast(toast, &palette));
+    }
     if let Some(pd) = palette.playdate {
         // Playdate Toast：黄机身线稿小卡 + 2pt 丝印墨描边 + 抖动硬投影；语义落在一颗按键字母上。
         let mark = match toast.kind {
