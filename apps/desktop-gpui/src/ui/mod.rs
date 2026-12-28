@@ -11,6 +11,8 @@ pub mod nav;
 pub mod nomos;
 pub mod playdate;
 pub mod playstation;
+pub mod playstation_pages;
+pub mod playstation_shell;
 pub mod procreate;
 pub mod procreate_pages;
 pub mod procreate_shell;

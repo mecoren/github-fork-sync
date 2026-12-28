@@ -35,6 +35,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.tailscale.is_some() {
         return crate::ui::tailscale_pages::tokens_page(app, &palette, window, cx);
     }
+    if palette.playstation.is_some() {
+        return crate::ui::playstation_pages::tokens_page(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
     }

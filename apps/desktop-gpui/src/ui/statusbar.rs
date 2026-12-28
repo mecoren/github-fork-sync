@@ -18,6 +18,9 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     if palette.tailscale.is_some() {
         return crate::ui::tailscale_shell::statusbar(app, &palette, cx);
     }
+    if palette.playstation.is_some() {
+        return crate::ui::playstation_shell::statusbar(app, &palette, cx);
+    }
     let status = app.statusbar();
     let progress_text = status.progress_text.clone().unwrap_or_default();
     let progress_share = status.progress_share;

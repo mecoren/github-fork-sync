@@ -317,6 +317,54 @@ pub fn beam_backdrop(palette: &Palette) -> AnyElement {
     .into_any_element()
 }
 
+/// 四键菱形 + 背后一团 Beam 光晕（无玻璃圆盘）：令牌页「问一问」的开机画面。
+pub fn hero_face(palette: &Palette, size: f32) -> AnyElement {
+    let Some(ps) = palette.playstation else {
+        return div().into_any_element();
+    };
+    let halo = size * 1.6;
+    let halo_color = ps.beam;
+    div()
+        .relative()
+        .size(px(size))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    let center = point(
+                        bounds.left() + bounds.size.width * 0.5,
+                        bounds.top() + bounds.size.height * 0.5,
+                    );
+                    let radius = f32::from(bounds.size.width) * 0.5;
+                    let rings = 22u32;
+                    // 中心累计透明度 40%，按 1-(1-a)^(1/n) 反推每圈透明度。
+                    let step = 1. - (0.4f32).powf(1. / rings as f32);
+                    for ring in 0..rings {
+                        let r = radius * (1. - ring as f32 / rings as f32);
+                        if r <= 0.5 {
+                            break;
+                        }
+                        let mut path = PathBuilder::fill();
+                        push_circle(&mut path, center, px(r));
+                        if let Ok(path) = path.build() {
+                            window.paint_path(path, halo_color.opacity(step));
+                        }
+                    }
+                },
+            )
+            .absolute()
+            .size(px(halo))
+            .left(px(-(halo - size) * 0.5))
+            .top(px(-(halo - size) * 0.5)),
+        )
+        .child(face_cluster(palette, size))
+        .into_any_element()
+}
+
 /// 四键圆形徽记：玻璃圆盘 + 背后一团 Beam 光晕（令牌页 / 设置页的主视觉）。
 pub fn face_disc(palette: &Palette, size: f32) -> AnyElement {
     let Some(ps) = palette.playstation else {
@@ -375,15 +423,11 @@ pub fn face_disc(palette: &Palette, size: f32) -> AnyElement {
         .into_any_element()
 }
 
-/// 乘号即按键：几何 × 符号（蓝 #7FA8FF，尺寸 = 字号 × 0.32，竖直居中于数字 x 高）。
-pub fn x_key(palette: &Palette, font_size: f32) -> AnyElement {
-    let color = palette
-        .playstation
-        .map_or(palette.ink, |ps| ps.symbol_cross)
-        .opacity(0.9);
+/// 几何 × 符号：尺寸 = 字号 × 0.32、线宽与 Thin 数字笔画一致，可指定颜色（按钮圆键用白芯）。
+pub fn x_glyph(font_size: f32, color: Hsla) -> AnyElement {
     let size = cross_size(font_size);
     let stroke = cross_stroke(font_size);
-    let cross = canvas(
+    canvas(
         |_, _, _| (),
         move |bounds, _, window, _| {
             let cx = f32::from(bounds.left()) + f32::from(bounds.size.width) * 0.5;
@@ -399,13 +443,163 @@ pub fn x_key(palette: &Palette, font_size: f32) -> AnyElement {
             }
         },
     )
-    .size(px(size));
+    .size(px(size))
+    .flex_shrink_0()
+    .into_any_element()
+}
+
+/// 乘号即按键：几何 × 符号（蓝 #7FA8FF，尺寸 = 字号 × 0.32，竖直居中于数字 x 高）。
+pub fn x_key(palette: &Palette, font_size: f32) -> AnyElement {
+    let color = palette
+        .playstation
+        .map_or(palette.ink, |ps| ps.symbol_cross)
+        .opacity(0.9);
     div()
         .flex_shrink_0()
         // 数字 line-height 1.1 时，x 高中心比行盒中心略低约 0.04em。
         .mt(px(font_size * 0.04))
-        .child(cross)
+        .child(x_glyph(font_size, color))
         .into_any_element()
+}
+
+/// 控制台胶囊按钮：PS Blue 实心（主行动）/ 玻璃面（次行动），可带一个几何符号；禁用 40% 不透明度。
+/// 不用内置 Button，方便把几何 × / △ / □ 直接作为按键提示排在文字前。
+pub fn console_button(
+    id: &'static str,
+    palette: &Palette,
+    primary: bool,
+    symbol: Option<FaceSymbol>,
+    label: impl Into<SharedString>,
+    disabled: bool,
+) -> Stateful<Div> {
+    let Some(ps) = palette.playstation else {
+        return div().id(id);
+    };
+    let label: SharedString = label.into();
+    let fg = if primary { palette.on_action } else { ps.white };
+    div()
+        .id(id)
+        .h(px(36.))
+        .px(px(16.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(7.))
+        .rounded(px(999.))
+        .border_1()
+        .border_color(if primary {
+            palette.action
+        } else {
+            ps.glass_rim
+        })
+        .bg(if primary { palette.action } else { ps.glass })
+        .font_family(sans())
+        .text_size(theme::font(12.5))
+        .font_weight(if primary {
+            FontWeight::MEDIUM
+        } else {
+            FontWeight::NORMAL
+        })
+        .line_height(relative(1.))
+        .text_color(fg)
+        .whitespace_nowrap()
+        .when(disabled, |this| this.opacity(0.4))
+        .when_some(symbol, |this, symbol| {
+            let color = if primary {
+                fg.opacity(0.92)
+            } else {
+                symbol.color(palette).opacity(0.9)
+            };
+            this.child(face_symbol_tinted(symbol, 13., color))
+        })
+        .child(label)
+}
+
+/// 带自定义颜色的几何符号（按钮内符号用 92% 白或本色）。
+fn face_symbol_tinted(symbol: FaceSymbol, size: f32, color: Hsla) -> AnyElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let center = point(
+                bounds.left() + bounds.size.width * 0.5,
+                bounds.top() + bounds.size.height * 0.5,
+            );
+            paint_symbol(window, symbol, center, size, color);
+        },
+    )
+    .size(px(size))
+    .flex_shrink_0()
+    .into_any_element()
+}
+
+/// 蓝色 × 圆键：控制台输入台右侧的提交键（PS Blue 正圆 + 白芯 × 符号），禁用 40%。
+pub fn round_x_button(
+    id: &'static str,
+    palette: &Palette,
+    size: f32,
+    disabled: bool,
+) -> Stateful<Div> {
+    let Some(_ps) = palette.playstation else {
+        return div().id(id);
+    };
+    div()
+        .id(id)
+        .size(px(size))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(palette.action)
+        .text_color(palette.on_action)
+        .cursor_pointer()
+        .when(disabled, |this| this.opacity(0.4))
+        .hover(move |style| style.bg(palette.action_hover))
+        .active(move |style| style.bg(palette.action_active))
+        .child(x_glyph(size * 0.46, palette.on_action))
+}
+
+/// 信息卡标题：几何符号（四色各归其位）+ 17 Regular 白字 + 可选右侧 Mist 小字。
+pub fn card_title(
+    palette: &Palette,
+    symbol: FaceSymbol,
+    title: impl Into<SharedString>,
+    meta: Option<SharedString>,
+) -> Div {
+    let Some(ps) = palette.playstation else {
+        return div();
+    };
+    let title: SharedString = title.into();
+    div()
+        .w_full()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(face_symbol(palette, symbol, 13.))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.))
+                .font_family(sans())
+                .text_size(theme::font(15.))
+                .font_weight(FontWeight::NORMAL)
+                .line_height(relative(1.2))
+                .text_color(ps.white)
+                .child(title),
+        )
+        .when_some(meta, |this, meta| {
+            this.child(
+                div()
+                    .flex_shrink_0()
+                    .font_family(sans())
+                    .text_size(theme::font(10.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(relative(1.3))
+                    .text_color(ps.mist)
+                    .child(meta),
+            )
+        })
 }
 
 /// × 按键 + 细体大数字 + 可选单位（单位 0.36 倍字号，坐在数字基线上，绝不用粗体）。

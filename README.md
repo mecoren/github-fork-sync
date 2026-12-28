@@ -34,7 +34,7 @@ Flutter / Compose / React Native 端一份代码覆盖三档布局：
 
 | 框架 | 渲染 / 运行方式 | 状态机 / 桥接 | 特点与差异 |
 |---|---|---|---|
-| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie / Monzo / Procreate / Tailscale），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；Framework 按受 Framework 设计语言启发的「工程纸 + 装配槽位」落地（四槽位图纸带、每屏唯一工业橙、规格表式表格、与皮肤选择器同款的槽位式按钮）；Feishu 按受 飞书 Lark 设计语言启发的「清透青蓝协同文档」落地（晨雾光晕、白纸卡片、文档头与封面压边、仪表盘指标卡、浅底深字标签与 @提及胶囊、视图下划线标签、消息卡片头与三段色条签名、圆角 8 蓝描边/实心按钮）；Teenage Engineering 按受 Teenage Engineering 设计语言启发的「铝壳仪器说明书 + 黑色点阵小屏」落地（型号头与巨型细数字、3pt 点阵柱小屏与四色编码器参数条、24pt 旋钮读数、机身灰条白键与橙色方键、无轨道小写分段 + 橙点、无投影浮层）；Nomos 按受 NOMOS Glashütte 设计语言启发的「银白表盘 + 蓝钢指针 + 发丝刻度」落地（无卡片无阴影、日期窗上下红点、204px 增长表盘与 60 格分钟刻度、文字分段 + 蓝钢短针、发丝线编号表格、参数表检查器、薄框登记卡、60 格刻度尺与表背波纹铭文）；reMarkable 按受 reMarkable 设计语言启发的「纸、墨、一支荧光笔」落地（暖灰纸底与 Sheet 纸页、点阵/横线模板只印在纸上、逐段笔压墨线与偏心手写圈、唯一一道荧光笔读数、页缩略图行、横线正文与横线书写页、Folio 布面封面）；Procreate 按受 Procreate 设计语言启发的「炭灰工具层 + 更深黑画布 + 压感笔触」落地（`#050506` 画布 / `#0E0E10` 底 / `#1C1C1E` 工具层 / `#2A2A2D` 面板、唯一选中蓝 `#2F7BF5`、√ 尺度 Catmull-Rom 圆形笔印颗粒笔触、绘图板 + 侧栏刻度 + 3 行笔刷库、4 行图层面板、变换框文字层输入、24pt 参考线空画布）；Tailscale 按受 Tailscale 设计语言启发的「暖白纸 + 点阵拓扑画布 + 近黑结果节点」落地（暖白纸 `#F9F7F6` 页底 / 白卡 10 圆角 1px edge 描边与 0 1 2 轻影、蓝 `#4B70CC` 主按钮 / 活跃链路 / 下划线 Tab、绿 `#1EA672` 在线状态点、14 根对数高度包条、等宽地址与日期、三段拓扑 Hero / 详情 / 令牌流向与设置页近黑终端块）；各皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
+| GPUI（GPUI Kit 1.1） | 原生 GPU 绘制 | `gfs-session` | 功能与视觉基准；原生窗口命中测试，支持 Windows 11 贴靠布局；接入共享 `gfs-skin`（默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie / Monzo / PlayStation / Procreate / Tailscale），Apple 采用受 Apple iOS 26 启发的「空气感玻璃」设计语言（空气网格底、26pt 近白内容卡片、悬浮玻璃侧栏/搜索/圆钮、墨色分段与主操作、玉色正向信号），Figma 参考 Tauri 皮肤按受 Figma 设计语言启发的「画布 + 检查器」落地（点阵画布带、蓝色选框与尺寸标签、紫色协作者光标、产品图标块、与皮肤选择器同款的字段式按钮）；Framework 按受 Framework 设计语言启发的「工程纸 + 装配槽位」落地（四槽位图纸带、每屏唯一工业橙、规格表式表格、与皮肤选择器同款的槽位式按钮）；Feishu 按受 飞书 Lark 设计语言启发的「清透青蓝协同文档」落地（晨雾光晕、白纸卡片、文档头与封面压边、仪表盘指标卡、浅底深字标签与 @提及胶囊、视图下划线标签、消息卡片头与三段色条签名、圆角 8 蓝描边/实心按钮）；Teenage Engineering 按受 Teenage Engineering 设计语言启发的「铝壳仪器说明书 + 黑色点阵小屏」落地（型号头与巨型细数字、3pt 点阵柱小屏与四色编码器参数条、24pt 旋钮读数、机身灰条白键与橙色方键、无轨道小写分段 + 橙点、无投影浮层）；Nomos 按受 NOMOS Glashütte 设计语言启发的「银白表盘 + 蓝钢指针 + 发丝刻度」落地（无卡片无阴影、日期窗上下红点、204px 增长表盘与 60 格分钟刻度、文字分段 + 蓝钢短针、发丝线编号表格、参数表检查器、薄框登记卡、60 格刻度尺与表背波纹铭文）；reMarkable 按受 reMarkable 设计语言启发的「纸、墨、一支荧光笔」落地（暖灰纸底与 Sheet 纸页、点阵/横线模板只印在纸上、逐段笔压墨线与偏心手写圈、唯一一道荧光笔读数、页缩略图行、横线正文与横线书写页、Folio 布面封面）；Procreate 按受 Procreate 设计语言启发的「炭灰工具层 + 更深黑画布 + 压感笔触」落地（`#050506` 画布 / `#0E0E10` 底 / `#1C1C1E` 工具层 / `#2A2A2D` 面板、唯一选中蓝 `#2F7BF5`、√ 尺度 Catmull-Rom 圆形笔印颗粒笔触、绘图板 + 侧栏刻度 + 3 行笔刷库、4 行图层面板、变换框文字层输入、24pt 参考线空画布）；Tailscale 按受 Tailscale 设计语言启发的「暖白纸 + 点阵拓扑画布 + 近黑结果节点」落地（暖白纸 `#F9F7F6` 页底 / 白卡 10 圆角 1px edge 描边与 0 1 2 轻影、蓝 `#4B70CC` 主按钮 / 活跃链路 / 下划线 Tab、绿 `#1EA672` 在线状态点、14 根对数高度包条、等宽地址与日期、三段拓扑 Hero / 详情 / 令牌流向与设置页近黑终端块）；各皮肤均只借鉴色彩、字体、圆角与排版规范，不使用其商标、Logo 或业务素材 |
 | Tauri 2.13 + React 19 | 系统 WebView2 | `gfs-session` | Web 前端（Vite + TypeScript）加 Rust 壳，依赖 WebView2 Runtime；界面采用受 Figma 设计语言启发的「画布 + 检查器」视觉体系（仅借鉴设计语言，不使用 Figma 商标、Logo 或业务素材） |
 | iced 0.14 | wgpu | `gfs-state` | 保留模式；Win32 surface 仅支持 Opaque，无法透出 Mica；使用裁剪版 `iced_graphics` 减少字体加载 |
 | egui / eframe 0.38 | wgpu / glow（OpenGL） | `gfs-state` | 立即模式；`--wgpu` 可切换渲染后端，仓库内 vendor 了 `egui_glow 0.38` |
@@ -90,7 +90,7 @@ cargo run
 
 参数：`--theme dark|light`、`--fixture`、`--page repos|tokens|settings`。
 
-GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie / Monzo / Procreate / Tailscale」，偏好写入
+GPUI 设置页可切换共享 `gfs-skin` 的「默认 / Nothing / Apple / Figma / Framework / Feishu / Teenage Engineering / Nomos / IKEA / reMarkable / Playdate / Amie / Monzo / PlayStation / Procreate / Tailscale」，偏好写入
 `%APPDATA%\github-fork-sync\settings.json` 的 `skin` 字段（与 Rune / nsh 共用）。
 Apple 皮肤启用空气网格底、近白内容卡片（受光描边与柔影）、悬浮玻璃侧栏/标题栏搜索与圆钮、
 墨色分段胶囊与主操作；Default / Nothing 保持各自原有不透明视觉。Apple 皮肤只借鉴
@@ -207,6 +207,21 @@ RoundActions、由真实提交日期算出连续活跃天数的 7×4 `StreakCard
 海军蓝 8% 淡胶囊（Liquid Glass 桌面适配），分段内层 32px / 14 Medium，按钮全胶囊禁用 40%。暗色为参考图「深海军蓝夜航」映射
 （底 `#0B1823`、卡 `#132433`），珊瑚卡与珊瑚色保持 `#FF4F40` 不变。只借鉴色彩、字体、圆角与排版语言，不使用 Monzo 的商标、Logo
 或业务素材。
+PlayStation 皮肤受 PlayStation 设计语言启发（inspired by PlayStation）：主机待机时深海里的安静——整块屏幕沉在极深的海军蓝
+`#030817` 里，一束偏冷蓝光 `#0A3A8C` 从顶部斜照，唯一的高光是被选中的那一个东西（放大一点、套一圈带间隙的白色 2pt 焦点框）。
+玻璃面 `#0F1C36 @72%` 20 圆角 + 受光细边、白字 `#F4F7FB` / Mist `#8E9BB4`、PS Blue `#0070D1` 只给主按钮 / 进度 / 选中短针
+（全屏 ≤ 5%）、亮蓝 `#3C9BFF` 给深底上的蓝色数字；四色几何符号 △ `#3FD1A8` ○ `#FF5A6E` × `#7FA8FF` □ `#F08BD0` 只在
+× 按键、按键提示、四键菱形与信息卡标题出现（几何重绘，透明度 ≤ 90%）；亮色为「浅海白昼」同构映射（冷调海雾底 `#E9F0F9`、
+白玻璃面、深海军蓝字、墨色焦点框）。GPUI 落地：透出光束的标题栏（四键菱形小标 + 玻璃胶囊搜索 + Token 胶囊）、悬浮玻璃侧栏
+（选中项白色胶囊 + Abyss 深字）、玻璃 Token 下拉、Abyss 状态栏与玻璃 Toast；仓库页为主机首页图标横排（按真实落后数排序，榜首
+84pt 持有全屏唯一焦点框、其余 56pt 75% 透明度）+ 紧凑英雄区（× 按键 62 Thin 大数字 + 12 根 4pt 针状序列末根白）+ 无轨道文字
+分段（五个筛选标签全露，选中白 Medium + 2pt PS Blue 短下划线）+ 58px 主机列表行（36pt 玻璃图标块 + 18 Light 落后数 + 3pt 对数
+进度条 + 正圆勾选 + 选中行 Glow 淡底与 3pt PS Blue 短针）；详情栏按主机游戏主页结构（76pt 图标 → 32 Light 多行不截断名称 →
+行动排紧跟标题：焦点框 + PS Blue 胶囊「× 打开 GitHub」+ 玻璃「△ 检查」「□ 同步」→ × 按键落后数 + 针状序列 → 两张玻璃信息卡
+□ 仓库信息 / ○ 同步状态 → 页底按键提示）；令牌页为问一问结构（34 Light 多行大标题、120pt 四键菱形 + Beam 光晕开机画面、
+三条无底色建议行、带焦点框的输入台与蓝色 × 圆键、玻璃令牌列表当前行短针与当前胶囊）；设置页为居中资料页（120pt 玻璃圆盘四键
+徽记、带焦点框的登录台 + 蓝色 × 圆键、偏好设置玻璃列表、页尾按键提示与 footer 贴底）。只借鉴色彩、字体、圆角与排版语言，
+不使用 PlayStation 的商标、Logo 或业务素材。
 Procreate 皮肤受 Procreate 设计语言启发（inspired by Procreate）：界面是一圈压低的炭灰工具，正中一块更深黑画布。
 暗色两层黑为画布 `#050506`、页面底 `#0E0E10`、工具层 `#1C1C1E`、浮出面板 `#2A2A2D`，发丝线白 8%，主文字 `#F2F2F2`、
 次级 `#9A9A9F`、未选中 `#5A5A5F`，唯一选中蓝 `#2F7BF5` 同时用于选中行、当前颜色圆点与选中笔触；亮色把底 / 工具层 / 面板

@@ -46,6 +46,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.tailscale.is_some() {
         return crate::ui::tailscale_pages::settings_page(app, &palette, window, cx);
     }
+    if palette.playstation.is_some() {
+        return crate::ui::playstation_pages::settings_page(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
     }
@@ -767,6 +770,48 @@ fn picker_button(
                 Icon::new(IconName::ChevronDown)
                     .size(px(12.))
                     .text_color(palette.ink2),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    on_press(this, event.position, window, cx);
+                }),
+            );
+        return div()
+            .on_children_prepainted(move |children, _, _| {
+                if let Some(bounds) = children.first() {
+                    bounds_key.with(|slot| *slot.borrow_mut() = Some(*bounds));
+                }
+            })
+            .child(button)
+            .into_any_element();
+    }
+    if let Some(ps) = palette.playstation {
+        // PlayStation 选择器：玻璃胶囊 + 受光细边 + 白字（与次按钮同款）；悬停提亮玻璃面。
+        let button = div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .h(px(widgets::control_height(palette)))
+            .px(px(14.))
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(ps.glass_rim)
+            .bg(ps.glass)
+            .font_family(crate::ui::playstation::sans())
+            .text_size(theme::font(12.5))
+            .line_height(relative(1.))
+            .text_color(ps.white)
+            .cursor_pointer()
+            .hover(move |style| style.bg(ps.glass_strong))
+            .active(move |style| style.bg(palette.press))
+            .child(label)
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.))
+                    .text_color(ps.mist),
             )
             .on_mouse_down(
                 MouseButton::Left,
