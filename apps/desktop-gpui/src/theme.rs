@@ -15,8 +15,8 @@ use gpui_kit::*;
 
 use crate::skin::{
     self, AmieTokens, FeishuTokens, FigmaTokens, FrameworkTokens, IkeaTokens, MonzoTokens,
-    MotifTokens, NomosTokens, PlaydateTokens, ProcreateTokens, RemarkableTokens, ShapeTokens,
-    TeenageTokens, TypographyTokens,
+    MotifTokens, NomosTokens, PlaydateTokens, PlaystationTokens, ProcreateTokens, RemarkableTokens,
+    ShapeTokens, TailscaleTokens, TeenageTokens, TypographyTokens,
 };
 
 // 布局常量统一放在 `gfs-state::layout`，状态机的表格宽度/名称列宽计算依赖它们。
@@ -34,6 +34,14 @@ pub fn row_height(palette: &Palette) -> f32 {
     if palette.monzo.is_some() {
         // Monzo LedgerRow：行高 ≥64pt（44 圆头像 + 上下留白）。
         return 64.;
+    }
+    if palette.playstation.is_some() {
+        // 主机列表行：48px 图标块 + 上下 10pt 呼吸，保证针状进度条不挤文字。
+        return 58.;
+    }
+    if palette.tailscale.is_some() {
+        // 设备行：36pt 圆角 8 图标 + 15 名称与等宽地址两行，上下留白凑 56。
+        return 56.;
     }
     if palette.procreate.is_some() {
         // 图库画笔行：34px 深色缩略图 + 15pt 名称 / 12pt 元信息，行高 56。
@@ -68,7 +76,12 @@ pub fn header_height(palette: &Palette) -> f32 {
     if palette.procreate.is_some() {
         return 36.;
     }
-    if palette.monzo.is_some() || palette.ikea.is_some() || palette.remarkable.is_some() {
+    if palette.monzo.is_some()
+        || palette.ikea.is_some()
+        || palette.remarkable.is_some()
+        || palette.playstation.is_some()
+        || palette.tailscale.is_some()
+    {
         40.
     } else if palette.glass_effect {
         44.
@@ -89,7 +102,7 @@ pub fn toolbar_height(palette: &Palette) -> f32 {
     if palette.procreate.is_some() {
         return 44.;
     }
-    if palette.monzo.is_some() || palette.ikea.is_some() {
+    if palette.monzo.is_some() || palette.ikea.is_some() || palette.playstation.is_some() {
         48.
     } else if palette.remarkable.is_some() {
         44.
@@ -323,6 +336,111 @@ fn monzo_skin(tokens: MonzoTokens) -> MonzoSkin {
         dot_done: color(tokens.dot_done),
         avatar_bg: tokens.avatar_bg.map(color),
         float_shadow: color(tokens.float_shadow),
+    }
+}
+
+/// PlayStation 皮肤的扩展色板：深海光场、玻璃面、焦点框、四键符号与 × 按键蓝。
+#[derive(Clone, Copy, Debug)]
+pub struct PlaystationSkin {
+    pub abyss: Hsla,
+    pub beam: Hsla,
+    pub glass: Hsla,
+    pub glass_rim: Hsla,
+    pub glass_strong: Hsla,
+    pub white: Hsla,
+    pub mist: Hsla,
+    pub ps_blue: Hsla,
+    pub glow: Hsla,
+    pub symbol_triangle: Hsla,
+    pub symbol_circle: Hsla,
+    pub symbol_cross: Hsla,
+    pub symbol_square: Hsla,
+    pub focus_ring: Hsla,
+    pub focus_gap: Hsla,
+    pub row_selected: Hsla,
+    pub needle_dim: Hsla,
+    pub bar_track: Hsla,
+    pub tile: Hsla,
+    pub tile_rim: Hsla,
+    pub float_shadow: Hsla,
+}
+
+impl PlaystationSkin {
+    /// 玻璃浮层的克制冷影（卡片与列表本身无投影）。
+    pub fn float_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(10.), self.float_shadow).blur_radius(px(28.))]
+    }
+}
+
+fn playstation_skin(tokens: PlaystationTokens) -> PlaystationSkin {
+    let color = skin::color;
+    PlaystationSkin {
+        abyss: color(tokens.abyss),
+        beam: color(tokens.beam),
+        glass: color(tokens.glass),
+        glass_rim: color(tokens.glass_rim),
+        glass_strong: color(tokens.glass_strong),
+        white: color(tokens.white),
+        mist: color(tokens.mist),
+        ps_blue: color(tokens.ps_blue),
+        glow: color(tokens.glow),
+        symbol_triangle: color(tokens.symbol_triangle),
+        symbol_circle: color(tokens.symbol_circle),
+        symbol_cross: color(tokens.symbol_cross),
+        symbol_square: color(tokens.symbol_square),
+        focus_ring: color(tokens.focus_ring),
+        focus_gap: color(tokens.focus_gap),
+        row_selected: color(tokens.row_selected),
+        needle_dim: color(tokens.needle_dim),
+        bar_track: color(tokens.bar_track),
+        tile: color(tokens.tile),
+        tile_rim: color(tokens.tile_rim),
+        float_shadow: color(tokens.float_shadow),
+    }
+}
+
+/// Tailscale 皮肤的扩展色板：暖白纸、白卡描边、蓝 / 绿语义色、点阵画布与近黑锚点。
+#[derive(Clone, Copy, Debug)]
+pub struct TailscaleSkin {
+    pub ink0: Hsla,
+    pub edge: Hsla,
+    pub blue_wash: Hsla,
+    pub blue_ink: Hsla,
+    pub green: Hsla,
+    pub anchor: Hsla,
+    pub on_anchor: Hsla,
+    pub grid_dot: Hsla,
+    pub bar_track: Hsla,
+    pub card_shadow_color: Hsla,
+    pub float_shadow_color: Hsla,
+}
+
+impl TailscaleSkin {
+    /// 规范允许的白卡轻影：`0 1 2 rgba(31,30,30,.05)`（暗色为黑 25%）。
+    pub fn card_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(1.), self.card_shadow_color).blur_radius(px(2.))]
+    }
+
+    /// 浮层轻影：`0 6 18`，保持纸面的安静，不做大投影。
+    pub fn float_shadow(&self) -> Vec<BoxShadow> {
+        vec![BoxShadow::new(px(0.), px(6.), self.float_shadow_color).blur_radius(px(18.))]
+    }
+}
+
+fn tailscale_skin(tokens: TailscaleTokens) -> TailscaleSkin {
+    let color = skin::color;
+    TailscaleSkin {
+        ink0: color(tokens.ink0),
+        edge: color(tokens.edge),
+        blue_wash: color(tokens.blue_wash),
+        blue_ink: color(tokens.blue_ink),
+        green: color(tokens.green),
+        anchor: color(tokens.anchor),
+        on_anchor: color(tokens.on_anchor),
+        grid_dot: color(tokens.grid_dot),
+        bar_track: color(tokens.bar_track),
+        card_shadow_color: color(tokens.card_shadow),
+        float_shadow_color: color(tokens.float_shadow),
     }
 }
 
@@ -863,6 +981,10 @@ pub struct Palette {
     pub ikea: Option<IkeaSkin>,
     /// Monzo 皮肤扩展色板；其他皮肤为 `None`。
     pub monzo: Option<MonzoSkin>,
+    /// PlayStation 皮肤扩展色板；其他皮肤为 `None`。
+    pub playstation: Option<PlaystationSkin>,
+    /// Tailscale 皮肤扩展色板；其他皮肤为 `None`。
+    pub tailscale: Option<TailscaleSkin>,
     /// Procreate 皮肤扩展色板；其他皮肤为 `None`。
     pub procreate: Option<ProcreateSkin>,
     pub dark: bool,
@@ -901,6 +1023,7 @@ impl Palette {
         let layer = color(m.layer);
         let is_remarkable = resolved.remarkable.is_some();
         let is_amie = resolved.amie.is_some();
+        let is_playstation = resolved.playstation.is_some();
         Self {
             ink: color(p.ink),
             ink2: color(p.ink2),
@@ -963,6 +1086,11 @@ impl Palette {
             glass_effect: m.glass_effect,
             surface: if is_amie || is_remarkable {
                 canvas
+            } else if is_playstation {
+                // 列缘 / 表头覆盖使用不透明玻璃实面，避免半透明叠层透出底下的线。
+                resolved
+                    .playstation
+                    .map_or(color(p.surface1), |ps| color(ps.glass_strong))
             } else if m.glass_effect {
                 blend_over(canvas, layer)
             } else {
@@ -999,6 +1127,8 @@ impl Palette {
             playdate: resolved.playdate.map(playdate_skin),
             ikea: resolved.ikea.map(ikea_skin),
             monzo: resolved.monzo.map(monzo_skin),
+            playstation: resolved.playstation.map(playstation_skin),
+            tailscale: resolved.tailscale.map(tailscale_skin),
             procreate: resolved.procreate.map(procreate_skin),
             dark,
         }
@@ -1037,6 +1167,23 @@ impl Palette {
                 .border_1()
                 .border_color(procreate.hair)
                 .bg(procreate.panel);
+        }
+        if let Some(ts) = self.tailscale {
+            // 暖白纸上的白卡：10 圆角、1px edge 描边、唯一的 0 1 2 轻影（anchor 5%）。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_1()
+                .border_color(ts.edge)
+                .bg(self.surface1)
+                .shadow(ts.card_shadow());
+        }
+        if let Some(ps) = self.playstation {
+            // 玻璃面：20pt 圆角、Glass 半透明底 + 1px 受光细边；无卡片投影。
+            return div
+                .rounded(px(self.shape.panel_radius))
+                .border_1()
+                .border_color(ps.glass_rim)
+                .bg(ps.glass);
         }
         if self.ikea.is_some() {
             // 纸面物件：直角白纸 + 1.5pt 墨线框（以 2px 近似），无投影、无渐变。
@@ -1230,6 +1377,10 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         // 掌机屏内表头：与屏同色，反白状态条已在上方，不再铺第三色。
         theme.colors.table_head = playdate.screen;
         theme.colors.table_head_foreground = playdate.pixel;
+    } else if p.tailscale.is_some() {
+        // 控制台设备表表头：纸色底、12 Medium ink-2 列名。
+        theme.colors.table_head = p.canvas;
+        theme.colors.table_head_foreground = p.ink2;
     } else {
         theme.colors.table_head = clear;
         theme.colors.table_head_foreground = p.ink3;
@@ -1246,6 +1397,8 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         || p.ikea.is_some()
         || p.amie.is_some()
         || p.monzo.is_some()
+        || p.playstation.is_some()
+        || p.tailscale.is_some()
         || p.procreate.is_some()
     {
         clear
@@ -1255,14 +1408,14 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         clear
     };
     // 屏内只有两色：掌机的行悬停 / 选中由控件的像素抖动自绘，不铺第三色。
-    theme.colors.table_hover = if p.playdate.is_some() {
+    theme.colors.table_hover = if p.playdate.is_some() || p.playstation.is_some() {
         p.surface1
     } else if p.amie.is_some() {
         clear
     } else {
         p.hover
     };
-    theme.colors.table_active = if p.playdate.is_some() {
+    theme.colors.table_active = if p.playdate.is_some() || p.playstation.is_some() {
         p.surface1
     } else if p.amie.is_some() {
         clear
@@ -1270,8 +1423,8 @@ pub fn apply(skin: SkinPref, mode: ThemeMode, window: &mut Window, cx: &mut App)
         p.surface2
     };
     theme.colors.table_active_border = clear;
-    if p.amie.is_some() || p.procreate.is_some() {
-        // Amie / Procreate 自绘选中框，不让表格画直角 focus 描边。
+    if p.amie.is_some() || p.playstation.is_some() || p.procreate.is_some() {
+        // Amie / PlayStation / Procreate 自绘选中框，不让表格画直角 focus 描边。
         theme.colors.ring = clear;
     }
     theme.colors.table_even = clear;
@@ -1499,6 +1652,61 @@ mod tests {
         assert!(
             Palette::resolve(SkinPref::new("ikea"), false)
                 .monzo
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn playstation_palette_resolves_abyss_glass_and_focus_ring() {
+        let dark = Palette::resolve(SkinPref::new("playstation"), true);
+        assert_eq!(dark.skin, "playstation");
+        assert_eq!(dark.canvas, parse("#030817"));
+        assert_eq!(dark.ink, parse("#F4F7FB"));
+        assert_eq!(dark.ink2, parse("#8E9BB4"));
+        assert_eq!(dark.action, parse("#0070D1"));
+        assert_eq!(dark.on_action, parse("#F4F7FB"));
+        assert_eq!(dark.shape.panel_radius, 20.);
+        assert_eq!(dark.shape.control_radius, 999.);
+        assert_eq!(super::row_height(&dark), 58.);
+        assert_eq!(super::header_height(&dark), 40.);
+        assert_eq!(super::toolbar_height(&dark), 48.);
+        assert_eq!(dark.components.nav_selected_bg, parse("#F4F7FB"));
+        assert_eq!(dark.components.nav_selected_fg, parse("#030817"));
+        let ps = dark.playstation.expect("playstation tokens");
+        assert_eq!(ps.abyss, parse("#030817"));
+        assert_eq!(ps.beam, parse("#0A3A8C"));
+        assert_eq!(ps.ps_blue, parse("#0070D1"));
+        assert_eq!(ps.glow, parse("#3C9BFF"));
+        assert_eq!(ps.symbol_triangle, parse("#3FD1A8"));
+        assert_eq!(ps.symbol_circle, parse("#FF5A6E"));
+        assert_eq!(ps.symbol_cross, parse("#7FA8FF"));
+        assert_eq!(ps.symbol_square, parse("#F08BD0"));
+        assert_eq!(ps.focus_ring, parse("#F4F7FB"));
+        assert_eq!(ps.float_shadow().len(), 1);
+        assert!(
+            !crate::ui::playstation::sans()
+                .to_lowercase()
+                .contains("mono")
+        );
+        assert!(
+            !crate::ui::playstation::display()
+                .to_lowercase()
+                .contains("mono")
+        );
+
+        let light = Palette::resolve(SkinPref::new("playstation"), false);
+        assert_eq!(light.canvas, parse("#E9F0F9"));
+        assert_eq!(light.ink, parse("#07162E"));
+        assert_eq!(
+            light
+                .playstation
+                .expect("light playstation tokens")
+                .focus_ring,
+            parse("#07162E")
+        );
+        assert!(
+            Palette::resolve(SkinPref::default(), true)
+                .playstation
                 .is_none()
         );
     }

@@ -369,6 +369,47 @@ impl TableDelegate for RepoDelegate {
                 active,
                 descending,
             )
+        } else if palette.tailscale.is_some() {
+            crate::ui::tailscale_pages::repo_th_label(
+                &palette,
+                key.as_str(),
+                label.clone(),
+                right,
+                active,
+                descending,
+            )
+        } else if palette.playstation.is_some() {
+            // PlayStation 表头：10.5 Medium 宽字距 Mist 列名，激活列转白并带排序箭头。
+            let mut col = div()
+                .w_full()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(right, |this| this.justify_end());
+            col = col.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .whitespace_nowrap()
+                    .font_family(crate::ui::playstation::sans())
+                    .text_size(theme::font(10.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if active { palette.ink } else { palette.ink2 })
+                    .child(crate::ui::playstation::wide_label(&label))
+                    .when(active, |this| {
+                        this.child(
+                            Icon::new(if descending {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .size(px(10.))
+                            .text_color(palette.accent_ink),
+                        )
+                    }),
+            );
+            col
         } else if palette.monzo.is_some() {
             // Monzo 账本表头：12.5 slate Semibold，激活列转深海军蓝并带小箭头，无硬框。
             let mut col = div()
@@ -813,6 +854,17 @@ impl TableDelegate for RepoDelegate {
                 cx,
             );
         }
+        if palette.tailscale.is_some() {
+            return crate::ui::tailscale_pages::repo_row(
+                &self.owner,
+                &palette,
+                row_ix,
+                cells,
+                detail_selected,
+                sync_selected,
+                cx,
+            );
+        }
         let figma_skin = palette.figma;
         let figma = figma_skin.is_some();
         let framework_skin = palette.framework;
@@ -825,6 +877,8 @@ impl TableDelegate for RepoDelegate {
         let ikea = ikea_skin.is_some();
         let monzo_skin = palette.monzo;
         let monzo = monzo_skin.is_some();
+        let playstation_skin = palette.playstation;
+        let playstation = playstation_skin.is_some();
         let remarkable_skin = palette.remarkable;
         let playdate_skin = palette.playdate;
         let playdate = playdate_skin.is_some();
@@ -856,6 +910,9 @@ impl TableDelegate for RepoDelegate {
                 this.border_b_1()
                     .border_color(ikea_skin.map_or(palette.hairline, |skin| skin.line))
             })
+            .when(playstation, |this| {
+                this.border_b_1().border_color(palette.hairline)
+            })
             .text_color(
                 if figma
                     || framework_skin.is_some()
@@ -864,6 +921,7 @@ impl TableDelegate for RepoDelegate {
                     || nomos
                     || ikea
                     || monzo
+                    || playstation
                     || remarkable_skin.is_some()
                 {
                     palette.ink
@@ -879,6 +937,9 @@ impl TableDelegate for RepoDelegate {
                 } else if let Some(skin) = monzo_skin {
                     // Monzo：选中行垫海军蓝 8% 淡胶囊色（与 Liquid Glass 选中项一致）。
                     this.bg(skin.glass_pill).text_color(palette.ink)
+                } else if let Some(skin) = playstation_skin {
+                    // PlayStation：选中行垫 Glow 10% 玻璃高亮，保持白字，由左侧 PS Blue 短针指位。
+                    this.bg(skin.row_selected).text_color(palette.ink)
                 } else if let Some(skin) = remarkable_skin {
                     // 抽出来放在最上面的一页纸：Sheet 纸色 + 左侧墨线，不铺彩色选中底。
                     this.bg(skin.sheet).text_color(palette.ink)
@@ -904,7 +965,7 @@ impl TableDelegate for RepoDelegate {
             .when(!detail_selected && sync_selected, |this| {
                 if remarkable_skin.is_some() {
                     this.bg(palette.hover)
-                } else if playdate || monzo {
+                } else if playdate || monzo || playstation {
                     this
                 } else if ikea {
                     this.bg(ikea_skin.map_or(palette.hover, |skin| skin.shelf))
@@ -1006,6 +1067,18 @@ impl TableDelegate for RepoDelegate {
                             .w(px(2.))
                             .bg(skin.orange),
                     )
+                } else if let Some(skin) = playstation_skin {
+                    // PlayStation：选中行左侧 3pt PS Blue 短针（上下各留 12pt），不铺大面积色块。
+                    this.child(
+                        div()
+                            .absolute()
+                            .left(px(0.))
+                            .top(px(12.))
+                            .bottom(px(12.))
+                            .w(px(3.))
+                            .rounded(px(1.5))
+                            .bg(skin.ps_blue),
+                    )
                 } else if monzo {
                     // Monzo 选中行只用淡胶囊底，不画左侧硬竖条。
                     this
@@ -1095,6 +1168,16 @@ impl TableDelegate for RepoDelegate {
         }
         if palette.procreate.is_some() {
             return crate::ui::procreate_pages::repo_cell(
+                &palette,
+                row_ix,
+                key.as_str(),
+                cells,
+                &self.owner,
+                cx,
+            );
+        }
+        if palette.tailscale.is_some() {
+            return crate::ui::tailscale_pages::repo_cell(
                 &palette,
                 row_ix,
                 key.as_str(),
@@ -1290,6 +1373,9 @@ pub(crate) fn checkbox_face(palette: &Palette, checked: bool, indeterminate: boo
     if palette.procreate.is_some() {
         return crate::ui::procreate_pages::checkbox_face(palette, checked, indeterminate);
     }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale_pages::checkbox_face(palette, checked, indeterminate);
+    }
     if palette.amie.is_some() {
         // 圆形勾选框（Amie 物理愉悦：白底圆环 / 墨底白勾，不用小方框）。
         return div()
@@ -1368,6 +1454,39 @@ pub(crate) fn checkbox_face(palette: &Palette, checked: bool, indeterminate: boo
             })
             .when(!checked && indeterminate, |this| {
                 this.child(div().w(px(7.)).h(px(1.5)).bg(palette.ink))
+            });
+    }
+    if let Some(ps) = palette.playstation {
+        // PlayStation 正圆勾选：未选透明底白/墨细圈，选中 PS Blue 实心 + 白勾。
+        return div()
+            .w(px(19.))
+            .h(px(19.))
+            .rounded_full()
+            .border(px(1.5))
+            .border_color(if active {
+                ps.ps_blue
+            } else {
+                ps.focus_ring.opacity(0.5)
+            })
+            .bg(if active { ps.ps_blue } else { clear })
+            .flex()
+            .items_center()
+            .justify_center()
+            .when(checked, |this| {
+                this.child(
+                    Icon::new(IconName::Check)
+                        .size(px(11.))
+                        .text_color(palette.on_accent),
+                )
+            })
+            .when(!checked && indeterminate, |this| {
+                this.child(
+                    div()
+                        .w(px(8.))
+                        .h(px(2.))
+                        .rounded_full()
+                        .bg(palette.on_accent),
+                )
             });
     }
     if let Some(monzo) = palette.monzo {
@@ -1522,6 +1641,60 @@ pub(crate) fn select_all_checkbox(
 }
 
 fn name_cell(cells: &RowCells, palette: &Palette, selected: bool, number: usize) -> AnyElement {
+    if palette.playstation.is_some() {
+        // PlayStation 主机列表行：36pt 玻璃仓库图标块 + 白字名称 + Mist owner。
+        let _ = (selected, number);
+        return div()
+            .size_full()
+            .flex()
+            .items_center()
+            .gap(px(11.))
+            .pl(px(4.))
+            .pr(px(12.))
+            .font_family(crate::ui::playstation::sans())
+            .child(crate::ui::playstation::repo_tile(
+                palette,
+                if cells.fork {
+                    IconName::GitFork
+                } else {
+                    IconName::Book
+                },
+                36.,
+            ))
+            .child(
+                div()
+                    .min_w_0()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(14.))
+                            .font_weight(FontWeight::NORMAL)
+                            .line_height(relative(1.2))
+                            .text_color(palette.ink)
+                            .child(SharedString::from(cells.name.clone())),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_size(theme::font(11.5))
+                            .line_height(relative(1.15))
+                            .text_color(palette.ink2)
+                            .child(SharedString::from(cells.owner.clone())),
+                    ),
+            )
+            .into_any_element();
+    }
     if palette.monzo.is_some() {
         // Monzo LedgerRow：44 正圆头像（带发丝圈）+ Semibold 名称 + 13 slate owner；
         // 行分隔线放在文字列内部，自然从文字处开始，绝不贯穿头像或勾选圈。
@@ -2122,6 +2295,73 @@ fn status_cell(
     max_behind: u32,
     selected: bool,
 ) -> AnyElement {
+    if let Some(ps) = palette.playstation {
+        // PlayStation 状态列：右侧落后数 + 3pt 对数进度条（PS Blue 填充 / 白 10% 轨道）；
+        // 非落后状态显示状态文字 + Mist 细条空轨。
+        let _ = selected;
+        let color = crate::ui::playstation::status_color(palette, cells.status_kind);
+        let mut col = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_end()
+            .justify_center()
+            .gap(px(5.))
+            .font_family(crate::ui::playstation::sans())
+            .pr(px(8.));
+        if behind > 0 {
+            col = col.child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .font_family(crate::ui::playstation::display())
+                            .text_size(theme::font(18.))
+                            .font_weight(FontWeight::LIGHT)
+                            .line_height(relative(1.))
+                            .text_color(ps.white)
+                            .child(behind.to_string()),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::font(11.))
+                            .text_color(ps.mist)
+                            .child("次落后"),
+                    ),
+            );
+        } else {
+            col = col.child(
+                div()
+                    .text_size(theme::font(12.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(relative(1.1))
+                    .text_color(color)
+                    .whitespace_nowrap()
+                    .child(SharedString::from(cells.status_text.clone())),
+            );
+        }
+        if ahead > 0 && behind == 0 {
+            col = col.child(
+                div()
+                    .w(px(76.))
+                    .h(px(3.))
+                    .rounded_full()
+                    .bg(ps.bar_track)
+                    .overflow_hidden()
+                    .child(div().h_full().w(px(10.)).rounded_full().bg(ps.mist)),
+            );
+        } else {
+            col = col.child(crate::ui::playstation::progress_bar(
+                palette,
+                behind,
+                max_behind.max(1),
+                76.,
+            ));
+        }
+        return col.into_any_element();
+    }
     if let Some(monzo) = palette.monzo {
         // Monzo 右侧金额栏：大号整数 + 0.5 倍单位顶部对齐的 MoneyText + 小字「3 → 31」（tabular、非等宽）。
         let ratio_text = format!("{ahead} → {behind}");

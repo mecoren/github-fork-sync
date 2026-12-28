@@ -22,6 +22,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.procreate.is_some() {
         return crate::ui::procreate_pages::repo_page(app, &palette, window, cx);
     }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale_pages::repo_page(app, &palette, window, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_page(app, &palette, window, cx);
     }
@@ -63,6 +66,7 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                     })
                     .when(palette.ikea.is_some(), |this| this.ml(px(16.)))
                     .when(palette.monzo.is_some(), |this| this.ml(px(20.)))
+                    .when(palette.playstation.is_some(), |this| this.ml(px(20.)))
                     .when(palette.remarkable.is_some(), |this| {
                         this.ml(px(20.))
                             .pl(px(20.))
@@ -73,7 +77,8 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                         palette.nomos.is_none()
                             && palette.ikea.is_none()
                             && palette.remarkable.is_none()
-                            && palette.monzo.is_none(),
+                            && palette.monzo.is_none()
+                            && palette.playstation.is_none(),
                         |this| this.ml(px(12.)),
                     )
                     .flex_shrink_0()
@@ -117,6 +122,11 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 .pt(px(12.))
                 .pb(px(14.))
         })
+        .when(palette.playstation.is_some(), |this| {
+            this.px(px(crate::ui::playstation::MARGIN))
+                .pt(px(12.))
+                .pb(px(10.))
+        })
         .when(
             palette.framework.is_none()
                 && palette.feishu.is_none()
@@ -124,7 +134,8 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
                 && palette.nomos.is_none()
                 && palette.ikea.is_none()
                 && palette.remarkable.is_none()
-                && palette.monzo.is_none(),
+                && palette.monzo.is_none()
+                && palette.playstation.is_none(),
             |this| this.p(px(theme::PAGE_PADDING)),
         )
         .child(widgets::page_header(
@@ -428,6 +439,8 @@ fn table_panel(
     };
     let page_margin = if palette.nomos.is_some() || palette.remarkable.is_some() {
         24.
+    } else if palette.playstation.is_some() {
+        crate::ui::playstation::MARGIN
     } else if palette.ikea.is_some() || palette.monzo.is_some() {
         if palette.monzo.is_some() {
             crate::ui::monzo::MARGIN
@@ -438,7 +451,11 @@ fn table_panel(
         theme::PAGE_PADDING
     };
     let gap = if pane_width > 0.5 {
-        if palette.nomos.is_some() || palette.remarkable.is_some() || palette.monzo.is_some() {
+        if palette.nomos.is_some()
+            || palette.remarkable.is_some()
+            || palette.monzo.is_some()
+            || palette.playstation.is_some()
+        {
             20.
         } else if palette.ikea.is_some() {
             16.
@@ -456,6 +473,7 @@ fn table_panel(
         || palette.ikea.is_some()
         || palette.remarkable.is_some()
         || palette.monzo.is_some()
+        || palette.playstation.is_some()
     {
         widgets::SegmentStyle::Full
     } else if palette.feishu.is_some() {
@@ -470,10 +488,15 @@ fn table_panel(
         .when(palette.remarkable.is_some(), |this| {
             this.border_b_1().border_color(palette.hairline)
         })
+        .when(palette.playstation.is_some(), |this| {
+            this.border_b_1().border_color(palette.hairline)
+        })
         .flex()
         .items_center()
         .gap(px(if palette.monzo.is_some() {
             10.
+        } else if palette.playstation.is_some() {
+            14.
         } else if palette.nomos.is_some() || palette.remarkable.is_some() {
             18.
         } else if palette.ikea.is_some() {
@@ -481,21 +504,23 @@ fn table_panel(
         } else {
             8.
         }))
-        .px(px(if palette.monzo.is_some() {
-            16.
-        } else if palette.nomos.is_some() || palette.remarkable.is_some() {
-            0.
-        } else if palette.glass_effect
-            || palette.figma.is_some()
-            || palette.framework.is_some()
-            || palette.feishu.is_some()
-            || palette.teenage.is_some()
-            || palette.ikea.is_some()
-        {
-            12.
-        } else {
-            10.
-        }))
+        .px(px(
+            if palette.monzo.is_some() || palette.playstation.is_some() {
+                16.
+            } else if palette.nomos.is_some() || palette.remarkable.is_some() {
+                0.
+            } else if palette.glass_effect
+                || palette.figma.is_some()
+                || palette.framework.is_some()
+                || palette.feishu.is_some()
+                || palette.teenage.is_some()
+                || palette.ikea.is_some()
+            {
+                12.
+            } else {
+                10.
+            },
+        ))
         .child(widgets::segmented(
             "repo-scope",
             &palette,
@@ -682,6 +707,39 @@ fn table_panel(
                     .text_color(palette.ink2)
                     .child(format!(
                         "今天 · 列表 {visible} 个仓库 · {} 个在落后",
+                        app.metrics().behind
+                    ))
+                    .child(format!("合计落后 {total} 次")),
+            )
+        })
+        .when(palette.playstation.is_some(), |this| {
+            // 主机榜单组头：左侧「BOARD · 榜单」+ 可见仓库数，右侧合计落后；10.5 宽字距 Mist。
+            let data = app.table_data();
+            let visible = data.cells.len();
+            let total: u32 = data
+                .cells
+                .iter()
+                .filter_map(|cell| data.statuses.get(&cell.id))
+                .map(|status| status.behind)
+                .fold(0u32, u32::saturating_add);
+            this.child(
+                div()
+                    .px(px(16.))
+                    .pt(px(10.))
+                    .pb(px(4.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .font_family(crate::ui::playstation::sans())
+                    .text_size(theme::font(10.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(relative(1.3))
+                    .text_color(palette.ink2)
+                    .child(format!(
+                        "{} · {} 个仓库 / {} 个落后",
+                        crate::ui::playstation::wide_label("BOARD"),
+                        visible,
                         app.metrics().behind
                     ))
                     .child(format!("合计落后 {total} 次")),

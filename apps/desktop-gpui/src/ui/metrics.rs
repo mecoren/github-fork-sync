@@ -38,6 +38,9 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
     if palette.ikea.is_some() {
         return ikea_metrics(app, &palette, metrics);
     }
+    if palette.playstation.is_some() {
+        return playstation_metrics(app, &palette, cx, metrics);
+    }
     if palette.monzo.is_some() {
         return monzo_metrics(app, &palette, cx, metrics);
     }
@@ -100,6 +103,255 @@ pub fn render(app: &ForkSyncApp, cx: &mut Context<ForkSyncApp>) -> AnyElement {
             "将参与批量同步",
             palette.accent_ink,
         ))
+        .into_any_element()
+}
+
+/// PlayStation 指标带（DESIGN.md boards / Home Row / 针状序列 / 焦点框一屏一个）：
+/// 一块玻璃面板内：顶部按落后数排序的图标横排（第一名放大 84pt 并持有全屏唯一焦点框，
+/// 其余 56pt / 75% 透明度）；下方紧凑英雄区（眉标、名称、副题 + × 按键 62 Thin 大数字）与
+/// 右侧 12 根对数针状序列（PS Blue 55%，末根白色 = 榜首）。点击图标可直接选中并展开详情。
+fn playstation_metrics(
+    app: &ForkSyncApp,
+    palette: &Palette,
+    cx: &mut Context<ForkSyncApp>,
+    metrics: Metrics,
+) -> AnyElement {
+    use crate::ui::playstation;
+
+    let Some(ps) = palette.playstation else {
+        return div().into_any_element();
+    };
+    let mut ranked: Vec<_> = app.repos.iter().collect();
+    ranked.sort_by(|a, b| {
+        let ab = app.status_of(a.id).map_or(0, |s| s.behind);
+        let bb = app.status_of(b.id).map_or(0, |s| s.behind);
+        bb.cmp(&ab).then_with(|| a.full_name.cmp(&b.full_name))
+    });
+    let Some(hero) = ranked.first().copied() else {
+        return div()
+            .flex_shrink_0()
+            .mt(px(2.))
+            .mb(px(14.))
+            .h(px(palette.shape.metrics_height))
+            .w_full()
+            .rounded(px(palette.shape.panel_radius))
+            .border_1()
+            .border_color(ps.glass_rim)
+            .bg(ps.glass)
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(18.))
+            .child(playstation::face_cluster(palette, 84.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .font_family(playstation::display())
+                            .text_size(theme::font(22.))
+                            .font_weight(FontWeight::LIGHT)
+                            .text_color(ps.white)
+                            .child("还没有可展示的仓库"),
+                    )
+                    .child(
+                        div()
+                            .font_family(playstation::sans())
+                            .text_size(theme::font(12.5))
+                            .text_color(ps.mist)
+                            .child("先添加 Token 并加载仓库，主机把落后最多的一项放在焦点上。"),
+                    ),
+            )
+            .into_any_element();
+    };
+    let hero_behind = app.status_of(hero.id).map_or(0, |s| s.behind);
+    let detail_has_ring = app.settings.value.details_shown && app.detail_id.is_some();
+    let show_ring = !detail_has_ring;
+
+    // 图标横排：按落后数排序取前 6 个；第一名放大并持有焦点框。
+    let home_tiles = ranked
+        .iter()
+        .take(6)
+        .enumerate()
+        .map(|(index, row)| {
+            let first = index == 0;
+            let size = if first {
+                playstation::HOME_FIRST
+            } else {
+                playstation::HOME_OTHER
+            };
+            let id = row.id;
+            let tile = playstation::app_tile(palette, &row.name, size, !first);
+            let tile = if first && show_ring {
+                playstation::focus_ring(palette, size * 0.22, tile).into_any_element()
+            } else {
+                tile.into_any_element()
+            };
+            div()
+                .id(("ps-home-tile", index))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(5.))
+                .flex_shrink_0()
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.show_detail(id, window, cx);
+                }))
+                .child(tile)
+                .child(
+                    div()
+                        .max_w(px(if first { 96. } else { 74. }))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .font_family(playstation::sans())
+                        .text_size(theme::font(if first { 12. } else { 10.5 }))
+                        .font_weight(if first {
+                            FontWeight::MEDIUM
+                        } else {
+                            FontWeight::NORMAL
+                        })
+                        .text_color(if first { ps.white } else { ps.mist })
+                        .child(if first {
+                            row.name.to_string()
+                        } else {
+                            row.owner.to_string()
+                        }),
+                )
+        })
+        .collect::<Vec<_>>();
+
+    // 针状序列：取前 12 个仓库，把榜首移到最后作为白色末根（= 今天 / 当前焦点）。
+    let mut needle_values: Vec<u32> = ranked
+        .iter()
+        .skip(1)
+        .take(11)
+        .map(|row| app.status_of(row.id).map_or(0, |s| s.behind))
+        .collect();
+    needle_values.push(hero_behind);
+
+    let fork_note = if hero.fork { "Fork" } else { "上游仓库" };
+    let subtitle = format!("@{} · {}", hero.owner, fork_note);
+    let hero_block = div()
+        .min_w(px(0.))
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .child(
+            div()
+                .font_family(playstation::sans())
+                .text_size(theme::font(10.5))
+                .font_weight(FontWeight::MEDIUM)
+                .line_height(relative(1.3))
+                .text_color(ps.mist)
+                .child(format!(
+                    "{} · 落后焦点 #1",
+                    playstation::wide_label("NOW PLAYING")
+                )),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .font_family(playstation::display())
+                .text_size(theme::font(26.))
+                .font_weight(FontWeight::LIGHT)
+                .line_height(relative(1.15))
+                .text_color(ps.white)
+                .child(hero.name.to_string()),
+        )
+        .child(
+            div()
+                .font_family(playstation::sans())
+                .text_size(theme::font(12.))
+                .line_height(relative(1.35))
+                .text_color(ps.mist)
+                .child(format!(
+                    "{subtitle} · {} 个仓库 / {} 个 Fork",
+                    metrics.repos, metrics.forks
+                )),
+        );
+
+    div()
+        .flex_shrink_0()
+        .mt(px(2.))
+        .mb(px(14.))
+        .h(px(palette.shape.metrics_height))
+        .w_full()
+        .rounded(px(palette.shape.panel_radius))
+        .border_1()
+        .border_color(ps.glass_rim)
+        .bg(ps.glass)
+        .px(px(20.))
+        .py(px(14.))
+        .flex()
+        .flex_col()
+        .justify_between()
+        .overflow_hidden()
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .justify_between()
+                .gap(px(16.))
+                .child(div().flex().items_end().gap(px(14.)).children(home_tiles))
+                .child(
+                    div()
+                        .pb(px(4.))
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .font_family(playstation::sans())
+                        .text_size(theme::font(10.5))
+                        .text_color(ps.mist)
+                        .child(playstation::hint_chip(
+                            palette,
+                            playstation::FaceSymbol::Circle,
+                            "主机首页",
+                        ))
+                        .child(
+                            div()
+                                .text_size(theme::font(11.))
+                                .child(format!("{} 个在落后", metrics.behind)),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .min_w(px(0.))
+                .flex()
+                .items_center()
+                .gap(px(18.))
+                .child(div().min_w(px(0.)).flex_1().child(hero_block))
+                .child(playstation::key_number(
+                    palette,
+                    hero_behind.to_string(),
+                    Some("次落后"),
+                    62.,
+                    ps.white,
+                ))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(px(4.))
+                        .child(playstation::needles(palette, &needle_values, 260., 78.))
+                        .child(
+                            div()
+                                .font_family(playstation::sans())
+                                .text_size(theme::font(10.))
+                                .text_color(ps.mist)
+                                .child("同屏 12 个仓库 · 末根 = 榜首"),
+                        ),
+                ),
+        )
         .into_any_element()
 }
 

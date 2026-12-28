@@ -43,6 +43,9 @@ pub fn render(app: &ForkSyncApp, window: &mut Window, cx: &mut Context<ForkSyncA
     if palette.procreate.is_some() {
         return crate::ui::procreate_pages::settings_page(app, &palette, window, cx);
     }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale_pages::settings_page(app, &palette, window, cx);
+    }
     if palette.nomos.is_some() {
         return nomos_page(app, &palette, window, cx);
     }

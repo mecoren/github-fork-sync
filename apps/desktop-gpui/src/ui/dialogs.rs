@@ -227,6 +227,122 @@ pub fn render(
                 .into_any_element(),
         );
     }
+    if let Some(ts) = palette.tailscale {
+        // Tailscale 对话框：暖白纸上的白卡（10 圆角 + 1px edge + 轻影），等宽小眉标 + 17 Semibold 标题；
+        // 危险只用一颗红点提示，确认 / 取消走蓝 / 白描边 8 圆角按钮。
+        return Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(palette.scrim)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .w(px(420.))
+                        .flex()
+                        .flex_col()
+                        .rounded(px(palette.shape.panel_radius))
+                        .border_1()
+                        .border_color(ts.edge)
+                        .bg(palette.surface1)
+                        .shadow(ts.float_shadow())
+                        .font_family(theme::sans())
+                        .child(
+                            div()
+                                .px(px(20.))
+                                .pt(px(16.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(4.))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.))
+                                        .font_family(theme::mono())
+                                        .text_size(theme::font(10.))
+                                        .line_height(relative(1.2))
+                                        .text_color(if danger {
+                                            palette.urgent
+                                        } else {
+                                            palette.ink2
+                                        })
+                                        .when(danger, |this| {
+                                            this.child(
+                                                div()
+                                                    .size(px(6.))
+                                                    .flex_shrink_0()
+                                                    .rounded_full()
+                                                    .bg(palette.urgent),
+                                            )
+                                        })
+                                        .child(if danger {
+                                            "CONFIRM · DANGER"
+                                        } else {
+                                            "CONFIRM"
+                                        }),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(theme::font(
+                                            palette.typography.dialog_title_size,
+                                        ))
+                                        .font_weight(
+                                            palette.weight(palette.typography.dialog_title_weight),
+                                        )
+                                        .line_height(relative(1.25))
+                                        .text_color(ts.ink0)
+                                        .child(title.to_owned()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .px(px(20.))
+                                .pt(px(10.))
+                                .text_size(theme::font(13.))
+                                .line_height(relative(1.6))
+                                .text_color(palette.ink2)
+                                .child(body),
+                        )
+                        .child(
+                            div()
+                                .px(px(16.))
+                                .py(px(14.))
+                                .flex()
+                                .justify_end()
+                                .gap(px(8.))
+                                .child(
+                                    widgets::button(
+                                        "dialog-cancel",
+                                        &palette,
+                                        widgets::Tone::Secondary,
+                                    )
+                                    .child("取消")
+                                    .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),
+                                )
+                                .child(
+                                    widgets::button(
+                                        "dialog-confirm",
+                                        &palette,
+                                        if danger {
+                                            widgets::Tone::Danger
+                                        } else {
+                                            widgets::Tone::Primary
+                                        },
+                                    )
+                                    .child(confirm_label)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.confirm_dialog(cx)),
+                                    ),
+                                ),
+                        ),
+                )
+                .into_any_element(),
+        );
+    }
     if let Some(p) = palette.procreate {
         // Procreate 对话框：浮出面板灰 + 13 圆角 + 发丝线 + 柔影、顶部居中小标题；
         // 危险只用一颗小圆点，确认走蓝 / 红 8pt 圆角按钮，禁用 40%。

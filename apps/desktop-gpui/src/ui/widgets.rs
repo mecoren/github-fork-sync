@@ -55,7 +55,9 @@ pub fn control_height(palette: &Palette) -> f32 {
         || palette.ikea.is_some()
         || palette.playdate.is_some()
         || palette.monzo.is_some()
+        || palette.playstation.is_some()
         || palette.procreate.is_some()
+        || palette.tailscale.is_some()
     {
         34.
     } else {
@@ -123,6 +125,25 @@ impl Tone {
                 Tone::Primary | Tone::Select => palette.on_action,
                 Tone::Danger => palette.on_urgent,
                 Tone::Secondary => palette.ink,
+                Tone::Ghost => palette.ink2,
+            };
+        }
+        if palette.tailscale.is_some() {
+            // Tailscale：主按钮蓝底白字，次按钮墨字，选中浅蓝底蓝字，幽灵暖灰，危险红底白字。
+            return match self {
+                Tone::Primary | Tone::Danger => palette.on_action,
+                Tone::Secondary => palette.ink,
+                Tone::Select => palette
+                    .tailscale
+                    .map_or(palette.accent_ink, |ts| ts.blue_ink),
+                Tone::Ghost => palette.ink2,
+            };
+        }
+        if palette.playstation.is_some() {
+            // PlayStation：主按钮白字，选中白胶囊深字，次按钮（玻璃）白字，幽灵 Mist。
+            return match self {
+                Tone::Primary | Tone::Danger | Tone::Secondary => palette.on_action,
+                Tone::Select => palette.components.nav_selected_fg,
                 Tone::Ghost => palette.ink2,
             };
         }
@@ -199,6 +220,12 @@ pub fn button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button
     }
     if palette.procreate.is_some() {
         return procreate_button(id, palette, tone);
+    }
+    if palette.playstation.is_some() {
+        return playstation_button(id, palette, tone);
+    }
+    if palette.tailscale.is_some() {
+        return tailscale_button(id, palette, tone);
     }
     if palette.nomos.is_some() {
         return nomos_button(id, palette, tone);
@@ -471,49 +498,6 @@ fn remarkable_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) ->
         })
 }
 
-fn nomos_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
-    let Some(nomos) = palette.nomos else {
-        unreachable!("nomos_button called without nomos palette");
-    };
-    let palette = *palette;
-    let clear = palette.canvas.opacity(0.);
-    let (border, fg) = match tone {
-        Tone::Primary | Tone::Select => (nomos.blue, nomos.blue),
-        Tone::Secondary => (nomos.rule, palette.ink),
-        Tone::Ghost => (clear, palette.ink2),
-        Tone::Danger => (palette.ink, palette.ink),
-    };
-    let face = Button::new(id)
-        .relative()
-        .h(px(control_height(&palette)))
-        .px(px(if matches!(tone, Tone::Ghost) {
-            10.
-        } else {
-            14.
-        }))
-        .flex_shrink_0()
-        .gap(px(6.))
-        .justify_center()
-        .rounded(px(palette.shape.control_radius))
-        .border_1()
-        .border_color(border)
-        .bg(clear)
-        .text_color(fg)
-        .text_size(theme::font(13.))
-        .font_weight(match tone {
-            Tone::Primary | Tone::Select => FontWeight::MEDIUM,
-            _ => FontWeight::NORMAL,
-        })
-        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
-        .whitespace_nowrap();
-    face.hover(move |style| match tone {
-        Tone::Primary | Tone::Select => style.bg(palette.hover),
-        Tone::Secondary | Tone::Danger => style.bg(palette.hover).border_color(nomos.print),
-        Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
-    })
-    .active(move |style| style.bg(palette.press))
-}
-
 /// Monzo 按钮：完整胶囊、禁用态 40%。主行动深海军蓝底白字（把唯一整面珊瑚留给 CoralCard），
 /// 次按钮白底海军蓝字无硬框，选中为海军蓝 8% 淡胶囊，幽灵纯文字，危险珊瑚底白字。
 fn monzo_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
@@ -564,6 +548,115 @@ fn monzo_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Butt
         Tone::Primary => style.bg(palette.action_active),
         Tone::Secondary | Tone::Ghost => style.bg(palette.press),
         Tone::Select => style.bg(palette.press),
+        Tone::Danger => style.bg(theme::mix(palette.urgent, palette.ink, 0.2)),
+    })
+}
+
+/// PlayStation 按钮：完整胶囊、Light/Medium 字重、禁用 40%。
+/// 主行动 = PS Blue 实心白字；次按钮 = 玻璃胶囊 + 受光细边；选中 = 白胶囊深字（控制中心口径）；
+/// 幽灵纯文字；危险 = 圆红实心白字。
+fn playstation_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let palette = *palette;
+    let ps = palette
+        .playstation
+        .expect("playstation_button called without playstation palette");
+    let clear = palette.canvas.opacity(0.);
+    let (bg, border, fg) = match tone {
+        Tone::Primary => (palette.action, palette.action, palette.on_action),
+        Tone::Secondary => (ps.glass, ps.glass_rim, ps.white),
+        Tone::Select => (
+            palette.components.nav_selected_bg,
+            palette.components.nav_selected_bg,
+            palette.components.nav_selected_fg,
+        ),
+        Tone::Ghost => (clear, clear, ps.mist),
+        Tone::Danger => (palette.urgent, palette.urgent, palette.on_urgent),
+    };
+    let face = Button::new(id)
+        .relative()
+        .h(px(control_height(&palette)))
+        .px(px(if matches!(tone, Tone::Ghost) {
+            10.
+        } else {
+            16.
+        }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+        .text_color(fg)
+        .font_family(crate::ui::playstation::sans())
+        .text_size(theme::font(12.5))
+        .font_weight(match tone {
+            Tone::Primary => FontWeight::MEDIUM,
+            _ => FontWeight::NORMAL,
+        })
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .whitespace_nowrap();
+    face.hover(move |style| match tone {
+        Tone::Primary => style.bg(palette.action_hover),
+        Tone::Secondary => style
+            .bg(ps.glass_strong)
+            .border_color(ps.focus_ring.opacity(0.5)),
+        Tone::Select => style.opacity(0.9),
+        Tone::Ghost => style.bg(ps.glass).text_color(ps.white),
+        Tone::Danger => style.bg(theme::mix(palette.urgent, palette.ink, 0.12)),
+    })
+    .active(move |style| match tone {
+        Tone::Primary => style.bg(palette.action_active),
+        Tone::Secondary | Tone::Ghost | Tone::Select | Tone::Danger => style.bg(palette.press),
+    })
+}
+
+/// Tailscale 按钮：8pt 圆角、34px 高、禁用态 40%。主按钮蓝底白字（全界面唯一实心蓝面），
+/// 次按钮白底 1px edge 描边 + 墨字，选中浅蓝底 + 蓝字，幽灵纯文字，危险红底白字。
+fn tailscale_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let Some(ts) = palette.tailscale else {
+        unreachable!("tailscale_button called without tailscale palette");
+    };
+    let palette = *palette;
+    let clear = palette.canvas.opacity(0.);
+    let (bg, border, fg) = match tone {
+        Tone::Primary => (palette.action, palette.action, palette.on_action),
+        Tone::Secondary => (palette.surface1, ts.edge, ts.ink0),
+        Tone::Select => (ts.blue_wash, palette.accent.opacity(0.4), ts.blue_ink),
+        Tone::Ghost => (clear, clear, palette.ink2),
+        Tone::Danger => (palette.urgent, palette.urgent, palette.on_urgent),
+    };
+    let face = Button::new(id)
+        .relative()
+        .h(px(control_height(&palette)))
+        .px(px(if matches!(tone, Tone::Ghost) {
+            10.
+        } else {
+            13.
+        }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(FontWeight::MEDIUM)
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .whitespace_nowrap();
+    face.hover(move |style| match tone {
+        Tone::Primary => style.bg(palette.action_hover),
+        Tone::Secondary => style.bg(palette.hover).border_color(palette.ink3),
+        Tone::Select => style.bg(ts.blue_wash).border_color(palette.accent),
+        Tone::Ghost => style.bg(palette.hover).text_color(ts.ink0),
+        Tone::Danger => style.bg(theme::mix(palette.urgent, palette.ink, 0.1)),
+    })
+    .active(move |style| match tone {
+        Tone::Primary => style.bg(palette.action_active),
+        Tone::Secondary | Tone::Ghost => style.bg(palette.press),
+        Tone::Select => style.bg(palette.hover),
         Tone::Danger => style.bg(theme::mix(palette.urgent, palette.ink, 0.2)),
     })
 }
@@ -669,6 +762,51 @@ fn playdate_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> B
     })
 }
 
+/// Nomos 按钮：完整胶囊（圆角 999）；主行动 / 选中 = 蓝钢细框 + 蓝钢文字（蓝是线不是面），
+/// 次级 = 发丝细框 + 墨字，幽灵 = 纯文字，危险 = 墨色细框（红永远是点，不写红字）；禁用态 40%。
+fn nomos_button(id: impl Into<ElementId>, palette: &Palette, tone: Tone) -> Button {
+    let Some(nomos) = palette.nomos else {
+        unreachable!("nomos_button called without nomos palette");
+    };
+    let palette = *palette;
+    let clear = palette.canvas.opacity(0.);
+    let (border, fg) = match tone {
+        Tone::Primary | Tone::Select => (nomos.blue, nomos.blue),
+        Tone::Secondary => (nomos.rule, palette.ink),
+        Tone::Ghost => (clear, palette.ink2),
+        Tone::Danger => (palette.ink, palette.ink),
+    };
+    let face = Button::new(id)
+        .relative()
+        .h(px(control_height(&palette)))
+        .px(px(if matches!(tone, Tone::Ghost) {
+            10.
+        } else {
+            14.
+        }))
+        .flex_shrink_0()
+        .gap(px(6.))
+        .justify_center()
+        .rounded(px(palette.shape.control_radius))
+        .border_1()
+        .border_color(border)
+        .bg(clear)
+        .text_color(fg)
+        .text_size(theme::font(13.))
+        .font_weight(match tone {
+            Tone::Primary | Tone::Select => FontWeight::MEDIUM,
+            _ => FontWeight::NORMAL,
+        })
+        .styles(|styles| styles.disabled(|style| style.opacity(0.4)))
+        .whitespace_nowrap();
+    face.hover(move |style| match tone {
+        Tone::Primary | Tone::Select => style.bg(palette.hover),
+        Tone::Secondary | Tone::Danger => style.bg(palette.hover).border_color(nomos.print),
+        Tone::Ghost => style.bg(palette.hover).text_color(palette.ink),
+    })
+    .active(move |style| style.bg(palette.press))
+}
+
 /// 带图标与文字的按钮：图标在前、文字在后，图标可播放悬浮动效。
 pub fn icon_text_button(
     id: impl Into<ElementId>,
@@ -748,11 +886,23 @@ pub fn tool_button(
                 this.bg(palette.ink)
                     .border_color(palette.ink)
                     .text_color(palette.canvas)
+            } else if palette.playstation.is_some() {
+                // PlayStation：当前工具 = 白胶囊深字（控制中心选中项）。
+                this.bg(palette.components.nav_selected_bg)
+                    .border_color(palette.components.nav_selected_bg)
+                    .text_color(palette.components.nav_selected_fg)
+                    .opacity(1.)
             } else if palette.procreate.is_some() {
                 // Procreate：当前工具 = 炭灰面板底 + 纸白图标，不额外铺蓝。
                 this.bg(palette.surface2)
                     .border_color(palette.hairline)
                     .text_color(palette.ink)
+            } else if let Some(ts) = palette.tailscale {
+                // Tailscale：当前工具 = blue-50 浅底 + 蓝细框 + 蓝字（蓝只给可点 / 活跃态）。
+                this.bg(ts.blue_wash)
+                    .border_color(palette.accent.opacity(0.4))
+                    .text_color(ts.blue_ink)
+                    .opacity(1.)
             } else if palette.teenage.is_some() {
                 // TE：当前工具键翻成墨色键，仅用黑白表达开关。
                 this.bg(palette.ink)
@@ -2281,6 +2431,30 @@ pub fn chip(
             .child(text.into())
             .into_any_element();
     }
+    if let Some(ps) = palette.playstation {
+        // PlayStation 小标签：玻璃胶囊 + 受光细边 + Mist 字。
+        return div()
+            .h(px(26.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .flex_shrink_0()
+            .rounded(px(999.))
+            .border_1()
+            .border_color(ps.glass_rim)
+            .bg(ps.glass)
+            .font_family(crate::ui::playstation::sans())
+            .text_size(theme::font(11.5))
+            .line_height(relative(1.))
+            .text_color(ps.mist)
+            .whitespace_nowrap()
+            .when_some(icon, |this, icon| {
+                this.child(Icon::new(icon).size(px(12.)).text_color(ps.white))
+            })
+            .child(text.into())
+            .into_any_element();
+    }
     let glass = palette.glass_effect;
     if palette.ikea.is_some() {
         // IKEA 标签：胶囊细框（1px line）+ 白纸底，12 号墨二文字。
@@ -2431,6 +2605,17 @@ pub fn section_label(palette: &Palette, text: impl Into<SharedString>) -> Div {
         let text: SharedString = text.into();
         return crate::ui::amie::eyebrow(palette, text.as_ref());
     }
+    if palette.playstation.is_some() {
+        // 全大写宽字距小标签（Mist 色，10.5–11pt）。
+        let text: SharedString = text.into();
+        return div()
+            .font_family(crate::ui::playstation::sans())
+            .text_size(theme::font(10.5))
+            .font_weight(FontWeight::MEDIUM)
+            .line_height(relative(1.3))
+            .text_color(palette.ink2)
+            .child(crate::ui::playstation::wide_label(text.as_ref()));
+    }
     if palette.remarkable.is_some() {
         // 句子式中文小标题：13 Regular 石墨灰，不全大写、不宽字距。
         return div()
@@ -2565,6 +2750,23 @@ pub fn kbd(palette: &Palette, label: impl Into<SharedString>) -> Div {
             .text_color(palette.ink3)
             .child(label.into());
     }
+    if let Some(ps) = palette.playstation {
+        // 键帽提示：玻璃小胶囊，不用等宽字。
+        return div()
+            .h(px(18.))
+            .px(px(6.))
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(px(999.))
+            .border_1()
+            .border_color(ps.glass_rim)
+            .font_family(crate::ui::playstation::sans())
+            .text_size(theme::font(10.))
+            .line_height(relative(1.))
+            .text_color(ps.mist)
+            .child(label.into());
+    }
     if palette.teenage.is_some() {
         // 小键帽：与机身键同一套灰面 + 1.5pt 下沿。
         return div()
@@ -2689,6 +2891,16 @@ pub fn status_symbol(palette: &Palette, kind: StatusKind, behind: u32, size: f32
             .items_center()
             .justify_center()
             .child(dot(palette.ink2, (size * 0.42).max(4.)))
+            .into_any_element();
+    }
+    if palette.playstation.is_some() {
+        return div()
+            .size(px(size))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(dot(crate::ui::playstation::status_color(palette, kind), 6.))
             .into_any_element();
     }
     if palette.teenage.is_some() {
@@ -2843,8 +3055,14 @@ pub fn page_header(
     if palette.monzo.is_some() {
         return crate::ui::monzo::page_header(palette, eyebrow, title, count, meta, actions);
     }
+    if palette.playstation.is_some() {
+        return crate::ui::playstation::page_header(palette, eyebrow, title, count, meta, actions);
+    }
     if palette.procreate.is_some() {
         return crate::ui::procreate::page_header(palette, eyebrow, title, count, meta, actions);
+    }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale::page_header(palette, eyebrow, title, count, meta, actions);
     }
     if palette.remarkable.is_some() {
         return crate::ui::remarkable::page_header(palette, eyebrow, title, count, meta, actions);
@@ -3314,6 +3532,12 @@ pub fn loading_state(
     if palette.monzo.is_some() {
         return crate::ui::monzo::state(palette, None, title.into(), hint.into(), None, true);
     }
+    if palette.playstation.is_some() {
+        return crate::ui::playstation::state(palette, None, title.into(), hint.into(), None, true);
+    }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale::state(palette, None, title.into(), hint.into(), None, true);
+    }
     if palette.remarkable.is_some() {
         return crate::ui::remarkable::state(palette, None, title.into(), hint.into(), None, true);
     }
@@ -3400,8 +3624,28 @@ pub fn empty_state(
             false,
         );
     }
+    if palette.playstation.is_some() {
+        return crate::ui::playstation::state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
     if palette.procreate.is_some() {
         return crate::ui::procreate::state(
+            palette,
+            Some(icon),
+            title.into(),
+            hint.into(),
+            action,
+            false,
+        );
+    }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale::state(
             palette,
             Some(icon),
             title.into(),
@@ -3992,6 +4236,195 @@ fn monzo_segmented(
     track.into_any_element()
 }
 
+/// PlayStation 文字分段（DESIGN.md boards / control center）：无轨道无胶囊，五个文字标签全部露出；
+/// 选中项白色 Medium + 底部一道 2pt PS Blue 短下划线，未选 Mist；计数在玻璃小胶囊里。
+fn playstation_segmented(
+    _control: SharedString,
+    palette: &Palette,
+    segments: Vec<Segment>,
+) -> AnyElement {
+    let Some(ps) = palette.playstation else {
+        return div().into_any_element();
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .flex_shrink_0()
+        .children(segments.into_iter().map(|segment| {
+            let Segment {
+                id,
+                label,
+                icon,
+                symbol,
+                count,
+                selected,
+                on_click,
+            } = segment;
+            let fg = if selected { ps.white } else { ps.mist };
+            let mut option = div()
+                .id(id)
+                .relative()
+                .h(px(32.))
+                .px(px(9.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(5.))
+                .cursor_pointer()
+                .whitespace_nowrap()
+                .font_family(crate::ui::playstation::sans())
+                .text_size(theme::font(14.))
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::NORMAL
+                })
+                .line_height(relative(1.))
+                .text_color(fg)
+                .when(!selected, |this| {
+                    this.hover(move |style| style.text_color(ps.white))
+                })
+                .when_some(icon, |this, icon| {
+                    this.child(Icon::new(icon).size(px(13.)).text_color(fg))
+                })
+                .when_some(symbol, |this, (kind, behind)| {
+                    this.child(status_symbol(palette, kind, behind, 12.))
+                })
+                .when_some(count, |this, count| {
+                    this.child(
+                        div()
+                            .h(px(18.))
+                            .px(px(6.))
+                            .flex()
+                            .items_center()
+                            .rounded(px(999.))
+                            .bg(ps.tile)
+                            .font_family(crate::ui::playstation::sans())
+                            .text_size(theme::font(10.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(if selected { ps.white } else { ps.mist })
+                            .child(count.to_string()),
+                    )
+                })
+                .child(label)
+                .when(selected, |this| {
+                    // 选中下划线：白色文字下方 2pt PS Blue 短线（全屏小面积强调）。
+                    this.child(
+                        div()
+                            .absolute()
+                            .bottom(px(1.))
+                            .left(px(12.))
+                            .right(px(12.))
+                            .h(px(2.))
+                            .rounded(px(999.))
+                            .bg(ps.ps_blue),
+                    )
+                });
+            if let Some(handler) = on_click {
+                option = option.on_click(handler);
+            }
+            option
+        }))
+        .into_any_element()
+}
+
+/// Tailscale 分段（控制台式下划线 Tab）：无轨道无胶囊；选中项 ink-0 Medium + 底部 2pt 蓝线，
+/// 未选项 ink-2；计数降为 11.5 细字，语义状态符号跟随文字。
+fn tailscale_segmented(
+    _control: SharedString,
+    palette: &Palette,
+    style: SegmentStyle,
+    segments: Vec<Segment>,
+) -> AnyElement {
+    let Some(ts) = palette.tailscale else {
+        return div().into_any_element();
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(20.))
+        .h(px(36.))
+        .flex_shrink_0()
+        .font_family(theme::sans())
+        .children(segments.into_iter().map(|segment| {
+            let Segment {
+                id,
+                label,
+                icon,
+                symbol,
+                count,
+                selected,
+                on_click,
+            } = segment;
+            let fg = if selected { ts.ink0 } else { palette.ink2 };
+            let mut option = div()
+                .id(id)
+                .relative()
+                .h(px(36.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(5.))
+                .cursor_pointer()
+                .whitespace_nowrap()
+                .text_size(theme::font(13.))
+                .font_weight(if selected {
+                    FontWeight::MEDIUM
+                } else {
+                    FontWeight::NORMAL
+                })
+                .text_color(fg)
+                .when(!selected, |this| {
+                    this.hover(move |style| style.text_color(ts.ink0))
+                })
+                .on_click(move |event, window, cx| {
+                    if let Some(handler) = &on_click {
+                        handler(event, window, cx);
+                    }
+                });
+            if style.shows_label() {
+                if let Some(icon) = icon {
+                    option = option.child(Icon::new(icon).size(px(13.)).text_color(fg));
+                }
+                if let Some((kind, behind)) = symbol {
+                    option = option.child(status_symbol(palette, kind, behind, 12.));
+                }
+                option = option.child(label);
+                if let Some(count) = count
+                    && style.shows_count()
+                {
+                    option = option.child(
+                        div()
+                            .font_family(theme::mono())
+                            .text_size(theme::font(11.))
+                            .text_color(if selected { palette.ink2 } else { palette.ink3 })
+                            .child(count.to_string()),
+                    );
+                }
+            } else if let Some(icon) = icon {
+                option = option.child(Icon::new(icon).size(px(15.)).text_color(fg));
+            } else {
+                option = option.child(label);
+            }
+            if selected {
+                option = option.child(
+                    div()
+                        .absolute()
+                        .left(px(0.))
+                        .right(px(0.))
+                        .bottom(px(2.))
+                        .h(px(2.))
+                        .bg(palette.accent),
+                );
+            }
+            option
+        }))
+        .into_any_element()
+}
+
 /// Procreate 分段（选中即蓝）：无轨道无胶囊；选中项蓝字 Medium + 下方 2pt 蓝色短线，
 /// 未选项次级灰字；计数降为 11.5 细字，图标只跟着文字走。
 fn procreate_segmented(
@@ -4216,6 +4649,8 @@ fn remarkable_segmented(
     track.into_any_element()
 }
 
+/// Nomos 分段选择：一排文字、无轨道底；选中项文字转墨 Medium，下方一根 16×2 蓝钢短针
+/// 随选项滑动；计数降为 10.5 细体石墨灰。
 fn nomos_segmented(
     control: SharedString,
     palette: &Palette,
@@ -4646,11 +5081,20 @@ pub fn segmented(
     if palette.monzo.is_some() {
         return monzo_segmented(control.into(), palette, segments);
     }
+    if palette.playstation.is_some() {
+        return playstation_segmented(control.into(), palette, segments);
+    }
     if palette.procreate.is_some() {
         return procreate_segmented(control.into(), palette, style, segments);
     }
+    if palette.tailscale.is_some() {
+        return tailscale_segmented(control.into(), palette, style, segments);
+    }
     if palette.remarkable.is_some() {
         return remarkable_segmented(control.into(), palette, style, segments);
+    }
+    if palette.nomos.is_some() {
+        return nomos_segmented(control.into(), palette, style, segments);
     }
     if palette.nomos.is_some() {
         return nomos_segmented(control.into(), palette, style, segments);
@@ -4976,6 +5420,45 @@ pub fn input_face(
     if palette.amie.is_some() {
         return crate::ui::amie::input_face(id, palette, focused, placeholder, input);
     }
+    if let Some(ts) = palette.tailscale {
+        // Tailscale 输入框：33px 高、8pt 圆角白卡 + 1px edge 描边，聚焦换主蓝描边；
+        // 纸面安静，无内阴影无渐变。
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(if focused { palette.accent } else { ts.edge })
+            .bg(palette.surface1)
+            .font_family(theme::sans())
+            .text_color(ts.ink0)
+            .when(!focused, |this| {
+                this.hover(move |style| style.border_color(palette.ink3))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .font_family(theme::sans())
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(33.)).child(face);
+    }
     if let Some(p) = palette.procreate {
         // Procreate 输入框：34px 高、8pt 圆角、最深黑画布底 + 发丝线，聚焦换选中蓝细边。
         let face = div()
@@ -5168,6 +5651,48 @@ pub fn input_face(
                         .text_size(theme::font(13.))
                         .line_height(relative(1.25))
                         .text_color(palette.ink3)
+                        .child(text.to_owned()),
+                )
+            })
+            .child(input);
+        return div().id(id).relative().h(px(38.)).child(face);
+    }
+    if let Some(ps) = palette.playstation {
+        // PlayStation 输入台：38px 高玻璃胶囊 + 受光细边，聚焦换成白色（亮色墨色）细框。
+        let border = if focused {
+            palette.components.input_focus_border
+        } else {
+            palette.components.input_border
+        };
+        let face = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .rounded(px(palette.shape.control_radius))
+            .border_1()
+            .border_color(border)
+            .bg(palette.components.input_bg)
+            .font_family(crate::ui::playstation::sans())
+            .text_color(ps.white)
+            .when(!focused, |this| {
+                this.hover(move |style| style.border_color(ps.glass_rim))
+            })
+            .when_some(placeholder, |this, (text, left, right)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(left)
+                        .right(right)
+                        .flex()
+                        .items_center()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(theme::font(13.))
+                        .line_height(relative(1.25))
+                        .text_color(ps.mist)
                         .child(text.to_owned()),
                 )
             })

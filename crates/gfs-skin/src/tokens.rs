@@ -19,7 +19,9 @@ pub const IKEA_SKIN_ID: &str = "ikea";
 pub const REMARKABLE_SKIN_ID: &str = "remarkable";
 pub const PLAYDATE_SKIN_ID: &str = "playdate";
 pub const MONZO_SKIN_ID: &str = "monzo";
+pub const PLAYSTATION_SKIN_ID: &str = "playstation";
 pub const PROCREATE_SKIN_ID: &str = "procreate";
+pub const TAILSCALE_SKIN_ID: &str = "tailscale";
 
 /// 开放字符串皮肤 ID：未知 ID 原样保留，渲染端回退默认皮肤。
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -55,8 +57,12 @@ impl SkinPref {
             PLAYDATE_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(MONZO_SKIN_ID) {
             MONZO_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(PLAYSTATION_SKIN_ID) {
+            PLAYSTATION_SKIN_ID
         } else if trimmed.eq_ignore_ascii_case(PROCREATE_SKIN_ID) {
             PROCREATE_SKIN_ID
+        } else if trimmed.eq_ignore_ascii_case(TAILSCALE_SKIN_ID) {
+            TAILSCALE_SKIN_ID
         } else {
             return Self(trimmed.to_owned());
         };
@@ -163,8 +169,12 @@ pub enum MetricLayout {
     PriceTag,
     /// 珊瑚实物卡 + 定高淡彩罐与账本汇总带（Monzo-inspired）。
     CoralLedger,
+    /// 深海光场 + 主机主屏图标横排与角色英雄区（PlayStation-inspired）。
+    HomeRow,
     /// 绘图板 + 压感笔触 + 侧栏刻度（Procreate-inspired）。
     BrushBoard,
+    /// 暖白纸上的点阵拓扑画布：上游节点 —— Fork 节点 —— 近黑结果节点 + why 原句与包条（Tailscale-inspired）。
+    TopologyBand,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,8 +209,12 @@ pub enum PageHeaderStyle {
     Headline,
     /// 日期眉题 + 温暖粗体大标题 + 账本式组头（Monzo-inspired）。
     Ledger,
+    /// 细而大的主机页名 + 全大写宽字距眉标（PlayStation-inspired）。
+    Console,
     /// 图库小眉标 + 22 Semibold 页名 + 日期（Procreate-inspired）。
     Gallery,
+    /// 等宽面包屑 + 30 Semibold 页名 + 日期与在线计数（Tailscale-inspired）。
+    Breadcrumb,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -682,6 +696,56 @@ pub struct MonzoTokens {
     pub float_shadow: Rgba,
 }
 
+/// PlayStation-inspired 皮肤的扩展令牌：深海蓝光场、玻璃面、白色焦点框、四键符号与蓝色 × 按键。
+///
+/// 规则：四色符号只出现在 × 按键 / 按键提示 / 四键菱形 / 信息卡标题；白色焦点框一屏只有一个；
+/// 符号透明度 ≤ 90%；PS Blue 整面只在主行动与进度等小面积出现（全屏 ≤ 5%）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlaystationTokens {
+    /// 深海底 Abyss `#030817`（亮色为浅海雾 `#E9F0F9`），绝不用纯黑。
+    pub abyss: Rgba,
+    /// 顶部冷光束 Beam `#0A3A8C`（亮色为 `#6FA8F0`），自顶部中心渐隐。
+    pub beam: Rgba,
+    /// 玻璃面 Glass `#0F1C36` @72%（亮色为白 90%）。
+    pub glass: Rgba,
+    /// 玻璃面的受光细边（白 16% / 墨 12%）。
+    pub glass_rim: Rgba,
+    /// 更实的玻璃面（浮层 / 选中 / 输入台）：暗色 `#0D1A32`、亮色 `#FFFFFF`。
+    pub glass_strong: Rgba,
+    /// 字 · White `#F4F7FB`（亮色为深海军蓝 `#07162E`）。
+    pub white: Rgba,
+    /// 次级 · Mist `#8E9BB4`（亮色 `#566884`）。
+    pub mist: Rgba,
+    /// 强调 · PS Blue `#0070D1`：主按钮、进度与选中曲线。
+    pub ps_blue: Rgba,
+    /// 亮蓝 · Glow `#3C9BFF`：深底上需要被读出的蓝色数字。
+    pub glow: Rgba,
+    /// △ `#3FD1A8`。
+    pub symbol_triangle: Rgba,
+    /// ○ `#FF5A6E`。
+    pub symbol_circle: Rgba,
+    /// × `#7FA8FF`。
+    pub symbol_cross: Rgba,
+    /// □ `#F08BD0`。
+    pub symbol_square: Rgba,
+    /// 焦点框颜色：2pt 白框（亮色为墨框）。
+    pub focus_ring: Rgba,
+    /// 焦点框与内容之间的 3pt 间隙底（暗色 Abyss / 亮色浅海雾）。
+    pub focus_gap: Rgba,
+    /// 列表选中行底色（白 7% / 墨 6%）。
+    pub row_selected: Rgba,
+    /// 针状序列非末根：PS Blue 55%。
+    pub needle_dim: Rgba,
+    /// 3pt 进度条轨道：白 10%（亮色墨 10%）。
+    pub bar_track: Rgba,
+    /// 首页图标横排方块玻璃底（白 8% / 墨 6%）。
+    pub tile: Rgba,
+    /// 玻璃块内微光描边。
+    pub tile_rim: Rgba,
+    /// 浮层柔影色。
+    pub float_shadow: Rgba,
+}
+
 /// Procreate-inspired 皮肤的扩展令牌：两层黑、炭灰工具层、浮出面板与唯一选中蓝。
 ///
 /// 规则：画布永远比周围更黑（`void` 比 `bg` / `chrome` / `panel` 都深）；蓝只出现在
@@ -710,7 +774,7 @@ pub struct ProcreateTokens {
     pub on_blue: Rgba,
     /// 空画布绘图参考线（白 8%，画布恒黑所以两套一致）。
     pub grid: Rgba,
-    /// 画布 6pt 圆角描边（白 8%）。
+    /// 画布 6pt 圆角描边（白 12%）。
     pub canvas_line: Rgba,
     /// 画布内次级文字（白 45%）。
     pub canvas_ink2: Rgba,
@@ -727,6 +791,36 @@ pub struct ProcreateTokens {
     /// 变换框角钮与当前颜色圆点白芯。
     pub knob_core: Rgba,
     /// 浮层柔影色。
+    pub float_shadow: Rgba,
+}
+
+/// Tailscale-inspired 皮肤的扩展令牌：暖白纸、白卡描边、蓝 / 绿两处语义色、点阵画布与近黑锚点。
+///
+/// 规则：蓝只给可点 / 活跃链路 / 主按钮与选中 Tab，绿只给在线（这里 = 已最新 / 同步正常）；
+/// 其余全用暖灰；每屏恰好一个近黑锚点（结果节点或终端块）；等宽只排 ASCII 的地址、数字、日期与命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TailscaleTokens {
+    /// 标题与大数字 `#1F1E1E`（暗色 `#F7F4F2`）。
+    pub ink0: Rgba,
+    /// 卡片描边与连线 `#DAD6D5`（暗色 `#474442`）。
+    pub edge: Rgba,
+    /// blue-50 `#F0F5FF`：选中行 / 菜单当前项淡底（暗色 `#222B3F`）。
+    pub blue_wash: Rgba,
+    /// 浅底上可读的蓝小字 `#3D5FB8`（暗色 `#9DB4EA`）。
+    pub blue_ink: Rgba,
+    /// 在线 / 最新绿 `#1EA672`（暗色 `#38BC8A`）。
+    pub green: Rgba,
+    /// 近黑锚点 `#1F1E1E`（暗色 `#0F0E0E`）：结果节点与终端块。
+    pub anchor: Rgba,
+    /// 近黑上的文字色 `#FFFFFF`（暗色 `#F5F2F0`）。
+    pub on_anchor: Rgba,
+    /// 拓扑画布 12pt 点阵：edge 50%（暗色 55%）。
+    pub grid_dot: Rgba,
+    /// 包条过去柱：ink-2 35%。
+    pub bar_track: Rgba,
+    /// 白卡唯一轻影 `0 1 2`（anchor 5%；暗色黑 25%）。
+    pub card_shadow: Rgba,
+    /// 浮层轻影色。
     pub float_shadow: Rgba,
 }
 
@@ -764,8 +858,12 @@ pub struct SkinSpec {
     pub ikea: Option<[IkeaTokens; 2]>,
     /// 只有 Monzo-inspired 皮肤提供热珊瑚卡 / 账本 / 淡彩罐令牌。
     pub monzo: Option<[MonzoTokens; 2]>,
+    /// 只有 PlayStation-inspired 皮肤提供深海光场 / 焦点框 / 四键符号令牌。
+    pub playstation: Option<[PlaystationTokens; 2]>,
     /// 只有 Procreate-inspired 皮肤提供两层黑 / 浮出面板 / 选中蓝令牌。
     pub procreate: Option<[ProcreateTokens; 2]>,
+    /// 只有 Tailscale-inspired 皮肤提供暖白纸 / 蓝绿语义 / 点阵画布与近黑锚点令牌。
+    pub tailscale: Option<[TailscaleTokens; 2]>,
 }
 
 /// 解析后的皮肤；各端在渲染前将颜色转为自己的类型。
@@ -790,5 +888,7 @@ pub struct ResolvedSkin {
     pub playdate: Option<PlaydateTokens>,
     pub ikea: Option<IkeaTokens>,
     pub monzo: Option<MonzoTokens>,
+    pub playstation: Option<PlaystationTokens>,
     pub procreate: Option<ProcreateTokens>,
+    pub tailscale: Option<TailscaleTokens>,
 }

@@ -217,6 +217,8 @@ fn surface(
     let monzo = palette.monzo;
     let surface = if let Some(p) = palette.procreate {
         p.panel
+    } else if palette.tailscale.is_some() {
+        palette.surface1
     } else if palette.amie.is_some() {
         palette.components.menu_bg
     } else if let Some(rm) = palette.remarkable {
@@ -243,6 +245,8 @@ fn surface(
     };
     let border_color = if let Some(p) = palette.procreate {
         p.hair
+    } else if let Some(ts) = palette.tailscale {
+        ts.edge
     } else if palette.amie.is_some() {
         palette.hairline
     } else if palette.monzo.is_some() {
@@ -280,6 +284,9 @@ fn surface(
         .when_some(palette.procreate, |this, skin| {
             this.shadow(skin.float_shadow())
         })
+        .when_some(palette.tailscale, |this, skin| {
+            this.shadow(skin.float_shadow())
+        })
         .when_some(monzo, |this, skin| this.shadow(skin.float_shadow()))
         .when(palette.remarkable.is_some(), |this| {
             this.shadow(palette.remarkable.expect("remarkable menu").paper_shadow())
@@ -300,7 +307,8 @@ fn surface(
                 && !framework
                 && feishu.is_none()
                 && palette.amie.is_none()
-                && palette.procreate.is_none(),
+                && palette.procreate.is_none()
+                && palette.tailscale.is_none(),
             |this| this.shadow_lg(),
         )
         .when(palette.procreate.is_some(), |this| {
@@ -361,6 +369,7 @@ fn row(
     let ikea = palette.ikea;
     let monzo = palette.monzo;
     let procreate = palette.procreate;
+    let tailscale = palette.tailscale;
     let color = if palette.amie.is_some() {
         palette.ink
     } else if item.disabled {
@@ -374,6 +383,7 @@ fn row(
         || monzo.is_some()
         || palette.remarkable.is_some()
         || palette.playdate.is_some()
+        || tailscale.is_some()
     {
         palette.ink
     } else {
@@ -381,6 +391,10 @@ fn row(
     };
     let color = if procreate.is_some() && item.checked {
         palette.components.nav_selected_fg
+    } else if let Some(ts) = tailscale
+        && item.checked
+    {
+        ts.blue_ink
     } else {
         color
     };
@@ -406,6 +420,7 @@ fn row(
         || palette.remarkable.is_some()
         || palette.playdate.is_some()
         || procreate.is_some()
+        || tailscale.is_some()
     {
         palette.components.menu_hover
     } else if palette.shape.flat {
@@ -426,18 +441,26 @@ fn row(
         .when(procreate.is_some() && item.checked, |this| {
             this.bg(palette.components.nav_selected_bg)
         })
-        .when(palette.glass_effect || procreate.is_some(), |this| {
-            this.font_weight(
-                if palette.glass_effect || (procreate.is_some() && item.checked) {
-                    FontWeight::MEDIUM
-                } else {
-                    FontWeight::NORMAL
-                },
-            )
+        .when(tailscale.is_some() && item.checked, |this| {
+            this.bg(palette.components.nav_selected_bg)
         })
+        .when(
+            palette.glass_effect || procreate.is_some() || tailscale.is_some(),
+            |this| {
+                this.font_weight(
+                    if palette.glass_effect
+                        || ((procreate.is_some() || tailscale.is_some()) && item.checked)
+                    {
+                        FontWeight::MEDIUM
+                    } else {
+                        FontWeight::NORMAL
+                    },
+                )
+            },
+        )
         .when(!item.disabled, |d| {
             let d = d.cursor_pointer();
-            if procreate.is_some() && item.checked {
+            if (procreate.is_some() || tailscale.is_some()) && item.checked {
                 d
             } else {
                 d.hover(move |style| style.bg(hover_bg).text_color(palette.ink))
@@ -469,6 +492,10 @@ fn row(
                         palette.accent_ink
                     } else if (monzo.is_some() || procreate.is_some()) && item.checked {
                         palette.components.nav_selected_fg
+                    } else if let Some(ts) = tailscale
+                        && item.checked
+                    {
+                        ts.blue_ink
                     } else if ikea.is_some() && item.checked {
                         ikea.map_or(palette.accent_ink, |skin| skin.blue)
                     } else {

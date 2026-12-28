@@ -30,6 +30,9 @@ pub fn render(
     if palette.procreate.is_some() {
         return crate::ui::procreate_shell::nav(app, &palette, cx);
     }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale_shell::nav(app, &palette, cx);
+    }
     if palette.playdate.is_some() {
         return playdate_nav(app, &palette, cx);
     }
@@ -3917,6 +3920,9 @@ pub fn render_token_menu(
     }
     if palette.procreate.is_some() {
         return crate::ui::procreate_shell::token_menu(app, &palette, window, cx);
+    }
+    if palette.tailscale.is_some() {
+        return crate::ui::tailscale_shell::token_menu(app, &palette, window, cx);
     }
     if palette.playdate.is_some() {
         return playdate_token_menu(app, &palette, window, cx);

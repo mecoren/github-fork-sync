@@ -1106,8 +1106,14 @@ impl Render for ForkSyncApp {
             .when(palette.monzo.is_some(), |this| {
                 this.line_height(gpui_kit::relative(1.45))
             })
+            .when(palette.playstation.is_some(), |this| {
+                this.line_height(gpui_kit::relative(1.45))
+            })
             .when(palette.procreate.is_some(), |this| {
                 this.line_height(gpui_kit::relative(1.35))
+            })
+            .when(palette.tailscale.is_some(), |this| {
+                this.line_height(gpui_kit::relative(1.45))
             })
             .text_color(palette.ink)
             // 始终铺画布底色，不由 Mica 透出桌面底色；Apple 在其上叠加空气网格光晕。
@@ -1117,6 +1123,9 @@ impl Render for ForkSyncApp {
             })
             .when(palette.feishu.is_some(), |this| {
                 this.child(crate::ui::widgets::feishu_aura(&palette))
+            })
+            .when(palette.playstation.is_some(), |this| {
+                this.child(crate::ui::playstation::beam_backdrop(&palette))
             })
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.handle_key(event, window, cx)

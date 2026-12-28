@@ -14,8 +14,10 @@ pub mod monzo;
 pub mod nomos;
 pub mod nothing;
 pub mod playdate;
+pub mod playstation;
 pub mod procreate;
 pub mod remarkable;
+pub mod tailscale;
 pub mod teenage;
 
 use crate::color::ColorScheme;
@@ -35,7 +37,9 @@ static SKINS: &[SkinSpec] = &[
     ikea::SPEC,
     amie::SPEC,
     monzo::SPEC,
+    playstation::SPEC,
     procreate::SPEC,
+    tailscale::SPEC,
 ];
 
 /// 所有内置皮肤，按显示顺序排列。
@@ -77,7 +81,9 @@ pub fn resolve(id: &str, scheme: ColorScheme) -> ResolvedSkin {
         playdate: spec.playdate.map(|playdate| playdate[index]),
         ikea: spec.ikea.map(|ikea| ikea[index]),
         monzo: spec.monzo.map(|monzo| monzo[index]),
+        playstation: spec.playstation.map(|playstation| playstation[index]),
         procreate: spec.procreate.map(|procreate| procreate[index]),
+        tailscale: spec.tailscale.map(|tailscale| tailscale[index]),
     }
 }
 
@@ -129,7 +135,9 @@ mod tests {
                 IKEA_SKIN_ID,
                 AMIE_SKIN_ID,
                 "monzo",
-                "procreate"
+                "playstation",
+                "procreate",
+                "tailscale",
             ]
         );
         let mut names: Vec<_> = skins().iter().map(|skin| skin.name).collect();
@@ -161,8 +169,13 @@ mod tests {
         assert_eq!(SkinPref::new("  PLAYDATE ").as_str(), PLAYDATE_SKIN_ID);
         assert_eq!(SkinPref::new("Amie").as_str(), AMIE_SKIN_ID);
         assert_eq!(SkinPref::new("  AMIE ").as_str(), AMIE_SKIN_ID);
+        assert_eq!(SkinPref::new("PlayStation").as_str(), "playstation");
+        assert_eq!(SkinPref::new("  PLAYSTATION ").as_str(), "playstation");
+        assert_eq!(SkinPref::new("Playstation").as_str(), "playstation");
         assert_eq!(SkinPref::new("Procreate").as_str(), "procreate");
         assert_eq!(SkinPref::new("  PROCREATE ").as_str(), "procreate");
+        assert_eq!(SkinPref::new("Tailscale").as_str(), "tailscale");
+        assert_eq!(SkinPref::new("  TAILSCALE ").as_str(), "tailscale");
         assert!(find("future-skin").is_none());
     }
 
@@ -943,6 +956,80 @@ mod tests {
     }
 
     #[test]
+    fn playstation_skin_matches_the_deep_sea_focus_ring_baseline() {
+        let spec = find("playstation").expect("playstation registered");
+        assert_eq!(spec.order, 120);
+        assert_eq!(spec.name, "PlayStation");
+        let dark = resolve("playstation", Dark);
+        assert_eq!(dark.id, "playstation");
+        assert_eq!(dark.name, "PlayStation");
+        assert_eq!(dark.palette.canvas, c(0x030817));
+        assert_eq!(dark.palette.surface1, ca(0x0f1c36, 184));
+        assert_eq!(dark.palette.ink, c(0xf4f7fb));
+        assert_eq!(dark.palette.ink2, c(0x8e9bb4));
+        assert_eq!(dark.palette.accent, c(0x0070d1));
+        assert_eq!(dark.palette.action, c(0x0070d1));
+        assert_eq!(dark.palette.on_action, c(0xf4f7fb));
+        assert_ne!(dark.palette.canvas, c(0x000000));
+        assert!(dark.shape.flat);
+        assert_eq!(dark.shape.panel_radius, 20.);
+        assert_eq!(dark.shape.control_radius, 999.);
+        assert_eq!(dark.shape.row_icon_radius, 12.);
+        assert_eq!(dark.shape.checkbox_radius, 999.);
+        assert_eq!(dark.shape.metrics_height, 256.);
+        assert_eq!(dark.motif.metric_layout, MetricLayout::HomeRow);
+        assert_eq!(dark.motif.page_header, PageHeaderStyle::Console);
+        assert_eq!(dark.motif.number_style, NumberStyle::Text);
+        assert_eq!(dark.typography.page_title_size, 32.);
+        assert_eq!(dark.typography.page_title_weight, FontWeightToken::Light);
+        assert_eq!(dark.typography.detail_title_weight, FontWeightToken::Light);
+        assert_eq!(dark.typography.empty_title_weight, FontWeightToken::Light);
+        assert!(dark.typography.detail_eyebrow);
+        let ps = dark.playstation.expect("playstation tokens");
+        assert_eq!(ps.abyss, c(0x030817));
+        assert_eq!(ps.beam, c(0x0a3a8c));
+        assert_eq!(ps.glass, ca(0x0f1c36, 184));
+        assert_eq!(ps.white, c(0xf4f7fb));
+        assert_eq!(ps.ps_blue, c(0x0070d1));
+        assert_eq!(ps.glow, c(0x3c9bff));
+        assert_eq!(ps.symbol_triangle, c(0x3fd1a8));
+        assert_eq!(ps.symbol_circle, c(0xff5a6e));
+        assert_eq!(ps.symbol_cross, c(0x7fa8ff));
+        assert_eq!(ps.symbol_square, c(0xf08bd0));
+        assert_eq!(ps.focus_ring, c(0xf4f7fb));
+        assert_eq!(ps.focus_gap, c(0x030817));
+        assert_eq!(ps.needle_dim, ca(0x0070d1, 140));
+        assert_eq!(ps.bar_track, ca(0xffffff, 26));
+        assert_eq!(dark.components.nav_selected_bg, c(0xf4f7fb));
+        assert_eq!(dark.components.nav_selected_fg, c(0x030817));
+        assert_eq!(dark.components.choice_track, ca(0xffffff, 0));
+        assert_eq!(dark.components.input_focus_border, c(0xf4f7fb));
+
+        // 亮色是浅海白昼同构映射：冷调海雾底、白玻璃面、墨色焦点框，PS Blue 不变。
+        let light = resolve("playstation", Light);
+        assert_eq!(light.palette.canvas, c(0xe9f0f9));
+        assert_eq!(light.palette.ink, c(0x07162e));
+        assert_eq!(light.palette.action, c(0x0070d1));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        let light_ps = light.playstation.expect("light playstation tokens");
+        assert_eq!(light_ps.beam, c(0x6fa8f0));
+        assert_eq!(light_ps.ps_blue, c(0x0070d1));
+        assert_eq!(light_ps.focus_ring, c(0x07162e));
+        assert_eq!(light_ps.focus_gap, c(0xe9f0f9));
+
+        assert!(resolve(DEFAULT_SKIN_ID, Dark).playstation.is_none());
+        for other in skins() {
+            if other.id != "playstation" {
+                assert!(
+                    resolve(other.id, Dark).playstation.is_none(),
+                    "{} must not carry playstation tokens",
+                    other.id
+                );
+            }
+        }
+    }
+
+    #[test]
     fn procreate_skin_matches_the_canvas_stroke_baseline() {
         let spec = find("procreate").expect("procreate registered");
         assert_eq!(spec.order, 120);
@@ -1006,6 +1093,98 @@ mod tests {
                 assert!(
                     resolve(other.id, Dark).procreate.is_none(),
                     "{} must not carry procreate tokens",
+                    other.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn tailscale_skin_matches_the_warm_paper_topology_baseline() {
+        let spec = find("tailscale").expect("tailscale registered");
+        assert_eq!(spec.order, 130);
+        assert_eq!(spec.name, "Tailscale");
+
+        let light = resolve("tailscale", Light);
+        assert_eq!(light.id, "tailscale");
+        assert_eq!(light.palette.canvas, c(0xf9f7f6));
+        assert_eq!(light.palette.surface1, c(0xffffff));
+        assert_eq!(light.palette.surface2, c(0xf2efee));
+        assert_eq!(light.palette.hairline, c(0xeeebea));
+        assert_eq!(light.palette.hairline_strong, c(0xdad6d5));
+        assert_eq!(light.palette.ink, c(0x2e2d2d));
+        assert_eq!(light.palette.ink2, c(0x706e6d));
+        assert_eq!(light.palette.ink3, c(0xafacab));
+        assert_eq!(light.palette.accent, c(0x4b70cc));
+        assert_eq!(light.palette.accent_ink, c(0x3d5fb8));
+        assert_eq!(light.palette.action, c(0x4b70cc));
+        assert_eq!(light.palette.on_action, c(0xffffff));
+        assert_eq!(light.palette.ok, c(0x1ea672));
+        assert_eq!(light.palette.urgent, c(0xc4453a));
+        assert_eq!(light.palette.paper, c(0x1f1e1e));
+        assert_eq!(light.palette.on_paper, c(0xffffff));
+        assert_ne!(light.palette.canvas, c(0xffffff));
+        assert!(light.shape.flat);
+        assert_eq!(light.shape.panel_radius, 10.);
+        assert_eq!(light.shape.control_radius, 8.);
+        assert_eq!(light.shape.segment_track_radius, 0.);
+        assert_eq!(light.shape.chip_radius, 4.);
+        assert_eq!(light.shape.row_icon_radius, 8.);
+        assert_eq!(light.shape.menu_radius, 10.);
+        assert_eq!(light.shape.table_radius, 10.);
+        assert_eq!(light.shape.checkbox_radius, 4.);
+        assert_eq!(light.shape.metrics_height, 224.);
+        assert_eq!(light.motif.metric_layout, MetricLayout::TopologyBand);
+        assert_eq!(light.motif.page_header, PageHeaderStyle::Breadcrumb);
+        assert_eq!(light.motif.status_symbol, StatusSymbolStyle::Semantic);
+        assert_eq!(light.motif.number_style, NumberStyle::Text);
+        assert_eq!(light.typography.page_title_size, 30.);
+        assert_eq!(
+            light.typography.page_title_weight,
+            FontWeightToken::Semibold
+        );
+        assert_eq!(light.typography.detail_title_size, 22.);
+        assert_eq!(
+            light.typography.detail_title_weight,
+            FontWeightToken::Semibold
+        );
+        assert!(light.typography.detail_eyebrow);
+        assert_eq!(light.typography.empty_title_size, 17.);
+        assert_eq!(light.typography.dialog_title_size, 17.);
+        let ts = light.tailscale.expect("tailscale tokens");
+        assert_eq!(ts.ink0, c(0x1f1e1e));
+        assert_eq!(ts.edge, c(0xdad6d5));
+        assert_eq!(ts.blue_wash, c(0xf0f5ff));
+        assert_eq!(ts.blue_ink, c(0x3d5fb8));
+        assert_eq!(ts.green, c(0x1ea672));
+        assert_eq!(ts.anchor, c(0x1f1e1e));
+        assert_eq!(ts.on_anchor, c(0xffffff));
+        assert_eq!(ts.grid_dot, ca(0xdad6d5, 128));
+        assert_eq!(ts.bar_track, ca(0x706e6d, 89));
+        assert_eq!(ts.card_shadow, ca(0x1f1e1e, 13));
+        assert_eq!(light.components.nav_selected_bg, c(0xf0f5ff));
+        assert_eq!(light.components.input_focus_border, c(0x4b70cc));
+        assert_eq!(light.components.menu_hover, c(0xf0f5ff));
+
+        let dark = resolve("tailscale", Dark);
+        assert_eq!(dark.palette.canvas, c(0x1b1a19));
+        assert_eq!(dark.palette.surface1, c(0x242322));
+        assert_eq!(dark.palette.ink, c(0xe5e1dd));
+        assert_eq!(dark.palette.accent, c(0x7c99e0));
+        assert_eq!(dark.palette.action, c(0x5b7ed6));
+        // 暗色也保持暖调：红通道高于蓝通道。
+        assert!(dark.palette.canvas.r > dark.palette.canvas.b);
+        let dark_ts = dark.tailscale.expect("dark tailscale tokens");
+        assert_eq!(dark_ts.edge, c(0x474442));
+        assert_eq!(dark_ts.blue_wash, c(0x222b3f));
+        assert_eq!(dark_ts.green, c(0x38bc8a));
+        assert_eq!(dark_ts.anchor, c(0x0f0e0e));
+
+        for other in skins() {
+            if other.id != "tailscale" {
+                assert!(
+                    resolve(other.id, Light).tailscale.is_none(),
+                    "{} must not carry tailscale tokens",
                     other.id
                 );
             }
