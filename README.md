@@ -802,9 +802,9 @@ GitHub Actions 工作流位于 `.github/workflows/`：
 默认渠道只发布 GPUI 桌面端。版本以根 `Cargo.toml` 的 `[workspace.package].version` 为准；tag 名必须等于 `v<version>`：
 
 ```powershell
-# 例如版本为 0.2.0
-git tag v0.2.0
-git push origin v0.2.0
+# 例如版本为 0.3.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 推送 tag 后，工作流先跑全量 CI，再构建 GPUI exe，最后由 `publish` 作业生成 `SHA256SUMS` 并创建 GitHub Release。重复推送同一 tag 时通过 `gh release upload --clobber` 幂等更新。
@@ -828,7 +828,7 @@ git push origin v0.2.0
 
 ### Release 产物（默认 GPUI + 其他端预览）
 
-版本号取 tag（如 `0.2.0`）。“渠道”列说明该资产出现在哪个 Release：
+版本号取 tag（如 `0.3.0`）。“渠道”列说明该资产出现在哪个 Release：
 
 | UI 端 | 渠道（Release tag） | Release 资产 |
 |---|---|---|
@@ -856,7 +856,7 @@ Windows 的 Flutter / Compose 产物是目录压缩包：解压后分别运行 `
 
 ```powershell
 # Windows
-Get-FileHash .\github-fork-sync-0.2.0-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\github-fork-sync-0.3.0-windows-x64.exe -Algorithm SHA256
 ```
 
 ```bash

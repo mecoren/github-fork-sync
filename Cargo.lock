@@ -4206,7 +4206,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-bridge"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gfs-fixture",
@@ -4223,7 +4223,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-ffi"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "flutter_rust_bridge",
@@ -4240,7 +4240,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-fixture"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gfs-model",
  "time",
@@ -4248,7 +4248,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-github"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gfs-model",
@@ -4260,7 +4260,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-jni"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gfs-bridge",
  "jni 0.21.1",
@@ -4269,7 +4269,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-model"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "time",
  "url",
@@ -4277,14 +4277,14 @@ dependencies = [
 
 [[package]]
 name = "gfs-platform"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "gfs-runtime"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4296,7 +4296,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-session"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gfs-fixture",
  "gfs-model",
@@ -4310,7 +4310,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-settings"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "gfs-skin",
@@ -4322,7 +4322,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-skin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4330,7 +4330,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-state"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-channel",
  "gfs-fixture",
@@ -4344,7 +4344,7 @@ dependencies = [
 
 [[package]]
 name = "gfs-vault"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -4423,7 +4423,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-cpui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "cpui",
@@ -4442,7 +4442,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-dioxus"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -4465,7 +4465,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-egui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4490,7 +4490,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-gpui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4511,7 +4511,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-iced"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4532,7 +4532,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-mirui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4554,7 +4554,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-rune"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4573,7 +4573,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-slint"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -4595,7 +4595,7 @@ dependencies = [
 
 [[package]]
 name = "github-fork-sync-tauri"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "async-channel",
@@ -8420,7 +8420,7 @@ dependencies = [
 
 [[package]]
 name = "multi-nsh"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aes-gcm",
  "async-channel",
