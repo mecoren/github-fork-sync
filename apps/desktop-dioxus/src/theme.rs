@@ -72,6 +72,18 @@ impl Color {
 pub fn parse_css_color(value: &str) -> Color {
     let value = value.trim();
     if let Some(hex) = value.strip_prefix('#') {
+        // #rrggbbaa 与 GPUI 的 theme.json 写法一致（如 hairline #00000012）。
+        if hex.len() == 8
+            && let Ok(rgba) = u32::from_str_radix(hex, 16)
+        {
+            let rgb = rgba >> 8;
+            return Color {
+                r: ((rgb >> 16) & 0xff) as f32 / 255.,
+                g: ((rgb >> 8) & 0xff) as f32 / 255.,
+                b: (rgb & 0xff) as f32 / 255.,
+                a: (rgba & 0xff) as f32 / 255.,
+            };
+        }
         if hex.len() == 6
             && let Ok(rgb) = u32::from_str_radix(hex, 16)
         {

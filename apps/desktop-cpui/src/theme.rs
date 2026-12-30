@@ -44,10 +44,16 @@ pub fn token(name: &str, dark: bool) -> Color {
 pub fn parse_css_color(value: &str) -> Color {
     let value = value.trim();
     if let Some(hex) = value.strip_prefix('#')
-        && hex.len() == 6
-        && let Ok(rgb) = u32::from_str_radix(hex, 16)
+        && (hex.len() == 6 || hex.len() == 8)
+        && let Ok(rgba) = u32::from_str_radix(hex, 16)
     {
-        return Color::hex(rgb);
+        // #rrggbbaa 与 GPUI 的 theme.json 写法一致（如 hairline #00000012）。
+        let (rgb, alpha) = if hex.len() == 8 {
+            (rgba >> 8, (rgba & 0xff) as f32 / 255.0)
+        } else {
+            (rgba, 1.0)
+        };
+        return Color::hex(rgb).alpha(alpha);
     }
     if let Some(inner) = value
         .strip_prefix("rgb(")
@@ -355,16 +361,21 @@ mod tests {
             let mode = if dark { "dark" } else { "light" };
             for name in [
                 "accent",
+                "accent-ink",
                 "on-accent",
                 "ink",
                 "window-bg",
                 "ink-2",
                 "ink-3",
+                "surface-1",
+                "surface-2",
                 "layer",
                 "layer-strong",
                 "hover",
                 "hover-strong",
                 "press",
+                "hairline",
+                "hairline-strong",
                 "stroke",
                 "stroke-strong",
                 "control",

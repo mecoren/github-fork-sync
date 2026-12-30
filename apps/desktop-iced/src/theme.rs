@@ -37,14 +37,20 @@ pub fn token(name: &str, dark: bool) -> Color {
 fn parse_css_color(value: &str) -> Color {
     let value = value.trim();
     if let Some(hex) = value.strip_prefix('#')
-        && hex.len() == 6
-        && let Ok(rgb) = u32::from_str_radix(hex, 16)
+        && (hex.len() == 6 || hex.len() == 8)
+        && let Ok(rgba) = u32::from_str_radix(hex, 16)
     {
+        // #rrggbbaa 与 GPUI 的 theme.json 写法一致（如 hairline #00000012）。
+        let (rgb, alpha) = if hex.len() == 8 {
+            (rgba >> 8, (rgba & 0xff) as f32 / 255.)
+        } else {
+            (rgba, 1.)
+        };
         return Color::from_rgba8(
             ((rgb >> 16) & 0xff) as u8,
             ((rgb >> 8) & 0xff) as u8,
             (rgb & 0xff) as u8,
-            1.,
+            alpha,
         );
     }
     if let Some(inner) = value
