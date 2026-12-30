@@ -69,17 +69,14 @@ void main() {
 
   test('派生色与 GPUI Palette 规则一致', () {
     final light = GfsPalette(GfsTokens.light);
-    // 亮色 stroke 不透明，remainder 直接返回 stroke-strong。
-    expect(light.controlEdge, GfsTokens.light.strokeStrong);
-    // 暗色 stroke 10% / stroke-strong 15% → 白色 5.56%。
+    // 默认皮肤次按钮 / 输入框底边使用 hairline-strong。
+    expect(light.controlEdge, GfsTokens.light.hairlineStrong);
     final dark = GfsPalette(GfsTokens.dark);
-    expect(dark.controlEdge.a, closeTo(1 - 0.85 / 0.9, 0.001));
-    // surface = window-bg 叠 layer 后强制不透明。
-    expect(
-      light.surface,
-      Color.alphaBlend(GfsTokens.light.layer, GfsTokens.light.windowBg),
-    );
+    expect(dark.controlEdge, GfsTokens.dark.hairlineStrong);
+    // 默认皮肤非玻璃，不透明卡片面直接取 surface-1。
+    expect(light.surface, GfsTokens.light.surface1);
     expect(light.surface.a, 1);
+    expect(dark.surface, GfsTokens.dark.surface1);
   });
 
   test('动效时长与 GPUI 一致', () {
@@ -114,7 +111,11 @@ void _expectTokenSet(
   final named = tokens.named;
   for (final entry in source.entries) {
     final key = entry.key;
-    if (!named.containsKey(key)) continue;
+    expect(
+      named.containsKey(key),
+      isTrue,
+      reason: '$mode / $key 未在 Dart 令牌中声明',
+    );
     final expected = _parseCssColor(entry.value as String);
     final actual = named[key]!;
     expect(
@@ -136,7 +137,17 @@ List<int> _rgba(Color color) => [
 Color _parseCssColor(String value) {
   final text = value.trim();
   if (text.startsWith('#')) {
-    return Color(0xFF000000 | int.parse(text.substring(1), radix: 16));
+    final hex = text.substring(1);
+    // theme.json 使用 #RRGGBBAA（末字节为透明度）。
+    if (hex.length == 8) {
+      return Color.fromRGBO(
+        int.parse(hex.substring(0, 2), radix: 16),
+        int.parse(hex.substring(2, 4), radix: 16),
+        int.parse(hex.substring(4, 6), radix: 16),
+        int.parse(hex.substring(6, 8), radix: 16) / 255,
+      );
+    }
+    return Color(0xFF000000 | int.parse(hex, radix: 16));
   }
   final inner = text
       .replaceFirst(RegExp(r'^rgba?\('), '')

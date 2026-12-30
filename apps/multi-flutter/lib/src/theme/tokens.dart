@@ -6,16 +6,21 @@ import 'dart:ui';
 class GfsTokens {
   const GfsTokens({
     required this.accent,
+    required this.accentInk,
     required this.onAccent,
     required this.ink,
     required this.windowBg,
     required this.ink2,
     required this.ink3,
+    required this.surface1,
+    required this.surface2,
     required this.layer,
     required this.layerStrong,
     required this.hover,
     required this.hoverStrong,
     required this.press,
+    required this.hairline,
+    required this.hairlineStrong,
     required this.stroke,
     required this.strokeStrong,
     required this.control,
@@ -33,16 +38,21 @@ class GfsTokens {
   });
 
   final Color accent;
+  final Color accentInk;
   final Color onAccent;
   final Color ink;
   final Color windowBg;
   final Color ink2;
   final Color ink3;
+  final Color surface1;
+  final Color surface2;
   final Color layer;
   final Color layerStrong;
   final Color hover;
   final Color hoverStrong;
   final Color press;
+  final Color hairline;
+  final Color hairlineStrong;
   final Color stroke;
   final Color strokeStrong;
   final Color control;
@@ -60,73 +70,88 @@ class GfsTokens {
 
   static const light = GfsTokens(
     accent: Color(0xFF2B62EF),
-    onAccent: Color(0xFFFCFCFC),
-    ink: Color(0xFF0F1216),
-    windowBg: Color(0xFFFAFCFF),
-    ink2: Color(0xFF66696F),
-    ink3: Color(0xFF92959C),
-    layer: Color.fromRGBO(255, 255, 255, 0.5),
-    layerStrong: Color.fromRGBO(255, 255, 255, 0.78),
-    hover: Color(0xFFEEF2F9),
-    hoverStrong: Color(0xFFEBEFF5),
-    press: Color(0xFFE4E8EF),
-    stroke: Color(0xFFE3E4E8),
-    strokeStrong: Color(0xFFD5D7DB),
-    control: Color.fromRGBO(255, 255, 255, 0.72),
-    controlHover: Color.fromRGBO(250, 250, 250, 0.55),
+    accentInk: Color(0xFF2B62EF),
+    onAccent: Color(0xFFFAFAFF),
+    ink: Color(0xFF1B1B1F),
+    windowBg: Color(0xFFF6F6F7),
+    ink2: Color(0xFF5D5D67),
+    ink3: Color(0xFF8B8B94),
+    surface1: Color(0xFFFFFFFF),
+    surface2: Color(0xFFEFEFF2),
+    layer: Color(0xFFFFFFFF),
+    layerStrong: Color(0xFFF1F1F4),
+    hover: Color.fromRGBO(0, 0, 0, 0.04),
+    hoverStrong: Color(0xFFEFEFF2),
+    press: Color(0xFFE5E5EA),
+    hairline: Color.fromRGBO(0, 0, 0, 0x12 / 255),
+    hairlineStrong: Color.fromRGBO(0, 0, 0, 0x1f / 255),
+    stroke: Color.fromRGBO(0, 0, 0, 0x12 / 255),
+    strokeStrong: Color.fromRGBO(0, 0, 0, 0x1f / 255),
+    control: Color.fromRGBO(0, 0, 0, 0.035),
+    controlHover: Color.fromRGBO(0, 0, 0, 0.06),
     controlChecked: Color(0xFFFFFFFF),
-    flyout: Color.fromRGBO(255, 255, 255, 0.96),
-    scrim: Color.fromRGBO(0, 0, 0, 0.28),
-    success: Color(0xFF009966),
-    warning: Color(0xFFE17100),
-    danger: Color(0xFFE7000B),
+    flyout: Color.fromRGBO(255, 255, 255, 0.98),
+    scrim: Color.fromRGBO(15, 15, 20, 0.32),
+    success: Color(0xFF2F9B6B),
+    warning: Color(0xFFB5851B),
+    danger: Color(0xFFD9603A),
     onDanger: Color(0xFFFFFFFF),
     scrollThumb: Color.fromRGBO(0, 0, 0, 0.12),
     scrollThumbHover: Color.fromRGBO(0, 0, 0, 0.20),
-    tip: Color.fromRGBO(255, 255, 255, 0.96),
+    tip: Color.fromRGBO(255, 255, 255, 0.98),
   );
 
   static const dark = GfsTokens(
     accent: Color(0xFF497EF7),
-    onAccent: Color(0xFFFCFCFC),
-    ink: Color(0xFFEEF2F9),
-    windowBg: Color(0xFF0B0D12),
-    ink2: Color(0xFF9298A5),
-    ink3: Color(0xFF6D727B),
-    layer: Color.fromRGBO(255, 255, 255, 0.05),
-    layerStrong: Color.fromRGBO(255, 255, 255, 0.08),
-    hover: Color(0xFF212630),
-    hoverStrong: Color(0xFF1A1F29),
-    press: Color(0xFF1D1F24),
-    stroke: Color.fromRGBO(255, 255, 255, 0.10),
-    strokeStrong: Color.fromRGBO(255, 255, 255, 0.15),
-    control: Color.fromRGBO(255, 255, 255, 0.06),
-    controlHover: Color.fromRGBO(255, 255, 255, 0.085),
-    controlChecked: Color(0xFF33353B),
-    flyout: Color.fromRGBO(22, 24, 29, 0.96),
-    scrim: Color.fromRGBO(0, 0, 0, 0.45),
-    success: Color(0xFF00BC7D),
-    warning: Color(0xFFFE9A00),
-    danger: Color(0xFFFF6467),
-    onDanger: Color(0xFFFCFCFC),
-    scrollThumb: Color.fromRGBO(255, 255, 255, 0.12),
-    scrollThumbHover: Color.fromRGBO(255, 255, 255, 0.20),
-    tip: Color.fromRGBO(22, 24, 29, 0.96),
+    accentInk: Color(0xFF497EF7),
+    onAccent: Color(0xFFF5F5FA),
+    ink: Color(0xFFEDEDEF),
+    windowBg: Color(0xFF0E0E10),
+    ink2: Color(0xFFA0A0A8),
+    ink3: Color(0xFF75757D),
+    surface1: Color(0xFF161618),
+    surface2: Color(0xFF1D1D20),
+    layer: Color(0xFF161618),
+    layerStrong: Color(0xFF1D1D20),
+    hover: Color.fromRGBO(255, 255, 255, 0.045),
+    hoverStrong: Color(0xFF1D1D20),
+    press: Color(0xFF252529),
+    hairline: Color.fromRGBO(255, 255, 255, 0x12 / 255),
+    hairlineStrong: Color.fromRGBO(255, 255, 255, 0x20 / 255),
+    stroke: Color.fromRGBO(255, 255, 255, 0x12 / 255),
+    strokeStrong: Color.fromRGBO(255, 255, 255, 0x20 / 255),
+    control: Color.fromRGBO(255, 255, 255, 0.05),
+    controlHover: Color.fromRGBO(255, 255, 255, 0.08),
+    controlChecked: Color(0xFF242428),
+    flyout: Color.fromRGBO(22, 22, 25, 0.98),
+    scrim: Color.fromRGBO(0, 0, 0, 0.55),
+    success: Color(0xFF4CB782),
+    warning: Color(0xFFF0BF4C),
+    danger: Color(0xFFF2784B),
+    onDanger: Color(0xFFFFFFFF),
+    scrollThumb: Color.fromRGBO(255, 255, 255, 0.10),
+    scrollThumbHover: Color.fromRGBO(255, 255, 255, 0.18),
+    tip: Color.fromRGBO(27, 27, 30, 0.98),
   );
 
   /// 亮暗双方的令牌名 → 颜色，供一致性测试使用。
   Map<String, Color> get named => {
     'accent': accent,
+    'accent-ink': accentInk,
     'on-accent': onAccent,
     'ink': ink,
     'window-bg': windowBg,
     'ink-2': ink2,
     'ink-3': ink3,
+    'surface-1': surface1,
+    'surface-2': surface2,
     'layer': layer,
     'layer-strong': layerStrong,
     'hover': hover,
     'hover-strong': hoverStrong,
     'press': press,
+    'hairline': hairline,
+    'hairline-strong': hairlineStrong,
     'stroke': stroke,
     'stroke-strong': strokeStrong,
     'control': control,

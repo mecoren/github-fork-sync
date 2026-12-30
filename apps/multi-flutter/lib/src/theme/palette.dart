@@ -25,7 +25,12 @@ class GfsPalette {
   Color get controlHover => tokens.controlHover;
   Color get controlChecked => tokens.controlChecked;
   Color get accent => tokens.accent;
+  Color get accentInk => tokens.accentInk;
   Color get onAccent => tokens.onAccent;
+  Color get surface1 => tokens.surface1;
+  Color get surface2 => tokens.surface2;
+  Color get hairline => tokens.hairline;
+  Color get hairlineStrong => tokens.hairlineStrong;
   Color get success => tokens.success;
   Color get warning => tokens.warning;
   Color get danger => tokens.danger;
@@ -36,17 +41,11 @@ class GfsPalette {
   Color get scrollThumb => tokens.scrollThumb;
   Color get scrollThumbHover => tokens.scrollThumbHover;
 
-  /// `remainder(stroke, stroke-strong)`：同色不同透明度时叠出独立颜色，
-  /// 用于默认按钮更强的底边。
-  Color get controlEdge {
-    final uncovered = 1 - tokens.stroke.a;
-    if (uncovered <= 0.000001) return tokens.strokeStrong;
-    final alpha = 1 - (1 - tokens.strokeStrong.a) / uncovered;
-    return tokens.strokeStrong.withValues(alpha: alpha.clamp(0.0, 1.0));
-  }
+  /// 默认皮肤次按钮 / 输入框的底边描边（hairline-strong）。
+  Color get controlEdge => tokens.hairlineStrong;
 
-  /// 不透明卡片面：window-bg 叠 layer，对应 GPUI 的 `surface`。
-  Color get surface => Color.alphaBlend(tokens.layer, tokens.windowBg);
+  /// 不透明卡片面：默认皮肤非玻璃，直接取 surface-1。
+  Color get surface => tokens.surface1;
 
   /// 选中行底色：accent 15%。
   Color get selectionTint => tokens.accent.withValues(alpha: 0.15);

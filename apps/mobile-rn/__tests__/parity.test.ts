@@ -16,11 +16,13 @@ function rgba(value: string): [number, number, number, number] {
   const trimmed = value.trim();
   if (trimmed.startsWith('#')) {
     const hex = trimmed.slice(1);
+    // theme.json 使用 #RRGGBBAA（末字节为透明度）。
+    const hasAlpha = hex.length === 8;
     return [
       parseInt(hex.slice(0, 2), 16),
       parseInt(hex.slice(2, 4), 16),
       parseInt(hex.slice(4, 6), 16),
-      1,
+      hasAlpha ? parseInt(hex.slice(6, 8), 16) / 255 : 1,
     ];
   }
   const match = trimmed.match(/rgba?\((.*)\)/);

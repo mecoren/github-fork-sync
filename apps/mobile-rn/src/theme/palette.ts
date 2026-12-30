@@ -53,7 +53,6 @@ export function withAlpha(color: string, alpha: number): string {
 
 export function paletteFor(theme: GfsThemeName): GfsPalette {
   const tokens = tokensFor(theme);
-  const dark = theme === 'dark';
   // GPUI 的 shadow_lg：两层 10% 黑；分段胶囊 0 1 2 8%。
   const shadowLg =
     '0px 10px 30px -3px rgba(0, 0, 0, 0.10), 0px 4px 12px -4px rgba(0, 0, 0, 0.10)';
@@ -61,8 +60,8 @@ export function paletteFor(theme: GfsThemeName): GfsPalette {
   return {
     theme,
     tokens,
-    surface: dark ? 'rgb(23, 25, 30)' : 'rgb(253, 254, 255)',
-    controlEdge: dark ? 'rgba(255, 255, 255, 0.0556)' : '#d5d7db',
+    surface: tokens.surface1,
+    controlEdge: tokens.hairlineStrong,
     selectionTint: withAlpha(tokens.accent, 0.15),
     dangerTint: withAlpha(tokens.danger, 0.08),
     errorBorder: withAlpha(tokens.danger, 0.35),
@@ -70,8 +69,8 @@ export function paletteFor(theme: GfsThemeName): GfsPalette {
     editingBorder: withAlpha(tokens.accent, 0.6),
     // GPUI 对话框固定 28% 黑，不使用 dark scrim token。
     overlayScrim: 'rgba(0, 0, 0, 0.28)',
-    // GPUI 的菜单/token flyout 强制不透明；0.96 的 flyout 只用于对话框。
-    menuBackground: dark ? '#16181d' : '#ffffff',
+    // GPUI 的菜单 / token 面板与对话框均取不透明 surface-1。
+    menuBackground: tokens.surface1,
     shadowLg,
     segmentShadow,
     ink: tokens.ink,
